@@ -335,6 +335,14 @@ test("the regions in the app: /status houses.regions and POST /houses/regions, t
       const { rev, ...said } = s.houses.regions;
       assert.match(rev, /^[0-9a-f]{16}$/u);
       const day = listOf(w, "cz-moravia").done;
+      // how many sources of each are taken (spec 210 K2.3): as its list over the bridge has them, less the left out and the invalid
+      const taken: Record<string, number> = {};
+      for (const i of said.items) {
+        taken[i.key] = (await app(`${url}/houses/sources?region=${i.key}`)).body.sources.filter((x: any) => !x.dropped && !x.invalid).length;
+        assert.equal(i.sources, taken[i.key], i.key);
+        delete i.sources;
+      }
+      assert.ok(taken["cz-moravia"]! > 0);
       assert.deepEqual(said, {
         items: [
           { key: "cz-moravia", name: "Morava", houses: 2, towns: 2, state: "found", base: "list", at: day },
@@ -365,7 +373,7 @@ test("the regions in the app: /status houses.regions and POST /houses/regions, t
       assert.deepEqual(Object.keys(made.body).sort(), ["alive", "head", "parent", "queued", "regions"]);
       assert.deepEqual([made.body.queued, made.body.alive], [["cz-moravia"], ["cz-bohemia"]]);
       assert.notEqual(made.body.head, made.body.parent);
-      assert.deepEqual(made.body.regions.items[0], { key: "cz-moravia", name: "Morava", houses: 2, towns: 2, state: "queued", base: "list", at: day });
+      assert.deepEqual(made.body.regions.items[0], { key: "cz-moravia", name: "Morava", houses: 2, towns: 2, state: "queued", base: "list", at: day, sources: taken["cz-moravia"] });
       assert.notEqual(made.body.regions.rev, rev);
       assert.deepEqual([live(w, "cz-moravia").length, live(w, "cz-bohemia").length], [1, 1]);
       assert.deepEqual(queue(w).slice(0, 2), [live(w, "cz-moravia")[0]!.id, live(w, "cz-bohemia")[0]!.id], "on top, in the order asked");

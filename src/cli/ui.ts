@@ -5309,6 +5309,7 @@ export const UI = {
   "ui.link.house.none": "There is no house {house} where somebody of the tree lived in this research. Nothing was done.",
   "ui.link.house.done": "The history of the house {house} is first in the queue.",
   "ui.link.house.with": "The houses with it are not houses of the same municipality where somebody of the tree lived. Nothing was done.",
+  "ui.link.house.sources": "Some of the chosen sources are not on the list of the house any more, or are gone through by hand. Nothing was done.",
   "ui.link.house.town": "The municipality of the house {house} is not identified as a place of the research yet. Nothing was done.",
   "ui.link.house.now": "Start the agent's work on it now?",
   "ui.link.history.off": "The history of the places is off for this research, so the history of a place is not looked for. Nothing was done.",

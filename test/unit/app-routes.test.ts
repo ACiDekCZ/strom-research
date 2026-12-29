@@ -379,6 +379,11 @@ const COMPUTER_ACTION: [string, string, unknown, string][] = [
   ["GET", "archives/sign", undefined, "archives"],
   // the sources of regions looked for: in the settings of the research alone (spec 209)
   ["POST", "houses/regions", { regions: ["cz-bohemia"] }, "houses"],
+  // the list of a region's sources, read and changed (spec 210 K2.6); which sources of a house are gone through (K5)
+  ["GET", "houses/sources", undefined, "houses"],
+  ["POST", "houses/sources", { region: "cz-bohemia", op: "drop", id: "schaller", rev: "0123456789abcdef" }, "houses"],
+  ["POST", "houses/request", { house: "A0001", scope: { kind: "all" } }, "houses.scope"],
+  ["POST", "houses/request", { house: "A0001", what: "people" }, "houses.scope"],
   ["POST", "directions/suggest/S-A-P0007", { do: "close" }, "directions.suggest"],
   ["POST", "directions/suggest/S-B-P0012", { do: "reopen" }, "directions.suggest"],
   // frames proposed when photos are sorted: a setting (spec 188 §9); nothing else under a photo's frames

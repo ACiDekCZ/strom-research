@@ -100,6 +100,8 @@ export function regionLists(tree: Lister): RegionList[] {
 
 const norm = (s: string | undefined): string => foldText(s ?? "").replace(/\s+/gu, " ").trim();
 export const sameUrl = (s: string | undefined): string => (s ?? "").trim().replace(/^(?:https?:\/\/)?(?:www\.)?/iu, "").replace(/\/+$/u, "");
+/** The same words, however they are written. */
+export const sameWords = (a: string | undefined, b: string | undefined): boolean => norm(a) === norm(b);
 /** The same source said twice: of the same shipped one, at the same address, or in the same words. */
 function sameSource(a: Partial<HouseRegionSource>, b: Partial<HouseRegionSource>): boolean {
   if (a.of || b.of) return a.of === b.of;
@@ -624,7 +626,8 @@ export function editRegionSource(tree: Tree, r: RegionOf, ref: string, change: R
     }
     s.origin = s.of && !corrects(s) && !s.off ? "research" : origin;
     if (sameUrl(s.url ?? shipped?.where) !== sameUrl(before)) for (const k of ["opened", "gone", "failed", "why"] as const) delete s[k];
-    if (l.sources.some((x) => x !== s && contentOf(x) === contentOf(s))) throw new UsageError("the list has this source already", { code: "house.sources.same", hint: `strom house sources --region ${l.key}` });
+    const twin = l.sources.find((x) => x !== s && contentOf(x) === contentOf(s));
+    if (twin) throw new UsageError("the list has this source already", { code: "house.sources.same", hint: `strom house sources --region ${l.key}`, details: { id: twin.of ?? twin.id, dropped: !!twin.off, ...(twin.gone ? { invalid: true } : {}) } });
     // a kind there is a source of now is not "not found" any more
     if (!s.none && s.kind) l.sources = l.sources.filter((x) => !(x.none && x.kind === s.kind && x.origin !== "user"));
     asShipped(l, s);

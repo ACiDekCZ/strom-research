@@ -36,7 +36,8 @@ export interface HouseSourceState {
 
 /** What is asked for: nothing said — by the state of the house. */
 export interface HouseScopeAsk {
-  kind?: "new" | "rest" | "all";
+  /** new, else rest: what nothing said takes one after the other; unpassed: both at once (spec 210 K5.1); all: every one again. */
+  kind?: "new" | "rest" | "unpassed" | "all";
   sources?: string[];
   people?: boolean;
 }
@@ -143,6 +144,29 @@ function since(i: { added?: string; at?: string; research: boolean }, last: { fr
 /** Whether a task of the agent goes through a source of itself: not one by hand, nor one of a special house only. */
 const ofAgent = (s: HouseSourceState): boolean => s.by !== "hand" && s.part !== "special";
 
+/**
+ * The sources of a house its task may take of itself, by how they stand: those of the agent, but a municipality's with no
+ * skeleton yet not — they are gone through by the skeleton's own task, made with the house's.
+ */
+export function takenOf(tree: Tree, row: Row, states: HouseSourceState[] = houseSourceStates(tree, row)): HouseSourceState[] {
+  const skeleton = !!row.place.id && !!townRecord(tree, row.place.id)?.done;
+  return states.filter((s) => ofAgent(s) && (s.part !== "town" || skeleton));
+}
+
+/** Left of a house: what came onto the list since its research, and what was left, read in part or did not open. */
+export const isUnpassed = (s: Pick<HouseSourceState, "state">): boolean => s.state === "new" || UNFINISHED.includes(s.state);
+const UNFINISHED: SourceState[] = ["part", "unavailable", "left"];
+
+/** What a session of a house takes before its first source, as a part of all of it (how the rest is shared out: each source the same). */
+export const SCOPE_BASE = 1 / 3;
+
+/** How much of a whole session of these houses a task of this scope takes (none: all of it): shared out, never measured. */
+export function scopeShare(tree: Tree, rows: Row[], scope: HouseScope | undefined): number {
+  if (!scope || scope.kind === "all") return 1;
+  const n = once(rows.flatMap((r) => houseSourceStates(tree, r))).filter(ofAgent).length;
+  return n ? SCOPE_BASE + (1 - SCOPE_BASE) * ((scope.sources?.length ?? 0) / n) : 1;
+}
+
 /** The sources every one of which a task of this scope says how it went (its houses' lists as they are now). */
 export function scopeSources(tree: Tree, rows: Row[], scope: HouseScope): HouseSourceState[] {
   const all = once(rows.flatMap((r) => houseSourceStates(tree, r)));
@@ -154,13 +178,17 @@ export function scopeSources(tree: Tree, rows: Row[], scope: HouseScope): HouseS
 
 const once = (all: HouseSourceState[]): HouseSourceState[] => all.filter((s, i) => all.findIndex((x) => x.ref === s.ref) === i);
 
+function onList(all: { ref: string }[], ref: string): { ref: string }[] {
+  const is = all.filter((s) => s.ref === ref);
+  return is.length ? is : all.filter((s) => s.ref.endsWith(`:${ref}`));
+}
+
 /** A source named by the person or an agent, as its list names it: its own ID (s3) where one list has it. */
 export function sourceRef(all: { ref: string }[], said: string, where: string): string {
   const ref = said.normalize("NFC").trim();
-  const is = all.filter((s) => s.ref === ref);
-  const own = is.length ? is : all.filter((s) => s.ref.endsWith(`:${ref}`));
+  const own = onList(all, ref);
   if (own.length !== 1)
-    throw new UsageError(own.length ? `${ref} is on more lists: ${own.map((s) => s.ref).join(", ")}` : `no source ${ref} on the list of ${where}`, { code: "house.sources.unknown", hint: `strom house sources ${where} (their IDs in brackets)` });
+    throw new UsageError(own.length ? `${ref} is on more lists: ${own.map((s) => s.ref).join(", ")}` : `no source ${ref} on the list of ${where}`, { code: "house.sources.unknown", hint: `strom house sources ${where} (their IDs in brackets)`, ...(own.length ? {} : { details: { sources: [said] } }) });
   return own[0]!.ref;
 }
 
@@ -176,20 +204,25 @@ export function planScope(tree: Tree, rows: Row[], ask: HouseScopeAsk = {}): Hou
   if (ask.sources?.length) {
     const all = once(rows.flatMap((r) => houseSourceStates(tree, r)));
     const where = rows[0]!.id ?? rows[0]!.key;
+    // each one that is not on the list, never the first alone (the Strom app takes them all off)
+    const gone = ask.sources.filter((s) => !onList(all, s.normalize("NFC").trim()).length);
+    if (gone.length > 1) throw new UsageError(`no sources ${gone.join(", ")} on the list of ${where}`, { code: "house.sources.unknown", hint: `strom house sources ${where} (their IDs in brackets)`, details: { sources: gone } });
     const refs = [...new Set(ask.sources.map((s) => sourceRef(all, s, where)))];
     const hand = refs.filter((r) => all.find((s) => s.ref === r)!.by === "hand");
-    if (hand.length) throw new UsageError(`by hand only, the person's own: ${hand.join(", ")} — the agent goes through none of them`, { code: "house.sources.hand", hint: `strom house sources ${where}` });
+    if (hand.length) throw new UsageError(`by hand only, the person's own: ${hand.join(", ")} — the agent goes through none of them`, { code: "house.sources.hand", hint: `strom house sources ${where}`, details: { sources: hand } });
     return { scope: { kind: "chosen", sources: refs, ...(people ? { people } : {}) } };
   }
   if (ask.kind === "all" || first) return whole();
-  // a municipality with no skeleton yet: its sources are gone through by the skeleton's own task, made with this one
-  const skeleton = (r: Row) => !!r.place.id && !!townRecord(tree, r.place.id)?.done;
-  const all = rows.flatMap((r) => houseSourceStates(tree, r).filter((s) => ofAgent(s) && (s.part !== "town" || skeleton(r))));
+  const all = rows.flatMap((r) => takenOf(tree, r));
   const refs = (...states: SourceState[]) => [...new Set(all.filter((s) => states.includes(s.state)).map((s) => s.ref))];
-  const scope = (kind: "new" | "rest", sources: string[]): HouseScopePlan => ({ scope: { kind, sources, ...(people ? { people } : {}) } });
+  const scope = (kind: "new" | "rest" | "chosen", sources: string[]): HouseScopePlan => ({ scope: { kind, sources, ...(people ? { people } : {}) } });
   const fresh = refs("new");
+  if (ask.kind === "unpassed" && fresh.length) {
+    const both = refs("new", ...UNFINISHED);
+    return scope(both.length > fresh.length ? "chosen" : "new", both);
+  }
   if (fresh.length && ask.kind !== "rest") return scope("new", fresh);
-  const rest = ask.kind === "new" ? [] : refs("part", "unavailable", "left");
+  const rest = ask.kind === "new" ? [] : refs(...UNFINISHED);
   if (rest.length) return scope("rest", rest);
   return { none: ask.kind === "new" ? "new" : "complete", unknown: refs("unknown").length };
 }

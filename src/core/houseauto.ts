@@ -166,9 +166,9 @@ export function houseEstimate(
 } {
   const houses = auto.houses.filter((h) => h.state !== "done").length;
   const towns = auto.towns.filter((id) => !townRecord(tree, id)?.done).length;
-  const house = measured(tree, (t) => houseWork(t) === "house");
+  const { measured: known, ...perHouse } = houseSession(tree);
+  const house = known ? { usd: perHouse.usd! } : undefined;
   const town = measured(tree, (t) => houseWork(t) === "town");
-  const perHouse = house ? { minutes: house.minutes, usd: house.usd } : { minutes: HOUSE_MINUTES };
   const perTown = town ? { minutes: town.minutes, usd: town.usd } : { minutes: TOWN_MINUTES };
   const minutes = towns * perTown.minutes + houses * perHouse.minutes;
   const usd = (houses === 0 || house) && (towns === 0 || town) && (houses || towns) ? Math.round(((house?.usd ?? 0) * houses + (town?.usd ?? 0) * towns) * 100) / 100 : undefined;
@@ -218,14 +218,22 @@ export function townBegun(tree: Tree, place: string): boolean {
   return tree.list<Task>("task").some((t) => t.origin === townOrigin(place) && LIVE.has(t.state));
 }
 
+/** What one session of a house takes: as such sessions took here, else HOUSE_MINUTES and no price. */
+export function houseSession(tree: Tree): { minutes: number; usd?: number; measured: boolean } {
+  const m = measured(tree, (t) => houseWork(t) === "house");
+  return m ? { ...m, measured: true } : { minutes: HOUSE_MINUTES, measured: false };
+}
+
 /**
  * What houses asked for take (strom house request, the link house&do=search): each house by what such sessions took
  * here, its municipality's skeleton besides when it is neither done nor begun; the price of a house only once measured.
+ * share: how much of a whole session its scope takes (core/housescope.ts scopeShare).
  */
-export function houseAskEstimate(tree: Tree, place: string, houses: number): { minutes: number; usd?: number; measured: boolean } {
+export function houseAskEstimate(tree: Tree, place: string, houses: number, share = 1): { minutes: number; usd?: number; measured: boolean } {
   const est = houseEstimate(tree);
-  const minutes = est.perHouse.minutes * houses + (townBegun(tree, place) ? 0 : est.perTown.minutes);
-  return { minutes, ...(est.perHouse.usd !== undefined ? { usd: est.perHouse.usd } : {}), measured: est.measured };
+  const whole = est.perHouse.minutes * houses;
+  const minutes = (share === 1 ? whole : Math.round(whole * share)) + (townBegun(tree, place) ? 0 : est.perTown.minutes);
+  return { minutes, ...(est.perHouse.usd !== undefined ? { usd: share === 1 ? est.perHouse.usd : Math.round(est.perHouse.usd * share * 100) / 100 } : {}), measured: est.measured };
 }
 
 /** The surnames of people, folded (the neighbouring houses of one family share one). */
@@ -275,9 +283,12 @@ function createTownTask(tree: Tree, place: Place, asked?: string): Task {
 }
 
 /** Why a task of a house's history is there, what of its sources it goes through said first (spec 210 K5.2). */
+/** What of its sources a house's task goes through, in the research language. */
+export const scopeSaid = (lang: string, scope: HouseScope): string =>
+  [phrase(lang, `house.scope.${scope.kind}`, { n: String(scope.sources?.length ?? 0) }), ...(scope.people ? [] : [phrase(lang, "house.scope.only")])].join(" ");
 const whyOf = (lang: string, scope?: HouseScope): string =>
   [
-    ...(scope ? [phrase(lang, `house.scope.${scope.kind}`, { n: String(scope.sources?.length ?? 0) }), ...(scope.people ? [] : [phrase(lang, "house.scope.only")])] : []),
+    ...(scope ? [scopeSaid(lang, scope)] : []),
     phrase(lang, "house.research.why"),
   ].join(" ").slice(0, 1000);
 
@@ -1099,12 +1110,16 @@ export function askHouse(
   });
 }
 
+/** The task of a house's history that waits or is at work. */
+export const liveHouseTask = (tree: Tree, row: { id?: string; key: string }): Task | undefined =>
+  tree.list<Task>("task").find((t) => forHouse(t) && ofHouse(row)(t) && LIVE.has(t.state) && houseWork(t) === "house");
+
 /** What of their sources houses asked for together go through (planScope); none said and a task of the first alive: it stays as it is. */
 export function scopeAsked(
   tree: Tree,
   group: HouseRow[],
   ask: HouseScopeAsk,
-  live: Task | undefined = tree.list<Task>("task").find((t) => forHouse(t) && ofHouse(group[0]!)(t) && LIVE.has(t.state) && houseWork(t) === "house"),
+  live: Task | undefined = liveHouseTask(tree, group[0]!),
 ): HouseScopePlan | undefined {
   return ask.kind || ask.sources?.length || ask.people !== undefined || !live ? planScope(tree, group, ask) : undefined;
 }

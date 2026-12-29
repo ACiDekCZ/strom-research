@@ -5874,6 +5874,7 @@
   "ui.link.house.none": "Domu {house}, w którym mieszkał ktoś z drzewa, nie ma w tym badaniu. Nic nie zrobiono.",
   "ui.link.house.done": "Historia domu {house} jest pierwsza w kolejce.",
   "ui.link.house.with": "Domy dodane do niego nie są domami tej samej miejscowości, w których mieszkał ktoś z drzewa. Nic nie zrobiono.",
+  "ui.link.house.sources": "Niektórych z wybranych źródeł nie ma już na liście domu albo przegląda się je ręcznie. Nic nie zrobiono.",
   "ui.link.house.town": "Miejscowość domu {house} nie jest jeszcze ustalona jako miejsce badania. Nic nie zrobiono.",
   "ui.link.house.now": "Uruchomić pracę agenta od razu?",
   "ui.link.history.off": "Historia miejsc jest dla tego badania wyłączona, dlatego historii miejsca się nie szuka. Nic nie zrobiono.",

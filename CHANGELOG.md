@@ -15,8 +15,10 @@ The changes of each version in short. The full notes and the install lines are o
   The list holds for all municipalities and houses of the region, and only its affected part is looked for again when
   needed, for example when a source stops answering. Only the houses of a region with no list yet wait for it. `strom
   house sources` shows the regions and their lists; `strom house sources find --region <region>` puts a region first in
-  the queue, with *House history* off too. New starting sources come with strom for Saxony and Lesser Poland. The
-  Strom app shows the regions from 3.43.0.
+  the queue, with *House history* off too. New starting sources come with strom for Saxony and Lesser Poland. A person
+  can add a source of their own, set an address right or leave a source out, and choose which sources a house is
+  researched by: those not gone through yet, only some, or all again (`strom house request A0001 --scope all`). The
+  Strom app shows the regions, their sources and this choice from 3.43.0.
 - **Houses: the sources by the land, and how much was read:** the old topographies the agent goes through for a Czech
   municipality now follow its land: Schaller and Sommer in Bohemia, Wolný and Vlastivěda moravská in Moravia, Kneifl and
   Ens in Silesia. Of each source gone through, `strom house show` says how much was read: the whole, only some years or

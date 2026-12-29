@@ -108,6 +108,14 @@ export const LINK_HANDOVER_DOS = ["open"] as const;
  * the history of a house of the tree asked for (the estimate and the person's yes in the terminal, strom house request).
  */
 export const LINK_HOUSE_DOS = ["import", "search", "chat"] as const;
+/** Which of its sources a house is asked for (spec 210 K5.5; strom house request --scope), or the chosen ones by their IDs (sources). */
+export const LINK_HOUSE_SCOPES = ["unpassed", "all"] as const;
+/** The house alone, or its people too (strom house request --house-only, --with-people). */
+export const LINK_HOUSE_WHATS = ["house", "people"] as const;
+/** At most this many sources chosen of one house. */
+export const LINK_HOUSE_SOURCES = 200;
+/** A source by its ID: a shipped one ("schaller"), a region's own ("cz-bohemia:s3"). */
+const SOURCE_REF = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}:._-]{0,199}$/u;
 /** At most this many neighbouring houses go with a house asked for (house&with=; HOUSE_GROUP_MAX − 1). */
 export const LINK_HOUSE_WITH = 2;
 /** A person's review: the person, with the family, with the ancestors (strom review --scope). */
@@ -318,7 +326,7 @@ export type Link =
   | { action: "fixes"; tree: string; id?: (typeof LINK_FIX_IDS)[number]; do?: (typeof LINK_FIX_DOS)[number] }
   | { action: "back"; tree: string; change?: string }
   | { action: "house"; tree: string; do: "import" }
-  | { action: "house"; tree: string; do: "search"; house: string; with?: string; town?: "add" }
+  | { action: "house"; tree: string; do: "search"; house: string; with?: string; town?: "add"; scope?: (typeof LINK_HOUSE_SCOPES)[number]; sources?: string; what?: (typeof LINK_HOUSE_WHATS)[number] }
   | { action: "house"; tree: string; do: "chat"; house: string }
   | { action: "history-kinds"; tree: string; scope: (typeof LINK_KINDS_SCOPES)[number]; kinds?: string; inherit?: "1" }
   | { action: "history-align"; tree: string; prune?: "1" }
@@ -645,10 +653,19 @@ function linkParts(text: string | undefined, scheme: string): Link {
       // town=add (spec 145 T31 Z2): its municipality made a place from the facts' text first, a fixed value only
       if (q.has("town") && q.get("town") !== "add") throw new LinkError("town=add only");
       const town = q.get("town") === "add" ? { town: "add" as const } : {};
-      if (!q.has("with")) return { action, tree: id, do: what, house, ...town };
+      // which of its sources, and whether its people (spec 210): fixed words and IDs only
+      if (q.has("scope") && q.has("sources")) throw new LinkError("scope or sources, not both");
+      const chosen = q.has("sources") ? (q.get("sources") ?? "").split(",").map((x) => x.normalize("NFC")) : [];
+      if (chosen.length > LINK_HOUSE_SOURCES || !chosen.every((x) => SOURCE_REF.test(x))) throw new LinkError("no sources named");
+      const of = {
+        ...(q.has("scope") ? { scope: oneOf(q, "scope", LINK_HOUSE_SCOPES) } : {}),
+        ...(chosen.length ? { sources: chosen.join(",") } : {}),
+        ...(q.has("what") ? { what: oneOf(q, "what", LINK_HOUSE_WHATS) } : {}),
+      };
+      if (!q.has("with")) return { action, tree: id, do: what, house, ...town, ...of };
       const more = (q.get("with") ?? "").split(",").map(ref);
       if (more.length > LINK_HOUSE_WITH) throw new LinkError(`at most ${LINK_HOUSE_WITH} houses with it`);
-      return { action, tree: id, do: what, house, with: more.join(","), ...town };
+      return { action, tree: id, do: what, house, with: more.join(","), ...town, ...of };
     }
     case "back": {
       // back in time: the change by its hash only (never a day or a text); none: the earlier changes to pick from

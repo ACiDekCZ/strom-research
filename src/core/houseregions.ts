@@ -17,6 +17,7 @@ import type { House, Place, Task } from "./model.ts";
 import { phrase } from "./phrases.ts";
 import { create, update } from "./records.ts";
 import { findRegion, finishRegion, gapSaid, isOfRegion, kindsLacking, listOf, printOf, REGION_KIND_SAID, regionLists, regionRows, regionListLines, regionName, regionsAmong, regionStates, houseTowns, shippedSources, type RegionInUse, type RegionList, type RegionState } from "./regionsources.ts";
+import { regionSourcesPart, regionSourcesView, validSources, type RegionSourcesPart } from "./regionsourcesview.ts";
 import { isCountryWide, settleRegion, sourceUnits } from "./sourceregion.ts";
 import { now, type Tree } from "./tree.ts";
 
@@ -197,28 +198,49 @@ export interface BridgeRegion {
   at?: string;
   refreshing?: true;
   failed?: true;
+  /** How many sources of its list hold, shipped and own: none left out, none gone (spec 210, feature house.sources). */
+  sources: number;
 }
+
+/** A region as the app reads it, of its state and what its list holds. */
+export const bridgeRegion = (r: RegionState, part: RegionSourcesPart): BridgeRegion => ({
+  key: r.key,
+  name: [...r.name].slice(0, NAME_MAX).join(""),
+  houses: r.houses,
+  towns: r.places.length,
+  state: r.state,
+  base: r.shipped ? "list" : "guide",
+  ...(r.done ? { at: r.done } : {}),
+  ...(r.refreshing ? { refreshing: true as const } : {}),
+  ...(r.failed ? { failed: true as const } : {}),
+  sources: validSources(part.sources),
+});
 
 /**
  * /status houses.regions (spec 209 K5.1, feature house.regions): the regions the houses of the research lie in, the one
  * with the most houses first; unknown — the houses and municipalities whose region is not known for sure; estimate — what
- * one region takes here (usd only once measured); rev — another whenever any of it changes. The houses on or off.
+ * one region takes here (usd only once measured); rev — another whenever any of it or anything of a list changes. The
+ * houses on or off.
  */
 export function regionsBridge(tree: Tree, rows: HouseRow[] = houseRows(tree)): { rev: string; items: BridgeRegion[]; unknown: { houses: number; towns: number }; estimate: { minutes: number; usd?: number; measured: boolean } } {
   const { regions, unsure } = regionsNow(tree, rows);
-  const items = regions.filter((r) => r.houses > 0).slice(0, REGIONS_MAX).map((r): BridgeRegion => ({
-    key: r.key,
-    name: [...r.name].slice(0, NAME_MAX).join(""),
-    houses: r.houses,
-    towns: r.places.length,
-    state: r.state,
-    base: r.shipped ? "list" : "guide",
-    ...(r.done ? { at: r.done } : {}),
-    ...(r.refreshing ? { refreshing: true as const } : {}),
-    ...(r.failed ? { failed: true as const } : {}),
-  }));
+  const lists = regionLists(tree);
+  const revs: string[] = [];
+  const items = regions.filter((r) => r.houses > 0).slice(0, REGIONS_MAX).map((r): BridgeRegion => {
+    const part = regionSourcesPart(r.key, lists.find((l) => l.key === r.key));
+    revs.push(part.rev);
+    return bridgeRegion(r, part);
+  });
   const said = { items, unknown: { houses: unsure.reduce((n, u) => n + u.houses, 0), towns: unsure.length }, estimate: regionEstimate(tree) };
-  return { rev: crypto.createHash("sha256").update(JSON.stringify(said)).digest("hex").slice(0, 16), ...said };
+  return { rev: crypto.createHash("sha256").update(JSON.stringify([said, revs])).digest("hex").slice(0, 16), ...said };
+}
+
+/** The list of sources of one region as the app reads it (GET /houses/sources); none: no region the houses lie in. */
+export function regionSourcesOf(tree: Tree, key: string): ReturnType<typeof regionSourcesView> | undefined {
+  const r = regionsNow(tree).regions.find((x) => x.key === key && x.houses > 0);
+  if (!r) return undefined;
+  const list = regionLists(tree).find((l) => l.key === key);
+  return regionSourcesView(bridgeRegion(r, regionSourcesPart(key, list)), list);
 }
 
 /**

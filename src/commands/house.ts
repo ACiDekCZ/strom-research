@@ -39,8 +39,9 @@ import {
 } from "../core/model.ts";
 import { appHouseKey } from "../core/streets.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
-import { houseSourceStates, sourceRef, sourcesGoneThrough, type HouseScopeAsk, type HouseSourceState } from "../core/housescope.ts";
+import { houseSourceStates, scopeShare, sourceRef, sourcesGoneThrough, type HouseScopeAsk, type HouseSourceState } from "../core/housescope.ts";
 import { askRegions, regionEstimate, regionsNow } from "../core/houseregions.ts";
+import { addressWrong, assertNew, assertRev } from "../core/regionsourcesview.ts";
 import { settleRegion } from "../core/sourceregion.ts";
 import { assertNotLiving, yearsIn } from "../core/houseliving.ts";
 import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinedInto, joinRegions, kindsLacking, listOf, editRegionSource, markRegionSource, removeRegionSource, type RegionSourceChange, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources } from "../core/regionsources.ts";
@@ -74,7 +75,7 @@ import { locateBasis, locateNothingNew } from "../core/housestreet.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
 import { askHousesExtend, askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
-import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, scopeAsked, townOfFactsName } from "../core/houseauto.ts";
+import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, scopeAsked, scopeSaid, townOfFactsName } from "../core/houseauto.ts";
 import { askReread, liveReread, noContradiction, rereadHouse, rereadRefusal, rereadResult, rereadSource, settleContradiction, yearSpan, yearsOk, yearsWritten } from "../core/housereread.ts";
 import { cutLayer, cutName, cutOf, fetchCut, findCandidates, findPoint, guideLayers, mapChance, mapPointOk, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
@@ -331,7 +332,7 @@ register(
     ].join("\n"),
     args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (several: A… or keys); none with --town", variadic: true }],
     options: [
-      { name: "scope", type: "string", value: "<which>", description: "one house, which of its sources: new (on the list since its research), rest (left, read in part, not opened), all (every one again)" },
+      { name: "scope", type: "string", value: "<which>", description: "one house, which of its sources: new (on the list since its research), rest (left, read in part, not opened), unpassed (new and rest), all (every one again)" },
       { name: "source", type: "string", multiple: true, value: "<id[,id]>", description: "one house: only these of its sources (their IDs: strom house sources A0001)" },
       { name: "house-only", type: "boolean", description: "one house: the building, its place, maps, chronicles, land registers and holders; no parish registers, no censuses" },
       { name: "with-people", type: "boolean", description: "one house: its residents too, from the parish registers and the censuses" },
@@ -393,6 +394,8 @@ register(
       const plan = scope ? scopeAsked(tree, [row, ...withRefs.map((w) => findHouse(tree, w, rows))], scope) : undefined;
       if (plan?.none) {
         const id = row.id ?? row.key;
+        // the Strom app asked knowing something was left: said to it as a refusal, the list has changed since
+        if (ctx.env.STROM_FOR_APP === "1") throw new UsageError(ui(lang, "ui.house.complete", { house: label }), { code: "house.complete" });
         return {
           text: lines(
             ui(lang, plan.none === "new" ? "ui.house.nonew" : "ui.house.complete", { house: label }),
@@ -402,8 +405,9 @@ register(
           data: { house: id, asked: false, reasonCode: "house.complete", none: plan.none, unknown: plan.unknown },
         };
       }
-      const { minutes, usd, measured } = houseAskEstimate(tree, row.place.id ?? "", 1 + withRefs.length);
-      const which = scopeSaid(tree, plan);
+      const share = scopeShare(tree, [row, ...withRefs.map((w) => findHouse(tree, w, rows))], plan?.scope);
+      const { minutes, usd, measured } = houseAskEstimate(tree, row.place.id ?? "", 1 + withRefs.length, share);
+      const which = plan?.scope ? scopeSaid(lang, plan.scope) : undefined;
       if (!ctx.yes) {
         if (!ctx.interactive)
           throw new NeedsInputError([
@@ -1042,7 +1046,7 @@ function listedOf(ctx: Context, tree: Tree, h: House, opts: Record<string, unkno
 
 /** What of its sources a house is asked for: none — nothing said. */
 function scopeOf(opts: Record<string, unknown>): HouseScopeAsk | undefined {
-  const kind = opt(opts.scope) ? oneOf(opts.scope, ["new", "rest", "all"] as const, "scope") : undefined;
+  const kind = opt(opts.scope) ? oneOf(opts.scope, ["new", "rest", "unpassed", "all"] as const, "scope") : undefined;
   const sources = idsOpt(opts.source);
   if (kind && sources.length) throw new UsageError("either --scope or --source, not both", { code: "house.body" });
   if (opts["house-only"] === true && opts["with-people"] === true) throw new UsageError("either --house-only or --with-people, not both", { code: "house.body" });
@@ -1057,13 +1061,6 @@ const scopeArgs = (opts: Record<string, unknown>): string[] => [
   ...(opts["house-only"] === true ? ["--house-only"] : []),
   ...(opts["with-people"] === true ? ["--with-people"] : []),
 ];
-
-/** The scope said to the person, in the research language. */
-function scopeSaid(tree: Tree, plan: ReturnType<typeof scopeAsked>): string | undefined {
-  const s = plan?.scope;
-  if (!s) return undefined;
-  return [phrase(tree.lang, `house.scope.${s.kind}`, { n: s.sources?.length ?? 0 }), ...(s.people ? [] : [phrase(tree.lang, "house.scope.only")])].join(" ");
-}
 
 /** How each source stands with a house, a line of each state. */
 function statesLines(tree: Tree, row: HouseRow, states: HouseSourceState[]): string[] {
@@ -2172,6 +2169,8 @@ register({
 // ── the list of a region's sources (spec 209) ──────────────────────────────────────────────────────────────────
 
 const REGION: OptionDef = { name: "region", type: "string", value: "<key|name>", description: "the region (strom house sources: cz-bohemia, pl-malopolskie), or its name (required)" };
+/** The list as the Strom app read it (GET /houses/sources rev): checked under the lock, another list — nothing written. */
+const REV: OptionDef = { name: "rev", type: "string", value: "<rev>", hidden: true, description: "the list the change is made over (the Strom app's bridge): another by now is refused" };
 const regionOpt = (tree: Tree, opts: Record<string, unknown>) => findRegion(tree, text(opts.region, "region", 100));
 
 /** The regions of the research's houses (strom house sources). */
@@ -2213,7 +2212,9 @@ function regionShown(tree: Tree, ref: string): { text: string; data: unknown } {
 
 const webUrl = (v: unknown): string => {
   const url = text(v, "url", 2000);
-  if (!/^https?:\/\/\S/iu.test(url)) throw new UsageError(`"${url.slice(0, 200)}" is no web address`, { code: "house.body" });
+  const wrong = addressWrong(url);
+  if (wrong === "url.login") throw new UsageError("a name or a password is in the address: it is kept without them", { code: "house.body", hint: "the address alone; a login is typed by the person in the browser" });
+  if (wrong) throw new UsageError(`"${url.slice(0, 200)}" is no web address`, { code: "house.body" });
   return url;
 };
 
@@ -2411,6 +2412,8 @@ register(
       const by = none ? undefined : opts.by !== undefined ? oneOf(opts.by, ["agent", "hand"] as const, "by") : url ? "agent" : of ? undefined : "hand";
       if (by === "agent" && !url && !of) throw new UsageError("a source the agent goes through itself has an address (--url); a printed one, one at an archive: --by hand", { code: "house.body" });
       if (agent && url && by !== "hand") assertOpened(ctx, tree, url, opts.opened === true);
+      // the Strom app adds a source of its own, never one more word on another: said to it, the person decides
+      if (ctx.env.STROM_FOR_APP === "1" && !agent && !of && !none) assertNew(r.key, listOf(tree, r.key), { ...(kind ? { kind } : {}), ...(what ? { text: what } : {}), ...(url ? { url } : {}) });
       if (tree.dryRun) return { text: `would add to ${r.key}: ${none ? `${kind} not there` : what ?? of}`, data: { region: r.key } };
       const { list, id } = addRegionSource(tree, r, {
         origin: agent ? "research" : "user",
@@ -2447,8 +2450,9 @@ register(
       REGION,
       { name: "ok", type: "boolean", description: "opened now, good as written" },
       { name: "gone", type: "string", value: "<why>", description: "answers no more, or no source of the region", max: 500 },
-      { name: "off", type: "string", value: "<why>", description: "left out (the person's word)", max: 500 },
+      { name: "off", type: "string", value: "<why>", description: "left out (the person's word; --off=: no reason said)", max: 500 },
       { name: "on", type: "boolean", description: "taken back in (the person's word)" },
+      REV,
     ],
     examples: ['strom house sources mark schaller --region cz-bohemia --gone "<why>"'],
     run(ctx, { args, opts }) {
@@ -2463,7 +2467,8 @@ register(
         const url = addressOf(tree, r.key, ref);
         if (url) assertOpened(ctx, tree, url, true);
       }
-      const why = how[0] === "gone" || how[0] === "off" ? text(opts[how[0]], how[0], 500) : undefined;
+      const why = how[0] === "gone" || (how[0] === "off" && String(opts.off).trim()) ? text(opts[how[0]], how[0], 500) : undefined;
+      assertRev(r.key, listOf(tree, r.key), opts.rev);
       if (how[0] === "gone" && agent) assertNoRefusal(ctx, tree, r.key, ref, why!);
       if (tree.dryRun) return { text: `would mark ${r.key} ${ref} ${how[0]}`, data: { region: r.key, id: ref } };
       const met = how[0] === "gone" && agent && !atRegion(ctx, tree, r.key);
@@ -2495,6 +2500,7 @@ register(
       { name: "years", type: "string", value: "<years>", description: 'the years it covers ("1785-1791")', max: 100 },
       { name: "no-years", type: "boolean", description: "no years said" },
       { name: "by", type: "string", value: "agent|hand", description: "who goes through it" },
+      REV,
     ],
     examples: ['strom house sources edit schaller --region cz-bohemia --years "1785-1791"'],
     refusesFirst(ctx) {
@@ -2513,6 +2519,7 @@ register(
         ...(opts.by !== undefined ? { by: oneOf(opts.by, ["agent", "hand"] as const, "by") } : {}),
       };
       if (!Object.keys(change).length) throw new UsageError("what is right of it: --what, --kind, --url, --years, --by", { code: "house.body" });
+      assertRev(r.key, listOf(tree, r.key), opts.rev);
       if (tree.dryRun) return { text: `would set right ${r.key} ${ref}`, data: { region: r.key, id: ref } };
       const { list, id, row } = editRegionSource(tree, r, ref, change, isAgent(ctx.env) ? "research" : "user");
       return { text: `${list.key} ${id}: ${row ? [row.what, row.years, row.where].filter(Boolean).join(" — ") : "set right"}`, data: { region: list.key, id, ...(row ? { source: row } : {}) } };
@@ -2530,7 +2537,7 @@ register(
       '--off "<why>"): deleted, it would be found again. What the houses say was gone through in it stays.',
     ].join("\n"),
     args: [{ name: "source", description: "its ID on the region's list (s3)", required: true }],
-    options: [REGION],
+    options: [REGION, REV],
     examples: ["strom house sources remove s1 --region cz-bohemia"],
     refusesFirst(ctx) {
       noArchive(ctx.tree());
@@ -2539,6 +2546,7 @@ register(
       const tree = ctx.tree();
       const r = regionOpt(tree, opts);
       const ref = args[0]!.trim();
+      assertRev(r.key, listOf(tree, r.key), opts.rev);
       if (tree.dryRun) return { text: `would delete ${r.key} ${ref}`, data: { region: r.key, id: ref } };
       const { list, removed } = removeRegionSource(tree, r, ref, isAgent(ctx.env) ? "research" : "user");
       return { text: `${list.key} ${removed.id} deleted: ${removed.what ?? removed.kind ?? ""}`, data: { region: list.key, id: removed.id, removed } };

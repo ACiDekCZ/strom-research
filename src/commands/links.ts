@@ -428,7 +428,7 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       // the history of a house asked for: the estimate and the person's question here, its task on top, started now if wanted (run.confirm no: neither asked, spec 030 K6.3a)
       if (link.do === "search") {
         const { houseSearch } = await import("../cli/menu-links.ts");
-        return end(await houseSearch(ctx, run, treeLang, root, link.house, link.with ? link.with.split(",") : [], link.town === "add"));
+        return end(await houseSearch(ctx, run, treeLang, root, link.house, link.with ? link.with.split(",") : [], link.town === "add", link));
       }
       // a conversation about the house (spec 145 T2): the agent costs, said and asked first; then strom chat --house
       if (link.do === "chat") {
@@ -731,7 +731,8 @@ function deviceMay(link: TakenLink): boolean {
     case "house":
       // the history of a house searched for (its estimate and the yes in the terminal), a conversation about it (spec 157
       // K1.2, K1.3) — a research of the person's own taken in from files is the computer's (do=import)
-      return link.do === "search" || link.do === "chat";
+      // — which of its sources is chosen on the computer (spec 210)
+      return (link.do === "search" && !link.scope && !link.sources && !link.what) || link.do === "chat";
     case "fixes":
       return link.id !== undefined && link.do === undefined && !!fixCheck(link.id)?.paid;
     default:

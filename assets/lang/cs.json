@@ -5874,6 +5874,7 @@
   "ui.link.house.none": "Dům {house}, kde žil někdo ze stromu, v tomto výzkumu není. Nic se neudělalo.",
   "ui.link.house.done": "Historie domu {house} je ve frontě první.",
   "ui.link.house.with": "Domy přidané k němu nejsou domy téže obce, kde žil někdo ze stromu. Nic se neudělalo.",
+  "ui.link.house.sources": "Některé z vybraných pramenů už na seznamu domu nejsou, nebo se procházejí ručně. Nic se neudělalo.",
   "ui.link.house.town": "Obec domu {house} ještě není ztotožněná jako místo výzkumu. Nic se neudělalo.",
   "ui.link.house.now": "Spustit práci agenta hned?",
   "ui.link.history.off": "Dějiny míst jsou pro tento výzkum vypnuté, dějiny místa se proto nehledají. Nic se neudělalo.",
