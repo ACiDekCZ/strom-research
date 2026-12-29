@@ -131,6 +131,7 @@ const MEDIA_BUSY_RETRY = 5;
 /** What a request's body may have read ahead of the block being opened before it is paused. */
 const BODY_AHEAD = 2 * 1024 * 1024 + 64 * 1024; // (two blocks; a number of its own: devices.ts and this module import each other)
 const DRAIN_MAX = 8 * 1024 * 1024; // what of a body answered early is read and thrown away at most (eight blocks)
+const LINGER_MS = 2000; // a connection answered and ended under a body still coming stays so long, for its answer to be read
 
 /** A request's body read by exact lengths as it comes (paused while two blocks' worth wait). */
 function bodyReader(req: http.IncomingMessage) {
@@ -207,8 +208,8 @@ function bodyReader(req: http.IncomingMessage) {
 /**
  * Answered before the request's body came whole: the rest read and thrown away, the connection kept — a device still
  * sending is told the answer, as the bridge refuses one (a connection ended under a body still coming may lose the
- * answer: a reset) — but never more than DRAIN_MAX of it: past that the connection ends once the answer is out, never
- * held open for a body of any length nobody takes.
+ * answer: a reset) — but never more than DRAIN_MAX of it: past that the connection ends soon after the answer is out
+ * (linger), never held open for a body of any length nobody takes.
  */
 function drain(req: http.IncomingMessage, res: http.ServerResponse): void {
   if (req.complete) return;
@@ -217,12 +218,28 @@ function drain(req: http.IncomingMessage, res: http.ServerResponse): void {
     thrown += c.length;
     if (thrown <= DRAIN_MAX) return;
     req.off("data", count);
-    const end = () => req.socket?.destroy();
-    if (res.writableFinished) end();
-    else res.once("finish", end);
+    linger(req, res);
   };
   req.on("data", count);
   req.resume();
+}
+
+/**
+ * The connection ended once the answer is out, not at once: closed with bytes of the body not read it is a reset, which
+ * may take the answer the device has not read yet with it. Nothing more is read; the device has LINGER_MS to read the
+ * answer (or to end the connection itself).
+ */
+function linger(req: http.IncomingMessage, res: http.ServerResponse): void {
+  req.pause();
+  const { socket } = req;
+  const wait = () => {
+    if (socket.destroyed) return;
+    const timer = setTimeout(() => socket.destroy(), LINGER_MS);
+    timer.unref();
+    socket.once("close", () => clearTimeout(timer));
+  };
+  if (res.writableFinished) wait();
+  else res.once("finish", wait);
 }
 
 /**
@@ -230,8 +247,8 @@ function drain(req: http.IncomingMessage, res: http.ServerResponse): void {
  * thrown away (drain). On one that ends with the answer (the device said Connection: close, or HTTP/1.0): the server
  * ends it the moment the answer is out, and the rest of the body still coming meets a closed socket — a reset that may
  * reach the device before the answer it was given (on Linux a write EPIPE). There the rest is read and thrown away
- * first, then the answer — but past DRAIN_MAX the answer goes at once and the connection ends with it, never held open
- * for a body nobody takes.
+ * first, then the answer — but past DRAIN_MAX the answer goes at once and the connection ends soon after it (linger: by
+ * the gateway, not by the server with the answer), never held open for a body nobody takes.
  */
 function answerEarly(req: http.IncomingMessage, res: http.ServerResponse, write: () => void): void {
   if (req.complete || res.shouldKeepAlive) {
@@ -251,7 +268,10 @@ function answerEarly(req: http.IncomingMessage, res: http.ServerResponse, write:
   };
   const count = (c: Buffer) => {
     thrown += c.length;
-    if (thrown > DRAIN_MAX) go();
+    if (thrown <= DRAIN_MAX || written) return;
+    res.shouldKeepAlive = true;
+    go();
+    linger(req, res);
   };
   req.on("data", count);
   req.once("end", go);
