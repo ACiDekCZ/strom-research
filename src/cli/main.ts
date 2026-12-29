@@ -336,6 +336,8 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // every option is read — the agents' rules match only what follows the command's name (strom --json seal adopt
     // passed Codex's), so they are a second layer and strom the first
     refuseInJudge(env, def.path, parsed.positionals);
+    // before the research is opened by anything below: opened without it, a dry run would write
+    if (def.writes && v["dry-run"]) ctx.dryRun = true;
     if (def.refusesFirst) def.refusesFirst(ctx, { args: parsed.positionals, opts: v });
     // a help conversation (strom ask) reads only: strom refuses the rest itself, whatever the agent's permissions
     refuseInHelp(env, def.path, { writes: def.writes === true, dryRun: v["dry-run"] === true, options: Object.keys(v).filter((k) => v[k] !== undefined && v[k] !== false), hook: hookCall });
@@ -632,7 +634,6 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     const shows = severalRecords(def, args) ? match(["show"])?.def : undefined;
     if (!shows) checkArgs(def, args, parsed.fix, own, parsed.values);
 
-    if (def.writes && v["dry-run"]) ctx.dryRun = true;
     const work = async (): Promise<Result> => {
       // Never write on top of data that was changed outside strom.
       // (a command that locks only while it writes looks under the lock too: another strom may be in the middle of a write)
