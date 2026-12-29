@@ -45,7 +45,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   przez zmianę jest pokazywana z dzisiejszą wartością; można przyjąć także propozycję, że nie obowiązuje żaden wariant
   hipotezy; długi tytuł źródła z aplikacji zostaje w całości; wynik przekazanego zadania czeka, aż strom zapisze
   pozostałą pracę; pakiet badania jest sprawdzany przed rozpakowaniem; o mostku do aplikacji Strom, który na obciążonym
-  komputerze dopiero się uruchamia, strom mówi, że się uruchamia.
+  komputerze dopiero się uruchamia, strom mówi, że się uruchamia; plik wysłany ponownie z telefonu nie kończy się już
+  błędem połączenia.
 
 ## 1.47.0
 

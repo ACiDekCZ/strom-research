@@ -46,7 +46,7 @@ The changes of each version in short. The full notes and the install lines are o
   overtaken by an edit is shown with the value now; a proposal that no variant of a hypothesis holds can be accepted; a
   source's long title from the app is kept whole; a result of a task handed over waits until strom has saved its other
   work; a package of a research is checked before it is unpacked; a bridge to the Strom app still starting on a busy
-  computer is said to be starting.
+  computer is said to be starting; a file sent again from a phone no longer ends with a connection error.
 
 ## 1.47.0
 

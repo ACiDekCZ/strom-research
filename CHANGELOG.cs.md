@@ -41,7 +41,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   předběhla, se ukáže s dnešní hodnotou; jde přijmout i návrh, že neplatí žádná varianta hypotézy; dlouhý název pramene
   z aplikace zůstane celý; výsledek předaného úkolu počká, až strom uloží ostatní práci; balíček výzkumu se před
   rozbalením zkontroluje; o mostu k aplikaci Strom, který na vytíženém počítači teprve nabíhá, strom řekne, že se
-  spouští.
+  spouští; soubor poslaný z telefonu znovu už neskončí chybou spojení.
 
 ## 1.47.0
 

@@ -49,7 +49,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   keine Variante einer Hypothese gilt, lässt sich annehmen; ein langer Titel einer Quelle aus der App bleibt
   vollständig; das Ergebnis einer übergebenen Aufgabe wartet, bis strom seine übrige Arbeit gespeichert hat; ein Paket
   einer Forschung wird vor dem Entpacken geprüft; startet die Brücke zur Strom-App auf einem ausgelasteten Computer
-  noch, sagt strom das.
+  noch, sagt strom das; eine vom Telefon erneut gesendete Datei endet nicht mehr mit einem Verbindungsfehler.
 
 ## 1.47.0
 
