@@ -235,6 +235,9 @@ function whereIs(tree: Reader | undefined, place: Place | undefined, src: HouseS
   return { at, lists: lists.filter((l) => at.regions.some((r) => r.key === l.key || l.was?.includes(r.key))) };
 }
 
+/** The research's own lists of the regions a municipality lies in, or may. */
+export const listsAt = (tree: Reader, place: Place | undefined): RegionList[] => whereIs(tree, place, houseSourceData()).lists;
+
 /**
  * The items of a part for a municipality: its regions' where they have the part (the general ones else, and besides where
  * one it may lie in has none); a special house's and a look's: the general ones and the regions' besides. Each region

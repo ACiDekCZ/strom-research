@@ -146,6 +146,59 @@ test("a click that opened a new tab: nothing is done in it until strom knows its
   }
 });
 
+test("a page that sent the tab on to a site by hand is known from the navigate's own answer: nothing there, a look neither; no list, one strom does not know, another tab, the archive itself: as before", opts, async () => {
+  const w = await wide();
+  try {
+    const other = "archiv.lhotka.example";
+    const free = "obec.lhotka.example";
+    const f = w.env.STROM_ARCHIVES_FILE!;
+    const l = JSON.parse(fs.readFileSync(f, "utf8"));
+    l.archives.push({ ...l.archives[0], host: other, archive: "lhotka", name: "Archiv Lhotka" });
+    fs.writeFileSync(f, JSON.stringify(l));
+    const tabs = (...of: [number, string][]) => `Navigated to ${SEARCH}\n\nTab Context:\n- Executed on tabId: 7\n- Available tabs:\n${of.map(([id, url]) => `  • tabId ${id}: "Lhotka (1)" ("${url}")`).join("\n")}`;
+    const go = async (response: string) => {
+      const yes = await hook(w, "navigate", { url: SEARCH });
+      assert.ok(yes.ok, yes.reason);
+      await hook(w, "navigate", { url: SEARCH }, { event: "PostToolUse", response });
+    };
+    const does = [["read_page", {}], ["get_page_text", {}], ["find", { query: "Lhota" }], ["computer", { action: "screenshot" }], ["computer", click], ["form_input", { ref: "r", value: "5" }]] as const;
+    const each = async () => {
+      const out: boolean[] = [];
+      for (const [name, input] of does) out.push((await hook(w, name, input)).ok);
+      return out;
+    };
+    const open = does.map(() => true);
+    const none = does.map(() => false);
+
+    await go(tabs([7, `https://${other}/kniha/9`], [8, SEARCH]));
+    const no = await hook(w, "read_page", {});
+    assert.match(no.reason, /sent this tab on to another site \(archiv\.lhotka\.example\)/);
+    assert.deepEqual(await each(), none);
+    // the list of tabs asked for says the same, or another page of that site: still shut
+    await hook(w, "tabs_context_mcp", {}, { event: "PostToolUse", response: JSON.stringify({ availableTabs: [{ tabId: 7, title: "a", url: `https://${other}/kniha/10` }] }) });
+    assert.deepEqual(await each(), none);
+    // back at the archive
+    await go(tabs([7, SEARCH]));
+    assert.deepEqual(await each(), open);
+
+    const as: [string, string][] = [
+      ["no list", "Navigated"],
+      ["a list strom does not know", `Tabs: 7 = https://${other}/kniha/9`],
+      ["a list without this tab", tabs([9, `https://${other}/kniha/9`])],
+      ["the archive's own viewer", tabs([7, `https://${VIEWER}/kniha/1`])],
+      ["a site open to it", tabs([7, `https://${free}/`])],
+      ["a page of the browser itself", tabs([7, "chrome://newtab/"])],
+    ];
+    for (const [name, response] of as) {
+      pace.ahead += 3600_000; // (past the pause a person's pace keeps)
+      await go(response);
+      assert.deepEqual(await each(), open, name);
+    }
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("a path strom's list alone keeps off is never said to be the site's robots.txt's", opts, async () => {
   const w = await world(false);
   try {

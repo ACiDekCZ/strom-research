@@ -30,7 +30,8 @@
 //     to do once more, never held back by the browser for the person).
 //
 // What the hook cannot see: a click or a typed address that leads to another page or another site (the tab's host is
-// known from navigate alone), and requests a page makes by itself. The rules say it: from page to page of an archive
+// known from navigate alone; where the page navigated to sent the tab on by itself is read from the list of tabs in the
+// navigate's answer: a site by hand is shut at once, its page not read either), and requests a page makes by itself. The rules say it: from page to page of an archive
 // through navigate to the address, never by clicking through a series of pages. Codex's browser is kept by the address
 // its code names (core/codexhook.ts, once the person confirmed the tree's hooks in Codex). Agents without strom's hooks
 // before a browser (OpenCode, Grok, Antigravity's own browser) are held by their rules alone: strom net web --check <url>
@@ -60,7 +61,7 @@ import { currentSession } from "./session.ts";
 import { findTreeUpwards, Tree } from "./tree.ts";
 import { answerWebEvent, type WebAnswer, type WebEvent } from "./web.ts";
 import { archiveHeldText, takeSiteFor } from "./archiveholds.ts";
-import { browserGate } from "./webgate.ts";
+import { browserGate, type WebGate } from "./webgate.ts";
 import { wakeBrowserWaits } from "./browserwait.ts";
 import { loadSaves, markedSaveScript, noteSaveAnswer, parseSaveCall, savedCallScript } from "./browser.ts";
 import { phrase } from "./phrases.ts";
@@ -184,7 +185,7 @@ export function chromeEvent(text: string): ChromeEvent | undefined {
     if (id) ev.opened = id;
     const tabs = listedTabs(said);
     if (tabs.length) ev.tabs = tabs;
-  } else if (ev.phase === "post" && (name === "computer" || tool === CHROME_TABS_CONTEXT)) {
+  } else if (ev.phase === "post" && (name === "computer" || tool === CHROME_NAVIGATE || tool === CHROME_TABS_CONTEXT)) {
     // (never after a tool whose answer is the page's own text: its words are no list of tabs)
     const tabs = listedTabs(responseText(j.tool_response));
     if (tabs.length) ev.tabs = tabs;
@@ -257,6 +258,8 @@ interface TabNote {
   at: number;
   /** Opened while the person's consent covered their whole work at its archive, or by a click from there (core/signed.ts): what is not open without it closes with it. */
   work?: true;
+  /** Where the page navigated to sent the tab on by itself: another site, shut to the agent's browser — not read either. */
+  landed?: true;
 }
 
 export const CHROME_TABS = "chrome-tabs.json";
@@ -452,12 +455,12 @@ function keepTab(root: string, ev: ChromeEvent, url: string, host: string, now: 
  * Keep the addresses of tabs (each its own tab, else the event's): one of no host strom keeps (this computer's, a page of
  * the browser itself) forgets what the tab showed before — its page tools go by nothing known against them.
  */
-function keepTabs(root: string, ev: ChromeEvent, notes: { tab?: string; url: string; host?: string; work?: boolean }[], now: number): void {
+function keepTabs(root: string, ev: ChromeEvent, notes: { tab?: string; url: string; host?: string; work?: boolean; landed?: boolean }[], now: number): void {
   if (!fs.existsSync(path.join(root, ".strom"))) return;
   const tabs = readTabs(root);
   for (const n of notes) {
     const key = tabKey(ev, n.tab ?? ev.tab);
-    if (n.host) tabs[key] = { url: n.url, host: n.host, at: now, ...(n.work ? { work: true as const } : {}) };
+    if (n.host) tabs[key] = { url: n.url, host: n.host, at: now, ...(n.work ? { work: true as const } : {}), ...(n.landed ? { landed: true as const } : {}) };
     else delete tabs[key];
   }
   const kept = Object.entries(tabs)
@@ -527,9 +530,44 @@ function noteWorkTabs(root: string, ev: ChromeEvent, env: Env, now: number): voi
     if (known ? !moved || samePage(known.url, t.url) || !(known.work || hosts(known.host) || (host && hosts(host))) : !host || !hosts(host)) continue;
     // (a tab of the archive that shows another site now is that site's; one of no address yet stays as it was)
     if (known && !host) continue;
-    notes.push({ tab: t.tab, url: t.url, host: host!, work: true });
+    // (still at the site it was sent on to)
+    notes.push({ tab: t.tab, url: t.url, host: host!, work: true, ...(known?.landed && known.host === host ? { landed: true } : {}) });
   }
   if (notes.length) keepTabs(root, ev, notes, now);
+}
+
+const bareHost = (host: string): string => host.replace(/^www\./u, "");
+
+/** Whether the agent's browser goes nowhere on this page: refused, forbidden, by hand only. */
+const shut = (g: WebGate): boolean => !g.allow && (g.why === "refused" || g.why === "forbidden" || g.why === "browser");
+
+/**
+ * After a navigate of Claude in Chrome its answer lists the tabs: where the page asked for sent this tab on to another
+ * site by itself. One the agent's browser may not go to is kept as the tab's page at once — the rules of that site hold
+ * from now, its page is not read either. A list only ever shuts: a site that is open stays kept as it was navigated to
+ * (a viewer of the same archive, a login), so does a tab the list does not name.
+ */
+function noteLanded(root: string, ev: ChromeEvent, env: Env, now: number): void {
+  const at = ev.tabs?.filter((t) => t.tab === ev.tab);
+  const known = tabOf(root, ev);
+  if (at?.length !== 1 || !known) return;
+  const { url } = at[0]!;
+  const host = keptHost(url);
+  if (!host || bareHost(host) === bareHost(known.host)) return;
+  const { g } = gateAt(root, env, url, ev, now);
+  // (a viewer of an archive the person signed for: its pages go by the page given, as ever)
+  if (shut(g) && !g.level?.signed) keepTabs(root, ev, [{ url, host, landed: true }], now);
+  // (back from there: the page it shows again)
+  else if (known.landed) keepTabs(root, ev, [{ url, host, work: !!workHosts(env)?.(host) }], now);
+}
+
+/** What strom lets the agent's browser do at a page now, for the session's task. */
+function gateAt(root: string, env: Env, url: string, ev: ChromeEvent, now: number) {
+  const tree = Tree.open(root, env);
+  const settings = new Settings(env, {});
+  const session = currentSession(tree, env);
+  const g = browserGate({ env, tree, url, shared: settings.shared()?.value, agent: ev.codex ? "codex" : "claude", ...(session?.task ? { task: session.task } : {}), now });
+  return { tree, settings, session, g };
 }
 
 /** Whether this agent session has a tab at an archive where the person's consent covers their whole work. */
@@ -598,7 +636,8 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   }
   if (!ev.app && !ev.codex && ev.phase === "post" && ev.tabs) {
     try {
-      noteWorkTabs(root, ev, o.env, now());
+      if (isNavigate(ev)) noteLanded(root, ev, o.env, now());
+      else noteWorkTabs(root, ev, o.env, now());
     } catch {
       // not kept: a tab strom does not know takes no click at such an archive
     }
@@ -751,15 +790,14 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
       return { decision: "deny", reason: `strom: this tab is not known to strom — navigate to the page of image ${call.n} first (its address as strom media save gave it), then the same call in that tab.` };
     return expanded();
   }
-  const tree = Tree.open(root, o.env);
-  const settings = new Settings(o.env, {});
-  const session = currentSession(tree, o.env);
+  const { tree, settings, session, g } = gateAt(root, o.env, tab.url, ev, now());
   // a page of the agent's is a sign of life of its session: its task stays held (core/holds.ts; at most once a minute)
   if (session) beatSession(root, session, o.env);
-  const g = browserGate({ env: o.env, tree, url: tab.url, shared: settings.shared()?.value, agent: ev.codex ? "codex" : "claude", ...(session?.task ? { task: session.task } : {}), now: now() });
   if (!g.allow && (g.why === "refused" || g.why === "forbidden")) return refuse(g.reason ?? `strom: ${tab.host} — not through the browser.`);
   if (g.blocked)
     return refuse(`strom: ${g.host} is left alone until ${clock(g.blocked.until)}${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}; nothing goes to it before then, through the browser either — its page in this tab neither. Go on with other work.`);
+  // the page navigated to sent the tab on to a site by hand: nothing there, a look neither
+  if ("landed" in tab && tab.landed && shut(g)) return refuse(`strom: the page you opened sent this tab on to another site (${tab.host}). ${g.reason ?? "It is not for your browser."} Go on in this tab only by a navigate to a page strom lets you open.`);
   // an archive that restricts automated access, another session uses now (spec 127 K2): its page tools refused too
   const shared = settings.shared()?.value;
   const taken = shared ? takeSiteFor(shared, { env: o.env, tree, host: g.host, ...(g.level ? { level: g.level } : {}), ...(g.human ? { human: true } : {}), ...(session ? { session } : {}), ...(ev.agentSession ? { agentSession: ev.agentSession } : {}) }) : undefined;

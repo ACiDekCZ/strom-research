@@ -2,6 +2,7 @@
 // made by the person, what the agent writes of a house item by item, what the person confirms of it, and a research of
 // a house the person made themselves taken in (core/houses.ts, core/houseimport.ts).
 
+import { assertNotLeftOut } from "../core/houseleftout.ts";
 import { HOUSE_STORY_GENERATIONS, HOUSE_STORY_PEOPLE, askHouseStory } from "../core/housestory.ts";
 import fs from "node:fs";
 import path from "node:path";
@@ -807,6 +808,18 @@ function materialAt(tree: Tree, h: House): boolean {
   return tree.list<Input>("input").some((i) => !i.retracted && !i.hidden && (i.houses ?? []).includes(h.id));
 }
 
+/**
+ * An agent writes nothing of a house from a source the person left out (spec 210 K2.6): asked with the lists as they are
+ * now, under the lock of the write. The material of the person's own research (--from) is their word.
+ */
+function notLeftOut(ctx: Context, tree: Tree, h: Pick<House, "id" | "town" | "place">, opts: Record<string, unknown>): void {
+  if (!isAgent(ctx.env) || opt(opts.from)) return;
+  const { of, left, source, ...rest } = opts;
+  const src = opt(source);
+  const texts = Object.values(rest).flatMap((v) => (Array.isArray(v) ? v : [v])).filter((v): v is string => typeof v === "string");
+  assertNotLeftOut(tree, h.place, h.town ? `--town ${h.place}` : h.id, { of: idsOpt(of), left: idsOpt(left), ...(src ? { source: normId(src, "source") } : {}), texts });
+}
+
 /** The person's points of houses given as JSON ({"A…": {"lat": …, "lon": …}}): only numbers within the globe kept. */
 function pointsOf(v: unknown): Record<string, { lat: number; lon: number }> {
   const s = opt(v);
@@ -1167,6 +1180,7 @@ function itemCommand(kind: string, summary: string, options: OptionDef[], exampl
       const place = townRef ? findTown(tree, townRef) : undefined;
       const out = tree.withTreeLock(() => {
         const h = place ? townRecordOf(tree, place) : target(tree, args);
+        notLeftOut(ctx, tree, h, opts);
         staysWritten(ctx, tree, kind, h, opts);
         const r = run(ctx, tree, h, opts);
         return { h, ...r };
@@ -1295,6 +1309,7 @@ function lookPicture(): CommandDef {
       const noLook = () => new UsageError(`the house ${row.id ?? row.key} has no look written yet — its pictures go with its look`, { code: "house.body", hint: `strom house add look ${row.id ?? shellWord(row.key)} --text "<what it looked like>" --certainty …` });
       if (!row.id || !tree.get<House>(row.id)?.look) throw noLook();
       const id = row.id;
+      notLeftOut(ctx, tree, tree.get<House>(id)!, opts);
       const shared = ctx.settings.shared()?.value;
       if (!overview && !shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
       if (tree.dryRun) return { text: overview ? `would write the overview ${page} to ${id}` : `would take the picture ${fileUrl} into the materials of ${id}`, data: { house: id } };
@@ -1302,6 +1317,7 @@ function lookPicture(): CommandDef {
       const input = tree.withTreeLock(() => {
         const h = tree.get<House>(id);
         if (!h?.look) throw noLook();
+        notLeftOut(ctx, tree, h, opts);
         if (!fetched) {
           putLookImage(tree, id, { url: page, ...(credit ? { credit } : {}), ...(license ? { license } : {}), house: false }, "look");
           return undefined;
@@ -2638,7 +2654,10 @@ register({
     const years = yearsOpt(opts.years);
     const cited = houseSources(tree, { ...(opt(opts.source) ? { source: opt(opts.source)! } : {}), ...(opt(opts.locator) ? { page: opt(opts.locator)! } : {}) })?.[0];
     if (found && !cited) throw new UsageError("found: in which source? --source S… (strom source add), --locator where", { code: "house.body" });
-    const out = rereadResult(tree, h.id, item, { found, text: said, ...(years ? { years } : {}), ...(cited?.source ? { source: cited.source } : {}), ...(cited?.page ? { page: cited.page } : {}) });
+    const out = tree.withTreeLock(() => {
+      notLeftOut(ctx, tree, tree.get<House>(h.id) ?? h, opts);
+      return rereadResult(tree, h.id, item, { found, text: said, ...(years ? { years } : {}), ...(cited?.source ? { source: cited.source } : {}), ...(cited?.page ? { page: cited.page } : {}) });
+    });
     return { text: lines(...tree.written.map((o) => o.summary), found ? "what it says of the house also with strom house add event|holder|resident|number, if not yet" : undefined), data: { house: out.house, item, task: out.task, read: out.read } };
   },
 });
@@ -2694,6 +2713,7 @@ register(
       const itemId = text(opts.item, "item", 12);
       const out = tree.withTreeLock(() => {
         const h = familyHouse(tree, args);
+        notLeftOut(ctx, tree, h, opts);
         const item = familyItem(tree, h, itemId);
         if (item.person) throw new UsageError(`${h.id} ${item.id} is ${item.person}, a person of the tree: no hypothesis of it`, { code: "house.row.linked", hint: `strom house show ${h.id}` });
         const had = itemHypothesis(tree, h.id, item.id);
@@ -2740,6 +2760,8 @@ register(
         if (h0.state !== "open") throw new UsageError(`${h0.id} is ${h0.state}: the person decided it`, { code: "house.family.done", hint: `strom hypothesis show ${h0.id}` });
         const task = h0.house!.check?.task ?? currentSession(tree, ctx.env, ctx.refs)?.task;
         if (!task) throw new UsageError(`${h0.id} has no check: the person asks for it (strom's menu, the Strom app)`, { code: "house.family.check" });
+        const of = tree.get<House>(h0.house!.house);
+        if (of) notLeftOut(ctx, tree, of, opts);
         const src = sources(tree, opts);
         return familyResult(tree, h0, { outcome, certainty: sure, text: said, ...(src ? { sources: src } : {}), task });
       });
