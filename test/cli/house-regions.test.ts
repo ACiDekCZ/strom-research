@@ -279,14 +279,14 @@ test("an agent whose pages strom sees: only a site opened in its session goes in
 
     // the same region said in another language: another key, joined, one list
     await w.ok(["place", "add", "Nová Lhota", "--kind", "village"]);
-    await w.ok(["place", "identify", "L0005", "--lat", "41", "--lon", "-3.7", "--jurisdiction", "state:Podkarpatsko", "--jurisdiction", "state:Polsko", "--why", "podle matriky"], AGENT);
-    assert.equal(placeRegions(open(w), open(w).get<Place>("L0005")).regions[0]!.key, "pl-podkarpatsko");
+    await w.ok(["place", "identify", "L0005", "--lat", "41", "--lon", "-3.7", "--jurisdiction", "state:Lhotecko", "--jurisdiction", "state:Polsko", "--why", "podle matriky"], AGENT);
+    assert.equal(placeRegions(open(w), open(w).get<Place>("L0005")).regions[0]!.key, "pl-lhotecko");
     await w.ok(["house", "add", "L0005", "1"], USER);
-    await w.ok(["house", "sources", "add", "--region", "pl-podkarpatsko", "--kind", "pictures", "--what", "Pohlednice", "--by", "hand"], AGENT);
+    await w.ok(["house", "sources", "add", "--region", "pl-lhotecko", "--kind", "pictures", "--what", "Pohlednice", "--by", "hand"], AGENT);
     assert.equal(regionLists(open(w)).length, 2);
-    await w.ok(["house", "sources", "region", "pl-podkarpatsko", "--same-as", "pl-podkarpackie"], AGENT);
+    await w.ok(["house", "sources", "region", "pl-lhotecko", "--same-as", "pl-podkarpackie"], AGENT);
     const lists = regionLists(open(w));
-    assert.deepEqual(lists.map((x) => [x.key, x.sources.length, x.names, x.was]), [["pl-podkarpackie", 2, ["Podkarpatsko"], ["pl-podkarpatsko"]]]);
+    assert.deepEqual(lists.map((x) => [x.key, x.sources.length, x.names, x.was]), [["pl-podkarpackie", 2, ["Lhotecko"], ["pl-lhotecko"]]]);
     assert.deepEqual(regionStates(open(w)).regions.map((r) => [r.key, r.places]), [["pl-podkarpackie", ["L0004", "L0005"]]]);
     // a name of another list is refused, a shipped region is never joined to one of its own
     assert.equal((await w.run(["house", "sources", "region", "pl-podkarpackie", "--same-as", "cz-moravia"], AGENT)).code, 2);

@@ -178,11 +178,64 @@ export function regionSlug(name: string, src: HouseSourceData = houseSourceData(
   return (left.length ? left : all).join("-").slice(0, 60);
 }
 
-/** Every name a region is known by, compared: a shipped one's, those of a list, the one its key was made of. */
-const slugsOf = (r: RegionOf | KnownRegion, src: HouseSourceData): Set<string> => {
-  const of = "region" in r && r.region ? (r.land ?? r.region) : undefined;
-  return new Set([r.name, ...("names" in r ? (r.names ?? []) : []), ...(of?.names ?? []), ...Object.values(of?.label ?? {})].map((n) => regionSlug(n, src)));
+/** The region strom knows the names of alone, in more languages (regionNames of the data), that one of these is. */
+const namedAs = (slugs: Iterable<string>, country: string | undefined, src: HouseSourceData) => {
+  const all = [...slugs];
+  return (src.regionNames ?? []).find((n) => sameCountry(n, country ? { country } : {}) && n.names.some((x) => all.includes(regionSlug(x, src))));
 };
+
+/** Is it the key of a region strom knows the names of alone? */
+export const isNamedRegion = (key: string, src: HouseSourceData = houseSourceData()): boolean => !!src.regionNames?.some((n) => n.key === key);
+
+/** Every name a region is known by, compared: a shipped one's, those of a list, the one its key was made of, its names in other languages. */
+export const slugsOf = (r: RegionOf | KnownRegion, src: HouseSourceData = houseSourceData()): Set<string> => {
+  const of = "region" in r && r.region ? (r.land ?? r.region) : undefined;
+  const own = [r.name, ...("names" in r ? (r.names ?? []) : []), ...(of?.names ?? []), ...Object.values(of?.label ?? {})].map((n) => regionSlug(n, src));
+  return new Set([...own, ...(of ? [] : (namedAs(own, r.country, src)?.names ?? []).map((n) => regionSlug(n, src)))]);
+};
+
+/**
+ * Which of the regions the research has under their keys are one under more names (an older strom, or a language, gave it
+ * another key): `sure` each group of them, `maybe` of a key those it may be the same as. Sure only in one country, both
+ * known, by a name they share or that strom knows as one region's — never by a name of two (the data say which).
+ */
+export function sameRegions(known: KnownRegion[], src: HouseSourceData = houseSourceData()): { sure: KnownRegion[][]; maybe: Map<string, string[]> } {
+  const units = sourceUnits(src);
+  const all = known.filter((k) => !isCountryWide(k)).map((k) => {
+    const unit = units.find((u) => u.key === k.key);
+    const slugs = new Set([k.name, ...(k.names ?? [])].map((n) => regionSlug(n, src)));
+    const has = (names: Iterable<string>) => [...names].some((n) => slugs.has(n));
+    // the regions strom knows it may be: one — it is that one
+    const is = unit ? [unit.key] : [...units.filter((u) => sameCountry(u, k) && has(slugsOf(u, src))).map((u) => u.key), ...(src.regionNames ?? []).filter((n) => sameCountry(n, k) && has(n.names.map((x) => regionSlug(x, src)))).map((n) => n.key)];
+    return { k, slugs, is };
+  });
+  const group = new Map(all.map((x) => [x, new Set([x])]));
+  const maybe = new Map<string, string[]>();
+  const say = (a: KnownRegion, b: KnownRegion) => {
+    maybe.set(a.key, [...new Set([...(maybe.get(a.key) ?? []), b.key])]);
+    maybe.set(b.key, [...new Set([...(maybe.get(b.key) ?? []), a.key])]);
+  };
+  for (const [i, a] of all.entries())
+    for (const b of all.slice(i + 1)) {
+      if (!sameCountry(a.k, b.k) || (a.is.length === 1 && b.is.length === 1 && a.is[0] !== b.is[0])) continue;
+      if (!a.is.some((x) => b.is.includes(x)) && ![...a.slugs].some((x) => b.slugs.has(x))) continue;
+      if (!a.k.country || !b.k.country || a.is.length > 1 || b.is.length > 1) {
+        say(a.k, b.k);
+        continue;
+      }
+      const both = new Set([...group.get(a)!, ...group.get(b)!]);
+      for (const x of both) group.set(x, both);
+    }
+  const sure: KnownRegion[][] = [];
+  for (const g of new Set(group.values())) {
+    const of = [...g];
+    if (of.length < 2) continue;
+    // two regions strom tells apart, joined by a name of a third: none of it is sure
+    if (new Set(of.flatMap((x) => x.is)).size > 1) of.forEach((x, i) => of.slice(i + 1).forEach((y) => say(x.k, y.k)));
+    else sure.push(of.map((x) => x.k));
+  }
+  return { sure, maybe };
+}
 
 /**
  * The regions under the keys the research has: a shipped one it has a list or a task of under another key (made before
@@ -452,7 +505,7 @@ function settle(tree: Reader | undefined, place: Place, known: KnownRegion[], sr
   // 2. its country alone, or a region of it strom ships nothing of
   const own = (name: string, country?: string, whole = false): PlaceRegions => {
     const slug = regionSlug(name, src);
-    const key = whole ? country!.toLowerCase() : country ? `${country.toLowerCase()}-${slug}` : slug;
+    const key = whole ? country!.toLowerCase() : country ? (namedAs([slug], country, src)?.key ?? `${country.toLowerCase()}-${slug}`) : slug;
     const had = whole ? undefined : (lists.find((k) => k.key === key) ?? lists.find((k) => !isCountryWide(k) && sameCountry(k, { country }) && slugsOf(k, src).has(slug)));
     const { bare, ...kept } = had ?? { key, name, ...(country ? { country } : {}) };
     return { regions: [{ ...kept, ...(bare ? { name } : {}) }], sure: true, by: "data" };

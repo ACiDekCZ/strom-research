@@ -6,6 +6,7 @@
 // setting says. Off: the tasks raised by themselves are held (core/houses.ts houseHeld), nothing written.
 
 import { raiseRegions, regionLacks, regionsBridge, regionsSettled, regionTaskDone, settleHandedRegions } from "./houseregions.ts";
+import { joinSameRegions } from "./regionsources.ts";
 import { houseStoryFacts, houseStoryOf, raiseHouseStories } from "./housestory.ts";
 import { UsageError } from "./errors.ts";
 import type { House, Input, Person, Place, Search, Session, Task } from "./model.ts";
@@ -961,7 +962,11 @@ export function raiseHouseTasks(tree: Tree, settings: Settings = new Settings(tr
   // the houses not found before get their task by hand (spec 145 T31 Z3), whatever the setting houses says: it waits
   // for the person alone, no agent's work
   const hand = raiseLocateHand(tree);
-  tree.withTreeLock(() => settleHandedRegions(tree));
+  // a region under two keys is one from now on (its lists and tasks), whatever the setting houses says
+  tree.withTreeLock(() => {
+    settleHandedRegions(tree);
+    joinSameRegions(tree);
+  });
   if (!settings.houses(tree.config)) return hand;
   // the story of each house researched (spec 145 T4), after its last step — with the stories on (core/housestory.ts)
   // the sources of each region they lie in, once (spec 209): after the tasks of its municipalities, which wait behind it

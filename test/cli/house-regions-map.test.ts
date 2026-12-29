@@ -67,10 +67,10 @@ test("a region above the municipality by its name alone, by its kind or in the t
 test("the words for a region are in no key, in any language; a key written with one, or without its country, stays that region's", () => {
   for (const n of ["Woiwodschaft Lhota", "województwo Lhota", "vojvodství Lhota", "Воеводство Lhota", "Kanton Lhota"]) assert.equal(regionSlug(n), "lhota", n);
   const at = (state: string) => place("Lhota", { jurisdictions: [{ kind: "state", name: state }, { kind: "state", name: "Polska" }] });
-  assert.equal(said(at("Woiwodschaft Karpatenvorland")), "pl-karpatenvorland sure data");
-  const old = { key: "pl-woiwodschaft-karpatenvorland", name: "Woiwodschaft Karpatenvorland", country: "PL" };
-  assert.equal(said(at("Karpatenvorland"), [old]), `${old.key} sure data`);
-  assert.equal(said(at("Karpatenvorland"), [{ ...old, name: "woiwodschaft karpatenvorland", bare: true }]), `${old.key} sure data`);
+  assert.equal(said(at("Woiwodschaft Podlachien")), "pl-podlachien sure data");
+  const old = { key: "pl-woiwodschaft-podlachien", name: "Woiwodschaft Podlachien", country: "PL" };
+  assert.equal(said(at("Podlachien"), [old]), `${old.key} sure data`);
+  assert.equal(said(at("Podlachien"), [{ ...old, name: "woiwodschaft podlachien", bare: true }]), `${old.key} sure data`);
   assert.equal(said(at("Podkarpackie"), [{ key: "podkarpackie", name: "Podkarpackie" }]), "podkarpackie sure data");
   assert.equal(said(place("Lhota", { jurisdictions: [{ kind: "state", name: "Podkarpackie" }] }), [{ key: "pl-podkarpackie", name: "Podkarpackie", country: "PL" }]), "pl-podkarpackie sure data");
 });
@@ -220,7 +220,7 @@ test("a district that lay in two lands: the map tells which of them, then the po
 /** Three municipalities of one region said in three ways, houses on. */
 async function three(w: World, says = (state: string) => [`state:${state}`, "state:Polska"], records = false): Promise<void> {
   await w.withTree("Lhotákovi");
-  for (const [i, state] of ["Podkarpackie", "Karpatenvorland", "Malé Karpaty"].entries()) {
+  for (const [i, state] of ["Podkarpackie", "Podlachien", "Malé Karpaty"].entries()) {
     const id = (await w.ok(["place", "add", `${["Lhota", "Dolní Lhota", "Horní Lhota"][i]}`, "--kind", "village", "--json"])).json.place.id as string;
     await w.ok(["place", "identify", id, "--lat", String(40 + i / 10), "--lon", "-3.7", ...says(state).flatMap((x) => ["--jurisdiction", x]), "--why", "podle matriky"], AGENT);
     if (records) await w.ok(["house", "add", id, "5"], USER);
@@ -244,9 +244,9 @@ test("joined regions leave one task: the one of the joined region closed, or kep
   const w = new World();
   try {
     await three(w);
-    seeded(w, ["pl-podkarpackie", "pl-karpatenvorland"]);
-    await w.ok(["house", "sources", "region", "pl-karpatenvorland", "--same-as", "pl-podkarpackie"], AGENT);
-    assert.deepEqual(tasks(w), ["pl-karpatenvorland dropped", "pl-podkarpackie open"]);
+    seeded(w, ["pl-podkarpackie", "pl-podlachien"]);
+    await w.ok(["house", "sources", "region", "pl-podlachien", "--same-as", "pl-podkarpackie"], AGENT);
+    assert.deepEqual(tasks(w), ["pl-podkarpackie open", "pl-podlachien dropped"]);
     const dropped = open(w).list<Task>("task").find((t) => t.state === "dropped")!;
     assert.match(dropped.result ?? "", /^Totéž území jako /u);
     for (const id of ["L0001", "L0002"]) assert.equal(regionsOfPlace(open(w), open(w).get<Place>(id)).regions[0]!.key, "pl-podkarpackie", id);
@@ -256,11 +256,11 @@ test("joined regions leave one task: the one of the joined region closed, or kep
     u.withTreeLock(() => update<Task>(u, own.id, "task", (t) => ({ ...t, retracted: { at: "2026-12-01", reason: "x" } }) as never, { op: "task.edit", summary: "x" }));
     seeded(w, ["pl-male-karpaty"]);
     await w.ok(["house", "sources", "region", "pl-male-karpaty", "--same-as", "pl-podkarpackie"], AGENT);
-    assert.deepEqual(tasks(w), ["pl-karpatenvorland dropped", "pl-male-karpaty open"]);
+    assert.deepEqual(tasks(w), ["pl-male-karpaty open", "pl-podlachien dropped"]);
     assert.equal(regionLists(open(w)).length, 1);
     await w.ok(["config", "set", "houses", "on", "--for-tree"], USER);
     raiseHouseTasks(open(w));
-    assert.deepEqual(tasks(w), ["pl-karpatenvorland dropped", "pl-male-karpaty open"]);
+    assert.deepEqual(tasks(w), ["pl-male-karpaty open", "pl-podlachien dropped"]);
   } finally {
     w.cleanup();
   }
@@ -270,13 +270,13 @@ test("a task an older strom made under its key is the region's: no second one, w
   const w = new World();
   try {
     await three(w);
-    seeded(w, ["podkarpackie", "pl-woiwodschaft-karpatenvorland"]);
+    seeded(w, ["podkarpackie", "pl-woiwodschaft-podlachien"]);
     assert.equal(regionsOfPlace(open(w), open(w).get<Place>("L0001")).regions[0]!.key, "podkarpackie");
-    assert.equal(regionsOfPlace(open(w), open(w).get<Place>("L0002")).regions[0]!.key, "pl-woiwodschaft-karpatenvorland");
+    assert.equal(regionsOfPlace(open(w), open(w).get<Place>("L0002")).regions[0]!.key, "pl-woiwodschaft-podlachien");
     await w.ok(["config", "set", "houses", "on", "--for-tree"], USER);
     raiseHouseTasks(open(w));
     raiseHouseTasks(open(w));
-    assert.deepEqual(tasks(w), ["pl-male-karpaty open", "pl-woiwodschaft-karpatenvorland open", "podkarpackie open"]);
+    assert.deepEqual(tasks(w), ["pl-male-karpaty open", "pl-woiwodschaft-podlachien open", "podkarpackie open"]);
   } finally {
     w.cleanup();
   }

@@ -75,6 +75,8 @@ export interface HouseSourceData {
   countryNames?: Record<string, string[]>;
   /** The words for a region a name is written with ("kraj", "Land"): left out when two names are compared. */
   regionWords?: string[];
+  /** Regions strom ships nothing of, each with its names in more languages: one region, one list, whatever its records say. */
+  regionNames?: { key: string; country: string; names: string[] }[];
 }
 
 let data: HouseSourceData | undefined;
@@ -84,7 +86,7 @@ export function houseSourceData(): HouseSourceData {
   if (data) return data;
   try {
     const raw = JSON.parse(readAsset("housesources.json") ?? "{}") as Partial<HouseSourceData>;
-    data = { general: raw.general ?? {}, regions: Array.isArray(raw.regions) ? raw.regions : [], ...(raw.countryNames ? { countryNames: raw.countryNames } : {}), ...(raw.regionWords ? { regionWords: raw.regionWords } : {}) };
+    data = { general: raw.general ?? {}, regions: Array.isArray(raw.regions) ? raw.regions : [], ...(raw.countryNames ? { countryNames: raw.countryNames } : {}), ...(raw.regionWords ? { regionWords: raw.regionWords } : {}), ...(Array.isArray(raw.regionNames) ? { regionNames: raw.regionNames } : {}) };
   } catch {
     data = { general: {}, regions: [] };
   }

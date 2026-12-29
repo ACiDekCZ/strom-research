@@ -39,7 +39,7 @@ import { appHouseKey } from "../core/streets.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
 import { askRegions, regionEstimate, regionsNow } from "../core/houseregions.ts";
 import { settleRegion } from "../core/sourceregion.ts";
-import { addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinRegions, kindsLacking, listOf, markRegionSource, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources } from "../core/regionsources.ts";
+import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinRegions, kindsLacking, listOf, markRegionSource, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources } from "../core/regionsources.ts";
 import { siteRefusedSince, webDomain, webRequestsOf } from "../core/metrics.ts";
 import { MEASURED_AGENTS } from "../core/houseauto.ts";
 import {
@@ -2033,15 +2033,17 @@ function regionsShown(tree: Tree): { text: string; data: unknown } {
   const name = (id: string) => tree.get<Place>(id)?.names[0]?.name ?? id;
   const est = regionEstimate(tree);
   const waiting = regions.some((r) => r.state !== "found");
+  const apart = listsApart(tree, regions.map((r) => r.key));
   return {
     text:
       lines(
         ...regions.map((r) => `${r.key} ${r.name}: ${said[r.state]}${r.done && r.state !== "found" ? ", made" : ""}${r.done ? ` ${r.done}` : ""}${r.task ? ` (${r.refreshing ? "a part of it renewed: " : ""}${r.task})` : ""}${r.failed ? ", the last try ended without it" : ""}, ${r.sources} own source${r.sources === 1 ? "" : "s"}${r.off ? `, ${r.off} left out` : ""}${r.state === "found" ? "" : r.shipped ? "; the shipped sources hold" : "; the general sources hold"} — houses ${r.houses}, municipalities ${r.places.length}`),
         ...unsure.map((u) => `${u.place} ${name(u.place)}: its region is ${u.regions.length ? `not sure (${u.regions.join(" or ")})` : "not known"} — ${settleRegion(tree.get<Place>(u.place))}`),
+        ...apart.map((l) => `${l.key} ${l.name}: ${l.done ? `its list made ${l.done}` : "its list begun"}, ${l.sources} own source${l.sources === 1 ? "" : "s"}${l.used ? "" : " — no municipality of the houses lies in it now"}; ${l.join.length ? `may be one region with ${l.maybe.join(" or ")}: ${l.join.map((j) => `strom house sources region ${j}`).join(" | ")}` : `one region with another? strom house sources region ${l.key} --same-as <key>`}`),
         waiting ? `a list takes about ${est.minutes} min${est.measured ? "" : " (not measured here yet)"}, once for a region: made by a task of its own while the houses are on` : undefined,
         regions.length ? "a list whole: strom house sources --region <key>; looked for again on the person's word: strom house sources find --region <key>" : undefined,
       ) || "no houses of the research yet",
-    data: { regions, unsure, estimate: est },
+    data: { regions, unsure, ...(apart.length ? { apart } : {}), estimate: est },
   };
 }
 
