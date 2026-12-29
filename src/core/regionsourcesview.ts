@@ -174,7 +174,7 @@ export function sourceAsk(key: string, part: RegionSourcesPart, body: Record<str
   let row: RegionSourceView | undefined;
   if (op !== "add") {
     if (!id || typeof body.rev !== "string") return no(undefined, SHAPE);
-    if (body.rev !== part.rev) return { refused: sourceChanged(part.rev) };
+    if (!sameList(body.rev, part.rev)) return { refused: sourceChanged(part.rev) };
     row = part.sources.find((s) => s.id === id);
     if (!row) return { refused: sourceGone(id) };
   }
@@ -228,14 +228,14 @@ function changedTwice(sources: RegionSourceView[], row: RegionSourceView, change
   );
 }
 
-/**
- * The list a write was made over is not the one there is (`--rev` of the app's write): nothing is written. The list alone:
- * how its sources are gone through hangs on where the command runs, and the bridge has compared the whole of it.
- */
+/** Two revs of the same list, whatever changed meanwhile in how its sources are gone through (a signature, a setting). */
+const sameList = (a: string, b: string): boolean => a.split("-")[0] === b.split("-")[0];
+
+/** The list a write was made over is not the one there is (`--rev` of the app's write): nothing is written. */
 export function assertRev(key: string, list: RegionList | undefined, rev: unknown): void {
   if (rev === undefined) return;
   const now = regionSourcesPart(key, list).rev;
-  if (String(rev).split("-")[0] !== now.split("-")[0]) throw new UsageError(`the list of ${key} has changed since`, { code: "house.sources.changed", hint: `strom house sources --region ${key}`, details: { rev: now } });
+  if (!sameList(String(rev), now)) throw new UsageError(`the list of ${key} has changed since`, { code: "house.sources.changed", hint: `strom house sources --region ${key}`, details: { rev: now } });
 }
 
 /** The app adds no second one of a source on the list, whatever stands there (a terminal and an agent join them). */

@@ -689,6 +689,22 @@ export function captureJs(o: CaptureOptions = {}): string {
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   };
   const jpeg = (canvas) => new Promise((r) => { try { canvas.toBlob((b) => r(b), "image/jpeg", 0.92); } catch (e) { r(undefined); } });
+  // a map on the page (ArcGIS, its <arcgis-map>), and the picture of its view once every tile of it is drawn
+  const shownMap = () => [...(document.querySelectorAll?.("arcgis-map") ?? [])].map((m) => m.view).find((v) => v?.takeScreenshot);
+  const mapPicture = async (view) => {
+    unseen = 0;
+    if (!(await until(() => view.ready !== false && !view.updating, 30000))) return { why: notShown() ? NOT_SHOWN : "the map did not finish drawing in 30 s" };
+    try {
+      const { data } = await Promise.race([view.takeScreenshot({ format: "jpg" }), sleep(10000)]);
+      const c = document.createElement("canvas");
+      c.width = data.width;
+      c.height = data.height;
+      c.getContext("2d").putImageData(data, 0, 0);
+      return { blob: await jpeg(c), why: "the browser does not let this page save its map" };
+    } catch (e) {
+      return { why: "the map gave no picture of its view" };
+    }
+  };
   // the viewer's page idx (0: the first; -1: the one it shows), whole or the region, cut out of what it drew
   const capture = async (v, idx, region, target) => {
     const pages = Array.isArray(v.tileSources) ? v.tileSources.length : 1;
@@ -1179,9 +1195,11 @@ function oneSaveScript(head: string, c: CaptureOptions): string {
   if (Date.now() > plan.until) return "strom: this script is over — run strom media save again";${slow ? RESUME_TAKE : ""}
   ${captureJs(c)}${slow ? RESUME_RUN : ""}
   const v = findViewer();
-  if (v) {
+  const map = v ? undefined : shownMap();
+  if (v || map) {
+    // a zoomable map: what the tab shows of it now, as the agent zoomed in — nothing asked of the archive anew
     // a part (strom media save --crop): the viewer zoomed in on it, as sharp as the archive's image — only its tiles
-    const got = await capture(v, -1, plan.region, plan.region ? ${VIEWER_PART_PX} : ${VIEWER_WHOLE_PX});
+    const got = map ? (plan.region ? { why: "a map is saved as the tab shows it: zoom in there, then save without --crop" } : await mapPicture(map)) : await capture(v, -1, plan.region, plan.region ? ${VIEWER_PART_PX} : ${VIEWER_WHOLE_PX});
     if (!got.blob) return "strom-result " + plan.n + ":failed — " + got.why;
     save(got.blob, plan.file + ".jpg");
     return "strom-result " + plan.n + ":200:" + got.blob.size;

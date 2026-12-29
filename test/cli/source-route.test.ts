@@ -14,6 +14,7 @@ import { houseScopeInfo } from "../../src/core/housescopeview.ts";
 import { houseSourceStates } from "../../src/core/housescope.ts";
 import { findHouse } from "../../src/core/houses.ts";
 import type { Task } from "../../src/core/model.ts";
+import { sourceAsk } from "../../src/core/regionsourcesview.ts";
 import { revokeWay } from "../../src/core/terms.ts";
 
 const REGION = "cz-moravia";
@@ -118,6 +119,12 @@ test("the rev follows the ways: /status and the list alike; a change of the list
     assert.notEqual(after[0], before[0]);
     assert.notEqual(after[1], before[1]);
     await w.ok(["house", "sources", "edit", id.web, "--region", REGION, "--what", "Letecké snímky archivu", "--rev", before[0]!], USER);
+    // the app's own write over the bridge goes by the list alone too
+    const now = regionSourcesOf(open(w), REGION)!;
+    const [list1, ways] = now.rev.split("-");
+    const ask = (rev: string) => sourceAsk(REGION, now, { region: REGION, op: "edit", id: id.web, rev, text: "Snímky" });
+    assert.ok("args" in ask(`${list1}-00000000`) && "args" in ask(now.rev), "another way alone");
+    assert.deepEqual(ask(`0000000000000000-${ways}`), { refused: { code: 409, error: "the list of the region has changed: read it again", is: "source.changed", more: { rev: now.rev } } });
     assert.notEqual((await w.run(["house", "sources", "edit", id.web, "--region", REGION, "--what", "jinak", "--rev", before[0]!], USER)).code, 0, "another list than the one read");
   } finally {
     w.cleanup();

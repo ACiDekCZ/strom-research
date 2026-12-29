@@ -50,6 +50,13 @@ async function tab(o: {
    */
   held?: "react16" | "react18" | "none";
   global?: boolean;
+  /**
+   * No image viewer, a zoomable map (<arcgis-map>, its view): drawn whole from this time (ms) on; "silent": its picture
+   * never comes, "refused": it answers with an error.
+   */
+  map?: { drawnAt: number; picture?: "silent" | "refused" };
+  /** A part asked for (strom media save --crop). */
+  region?: { x: number; y: number; w: number; h: number };
 }): Promise<Run & { used: string[] }> {
   const start = Date.parse("2026-11-10T09:30:00Z");
   let clock = start;
@@ -235,16 +242,28 @@ async function tab(o: {
     frames.push(f);
     kick();
   };
+  const mapView = {
+    ready: true,
+    get updating() {
+      return now() < o.map!.drawnAt;
+    },
+    takeScreenshot: async () => {
+      if (o.map!.picture === "refused") throw new Error("tainted");
+      if (o.map!.picture === "silent") return new Promise(() => undefined);
+      used.push(`map at ${now() >= o.map!.drawnAt ? "drawn" : "drawing"}`);
+      return { dataUrl: "data:,", data: { width: 1280, height: 757 } };
+    },
+  };
   const document = {
     get visibilityState() {
       return o.visibility ? o.visibility(now()) : o.draws(now()) ? "visible" : "hidden";
     },
     body: { appendChild: () => undefined },
     images: [],
-    querySelectorAll: (sel: string) => (o.held && sel === ".openseadragon-container" ? [box] : []),
+    querySelectorAll: (sel: string) => (o.map && sel === "arcgis-map" ? [{ view: mapView }] : o.held && sel === ".openseadragon-container" ? [box] : []),
     createElement: (kind: string) => {
       if (kind === "canvas") {
-        const c = { width: 0, height: 0, getContext: () => ({ drawImage: () => undefined }), toBlob: (cb: (b: Blob) => void) => cb(new Blob([new Uint8Array(c.width * 3)], { type: "image/jpeg" })) };
+        const c = { width: 0, height: 0, getContext: () => ({ drawImage: () => undefined, putImageData: () => undefined }), toBlob: (cb: (b: Blob) => void) => cb(new Blob([new Uint8Array(c.width * 3)], { type: "image/jpeg" })) };
         return c;
       }
       const a = { href: "", download: "", remove: () => undefined, click: () => blobs.has(a.href) && saved.push(a.download) };
@@ -255,9 +274,9 @@ async function tab(o: {
   const href = o.url ?? URL0;
   const u = new URL(href);
   const opts = o.tileWaitMs !== undefined ? { tileWaitMs: o.tileWaitMs } : {};
-  const script = saveScript({ url: href, file: "strom-T0007-0007", n: 7, task: "T0007", until: start + 3_600_000 }, opts);
+  const script = saveScript({ url: href, file: "strom-T0007-0007", n: 7, task: "T0007", until: start + 3_600_000, ...(o.region ? { region: o.region } : {}) }, opts);
   const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor;
-  const window = o.held && !o.global ? { devicePixelRatio: 1 } : { OpenSeadragon: { Viewer: OSDViewer, version: { versionStr: "2.4.2" } }, viewer, devicePixelRatio: 1 };
+  const window = o.map || (o.held && !o.global) ? { devicePixelRatio: 1 } : { OpenSeadragon: { Viewer: OSDViewer, version: { versionStr: "2.4.2" } }, viewer, devicePixelRatio: 1 };
   const call = (text: string) =>
     new AsyncFunction("location", "document", "URL", "setTimeout", "window", "requestAnimationFrame", "Date", `return ${text}`)(
       { origin: u.origin, pathname: u.pathname, search: u.search, hash: u.hash, href },
@@ -466,4 +485,26 @@ test("a global viewer beside one the page's React holds: the global one, as befo
   const plain = await tab({ draws: () => true });
   assert.deepEqual(plain.used, ["global"]);
   assert.deepEqual(plain.saved, ["strom-T0007-0007.jpg"]);
+});
+
+test("a zoomable map (ArcGIS) instead of a viewer: what the tab shows of it is saved, once it is drawn", async () => {
+  const r = await tab({ draws: () => true, map: { drawnAt: 4000 } });
+  assert.match(r.line, /^strom-result 7:200:3840$/, r.line);
+  assert.deepEqual(r.saved, ["strom-T0007-0007.jpg"]);
+  assert.deepEqual(r.used, ["map at drawn"]);
+});
+
+test("a map that never finishes, gives no picture or is asked for a part: said why, nothing saved", async () => {
+  const cases: [Parameters<typeof tab>[0], RegExp][] = [
+    [{ draws: () => true, map: { drawnAt: Infinity } }, /failed — the map did not finish drawing in 30 s/],
+    [{ draws: () => false, map: { drawnAt: Infinity } }, /failed — the browser did not draw the tab/],
+    [{ draws: () => true, map: { drawnAt: 0, picture: "silent" } }, /failed — the map gave no picture of its view/],
+    [{ draws: () => true, map: { drawnAt: 0, picture: "refused" } }, /failed — the map gave no picture of its view/],
+    [{ draws: () => true, map: { drawnAt: 0 }, region: { x: 0, y: 0, w: 0.1, h: 0.1 } }, /failed — a map is saved as the tab shows it: zoom in there/],
+  ];
+  for (const [o, why] of cases) {
+    const r = await tab(o);
+    assert.match(r.line, why);
+    assert.deepEqual(r.saved, []);
+  }
 });

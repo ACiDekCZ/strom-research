@@ -19,9 +19,9 @@ The changes of each version in short. The full notes and the install lines are o
   can add a source of their own, set an address right or leave a source out, and choose which sources a house is
   researched by: those not gone through yet, only some, or all again (`strom house request A0001 --scope all`).
   Whether the agent goes through a source itself follows the settings of its site, as at an archive, so the scanned
-  cadastral maps of the Czech surveying archive are now opened by the agent in the browser, sheet by sheet and slowly.
-  What a person keeps for themselves stays theirs. The Strom app shows the regions, their sources and this choice from
-  3.43.0.
+  cadastral maps of the Czech surveying archive are now opened by the agent in the browser, sheet by sheet and slowly,
+  and the place of the house is saved from them with its parcel numbers. What a person keeps for themselves stays
+  theirs. The Strom app shows the regions, their sources and this choice from 3.43.0.
 - **Houses: the sources by the land, and how much was read:** the old topographies the agent goes through for a Czech
   municipality now follow its land: Schaller and Sommer in Bohemia, Wolný and Vlastivěda moravská in Moravia, Kneifl and
   Ens in Silesia. Of each source gone through, `strom house show` says how much was read: the whole, only some years or
