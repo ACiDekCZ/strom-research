@@ -35,6 +35,7 @@ import { decodeImage, encodeImage, imageSize, imageSizeOfFile } from "../image/i
 import { blank, paste, toRgb, type RawImage } from "../image/image.ts";
 import { botCheck, VIEWERS, type PageAnswer, type PageRequest, type Viewer } from "./browser.ts";
 import { allows, archiveLevel, browserPermitted, knownTerms, loadArchives, termsOpen, shutOf, wayOf } from "./terms.ts";
+import { pageHosts } from "./knownterms.ts";
 import { archiveEntries, coversWork, signedOf } from "./signed.ts";
 import { browserNext, browserNextHosts } from "./browsernext.ts";
 import { bookBrowserArchive, signedImages, treeBrowserArchives } from "./browserhelp.ts";
@@ -394,7 +395,7 @@ export function agentBrowser(tree: Tree, shared: string | undefined): { on: bool
   const hosts = new Set(via.flatMap((c) => c.manifest.hosts));
   // an archive of the tree only a person's browser goes to, which the person allowed "through the browser"
   const archives = treeBrowserArchives(tree, shared).filter((a) => a.permitted);
-  for (const a of archives) hosts.add(a.host);
+  for (const a of archives) for (const h of [a.host, ...pageHosts(a.host)]) hosts.add(h);
   // one by hand whose images the person let the browser save (core/signed.ts): every host of it, its viewer's too
   const signed = signedHosts(tree, shared);
   for (const h of signed) hosts.add(h);

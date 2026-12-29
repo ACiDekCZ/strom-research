@@ -362,6 +362,7 @@ const BY_HAND: Record<string, { hosts: string[]; kind?: string; refuses?: KnownT
   "za-opava": { hosts: ["digi.archives.cz", "digi2.archives.cz", "images.archives.cz"], kind: "robots", refuses: { all: true, humanCheck: true } },
   "nacr-digi": { hosts: ["digi.nacr.cz"], kind: "robots", refuses: { all: true } },
   "cuzk-mapy": { hosts: ["archivnimapy.cuzk.cz"] },
+  "cuzk-uazk": { hosts: ["uazk.cuzk.gov.cz"], kind: "robots", refuses: { all: true } },
   myheritage: { hosts: ["myheritage.com"], kind: "robots", refuses: { ai: ["Anthropic-ai", "ChatGPT-User", "ClaudeBot", "GPTBot"] } },
   "dfg-viewer": { hosts: ["dfg-viewer.de"], kind: "robots", refuses: { ai: ["ClaudeBot", "GPTBot"] } },
   vodnimlyny: { hosts: ["vodnimlyny.cz"], kind: "robots", refuses: { ai: ["GPTBot", "ClaudeBot", "PerplexityBot"] }, more: ["terms"] },
@@ -439,7 +440,7 @@ test("the list, every host: a milder way than by hand is closed only at the arch
   for (const v of Object.values(closed)) v.sort();
   assert.deepEqual(closed, {
     ai: ["dir.icm.edu.pl", "gov.genealogy.net", "lagis.hessen.de", "metrikai.lt", "online-ofb.de", "wiki.genealogy.net", "www.lagis-hessen.de"],
-    closed: ["archivnimapy.cuzk.cz", "digi.nacr.cz", "images.archives.cz", "images.soalitomerice.cz"],
+    closed: ["digi.nacr.cz", "images.archives.cz", "images.soalitomerice.cz"],
     consent: ["content.landesarchiv-berlin.de", "landesarchiv-berlin.de", "www.la-bw.de", "www.landesarchiv-berlin.de", "www.landesarchiv-bw.de"],
   });
   assert.ok(byHand.length >= 10);

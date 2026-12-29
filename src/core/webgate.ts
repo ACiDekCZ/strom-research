@@ -24,7 +24,7 @@ import path from "node:path";
 import type { Env } from "./paths.ts";
 import { allows, archiveLevel, archivesMode, autoReason, ownHandSaid, keyHost, loadArchives, termsFor, termsOpen, wayOf, type ArchiveLevel, type ConnectorLike } from "./terms.ts";
 import { AGENT_TOOL_TOKENS, clock, hostAllowed, hostState, REFUSED_FOREVER, robotsYields, toolRobotsVerdict, type RobotsState } from "./net.ts";
-import { knownDisallow } from "./knownterms.ts";
+import { archiveOfPage, browserDisallow, knownDisallow } from "./knownterms.ts";
 import { agentBrowserAdvice, browserState, handOnlyReason, signedArchive } from "./browserhelp.ts";
 import { listConnectors } from "./connector.ts";
 import { metricsDir, termsPagesToday } from "./metrics.ts";
@@ -178,7 +178,7 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
   let a: ArchiveLevel;
   let keyed = host;
   try {
-    const c = connectorOf(o.shared, o.env, host);
+    const c = archiveOfPage(o.url) ? undefined : connectorOf(o.shared, o.env, host);
     keyed = keyHost(c, o.url);
     a = archiveLevel(o.env, { ...(c ? { connector: c } : {}), url: o.url, ...(o.tree ? { tree: o.tree } : {}), readOnly: true, ...(dir ? { net: dir } : {}) });
   } catch {
@@ -219,7 +219,7 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
     const by = a.browserOnly.by === "robots" ? `its robots.txt keeps automated tools off the whole site ("${a.browserOnly.line ?? "Disallow: /"}")` : a.browserOnly.by === "check" ? `it checks whether a person is there${a.browserOnly.line ? ` (${a.browserOnly.line})` : ""}` : "strom's list of archives' terms says only a person's browser goes there";
     // by hand only (its terms, the person's word, or a path strom's list keeps every automated tool off): the agent's
     // browser neither — no permission that could help
-    const known = knownDisallow(host);
+    const known = browserDisallow(o.url);
     const listed = known.length > 0 && !toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, target, []).allowed;
     const hand = ownHandSaid(a);
     if (hand) return out({ allow: false, why: "browser", reason: handOnlyReason(hand, name, o.task, book, otherWay(host, o.url, o.task)) });
@@ -406,7 +406,7 @@ export function browserGate(o: Parameters<typeof webGate>[0] & { /** strom media
     return g;
   }
   const target = `${u.pathname}${u.search}`;
-  const known = knownDisallow(g.host);
+  const known = browserDisallow(o.url);
   if (known.length) {
     const v = toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, target, []);
     if (!v.allowed)

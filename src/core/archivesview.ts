@@ -23,7 +23,7 @@ import { listConnectors, unwritten } from "./connector.ts";
 import { floorNotes, holdsOf, type FloorHold, type FloorNote } from "./floor.ts";
 import { Settings, type ArchiveWaySetting } from "./config.ts";
 import { browserState } from "./browserhelp.ts";
-import { bare, refusalQuote, strictestEntry, within, type KnownTerms, type SaidMore } from "./knownterms.ts";
+import { archiveOfPage, bare, refusalQuote, strictestEntry, within, type KnownTerms, type SaidMore } from "./knownterms.ts";
 import { coversOf, coversWork, signable, type Lapsed, type Paused, type SignCovers, type Signed } from "./signed.ts";
 import { archiveLevel, archivesMode, knownTerms, loadArchives, treeSites, type ArchiveLevel, rank, type ArchiveRecord, type Level, type LevelInput, type Way } from "./terms.ts";
 import { setHosts, waitsOnHost } from "./archivewait.ts";
@@ -243,7 +243,7 @@ function answerOf(status: number | undefined): string {
 }
 
 function hostOfUrl(u: string | undefined): string | undefined {
-  return u && URL.canParse(u) ? bare(new URL(u).hostname) : undefined;
+  return u && URL.canParse(u) ? (archiveOfPage(u) ?? bare(new URL(u).hostname)) : undefined;
 }
 
 /** The rows' hosts and connectors: the list by its archives, the connectors, the research's own archives. */
@@ -271,7 +271,7 @@ function groupsOf(env: Env, tree: Tree, connectors: Connector[], treeHosts: Set<
   const same = (k: KnownTerms) => JSON.stringify([k.level, k.quote ?? "", !!k.byDefault]);
   const keyed = new Map<string, string>();
   // an address the archive had before is no other archive: its row is the new address's
-  const moved = new Map(known.flatMap((k) => (k.movedFrom ?? []).map((h) => [bare(h), bare(k.host)] as const)));
+  const moved = new Map(known.flatMap((k) => (k.movedFrom ?? []).map((h) => [bare(h), k.archive ?? bare(k.host)] as const)));
   for (const k of known) {
     const host = bare(k.host);
     if (targets.has(host)) continue;

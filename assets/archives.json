@@ -707,7 +707,7 @@
     },
     {
       "host": "ags.cuzk.gov.cz",
-      "name": "ČÚZK – mapové služby (RÚIAN; Archiv ÚAZK)",
+      "name": "ČÚZK – mapové služby (RÚIAN, ortofoto, terén)",
       "level": "allowed",
       "terms": "https://cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-sitovych-sluzeb-CUZK.aspx",
       "quote": "Služby jsou poskytovány jako otevřené a lze je užívat bez omezení komerčně i nekomerčně, pokud rozsah užití není na újmu poskytovatele",
@@ -718,7 +718,7 @@
         "/archiv/",
         "/arcgis4/rest/services/Archiv/"
       ],
-      "scope": "the RÚIAN map service (/arcgis/rest/services/RUIAN/MapServer: a house's address point, building, cadastral area, municipality — one query at a time, credited \"ČÚZK – on-line\") and the orthophoto's viewing service (/arcgis1/services/ORTOFOTO/MapServer/WMSServer, its GetCapabilities read 2026-11-26: a map layer the Strom app draws over a house's place, assets/maplayers.json, credited \"ČÚZK – on-line\" as its terms of the network services ask; a cut of it as a house's view from the map, strom house add look-map: one request for one house) and the shaded relief of the terrain model DMR 5G (/arcgis2/services/dmr5g/ImageServer/WMSServer, its GetCapabilities read 2026-12-28; the data set's own page and its INSPIRE metadata name CC BY 4.0: a map layer too, credited \"ČÚZK – on-line\", and one view of it at a house, strom house add look-map --layer: one request for one house); never the Archiv application or its map images of the archive (old cadastral maps are no open data: \"s výjimkou leteckých měřických snímků a archiválií\", copies sold) — a person looks at them in the browser",
+      "scope": "the RÚIAN map service (/arcgis/rest/services/RUIAN/MapServer: a house's address point, building, cadastral area, municipality — one query at a time, credited \"ČÚZK – on-line\") and the orthophoto's viewing service (/arcgis1/services/ORTOFOTO/MapServer/WMSServer, its GetCapabilities read 2026-11-26: a map layer the Strom app draws over a house's place, assets/maplayers.json, credited \"ČÚZK – on-line\" as its terms of the network services ask; a cut of it as a house's view from the map, strom house add look-map: one request for one house) and the shaded relief of the terrain model DMR 5G (/arcgis2/services/dmr5g/ImageServer/WMSServer, its GetCapabilities read 2026-12-28; the data set's own page and its INSPIRE metadata name CC BY 4.0: a map layer too, credited \"ČÚZK – on-line\", and one view of it at a house, strom house add look-map --layer: one request for one house); never the archive's map images (/arcgis4/rest/services/Archiv/), by no tool; the Archiv application (/archiv/) is the archive ÚAZK's, an entry of its own (archivnimapy.cuzk.cz): only through a browser",
       "checked": "2026-11-03"
     },
     {
@@ -1079,27 +1079,55 @@
       "level": "restricted",
       "quoteFrom": "robots",
       "browserOnly": true,
-      "robots": "none (404); the old address of ags.cuzk.gov.cz, whose /archiv/ holds the archive's old cadastral maps",
+      "robots": "none (404); the old address of ags.cuzk.gov.cz: its /archiv/ opens the same application (read 2026-12-29)",
       "disallow": [
         "/archiv/",
         "/arcgis4/rest/services/Archiv/"
       ],
-      "scope": "never automated: the archive's old maps are no open data — a person looks at them in the browser; RÚIAN goes through ags.cuzk.gov.cz",
-      "checked": "2026-11-04"
+      "scope": "the old address: its /archiv/ is the archive's application as at ags.cuzk.gov.cz/archiv/ (the entry archivnimapy.cuzk.cz holds for it); RÚIAN goes through ags.cuzk.gov.cz",
+      "checked": "2026-12-29"
     },
     {
       "host": "archivnimapy.cuzk.cz",
-      "name": "ČÚZK – Archiv ÚAZK (archivní mapy)",
+      "name": "Ústřední archiv zeměměřictví a katastru (archivní mapy)",
       "archive": "cuzk-mapy",
       "level": "restricted",
-      "quoteFrom": "robots",
       "browserOnly": true,
-      "robots": "the host redirects (302) to ags.cuzk.gov.cz/archiv/; its /robots.txt too, answered there 404 (2026-12-27)",
+      "terms": "https://cuzk.gov.cz/Urady/Zememericky-urad/Dalsi-informace/UAZK/Cenik-UAZK.aspx",
+      "quote": "Zveřejnění reprodukce archiválie ÚAZK se nezpoplatňuje a není třeba žádat o souhlas. Požadujeme však citovat zdroj alespoň v rozsahu názvu archivu, tedy „Ústřední archiv zeměměřictví a katastru“.",
+      "robots": "the host redirects (302) to ags.cuzk.gov.cz/archiv/, whose /robots.txt answers 404 (read 2026-12-29)",
       "disallow": [
         "/"
       ],
-      "scope": "never automated: old cadastral maps of the Archiv ÚAZK — a person looks at them in the browser and saves a screenshot, the agent reads the saved file",
-      "checked": "2026-11-04"
+      "movedFrom": [
+        "ags.cuzk.cz"
+      ],
+      "pagesAt": [
+        "archivnimapy.cuzk.cz/",
+        "ags.cuzk.gov.cz/archiv/",
+        "ags.cuzk.cz/archiv/"
+      ],
+      "scope": "the Archiv application (ags.cuzk.gov.cz/archiv/) only through a browser, at a person's pace: the sheets a house or a place needs, one after another, never a whole collection; the archive named with every copy (\"Ústřední archiv zeměměřictví a katastru\", better with the kind of the map and its signature); no direct request, never its map services (/arcgis4/rest/services/Archiv/). The price list's revision of 29 January 2025; copies on request are paid",
+      "checked": "2026-12-29"
+    },
+    {
+      "host": "uazk.cuzk.gov.cz",
+      "name": "Ústřední archiv zeměměřictví a katastru (Digitální badatelna)",
+      "archive": "cuzk-uazk",
+      "level": "manual",
+      "refuses": {
+        "all": true
+      },
+      "quoteFrom": "robots",
+      "browserOnly": true,
+      "terms": "https://uazk.cuzk.gov.cz/robots.txt",
+      "quote": "User-agent: * / Disallow: /",
+      "robots": "User-agent: * · Disallow: /",
+      "disallow": [
+        "/"
+      ],
+      "scope": "by hand only: its robots.txt closes it to every robot — no automated request, the agent's browser neither; the person looks a map's signature up and tells it; the scanned maps themselves open in the Archiv application (ags.cuzk.gov.cz/archiv/)",
+      "checked": "2026-12-29"
     },
     {
       "host": "vodnimlyny.cz",

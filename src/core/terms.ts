@@ -45,7 +45,7 @@ import { spawnSync } from "node:child_process";
 import { configDir, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
-import { bare, knownDisallow, loopbackGuard, openByTerms, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
+import { archiveOfPage, bare, browserDisallow, loopbackGuard, openByTerms, pageHosts, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
 import { webDomain } from "./metrics.ts";
 import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, robotsVerdict, type NetVerdict, type Pace, type RefusedKind, type RobotsState, type ServicePace } from "./net.ts";
 import { ARCHIVE_WAYS, loadUserConfig, Settings, type ArchiveWaySetting } from "./config.ts";
@@ -887,6 +887,9 @@ export function treeSites(tree: Pick<Tree, "list">): TreeSites {
 
 /** The host a connector keeps its level and permission for: the one of its hosts the address is on. */
 export function keyHost(c: ConnectorLike | undefined, url: string): string {
+  // a page of an archive on a host it shares with another service: that archive's (KnownTerms.pagesAt)
+  const its = archiveOfPage(url);
+  if (its) return its;
   const h = hostOf(url);
   if (!c) return h;
   const own = c.manifest.hosts.map(bare).filter((x) => within(h, x)).sort((a, b) => b.length - a.length)[0];
@@ -920,7 +923,9 @@ function decidedBefore(rec: ArchiveRecord, beside: ArchiveRecord, former: Archiv
  * permission and what the person reads of its terms. Writes what it saw — the first look (takeover), a floor made
  * stricter — unless readOnly; a store it cannot write changes nothing of the answer.
  */
-export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
+export function archiveLevel(env: Env, given: LevelInput): ArchiveLevel {
+  // (a connector of the shared host is of its other service, never of the archive's pages there)
+  const input = given.connector && archiveOfPage(given.url) ? { ...given, connector: undefined } : given;
   let store = (input.readOnly && input.store) || loadArchives(env);
   if (!store.takeover && !input.readOnly && !input.without && input.all) {
     const all = input.all();
@@ -941,7 +946,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   // permission, no acceptance, no milder level —, from every place what restricts, the person's default folder too
   const trust = settingsTrust(env);
   const theirs = trust.restrictionsFrom ? loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives : {};
-  const moved = formerHosts(env, host);
+  const moved = [...new Set([...formerHosts(env, host), ...pageHosts(host)])];
   const other: ArchiveRecord = decidedBefore(rec, past(theirs[host] ?? {}), moved.flatMap((h) => [store.archives[h], theirs[h]]).filter((r): r is ArchiveRecord => !!r).map(past), trust.verified);
   const c = input.connector;
   const from: { level: Claim; by: LevelSource }[] = [];
@@ -976,7 +981,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   // settings too (an agent wiping net/ lifts nothing); each its own, never the floor (the site may say otherwise later,
   // the person lifts a refusal). The shared folder the settings name says it too, when this command uses another.
   const nets = [input.net, trust.sharedNamed ? path.join(trust.sharedNamed, "net") : undefined].filter((d): d is string => !!d);
-  const net = nets.length ? mergeNet(nets.map((d) => netOf(d, [host, hostOf(input.url)]))) : undefined;
+  const net = nets.length ? mergeNet(nets.map((d) => netOf(d, [...new Set([host, hostOf(input.url), ...pageHosts(host)])]))) : undefined;
   let browserOnly: ArchiveLevel["browserOnly"];
   // terms that expressly allow automated use: robots.txt alone yields — only as strom read it last, naming no AI agent
   const robotsYield = openByTerms(known) && net?.robotsNamesAi === false;
@@ -1231,7 +1236,7 @@ function ownHand(env: Env, input: LevelInput, o: WayFacts): AutoWhy | undefined 
   const r = routesOf(env, input, o);
   if ((!o.browserOnly && !r.takes) || r.direct) return undefined;
   if (!o.browserOnly && !o.shut && !r.browser) return "closed";
-  return knownDisallow(o.host).includes("/") ? "closed" : undefined;
+  return browserDisallow(`https://${o.host}/`).includes("/") ? "closed" : undefined;
 }
 
 /**

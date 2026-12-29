@@ -12,7 +12,7 @@ import type { RecordSet, Repository, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { coversWork } from "./signed.ts";
 import { allows, archiveLevel, loadArchives, ownHandSaid, treeSites, wayOf, type ArchiveLevel } from "./terms.ts";
-import { knownDisallow } from "./knownterms.ts";
+import { archiveOfPage, browserDisallow } from "./knownterms.ts";
 import { toolRobotsVerdict } from "./net.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL, SAVE_PAGES_MAX } from "./browser.ts";
 import { codexBrowserSkill, codexHookState } from "./codexhook.ts";
@@ -127,7 +127,7 @@ export function treeBrowserArchives(tree: Tree, shared: string | undefined, o: {
   // (read once for all of them: asked at every /status, a long research names many hosts)
   const once = { tree, readOnly: true, sites: treeSites(tree), store: loadArchives(tree.env), ...(net ? { net } : {}) };
   for (const url of urls) {
-    const host = new URL(url).hostname.toLowerCase();
+    const host = archiveOfPage(url) ?? new URL(url).hostname.toLowerCase();
     if (seen.has(host)) continue;
     seen.add(host);
     try {
@@ -137,7 +137,7 @@ export function treeBrowserArchives(tree: Tree, shared: string | undefined, o: {
       if (a.signed && !o.byHand) continue;
       // the person's "through the browser" would open it: else the agent's browser never helps there
       if (!allows({ ...a, permission: "browser" }, "images", "browser").ok) continue;
-      if (knownDisallow(host).includes("/")) continue;
+      if (browserDisallow(url).includes("/")) continue;
       out.set(a.host, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: wayOf(a) === "browser" });
     } catch {
       // what strom keeps of it cannot be read: nothing said
@@ -162,7 +162,7 @@ export function bookBrowserArchive(tree: Tree, url: string | undefined, shared: 
     // a path strom's list keeps every automated tool off (the census of an archive whose registers it lets the
     // browser to): the agent's browser never goes there either (core/webgate.ts)
     const u = new URL(url);
-    const known = knownDisallow(u.hostname.toLowerCase());
+    const known = browserDisallow(url);
     if (known.length && !toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, `${u.pathname}${u.search}`, []).allowed) return undefined;
     return { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: wayOf(a) === "browser" };
   } catch {
@@ -229,7 +229,7 @@ export function browserHelps(a: ArchiveLevel): boolean {
 /** Whether the agent's browser could ever fetch images of this archive (the person's "through the browser" would open it). */
 export function browserCould(a: ArchiveLevel): boolean {
   if (!a.browserOnly || a.refused || !allows({ ...a, permission: "browser" }, "images", "browser").ok) return false;
-  return !knownDisallow(a.host).includes("/");
+  return !browserDisallow(`https://${a.host}/`).includes("/");
 }
 
 /**

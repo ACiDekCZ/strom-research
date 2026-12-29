@@ -44,6 +44,12 @@ export interface KnownTerms {
   pace?: { minIntervalMs?: number };
   /** Paths no automated request takes (robots.txt syntax), whatever strom reads of its robots.txt. */
   disallow?: string[];
+  /**
+   * Where the archive's own pages are when they lie on a host it shares with another service (host and path, a prefix:
+   * "ags.example.org/archive/"): such an address is this archive's — its level, its way, the person's word —, not the
+   * host's (archiveOfPage). Only through a browser: a direct request keeps to the paths each host's `disallow` says.
+   */
+  pagesAt?: string[];
   /** What the level covers (for the agent): "catalogue only", "public-domain works through the API". */
   scope?: string;
   /** The site's own search, an address the agent's web tools fetch as given ({q} the words, {from} {to} the years, {pid} an item found). */
@@ -369,6 +375,31 @@ export function knownScreenOnly(url: string | undefined, terms: KnownTerms[] = s
   return terms
     .filter((k) => within(host, k.host) && Array.isArray(k.screenOnly))
     .some((k) => k.screenOnly!.some((p) => typeof p === "string" && p.startsWith("/") && (u.pathname.startsWith(p) || (p.endsWith("/") && u.pathname === p.slice(0, -1)))));
+}
+
+/**
+ * The archive an address belongs to where its pages lie on a host shared with another service (KnownTerms.pagesAt): its
+ * host in strom's own list, else undefined (the address is its host's). The path as the browser asks it; one with an
+ * encoded slash or backslash is never taken for a page of the archive — the host's own rules hold there.
+ */
+export function archiveOfPage(url: string | undefined): string | undefined {
+  if (!url || !/^https?:\/\//iu.test(url) || !URL.canParse(url)) return undefined;
+  const u = new URL(url);
+  if (u.port || /%(?:2f|5c)/iu.test(u.pathname)) return undefined;
+  const at = `${u.hostname.toLowerCase().replace(/\.$/u, "")}${u.pathname}`;
+  const on = (p: unknown) => typeof p === "string" && p.includes("/") && p.endsWith("/") && (at.startsWith(p) || at === p.slice(0, -1));
+  return shippedTerms().find((k) => Array.isArray(k.pagesAt) && k.pagesAt.some(on))?.host;
+}
+
+/** The other hosts an archive's pages lie on (KnownTerms.pagesAt). */
+export function pageHosts(host: string): string[] {
+  const at = shippedTerms().filter((k) => k.host === host).flatMap((k) => (Array.isArray(k.pagesAt) ? k.pagesAt.map((p) => p.replace(/\/.*$/u, "")) : []));
+  return [...new Set(at)].filter((h) => h !== host);
+}
+
+/** The paths strom's list keeps a browser of the agent's off too, for an address: its host's — none on the archive's own pages (pagesAt). */
+export function browserDisallow(url: string): string[] {
+  return archiveOfPage(url) || !URL.canParse(url) ? [] : knownDisallow(new URL(url).hostname.toLowerCase());
 }
 
 /** The paths strom's list keeps automated requests off on a host. */
