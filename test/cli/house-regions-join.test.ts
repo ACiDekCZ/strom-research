@@ -6,64 +6,15 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { World, hasGit } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
-import { Tree } from "../../src/core/tree.ts";
-import { raiseHouseTasks } from "../../src/core/houseauto.ts";
-import { EMPTY } from "../../src/core/houses.ts";
 import { printOf, regionLists, shippedSources } from "../../src/core/regionsources.ts";
 import { sameRegions, type KnownRegion } from "../../src/core/sourceregion.ts";
-import type { House, HouseRegion, HouseRegionSource, Task } from "../../src/core/model.ts";
-import { create, update } from "../../src/core/records.ts";
+import type { House } from "../../src/core/model.ts";
+import { AGENT, list, lists, on, open, raise, records, regionTasks, seeded, src, tasks, towns, USER } from "./house-regions-join.helpers.ts";
 
 let clock: ReturnType<typeof fixedClock>;
 before(() => void (clock = fixedClock()));
 after(() => clock.stop());
 const opts = { skip: !hasGit, timeout: 240_000 };
-const AGENT = { env: { CLAUDECODE: "1" } };
-const USER = { tty: true };
-const open = (w: World) => Tree.open(w.cwd, w.env);
-const TOWNS = ["Lhota", "Dolní Lhota", "Horní Lhota"];
-
-/** Municipalities of the states given, each with a house; the houses are off, so nothing is raised yet. */
-async function towns(w: World, states: string[]) {
-  await w.withTree("Lhotákovi");
-  for (const [i, state] of states.entries()) {
-    const id = (await w.ok(["place", "add", TOWNS[i]!, "--kind", "village", "--json"])).json.place.id as string;
-    await w.ok(["place", "identify", id, "--lat", String(40 + i / 10), "--lon", "-3.7", "--jurisdiction", `state:${state}`, "--jurisdiction", "state:Polska", "--why", "podle matriky"], AGENT);
-    await w.ok(["house", "add", id, "5"], USER);
-  }
-  const person = async (name: string) => (await w.ok(["person", "add", name, "--json"])).json.person.id as string;
-  const [p1, p2, p3] = [await person("Kapradin /Lhoták/"), await person("Mlhoslav /Lhoták/"), await person("Ozubec /Lhoták/")];
-  await w.ok(["family", "add", "--partner", p2!, "--child", p1!]);
-  await w.ok(["family", "add", "--partner", p3!, "--child", p2!]);
-  await w.ok(["config", "set", "main.person", p1!, "--for-tree"]);
-  for (const at of TOWNS.slice(0, states.length)) for (const [who, date] of [[p2!, "1870"], [p3!, "1840"]] as const) await w.ok(["event", "add", who, "RESI", "--date", date, "--place", at, "--house", "5"]);
-}
-const src = (id: string, o: Partial<HouseRegionSource>): HouseRegionSource => ({ id, origin: "research", at: "2026-11-01", ...o });
-const list = (key: string, name: string, o: Partial<HouseRegion> = {}): HouseRegion => ({ id: "g1", origin: "research", at: "2026-11-01", key, name, country: "PL", sources: [], ...o });
-/** The lists of an older strom, each kept at its own municipality. */
-const lists = (w: World, of: Record<string, HouseRegion[]>) => {
-  const t = open(w);
-  t.withTreeLock(() => {
-    for (const [place, regions] of Object.entries(of)) {
-      const had = t.list<House>("house").find((h) => h.town && h.place === place);
-      if (had) update<House>(t, had.id, "house", (h) => ({ ...h, regions }), { op: "house.region", summary: "x" });
-      else create<House>(t, "house", { ...EMPTY(), place, house: "", town: true, regions } as never, (id) => `+${id}`);
-    }
-  });
-};
-const seeded = (w: World, tasks: (Partial<Task> & { key: string })[]) => {
-  const t = open(w);
-  t.withTreeLock(() => {
-    for (const { key, ...o } of tasks) create<Task>(t, "task", { level: "enrich", priority: 1, subject: [], state: "open", what: `Prameny: ${key}`, where: ["web"], why: "x", doneWhen: "x", origin: `house-region:${key}`, ...o } as never, (id) => `+${id}`);
-  });
-};
-const regionTasks = (w: World) => open(w).list<Task>("task").filter((t) => !t.retracted && t.origin.startsWith("house-region:"));
-const tasks = (w: World) => regionTasks(w).map((t) => `${t.origin.slice("house-region:".length)} ${t.state}`).sort();
-const raise = (w: World) => raiseHouseTasks(open(w));
-/** The houses switched on: the first raise, as the update of strom meets it. */
-const on = (w: World) => w.ok(["config", "set", "houses", "on", "--for-tree"], USER);
-/** What a raise writes: nothing, told by the records themselves. */
-const records = (w: World) => JSON.stringify([...open(w).list<House>("house"), ...open(w).list<Task>("task")]);
 
 test("which keys are one region: one country, one of its names or those strom knows; a name of two, a country not known or a whole country never surely", () => {
   const k = (key: string, name: string, country?: string, names?: string[]): KnownRegion => ({ key, name, ...(country ? { country } : {}), ...(names ? { names } : {}) });

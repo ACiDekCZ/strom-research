@@ -39,7 +39,7 @@ import { appHouseKey } from "../core/streets.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
 import { askRegions, regionEstimate, regionsNow } from "../core/houseregions.ts";
 import { settleRegion } from "../core/sourceregion.ts";
-import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinRegions, kindsLacking, listOf, markRegionSource, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources } from "../core/regionsources.ts";
+import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinedInto, joinRegions, kindsLacking, listOf, markRegionSource, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources } from "../core/regionsources.ts";
 import { siteRefusedSince, webDomain, webRequestsOf } from "../core/metrics.ts";
 import { MEASURED_AGENTS } from "../core/houseauto.ts";
 import {
@@ -2353,6 +2353,14 @@ register(
       if (same && (also.length || name)) throw new UsageError("--same-as stands alone", { code: "house.body" });
       const origin = isAgent(ctx.env) ? ("research" as const) : ("user" as const);
       if (tree.dryRun) return { text: `would name ${r.key}`, data: { region: r.key } };
+      if (same) {
+        // joined already (one of the two commands strom house sources gave for it was run): said so, never joined on
+        const other = findRegion(tree, same);
+        const into = joinedInto(tree, args.join(" ")) ?? (other.key === r.key ? joinedInto(tree, same) : undefined);
+        const said = into && { region: into.key, name: into.name, names: into.names ?? [], joined: true };
+        if (into && other.key === into.key) return { text: `${into.key} ${into.name}: one region already, one list — nothing to do`, data: said! };
+        if (into) throw new UsageError(`${args.join(" ")} is joined with ${into.key} (${into.name}) already: one region is not two`, { code: "house.sources.region", hint: `strom house sources --region ${into.key}` });
+      }
       const list = same ? joinRegions(tree, r, findRegion(tree, same), origin) : nameRegion(tree, r, { ...(name ? { name } : {}), also, origin });
       return { text: `${list.key} ${list.name}${list.names?.length ? ` (also ${list.names.join(", ")})` : ""}`, data: { region: list.key, name: list.name, names: list.names ?? [] } };
     },

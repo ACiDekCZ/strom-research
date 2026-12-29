@@ -17,6 +17,7 @@ import { update } from "./records.ts";
 import { isHanded } from "./handover.ts";
 import { countryName, isNamedRegion, labelOf, placeRegions, regionSlug, sameRegions, slugsOf, sourceUnits, stateSaid, type KnownRegion, type PlaceRegions, type RegionOf } from "./sourceregion.ts";
 import { foldText } from "./text.ts";
+import * as git from "./git.ts";
 import { now, type Tree } from "./tree.ts";
 
 /** The list of a region, where it is kept. */
@@ -52,26 +53,53 @@ export const inPart = (kind: RegionSourceKind | undefined, part: SourcePart): bo
 
 type Lister = Pick<Tree, "get" | "list">;
 
-/** The lists of the research, the first of a region where a package brought another (that one's sources after its own). */
-export function regionLists(tree: Lister): RegionList[] {
-  const out = new Map<string, RegionList>();
-  for (const h of tree.list<House>("house").filter((x) => x.town && !x.retracted && x.regions?.length).sort((a, b) => idOrder(a.id, b.id)))
-    for (const r of h.regions!) {
-      const had = [...out.values()].find((x) => x.key === r.key || x.was?.includes(r.key));
-      if (!had) out.set(r.key, { ...r, house: h.id });
-      else {
-        const done = had.done ?? r.done;
-        const base = had.base || r.base ? { base: [...new Set([...(had.base ?? []), ...(r.base ?? [])])] } : {};
-        const more = (r.gaps ?? []).filter((g) => !(had.gaps ?? []).some((x) => coversGap(x, g)));
-        const gaps = had.gaps || more.length ? { gaps: [...(had.gaps ?? []), ...more] } : {};
-        out.set(had.key, { ...had, ...(done ? { done } : {}), ...base, ...gaps, sources: [...had.sources, ...r.sources.filter((s) => !had.sources.some((x) => sameSource(x, s)))] });
-      }
+/** A list as a record keeps it. */
+interface KeptList {
+  house: string;
+  list: HouseRegion;
+}
+
+/**
+ * The lists as the records keep them, those of one region together, the one that holds first: a package may have brought
+ * the same list to another municipality, or one that is joined into another here. By the key of the one that holds.
+ */
+function keptLists(tree: Lister): Map<string, KeptList[]> {
+  const all = tree.list<House>("house").filter((x) => x.town && !x.retracted && x.regions?.length).sort((a, b) => idOrder(a.id, b.id)).flatMap((h) => h.regions!.map((list): KeptList => ({ house: h.id, list })));
+  /** The list a key is joined into, to the end; two joined into each other (each on its own device): the one strom ships, else the first by its key. */
+  const holds = (key: string): string => {
+    const way = [key];
+    for (;;) {
+      const next = all.find((x) => x.list.key !== way.at(-1) && x.list.was?.includes(way.at(-1)!))?.list.key;
+      if (next === undefined) return way.at(-1)!;
+      if (way.includes(next)) return way.slice(way.indexOf(next)).sort((a, b) => Number(isShipped(b)) - Number(isShipped(a)) || a.localeCompare(b))[0]!;
+      way.push(next);
     }
-  return [...out.values()];
+  };
+  const out = new Map<string, KeptList[]>();
+  for (const x of all) {
+    const key = holds(x.list.key);
+    const had = out.get(key);
+    if (had) had.push(x);
+    else out.set(key, [x]);
+  }
+  for (const [key, group] of out) if (group.length > 1) out.set(key, [...group.filter((x) => x.list.key === key), ...group.filter((x) => x.list.key !== key)]);
+  return out;
+}
+
+const isShipped = (key: string): boolean => sourceUnits().some((u) => u.key === key);
+
+/** The lists of the research, each region's once: more of one (keptLists) read as the one they become when strom writes them together. */
+export function regionLists(tree: Lister): RegionList[] {
+  return [...keptLists(tree).values()].map(([first, ...more]) => {
+    if (!more.length) return { ...first!.list, house: first!.house };
+    const l = structuredClone(first!.list);
+    for (const x of more) absorb(l, x.list);
+    return { ...l, house: first!.house };
+  });
 }
 
 const norm = (s: string | undefined): string => foldText(s ?? "").replace(/\s+/gu, " ").trim();
-const sameUrl = (s: string | undefined): string => (s ?? "").trim().replace(/^https?:\/\/(?:www\.)?/iu, "").replace(/\/+$/u, "");
+const sameUrl = (s: string | undefined): string => (s ?? "").trim().replace(/^(?:https?:\/\/)?(?:www\.)?/iu, "").replace(/\/+$/u, "");
 /** The same source said twice: of the same shipped one, at the same address, or in the same words. */
 function sameSource(a: Partial<HouseRegionSource>, b: Partial<HouseRegionSource>): boolean {
   if (a.of || b.of) return a.of === b.of;
@@ -365,8 +393,8 @@ export function findRegion(tree: Lister, ref: string): RegionOf {
     all.set(l.key, { ...(unit ?? {}), key: l.key, name: l.name, ...(l.country ? { country: l.country } : {}), names: [...(l.names ?? []), ...(l.was ?? [])] });
   }
   for (const r of [...inUse.values(), ...sourceUnits()]) if (!all.has(r.key) && !lists.some((l) => l.was?.includes(r.key))) all.set(r.key, { key: r.key, name: r.name, ...(r.country ? { country: r.country } : {}), ...(r.region ? { region: r.region } : {}), ...(r.land ? { land: r.land } : {}) });
-  const want = ref.trim();
-  const exact = [...all.values()].filter((r) => r.key === want.toLowerCase() || r.names?.includes(want));
+  const want = ref.trim().normalize("NFC");
+  const exact = [...all.values()].filter((r) => r.key === want.toLowerCase() || r.names?.some((n) => n.normalize("NFC") === want));
   const slug = regionSlug(want);
   const shipsIt = (r: RegionOf) => [r.land?.name, r.region?.name].some((n) => n && regionSlug(n) === slug);
   const found = exact.length ? exact : [...all.values()].filter((r) => slugsOf(r).has(slug) || shipsIt(r));
@@ -401,6 +429,7 @@ function homeOf(tree: Tree, r: RegionOf): string {
 function writeList(tree: Tree, r: RegionOf, origin: HouseOrigin, summary: string, change: (l: HouseRegion) => void): RegionList {
   return tree.withTreeLock(() => {
     const had = listOf(tree, r.key);
+    if (had) bringTogether(tree, had.key);
     const home = had?.house ?? homeOf(tree, r);
     const key = had?.key ?? r.key;
     const h = update<House>(
@@ -576,6 +605,8 @@ function addNames(l: HouseRegion, names: string[]): void {
 
 /** What a source of a list says, compared whole: two that differ in it both stay. */
 const contentOf = (s: HouseRegionSource): string => JSON.stringify([s.of ?? "", s.kind ?? "", !!s.none, norm(s.what), sameUrl(s.url), norm(s.years), s.by ?? ""]);
+/** Whether it says anything of a shipped source but how it was found. */
+const corrects = (s: HouseRegionSource): boolean => !!(s.what || s.url || s.years || s.by);
 
 /** One source two lists had, as one: opened the last day of both, gone where the other did not open it since, left out or written by the person in either. */
 function asOne(a: HouseRegionSource, b: HouseRegionSource): HouseRegionSource {
@@ -589,6 +620,35 @@ function asOne(a: HouseRegionSource, b: HouseRegionSource): HouseRegionSource {
   return { ...rest, ...(b.origin === "user" ? { origin: b.origin } : {}), ...(last ? { opened: last } : {}), ...(isGone ? { gone: isGone.gone } : {}), ...(silent.length ? { failed: silent } : {}), ...(said && (isGone || silent.length) ? { why: said } : {}), ...(left ? { off: left } : {}) };
 }
 
+/** An address alone, as the lists give it with or without its https:// — never words that name a site. */
+const addressOf = (s: string | undefined): string | undefined => ((x) => (/^[^\s/]+\.[^\s]+$/u.test(x) ? x.toLowerCase() : undefined))(sameUrl(s));
+
+/**
+ * What the person left out in one of two lists stays left out in the one they become, however the other says it: a
+ * source of the same kind at the same address (in the same words, where one has no address), a shipped one too. Not what
+ * stood in the person's own list beside it, seen and kept.
+ */
+function keepOut(l: HouseRegion, theirs: HouseRegionSource[], ships: boolean): void {
+  const items = shippedSources(l.key).map((x) => x.item);
+  const whole = (s: HouseRegionSource) => {
+    const item = s.of ? items.find((x) => x.id === s.of) : undefined;
+    return { kind: s.kind ?? item?.kind, address: addressOf(s.url ?? item?.where), what: norm(s.what ?? item?.what) };
+  };
+  const kept = new Set(theirs.filter((s) => !s.off).map(contentOf));
+  const hidden = new Set(theirs.flatMap((s) => (s.of && s.off ? s.of : [])));
+  for (const x of theirs) {
+    if (!x.off || x.none) continue;
+    const out = whole(x);
+    const same = (s: HouseRegionSource): boolean => {
+      if (x.of && x.of === s.of) return true;
+      const is = whole(s);
+      return !!out.kind && is.kind === out.kind && (is.address && out.address ? is.address === out.address : !!out.what && is.what === out.what);
+    };
+    for (const s of l.sources) if (!s.off && !s.none && !kept.has(contentOf(s)) && !(s.of && ships && !hidden.has(s.of)) && same(s)) s.off = { ...x.off };
+    if (!ships) for (const item of items) if (!l.sources.some((s) => s.of === item.id) && same({ id: "", origin: "research", at: "", of: item.id })) l.sources.push({ id: nextId(l.sources, "s"), origin: x.off.by, at: x.off.at.slice(0, 10), of: item.id, off: { ...x.off } });
+  }
+}
+
 /**
  * What the list of a region joined to another one says, taken over: nothing is lost, nothing is there twice. A source
  * both have is one, one said otherwise stays beside it; one at the address of a shipped source is what the research
@@ -597,14 +657,31 @@ function asOne(a: HouseRegionSource, b: HouseRegionSource): HouseRegionSource {
 function takeOver(l: HouseRegion, old: HouseRegion): Map<string, string> {
   const ids = new Map<string, string>();
   const shipped = shippedSources(l.key).map((x) => x.item);
+  const before = structuredClone(l.sources);
+  const taken: HouseRegionSource[] = [];
   for (const s of old.sources) {
     const at = s.url && !s.of && !s.none ? shipped.filter((x) => x.kind === s.kind && sameUrl(x.where) === sameUrl(s.url)) : [];
-    const is = at.length === 1 && !l.sources.some((x) => x.of === at[0]!.id) ? { ...s, of: at[0]!.id } : s;
+    let is: HouseRegionSource = at.length === 1 && !l.sources.some((x) => x.of === at[0]!.id) ? { ...s, of: at[0]!.id } : { ...s };
+    taken.push(is);
+    const there = is.of ? l.sources.find((x) => x.of === is.of) : undefined;
+    const item = shipped.find((x) => x.id === is.of);
+    if (there && contentOf(there) !== contentOf(is)) {
+      // a shipped source is said right in one way: where both lists did, the other's words stand as a source of its own
+      if (corrects(there) && corrects(is) && item?.kind) {
+        const { of: _, off, ...rest } = is;
+        if (off) there.off ??= { ...off };
+        const url = is.url ?? (addressOf(item.where) ? item.where : undefined);
+        is = { ...rest, kind: is.kind ?? item.kind, what: is.what ?? item.what, ...(url ? { url } : {}), by: is.by ?? (item.by === "agent" ? "agent" : "hand"), ...(there.off ? { off: { ...there.off } } : {}) };
+      } else if (!corrects(there)) Object.assign(there, Object.fromEntries((["origin", "kind", "what", "url", "years", "by"] as const).flatMap((k) => (is[k] === undefined ? [] : [[k, is[k]]]))));
+      else is = { ...is, ...Object.fromEntries((["kind", "what", "url", "years", "by"] as const).map((k) => [k, there[k]])) } as HouseRegionSource;
+    }
     const same = l.sources.findIndex((x) => contentOf(x) === contentOf(is));
     if (same >= 0) l.sources[same] = asOne(l.sources[same]!, is);
     else l.sources.push({ ...is, id: nextId(l.sources, "s") });
     ids.set(s.id, same >= 0 ? l.sources[same]!.id : l.sources.at(-1)!.id);
   }
+  keepOut(l, taken, old.key === l.key || isShipped(old.key));
+  keepOut(l, before, true);
   for (const g of old.gaps ?? []) {
     const gaps = (l.gaps ??= []);
     const same = gaps.find((x) => x.place === g.place && x.from === g.from && x.to === g.to && norm(x.why) === norm(g.why));
@@ -617,61 +694,265 @@ function takeOver(l: HouseRegion, old: HouseRegion): Map<string, string> {
   return ids;
 }
 
+/** Another list of the region taken into this one whole: its names and keys, what it says, that it was made. Returns the new IDs of its sources and gaps. */
+function absorb(l: HouseRegion, old: HouseRegion): Map<string, string> {
+  addNames(l, [old.name, ...(old.names ?? [])]);
+  const was = [...new Set([...(l.was ?? []), old.key, ...(old.was ?? [])])].filter((k) => k !== l.key);
+  if (was.length) l.was = was;
+  if (!l.country && old.country) l.country = old.country;
+  const ids = takeOver(l, old);
+  if (old.key === l.key) {
+    if (l.base || old.base) l.base = [...new Set([...(l.base ?? []), ...(old.base ?? [])])];
+    // made for one of the two: made for both, over what strom ships of it now
+  } else if (old.done && !l.done) l.base = shippedSources(l.key).map((x) => printOf(x.item));
+  if (old.done) l.done = [l.done ?? "", old.done].sort().at(-1)!;
+  return ids;
+}
+
+// ── one region under more keys, one list in more records ────────────────────────────────────────
+
+/** What the log says of the lists joined into one: the last join of each key. */
+interface PastJoin {
+  /** When it was written. */
+  at: string;
+  /** Written whole, its tasks with it: nothing of it is left to do. */
+  settled: boolean;
+  /** The records the old list was taken from. */
+  records: Set<string>;
+  /** Its key (the one named may be one it had before). */
+  old?: string;
+  /** The tasks set right after it. */
+  tasks: Set<string>;
+  /** Of those, the dropped ones: what they were to renew goes over to the one that stays, which was written after them. */
+  dropped: Set<string>;
+}
+
+// what 1.48.0-beta.2 wrote one after the other, each its own operation; and what is written since, one operation of all
+const JOINED = /^(\S+) (\S+) joined with (\S+)$/u;
+const LEFT = /^(\S+) (\S+) joined to (\S+)$/u;
+const TASK_SET = /^(T\d+)(?:: what it renews, in the list of (\S+)| dropped: one region with (\S+), its task or its list holds)$/u;
+const TOGETHER = /^\S+ (\S+): one list with ([^;]+)/u;
+const FINISHED = /; finished what was begun ([^;]+)$/u;
+
+function pastJoins(tree: Tree, key: string): { joins: Map<string, PastJoin>; at?: string } {
+  const joins = new Map<string, PastJoin>();
+  let at: string | undefined;
+  let last: PastJoin | undefined;
+  // by their time: what a process ended by force wrote is read from another file than what came after it
+  // (and one that says which it finished did, whatever the clock of the computer it was begun on said)
+  const ops = tree.opsKept("region-joins-1", (x) => (x.op === "house.region" && [JOINED, LEFT, TOGETHER].some((r) => r.test(x.summary))) || ((x.op === "task.edit" || x.op === "task.drop") && TASK_SET.test(x.summary)));
+  const finished = new Set(ops.flatMap((o) => (TOGETHER.exec(o.summary)?.[1] === key ? (FINISHED.exec(o.summary)?.[1]?.split(", ") ?? []) : [])));
+  for (const o of ops.map((o, i) => [o, i] as const).sort(([a, i], [b, j]) => a.at.localeCompare(b.at) || i - j).map(([o]) => o)) {
+    const [, , to, from] = JOINED.exec(o.summary) ?? [];
+    const [, record, old, into] = LEFT.exec(o.summary) ?? [];
+    const [, one, keys] = TOGETHER.exec(o.summary) ?? [];
+    const [, task, list, other] = TASK_SET.exec(o.summary) ?? [];
+    if (from && to === key) {
+      joins.set(from, (last = { settled: finished.has(o.at), at: o.at, records: new Set(), tasks: new Set(), dropped: new Set() }));
+      at = o.at;
+    } else if (old && into === key && last) {
+      last.records.add(record!);
+      last.old = old;
+      joins.set(old, last);
+    } else if (keys && one === key) {
+      for (const j of joins.values()) j.settled = true;
+      for (const k of keys.split(",")) joins.set(k.trim(), { settled: true, at: o.at, records: new Set(), tasks: new Set(), dropped: new Set() });
+      at = o.at;
+    } else if (task && (list ?? other) === key) for (const j of joins.values()) {
+        j.tasks.add(task);
+        if (other) j.dropped.add(task);
+      }
+  }
+  return { joins, ...(at ? { at } : {}) };
+}
+
+/** The list of a key as a record had it last, from the history. */
+function lastKept(tree: Tree, house: string, key: string): HouseRegion | undefined {
+  const file = tree.relative(tree.recordPath("house", house));
+  try {
+    for (const text of git.showAtRevs(tree.root, file, git.log(tree.root, 200, [file]).map((c) => c.hash))) {
+      const l = text ? (JSON.parse(text) as House).regions?.find((r) => r.key === key) : undefined;
+      if (l) return l;
+    }
+  } catch {
+    // no history to read it from
+  }
+  return undefined;
+}
+
+/** The new IDs of what a task of a joined list renews: none said, they are as they were. */
+type Renamed = (t: Task) => ((id: string, of: "gone" | "gaps") => string[]) | undefined;
+
+/** Several records written as one operation, whole however it is ended: the list, those it was kept in besides, the tasks. */
+function writeWhole(tree: Tree, house: string, key: string, keys: string[], houses: House[], tasks: Task[], begun: string[] = []): void {
+  const at = now();
+  const dropped = tasks.filter((t) => t.state === "dropped" && LIVE.has(tree.get<Task>(t.id)?.state ?? "dropped")).map((t) => t.id);
+  tree.putMany([...houses, ...tasks].map((r) => ({ ...r, updated: at })), [], { op: "house.region", targets: [...houses, ...tasks].map((r) => r.id), summary: `${house} ${key}: one list with ${keys.join(", ")}${dropped.length ? `; ${dropped.join(", ")} dropped: its task or its list holds` : ""}${begun.length ? `; finished what was begun ${begun.join(", ")}` : ""}` }, undefined, { whole: true });
+}
+
+/**
+ * The lists of one region written as one (keptLists), with its tasks; and what an older strom left half done when it
+ * joined two lists and was ended by force, or the person's computer went off: the old list still kept, two tasks alive,
+ * a task with the numbers of the old list. Nothing to do: nothing written. What was touched since the lists were joined
+ * is somebody's word: such a task stays alive. Inside the lock.
+ */
+function bringTogether(tree: Tree, key: string): void {
+  const [first, ...more] = keptLists(tree).get(key) ?? [];
+  if (!first || (!more.length && !first.list.was?.length)) return;
+  const { joins, at } = pastJoins(tree, key);
+  if (!more.length && ![...joins.values()].some((j) => !j.settled)) return;
+  const l = structuredClone(first.list);
+  const from = more.map((x) => ({ keys: new Set([x.list.key, ...(x.list.was ?? [])]), ids: absorb(l, x.list) }));
+  // the lists already gone, from the history: read once, only for a task that needs it
+  const gone = new Map<PastJoin, { keys: Set<string>; ids: Map<string, string> }[]>();
+  const goneOf = (j: PastJoin) => {
+    if (!gone.has(j))
+      gone.set(j, [...j.records].flatMap((id) => {
+        const old = j.old ? lastKept(tree, id, j.old) : undefined;
+        return old ? [{ keys: new Set([old.key, ...(old.was ?? [])]), ids: takeOver(structuredClone(l), old) }] : [];
+      }));
+    return gone.get(j)!;
+  };
+  const has = { gone: new Set(l.sources.map((s) => s.id)), gaps: new Set((l.gaps ?? []).map((g) => g.id)) };
+  const mineBefore = new Set([...first.list.sources, ...(first.list.gaps ?? [])].map((x) => x.id));
+  const touched = (t: Task) => at !== undefined && t.updated > at;
+  const left = [...new Set([...joins.values()].filter((j) => !j.settled))];
+  const joinOf = (k: string) => joins.get(k) ?? left.find((j) => goneOf(j).some((x) => x.keys.has(k)));
+  const unsettled = (t: Task) => {
+    const k = regionOfTask(t)!;
+    const j = joinOf(k);
+    // the log is written before the record: ended between the two, it says what was never done
+    return j ? !j.settled && !(j.tasks.has(t.id) && t.updated >= j.at) : more.length > 0;
+  };
+  const renamed: Renamed = (t) => {
+    if (!unsettled(t)) return undefined;
+    const k = regionOfTask(t)!;
+    const j = joinOf(k);
+    const maps = [...from, ...(j ? goneOf(j) : [])].filter((x) => x.keys.has(k));
+    return (id, of) => {
+      const now_ = [...new Set([...((k === key ? mineBefore.has(id) : touched(t)) ? [id] : []), ...maps.flatMap((m) => m.ids.get(id) ?? [])])].filter((x) => has[of].has(x));
+      if (now_.length) return now_;
+      // what it was cannot be told any more: all there is to look for, never another municipality alone
+      return j ? (of === "gaps" ? (l.gaps ?? []).filter((g) => !g.seen) : l.sources.filter((s) => s.gone)).map((x) => x.id) : [id];
+    };
+  };
+  const list = { ...l, house: first.house };
+  const tasks = settled(tree, list, renamed, touched);
+  if (at !== undefined) handOver(tree, l, key, new Set(left.flatMap((j) => [...j.dropped])), at, tasks);
+  // numbers that stay the same are said too: not asked of the history again at every start
+  for (const t of tree.list<Task>("task")) if (!t.retracted && (t.refresh?.gone || t.refresh?.gaps) && isOfRegion(t, key, l) && !tasks.some((x) => x.id === t.id) && unsettled(t)) tasks.push(structuredClone(t));
+  if (!more.length && !tasks.length) return;
+  writeWhole(tree, first.house, key, [...new Set([...more.map((x) => x.list.key), ...[...joins].flatMap(([k, j]) => (j.settled ? [] : k))])], more.length ? withList(tree, first.house, l, more) : [], tasks, [...new Set(left.map((j) => j.at))]);
+}
+
+/**
+ * What a task dropped by a join ended before its end was to renew and no other took over: to the one that stays, else it
+ * is not said of the dropped one any more — so it is told again. Lost otherwise: a dropped task's part is never asked for.
+ */
+function handOver(tree: Tree, l: HouseRegion, key: string, dropped: Set<string>, at: string, tasks: Task[]): void {
+  const mine = tree.list<Task>("task").filter((t) => !t.retracted && isOfRegion(t, key, l)).map((t) => tasks.find((x) => x.id === t.id) ?? t);
+  const others = mine.filter((t) => LIVE.has(t.state));
+  if (others.some((t) => !t.refresh)) return;
+  const set = (t: Task, refresh: Task["refresh"]) => {
+    const { refresh: _, ...rest } = structuredClone(t);
+    const next = { ...rest, ...(refresh ? { refresh } : {}) } as Task;
+    const i = tasks.findIndex((x) => x.id === t.id);
+    if (i < 0) tasks.push(next);
+    else tasks[i] = next;
+    return next;
+  };
+  let stays = others.find((t) => LIVE.has(t.state) && t.state !== "doing" && !isHanded(t) && t.created <= at);
+  for (const t of mine) {
+    if (!dropped.has(t.id) || t.state !== "dropped" || !t.refresh) continue;
+    const seen = new Set((l.gaps ?? []).filter((g) => g.seen).map((g) => g.id));
+    const lost = (["shipped", "gone", "gaps"] as const).flatMap((k) => {
+      const ids = (t.refresh![k] ?? []).filter((id) => !(k === "gaps" && seen.has(id)) && !others.some((x) => (x.id === stays?.id ? stays : x).refresh?.[k]?.includes(id)));
+      return ids.length ? [[k, ids] as const] : [];
+    });
+    if (!lost.length) continue;
+    if (stays) stays = set(stays, lost.reduce<NonNullable<Task["refresh"]>>((r, [k, ids]) => ({ ...r, [k]: [...(r[k] ?? []), ...ids] }), stays.refresh!));
+    else set(t, undefined);
+  }
+}
+
+/** The records of the lists as they are with this one in its place and the others gone. */
+function withList(tree: Tree, house: string, l: HouseRegion, others: KeptList[]): House[] {
+  return [...new Set([house, ...others.map((x) => x.house)])].map((id) => {
+    const h = structuredClone(tree.get<House>(id)!);
+    const own = (h.regions ?? []).filter((r) => (id === house && r.key === l.key) || !others.some((x) => x.house === id && x.list.key === r.key));
+    const at = id === house ? own.findIndex((r) => r.key === l.key) : -1;
+    return { ...h, regions: id !== house ? own : at < 0 ? [...own, l] : own.with(at, l) };
+  });
+}
+
+/** The list a region is in under another key, one it was joined under: what is said of that key now. */
+export function joinedInto(tree: Lister, ref: string): RegionList | undefined {
+  const want = ref.trim();
+  const slug = regionSlug(want);
+  return regionLists(tree).find((l) => l.key !== want.toLowerCase() && (l.was?.includes(want.toLowerCase()) || (regionSlug(l.name) !== slug && !!l.was?.some((k) => regionSlug(k.replace(/^[a-z]{2}-/u, "").replaceAll("-", " ")) === slug))));
+}
+
 /**
  * One region under two names: the list of the first joined to the second's, its names with it — no second list (spec
- * 209, a region already described). A list made stays made: nothing is looked for again because of it.
+ * 209, a region already described). A list made stays made: nothing is looked for again because of it. Written whole:
+ * ended by force, it is all there or not at all.
  */
 export function joinRegions(tree: Tree, from: RegionOf, to: RegionOf, origin: HouseOrigin): RegionList {
   if (from.key === to.key) throw new UsageError("a region and itself", { code: "house.sources.region" });
-  if (from.region && sourceUnits().some((u) => u.key === from.key)) throw new UsageError(`${from.key} is a region strom ships: join the other one to it`, { code: "house.sources.region", hint: `strom house sources region ${to.key} --same-as ${from.key}` });
   if (from.country && to.country && from.country !== to.country) throw new UsageError(`${from.key} and ${to.key} lie in two countries`, { code: "house.sources.region" });
+  if (from.region && isShipped(from.key)) {
+    if (isShipped(to.key)) throw new UsageError(`${from.key} and ${to.key} are two regions strom ships: each stays its own`, { code: "house.sources.region" });
+    throw new UsageError(`${from.key} is a region strom ships: join the other one to it`, { code: "house.sources.region", hint: `strom house sources region ${to.key} --same-as ${from.key}` });
+  }
   return tree.withTreeLock(() => {
+    for (const r of [from, to]) {
+      const had = listOf(tree, r.key);
+      if (had) bringTogether(tree, had.key);
+    }
     const old = listOf(tree, from.key);
-    const theirs = new Set([from.key, ...(old ? [old.key, ...(old.was ?? [])] : [])]);
+    const there = listOf(tree, to.key);
     // the municipality of the list to join is one of the joined region only after its names are there
-    const home = listOf(tree, to.key)?.house ?? old?.house;
-    if (!listOf(tree, to.key) && home)
-      update<House>(tree, home, "house", (x) => ({ ...x, regions: [...(x.regions ?? []), { id: nextId(x.regions ?? [], "g"), origin, at: now().slice(0, 10), key: to.key, name: regionName(to, tree.lang).normalize("NFC").slice(0, 80), ...(to.country ? { country: to.country } : {}), sources: [] }] }), { op: "house.region", summary: `${home} ${to.key} made` });
-    let ids = new Map<string, string>();
-    const list = writeList(tree, to, origin, `joined with ${from.key}`, (l) => {
-      addNames(l, [from.name, ...(old ? [old.name, ...(old.names ?? [])] : [])]);
-      l.was = [...new Set([...(l.was ?? []), ...theirs])];
-      if (!old) return;
-      ids = takeOver(l, old);
-      if (!old.done) return;
-      // made for one of the two: made for both, over what strom ships of it now
-      if (!l.done) l.base = shippedSources(l.key).map((x) => printOf(x.item));
-      l.done = [l.done ?? "", old.done].sort().at(-1)!;
-    });
-    // every record of it: a package may have brought the same list to another municipality
-    for (const h of old ? tree.list<House>("house").filter((x) => !x.retracted && x.regions?.some((y) => y.key === old.key)) : [])
-      update<House>(tree, h.id, "house", (x) => ({ ...x, regions: (x.regions ?? []).filter((y) => y.key !== old!.key) }), { op: "house.region", summary: `${h.id} ${old!.key} joined to ${to.key}` });
-    settleJoined(tree, list, theirs, ids);
+    const house = there?.house ?? old?.house ?? homeOf(tree, to);
+    const record = tree.get<House>(house)!;
+    const l: HouseRegion = structuredClone(
+      record.regions?.find((x) => x.key === there?.key) ??
+        { id: nextId(record.regions ?? [], "g"), origin, at: now().slice(0, 10), key: to.key, name: regionName(to, tree.lang).normalize("NFC").slice(0, 80), ...(to.country ? { country: to.country } : {}), sources: [] },
+    );
+    addNames(l, [from.name]);
+    const theirs = new Set([from.key, ...(old ? [old.key, ...(old.was ?? [])] : [])]);
+    const kept = keptLists(tree).get(old?.key ?? "") ?? [];
+    const ids = old ? absorb(l, kept[0]!.list) : new Map<string, string>();
+    l.was = [...new Set([...(l.was ?? []), ...theirs])];
+    const list = { ...l, house };
+    const tasks = settled(tree, list, (t) => (theirs.has(regionOfTask(t)!) ? (id) => [ids.get(id) ?? id] : undefined));
+    writeWhole(tree, house, l.key, [...theirs], withList(tree, house, l, kept), tasks);
     return list;
   });
 }
 
 /**
- * The tasks of two regions joined: one stays alive. One at work, or at another device, before all; else what the person
- * asked for, the list whole before a part of it, the region's own. One that would make a list that is made is not
- * needed. A part of the list only a closed task was to renew goes over to the one that stays, or is told again later.
+ * The tasks of regions joined, those that change: one stays alive. One at work, or at another device, before all (and one
+ * `kept` as somebody's word); else what the person asked for, the list whole before a part of it, the region's own. One
+ * that would make a list that is made is not needed. A part of the list only a closed task was to renew goes over to the
+ * one that stays, or is told again later.
  */
-function settleJoined(tree: Tree, list: RegionList, theirs: Set<string>, ids: Map<string, string>): void {
+function settled(tree: Tree, list: RegionList, renamed: Renamed, kept: (t: Task) => boolean = () => false): Task[] {
   const mine = tree.list<Task>("task").filter((t) => !t.retracted && isOfRegion(t, list.key, list));
   // what a task was made for is told by the IDs of its list: they are those of the joined one now
   const part = (t: Task): Task["refresh"] => {
-    if (!t.refresh || !theirs.has(regionOfTask(t)!)) return t.refresh;
-    const now_ = (x: string[]) => x.map((id) => ids.get(id) ?? id);
-    return { ...t.refresh, ...(t.refresh.gone ? { gone: now_(t.refresh.gone) } : {}), ...(t.refresh.gaps ? { gaps: now_(t.refresh.gaps) } : {}) };
+    const ids = t.refresh && renamed(t);
+    if (!ids) return t.refresh;
+    const now_ = (x: string[], of: "gone" | "gaps") => [...new Set(x.flatMap((id) => ids(id, of)))];
+    return { ...t.refresh, ...(t.refresh!.gone ? { gone: now_(t.refresh!.gone, "gone") } : {}), ...(t.refresh!.gaps ? { gaps: now_(t.refresh!.gaps, "gaps") } : {}) };
   };
   const live = mine.filter((t) => LIVE.has(t.state));
-  const held = live.filter((t) => t.state === "doing" || isHanded(t));
+  const held = live.filter((t) => t.state === "doing" || isHanded(t) || kept(t));
   const needed = live.filter((t) => !held.includes(t) && (!list.done || t.refresh || t.asked));
   const rank = (t: Task) => [t.asked ? 0 : 1, t.refresh ? 1 : 0, regionOfTask(t) === list.key ? 0 : 1] as const;
   needed.sort((a, b) => rank(a).map((x, i) => x - rank(b)[i]!).find((x) => x) ?? idOrder(a.id, b.id));
   const keep = held.length ? undefined : needed[0];
   const whole = keep ? !keep.refresh : held.some((t) => !t.refresh);
-  for (const t of mine) {
+  return mine.flatMap((t): Task[] => {
     const refresh = part(t);
     if (!live.includes(t) || held.includes(t) || t === keep) {
       const more = t === keep && refresh ? needed.filter((x) => x !== t).map(part) : [];
@@ -679,20 +960,11 @@ function settleJoined(tree: Tree, list: RegionList, theirs: Set<string>, ids: Ma
         for (const k of ["shipped", "gone", "gaps"] as const) if (x?.[k]?.length) r = { ...r, [k]: [...new Set([...(r[k] ?? []), ...x[k]])] };
         return r;
       }, refresh ?? {});
-      if (refresh && JSON.stringify(all) !== JSON.stringify(t.refresh)) update<Task>(tree, t.id, "task", (x) => ({ ...x, refresh: all }), { op: "task.edit", summary: `${t.id}: what it renews, in the list of ${list.key}` });
-      continue;
+      return refresh && JSON.stringify(all) !== JSON.stringify(t.refresh) ? [{ ...structuredClone(t), refresh: all }] : [];
     }
-    update<Task>(
-      tree,
-      t.id,
-      "task",
-      (x) => {
-        const { refresh: _, ...rest } = x;
-        return { ...rest, ...(refresh && (whole || keep) ? { refresh } : {}), state: "dropped" as const, result: phrase(tree.lang, "house.region.joined", { region: list.name }) } as Task;
-      },
-      { op: "task.drop", summary: `${t.id} dropped: one region with ${list.key}, its task or its list holds` },
-    );
-  }
+    const { refresh: _, ...rest } = structuredClone(t);
+    return [{ ...rest, ...(refresh && (whole || keep) ? { refresh } : {}), state: "dropped" as const, result: phrase(tree.lang, "house.region.joined", { region: list.name }) } as Task];
+  });
 }
 
 /** The regions the research has under their keys, each in its country: told by its municipalities where nothing else names it. */
@@ -717,6 +989,7 @@ function knownIn(tree: Lister, lists: RegionList[]): KnownRegion[] {
  * strom house sources shows it with the command that joins it (listsApart). Inside the tree's lock.
  */
 export function joinSameRegions(tree: Tree): void {
+  for (const key of keptLists(tree).keys()) bringTogether(tree, key);
   const lists = regionLists(tree);
   const { sure } = sameRegions(knownIn(tree, lists));
   if (!sure.length) return;
