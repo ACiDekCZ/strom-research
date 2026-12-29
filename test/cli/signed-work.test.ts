@@ -163,7 +163,7 @@ test("a path strom's list alone keeps off is never said to be the site's robots.
 /** Tasks that wait for the person at the archive, as an agent without a signature leaves them. */
 async function waiting(w: World): Promise<void> {
   await w.ok(["task", "wait", "T1", "--on", "uložit snímky", "--images", "B1:4-5"]);
-  for (const what of ["Rejstřík", "Přihláška", "Prohledat web", "Badatelna"]) await w.ok(["task", "add", what, "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T0002–T0005
+  for (const what of ["Úkol dva", "Úkol tři", "Úkol čtyři", "Úkol pět"]) await w.ok(["task", "add", what, "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T0002–T0005
   await w.ok(["search", "add", `Křest v rejstříku ${MAIN}`, "--recordset", "B1", "--method", "web", "--result", "negative", "--task", "T2"]);
   await w.ok(["task", "wait", "T2", "--on", "ověřit rejstřík", "--check", SEARCH]);
   await w.ok(["task", "wait", "T3", "--on", "uložit snímek", "--images", "B1:9", "--by-hand", "login"]);
