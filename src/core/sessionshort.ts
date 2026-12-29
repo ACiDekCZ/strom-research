@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { RECORD_TYPES, type Session } from "./model.ts";
+import { ofFolder } from "./remembered.ts";
 import { Tree } from "./tree.ts";
 
 export type SessionShort = Pick<Session, "id" | "task" | "from" | "state" | "started" | "ended"> & { metrics?: Pick<NonNullable<Session["metrics"]>, "costUsd" | "costPartial" | "readersUsd"> };
@@ -14,7 +15,7 @@ export type SessionShort = Pick<Session, "id" | "task" | "from" | "state" | "sta
 const STABLE_MS = 2000;
 /** The sessions of so many researches at most (a bridge has one). */
 const KEPT_MAX = 4;
-const kept = new Map<string, { stamp: string; sessions: SessionShort[] }>();
+const kept = ofFolder(new Map<string, { stamp: string; sessions: SessionShort[] }>());
 /** How many times they were read, and how many times given from memory (tests). */
 export const sessionsShortCount = { read: 0, kept: 0 };
 
