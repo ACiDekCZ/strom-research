@@ -1299,7 +1299,14 @@
 //                          (a whole http(s) address, no name or password in it) | where? (in words), years?, who:
 //                          research|person, origin: supplied|found|person, addedAt?, openedAt?, failDays?, invalid?
 //                          {since, why}, dropped? {at, by: person, why?}, suppliedUrl?, can {text, url, years, who, kind,
-//                          drop, delete}}]}: valid, invalid and left out. Every text is data, shown as plain text. 400
+//                          drop, delete}, route: direct|slow|browser|signed|manual|ask|none, sign?: paused|lapsed (with
+//                          manual alone), why?: terms|setting|source|place|login|refused|browser (manual and none
+//                          alone), archive?: its key in GET archives}]}: valid, invalid and left out. The way of a source
+//                          is its site's, the same as the archive's item says (spec 211 §3, feature archives.sign.scope);
+//                          source: the person's own they go through themselves, whatever its site; place: no site. who of
+//                          one supplied or found is what holds (person with manual and none), of the person's own their
+//                          choice. rev (opaque) is another too when a way changed; a write is refused for another list
+//                          alone, never for a way. Every text is data, shown as plain text. 400
 //                          house.body, 404 region.unknown, 409 house.archive, 503 research.busy
 //   POST <token>/houses/sources  {region, op, id?, rev?, …}: the person changes that list (spec 210 K2.2–K2.6) — add {kind,
 //                          text, url?, years?, who?}, edit {id, rev, what changes; url or years "": none}, fix {id, rev,
@@ -1339,7 +1346,8 @@
 //                          (1 to 200), what?: house|people (none: the first research with its people, a later one the
 //                          house only); neither: as it always was. GET /houses/<ref> scope {region?, default:
 //                          all|unpassed|none, counts, sources [{id, kind?, text, lang?, years?, who, state:
-//                          new|partial|failed|left|passed|unknown, unpassed?: true, at?}], estimate {base, perSource,
+//                          new|partial|failed|left|passed|unknown, unpassed?: true, at?, route, sign?, why?, archive? (as in
+//                          GET /houses/sources; who here is always what holds now)}], estimate {base, perSource,
 //                          measured}, running?} (only where somebody of the tree lived). Its task waiting takes the new
 //                          scope, one at work stays: kept: true. Refused before anything else is said: 409 scope.gone (+
 //                          sources: all not on its list any more), 400 scope.empty, 409 scope.nothing, 400 house.body
@@ -1533,7 +1541,8 @@
 //                          order — what the agent's browser may do there, images alone of a signature of before, which is
 //                          signable again —, /status archives sign says signed once the tasks followed, with requeued, revoke
 //                          answers returned, and a task of waiting that is by hand has byHand {why: terms|setting|refused|
-//                          browser|login|paid|human-check|panorama|place, archive?: its key here}, where strom knows why
+//                          browser|login|paid|human-check|panorama|place, archive?: its key here}, where strom knows why; a source
+//                          of a region (GET /houses/sources) and of a house's scope says route, sign, why, archive
 //   POST <token>/archives/route  {key, route: direct|slow|browser|manual|default} (exactly; spec 206 K2): the person's way
 //                          for an archive, as strom allow archive in the terminal — all its hosts, every research here, the
 //                          tasks that waited back in their queues — {item (as GET archives has it now), requeued, rev};
@@ -10916,7 +10925,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const d = data.details as { rev?: string; id?: string; dropped?: boolean; invalid?: boolean } | undefined;
         // changed between the check and the command
         if (code === "house.sources.region") return noRegion();
-        if (code === "house.sources.changed") return told(sourceChanged(d?.rev ?? ""));
+        if (code === "house.sources.changed") return told(sourceChanged(regionSourcesOf(Tree.open(tree.root, env), key)?.rev ?? d?.rev ?? "")); // as GET gives it: the command may see other ways to its sites
         if (code === "house.sources.unknown") return told(sourceGone(id ?? ""));
         if (code === "house.sources.same" && d?.id) return { code: 409, body: { ...refusal(why, "source.duplicate"), id: d.id, dropped: d.dropped === true, ...(d.invalid ? { invalid: true } : {}) } };
         if (code === "house.sources.fixed" || code === "house.sources.none") return { code: 400, body: { ...refusal(why, "house.body"), reasonCode: "source.readonly" } };

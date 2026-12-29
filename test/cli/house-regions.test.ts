@@ -157,11 +157,12 @@ test("Lesser Poland and Saxony (K7.1): shipped sources of the region, by its nam
       assert.ok(item.what.length <= 420, `${key} ${item.id}: short`);
       for (const part of parts) if (item.kind) assert.ok(inPart(item.kind, part), `${key} ${item.id} in ${part}`);
       const host = /(?:^|\s)((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?:\/|,|\s|$)/u.exec(item.where ?? "")?.[1];
-      if (host && termsFor({}, host)?.browserOnly) assert.equal(item.by, "hand", `${key} ${item.id}: only a person's browser goes to ${host}`);
+      if (host && termsFor({}, host)?.browserOnly) assert.ok(item.by === "hand" || item.print, `${key} ${item.id}: by hand as it was made, or by its site (${host})`);
     }
     for (const part of ["town", "house"] as const) assert.ok(items.some((x) => x.parts.includes(part) && x.item.by === "agent"), `${key} ${part}`);
   }
-  for (const id of ["slownik", "wig", "address"]) assert.equal(shippedSources("pl-malopolskie").find((x) => x.item.id === id)?.item.by, "hand", id);
+  // at a site its own terms decide (test/cli/source-route.test.ts); a place with none is a person's
+  for (const [id, by] of [["slownik", "agent"], ["wig", "agent"], ["address", "agent"], ["josephine", "hand"], ["registers", "hand"]] as const) assert.equal(shippedSources("pl-malopolskie").find((x) => x.item.id === id)?.item.by, by, id);
 });
 
 /** A research with houses in Moravia (L0001, L0002), Bohemia (L0003) and Subcarpathia (L0004), the last known by its state alone. */

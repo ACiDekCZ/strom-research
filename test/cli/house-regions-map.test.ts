@@ -333,10 +333,13 @@ test("a source by hand is not told as not opened yet: what an agent has not open
   try {
     await three(w);
     const add = (args: string[]) => w.ok(["house", "sources", "add", "--region", "pl-podkarpackie", ...args], AGENT);
-    await add(["--kind", "pictures", "--what", "Pohlednice v muzeu", "--by", "hand", "--url", "https://example.org/pohlednice"]);
+    await add(["--kind", "pictures", "--what", "Pohlednice v muzeu", "--by", "hand"]);
+    // at a site the site decides, not the word of the research (spec 211 K3.3)
+    await add(["--kind", "field-names", "--what", "Pomístní jména", "--by", "hand", "--url", "https://example.org/jmena"]);
     await add(["--kind", "aerial", "--what", "Letecké snímky", "--url", "https://example.org/snimky", "--opened"]);
     const out = (await w.ok(["house", "sources", "--region", "pl-podkarpackie"], AGENT)).out;
-    assert.match(out, /by hand: Pohlednice v muzeu — https:\/\/example\.org\/pohlednice$/mu);
+    assert.match(out, /by hand: Pohlednice v muzeu$/mu);
+    assert.match(out, /field-names: Pomístní jména — https:\/\/example\.org\/jmena \[not opened yet\]$/mu);
     assert.match(out, /Letecké snímky — .* \[opened \d{4}-\d\d-\d\d\]$/mu);
     // a shipped one the agent goes through and has not opened still says so
     assert.match((await w.ok(["house", "sources", "--region", "cz-moravia"], AGENT)).out, /not opened yet/u);

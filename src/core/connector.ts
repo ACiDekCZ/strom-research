@@ -36,6 +36,7 @@ import { blank, paste, toRgb, type RawImage } from "../image/image.ts";
 import { botCheck, VIEWERS, type PageAnswer, type PageRequest, type Viewer } from "./browser.ts";
 import { allows, archiveLevel, browserPermitted, knownTerms, loadArchives, termsOpen, shutOf, wayOf } from "./terms.ts";
 import { pageHosts } from "./knownterms.ts";
+import { goesThroughSources, houseSourceHosts } from "./housesites.ts";
 import { archiveEntries, coversWork, signedOf } from "./signed.ts";
 import { browserNext, browserNextHosts } from "./browsernext.ts";
 import { bookBrowserArchive, signedImages, treeBrowserArchives } from "./browserhelp.ts";
@@ -387,9 +388,10 @@ function treeHosts(tree: Tree): string[] {
  * `agent.browser` archives (default): only where a connector of the tree fetches through the browser, or an archive of
  * the tree only a person's browser goes to has the person's permission "through the browser" — for their sites;
  * always (the user's choice): every session, for the sites of the tree's archives and of the connectors — a
- * conversation asks about any other, a run nobody watches uses none other.
+ * conversation asks about any other, a run nobody watches uses none other. A source of a house's task at a site only a
+ * browser goes to: for that task (housesOnly: nothing else of the tree needs one).
  */
-export function agentBrowser(tree: Tree, shared: string | undefined): { on: boolean; hosts: string[]; always: boolean } {
+export function agentBrowser(tree: Tree, shared: string | undefined): { on: boolean; hosts: string[]; always: boolean; housesOnly?: true } {
   const via = treeBrowserConnectors(tree, shared);
   const always = new Settings(tree.env, {}).resolve("agent.browser", tree.config)?.value === "always";
   const hosts = new Set(via.flatMap((c) => c.manifest.hosts));
@@ -403,6 +405,11 @@ export function agentBrowser(tree: Tree, shared: string | undefined): { on: bool
   // an archive a session without the browser met, its task handed over to one with it (core/browsernext.ts)
   const next = browserNextHosts(tree.root).filter((h) => throughBrowser(tree, shared, h));
   for (const h of next) hosts.add(h);
+  const houses = houseSourceHosts(tree);
+  if (houses.length) {
+    const known = knownTerms(tree.env);
+    for (const h of houses) for (const k of [h, ...pageHosts(h), ...archiveEntries(known, h).map((e) => e.host)]) hosts.add(k);
+  }
   if (always) {
     // never the sites whose terms allow no automation, nor those that restrict it without the person's "through the browser",
     // nor one that refused strom's client (core/terms.ts reads the limiter's state)
@@ -420,7 +427,8 @@ export function agentBrowser(tree: Tree, shared: string | undefined): { on: bool
       return false;
     }
   };
-  return { on: always || via.length > 0 || archives.length > 0 || signed.length > 0 || next.length > 0, hosts: [...hosts].filter((h) => !paused(h)), always };
+  const on = always || via.length > 0 || archives.length > 0 || signed.length > 0 || next.length > 0;
+  return { on: on || houses.length > 0, hosts: [...hosts].filter((h) => !paused(h)), always, ...(!on && houses.length ? { housesOnly: true as const } : {}) };
 }
 
 /** The hosts of the tree's archives whose images the person's consent opens to the agent's browser now — each archive whole. */
@@ -506,6 +514,7 @@ export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pic
   const web = agentBrowser(tree, shared);
   if (!web.on) return { on: false, why: "no archive of this research goes through the browser" };
   if (web.always) return { on: true, why: "agent.browser always" };
+  if (web.housesOnly && !(typeof task.origin === "string" && goesThroughSources(task))) return { on: false, why: "only a task of the houses goes to a source through the browser" };
   // handed over by a session that had no browser ("": the agent needed one, the archive not said)
   const met = task.id ? Object.keys(browserNext(tree.root, task.id)?.hosts ?? {}).find((h) => !h || throughBrowser(tree, shared, h)) : undefined;
   if (met !== undefined) return { on: true, why: `handed over by a session without the browser${met ? ` (${met})` : ""}` };

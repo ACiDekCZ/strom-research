@@ -16,6 +16,7 @@ import { phrase } from "./phrases.ts";
 import { update } from "./records.ts";
 import { isHanded } from "./handover.ts";
 import { countryName, isNamedRegion, labelOf, placeRegions, regionSlug, sameRegions, slugsOf, sourceUnits, stateSaid, type KnownRegion, type PlaceRegions, type RegionOf } from "./sourceregion.ts";
+import { sourceWay, type Way } from "./sourceroute.ts";
 import { foldText } from "./text.ts";
 import * as git from "./git.ts";
 import { now, type Tree } from "./tree.ts";
@@ -163,7 +164,7 @@ export function shippedSources(key: string): { item: HouseSourceItem; parts: Sou
 }
 
 /** A shipped source with a print of its text: what a list was made over (spec 209 K4.1 tells a changed one by it). */
-export const printOf = (item: HouseSourceItem): string => `${item.id}:${crypto.createHash("sha256").update(JSON.stringify([item.what, item.where ?? "", item.by])).digest("hex").slice(0, 8)}`;
+export const printOf = (item: HouseSourceItem): string => `${item.id}:${item.print ?? crypto.createHash("sha256").update(JSON.stringify([item.what, item.where ?? "", item.by])).digest("hex").slice(0, 8)}`;
 
 /** One source of a region as the list whole gives it: a shipped one or its own, with what is known of it. */
 export interface RegionSourceRow {
@@ -240,7 +241,7 @@ export function inLists(item: HouseSourceItem, lists: RegionList[]): HouseSource
     for (const s of l.sources) {
       if (s.of !== item.id) continue;
       if (s.off || s.gone) return undefined;
-      if (corrects(s)) out = { ...out, ...(s.what || s.years ? { what: `${s.what ?? out.what}${s.years ? ` (${s.years})` : ""}` } : {}), ...(s.url ? { where: s.url } : {}), ...(s.by && out.by !== "strom" ? { by: s.by } : {}) };
+      if (corrects(s)) out = { ...out, ...(s.what || s.years ? { what: `${s.what ?? out.what}${s.years ? ` (${s.years})` : ""}` } : {}), ...(s.url ? { where: s.url, url: s.url } : {}), ...(s.by && out.by !== "strom" ? { by: s.by } : {}), ...(handChosen(s) ? { own: true as const } : {}) };
     }
   return out;
 }
@@ -249,7 +250,18 @@ export function inLists(item: HouseSourceItem, lists: RegionList[]): HouseSource
 export function ownItems(list: RegionList, part: SourcePart): HouseSourceItem[] {
   return list.sources
     .filter((s) => !s.of && !s.none && !s.off && !s.gone && !!s.what && inPart(s.kind, part))
-    .map((s) => ({ id: s.id, what: `${s.what}${s.years ? ` (${s.years})` : ""}`, ...(s.url ? { where: s.url } : {}), by: s.by ?? "hand", ...(s.kind ? { kind: s.kind } : {}) }));
+    .map((s) => ({ id: s.id, what: `${s.what}${s.years ? ` (${s.years})` : ""}`, ...(s.url ? { where: s.url, url: s.url } : {}), by: s.by ?? "hand", ...(handChosen(s) ? { own: true as const } : {}), ...(s.kind ? { kind: s.kind } : {}) }));
+}
+
+/** A source the person goes through themselves, by their own word: before any setting of its site (spec 211 K3.3). */
+const handChosen = (s: Pick<HouseRegionSource, "origin" | "found" | "by">): boolean => s.origin === "user" && !s.found && s.by === "hand";
+
+/** How a source of a region's list is gone through now (core/sourceroute.ts): one left out or gone too. */
+export function wayOfRow(tree: object | undefined, key: string, list: RegionList | undefined, x: RegionSourceRow): Way {
+  const s = list?.sources.find((o) => (x.shipped ? o.of === x.id : o.id === x.id));
+  const item = x.shipped ? shippedSources(key).find((o) => o.item.id === x.id)?.item : undefined;
+  const url = x.url ?? item?.url;
+  return sourceWay(tree, { by: x.by, ...(x.where ? { where: x.where } : {}), ...(url ? { url } : {}), ...(item?.hand ? { hand: item.hand } : {}), ...(s && handChosen(s) ? { own: true as const } : {}) });
 }
 
 /** The kinds a region's list says nothing of yet: no source of it, nor that it is not there (spec 209 K1.2). */
@@ -373,14 +385,15 @@ export function regionListLines(tree: Lister, key: string): string[] {
   const lacks = kindsLacking(key, list);
   return [
     ...rows.map((x) => {
+      const way = wayOfRow(tree, key, list, x);
       const marks = [
         x.shipped ? "shipped" : undefined,
         x.origin === "user" ? "the person's" : undefined,
-        x.opened ? `opened ${x.opened}` : x.by === "hand" ? undefined : "not opened yet", // by hand is the person's to open: nothing is missing of it
+        x.opened ? `opened ${x.opened}` : !way.agent ? undefined : "not opened yet", // by hand is the person's to open: nothing is missing of it
         x.gone ? `gone ${x.gone}${x.why ? `: ${x.why}` : ""}` : x.failed ? `did not answer ${x.failed.join(", ")}` : undefined,
         x.off ? `left out by the person${x.off.why ? `: ${x.off.why}` : ""}` : undefined,
       ].filter(Boolean);
-      return `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""}${marks.length ? ` [${marks.join(", ")}]` : ""}`;
+      return `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${!way.agent ? "by hand: " : x.by === "strom" ? "asked by strom: " : way.route === "browser" || way.route === "signed" ? "through your browser: " : ""}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""}${marks.length ? ` [${marks.join(", ")}]` : ""}`;
     }),
     ...none.map((n) => `  [${n.id}] ${n.kind}: not there${n.what ? ` — ${n.what}` : ""}`),
     ...(list?.gaps ?? []).map((g) => `  [${g.id}] not covered: ${gapSaid(tree, g)}${g.why ? ` — ${g.why}` : ""} [${g.seen ? `looked for ${g.seen}: what was found is above` : "not looked for yet"}]`),
@@ -624,6 +637,8 @@ export function editRegionSource(tree: Tree, r: RegionOf, ref: string, change: R
       else if (!s.url) s.by = "hand";
       if (s.origin !== "user") s.found = true;
     }
+    // by hand said by the research of a shipped one is no word of the person's
+    if (s.of && s.origin !== "user" && s.by === "hand") delete s.by;
     s.origin = s.of && !corrects(s) && !s.off ? "research" : origin;
     if (sameUrl(s.url ?? shipped?.where) !== sameUrl(before)) for (const k of ["opened", "gone", "failed", "why"] as const) delete s[k];
     const twin = l.sources.find((x) => x !== s && contentOf(x) === contentOf(s));

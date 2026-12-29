@@ -7,6 +7,7 @@ import { isUnpassed, houseSourceStates, SCOPE_BASE, sourcesGoneThrough, takenOf,
 import type { HouseRow } from "./houses.ts";
 import type { Place, RegionSourceKind } from "./model.ts";
 import { regionLists, regionName, regionsOfPlace } from "./regionsources.ts";
+import { waySaid, type SourceWay } from "./sourceroute.ts";
 import type { Tree } from "./tree.ts";
 
 /** How a source stands with a house, in the words of the bridge. */
@@ -20,7 +21,7 @@ export interface HouseScopeInfo {
   default: "all" | "unpassed" | "none";
   /** new, partial, failed, left: only those "only what is left" takes. */
   counts: { new: number; partial: number; failed: number; left: number; passed: number; unknown: number; person: number };
-  sources: { id: string; kind?: RegionSourceKind; text: string; lang?: string; years?: string; who: "research" | "person"; state: (typeof STATE)[SourceState]; unpassed?: true; at?: string }[];
+  sources: ({ id: string; kind?: RegionSourceKind; text: string; lang?: string; years?: string; who: "research" | "person"; state: (typeof STATE)[SourceState]; unpassed?: true; at?: string } & SourceWay)[];
   estimate: { base: { minutes: number; usd?: number }; perSource: { minutes: number; usd?: number }; measured: boolean };
   running?: true;
 }
@@ -62,6 +63,7 @@ export function houseScopeInfo(tree: Tree, row: HouseRow): HouseScopeInfo | unde
       ...(!s.ref.includes(":") && !reworded.has(s.ref) ? { lang: "en" } : {}),
       ...(s.years ? { years: s.years } : {}),
       who: mine(s) ? ("research" as const) : ("person" as const),
+      ...waySaid(s.way),
       state: STATE[s.state],
       ...(left.has(s) ? { unpassed: true as const } : {}),
       ...(s.at ? { at: s.at.slice(0, 10) } : {}),

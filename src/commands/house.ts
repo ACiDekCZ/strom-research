@@ -44,7 +44,8 @@ import { askRegions, regionEstimate, regionsNow } from "../core/houseregions.ts"
 import { addressWrong, assertNew, assertRev } from "../core/regionsourcesview.ts";
 import { settleRegion } from "../core/sourceregion.ts";
 import { assertNotLiving, yearsIn } from "../core/houseliving.ts";
-import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinedInto, joinRegions, kindsLacking, listOf, editRegionSource, markRegionSource, removeRegionSource, type RegionSourceChange, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources } from "../core/regionsources.ts";
+import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinedInto, joinRegions, kindsLacking, listOf, editRegionSource, markRegionSource, removeRegionSource, type RegionSourceChange, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources, wayOfRow } from "../core/regionsources.ts";
+import { waySaid } from "../core/sourceroute.ts";
 import { siteRefusedSince, webDomain, webRequestsOf } from "../core/metrics.ts";
 import { MEASURED_AGENTS } from "../core/houseauto.ts";
 import {
@@ -300,7 +301,7 @@ register(
       const states = row && work === "house" ? houseSourceStates(tree, row) : [];
       return {
         text: lines(...(list.length ? list : ["no list of sources ships for this"]), ...(states.length && row ? ["", ...statesLines(tree, row, states)] : [])),
-        data: { work, ...(place ? { place } : {}), regions, lines: list, ...(row && work === "house" ? { house: row.id ?? row.key, researched: sourcesGoneThrough(tree, row), sources: states } : {}) },
+        data: { work, ...(place ? { place } : {}), regions, lines: list, ...(row && work === "house" ? { house: row.id ?? row.key, researched: sourcesGoneThrough(tree, row), sources: states.map(({ way, ...s }) => ({ ...s, ...waySaid(way) })) } : {}) },
       };
     },
   },
@@ -2205,12 +2206,16 @@ function regionShown(tree: Tree, ref: string): { text: string; data: unknown } {
   const { rows, none } = regionRows(r.key, list);
   const lacks = kindsLacking(r.key, list);
   const name = list?.name ?? regionName(r, tree.lang);
+  const sources = rows.map((x) => {
+    const way = wayOfRow(tree, r.key, list, x);
+    return { ...x, by: !way.agent ? "hand" : x.by === "hand" ? "agent" : x.by, ...waySaid(way) };
+  });
   return {
     text: lines(
       `${r.key} ${name}: ${list?.done ? `its list made ${list.done}` : list ? "its list begun" : "no list of its own"}${rows.length ? "" : "; the general sources hold"}`,
       ...regionListLines(tree, r.key),
     ),
-    data: { region: r.key, name, ...(r.country ? { country: r.country } : {}), ...(list?.names?.length ? { names: list.names } : {}), ...(list?.done ? { done: list.done } : {}), sources: rows, none, lacking: lacks },
+    data: { region: r.key, name, ...(r.country ? { country: r.country } : {}), ...(list?.names?.length ? { names: list.names } : {}), ...(list?.done ? { done: list.done } : {}), sources, none, lacking: lacks },
   };
 }
 
@@ -2391,7 +2396,7 @@ register(
       { name: "what", type: "string", value: "<text>", description: "what it holds, in the research language, short: about 250 characters (required, but with --of); with --none where it was looked for", max: 1000 },
       { name: "url", type: "string", value: "<url>", description: "its address" },
       { name: "years", type: "string", value: "<years>", description: 'the years it covers ("1785-1791")', max: 100 },
-      { name: "by", type: "string", value: "agent|hand", description: "who goes through it (default agent with an address, else hand)" },
+      { name: "by", type: "string", value: "agent|hand", description: "who goes through it (default agent with an address, else hand); at an address its site's own setting decides every time, but for a source the person goes through themselves" },
       { name: "opened", type: "boolean", description: "opened in this session (said by an agent whose pages strom does not see)" },
       { name: "of", type: "string", value: "<id>", description: "a shipped source this corrects (its ID in the list)", max: 60 },
       { name: "none", type: "boolean", description: "the region has nothing of the kind" },

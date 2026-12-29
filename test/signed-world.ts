@@ -74,15 +74,20 @@ export function sign(w: World, more: Record<string, unknown> = {}): void {
   fs.writeFileSync(file(w), JSON.stringify({ version: 1, ...s }));
 }
 
+/** The browser's extension in this computer's Chrome: the agent has a browser. */
+export function browserHere(w: World): void {
+  const home = w.env.HOME ?? w.home;
+  const profile = process.platform === "darwin" ? path.join(home, "Library", "Application Support", "Google", "Chrome") : process.platform === "win32" ? path.join(w.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "Google", "Chrome", "User Data") : path.join(home, ".config", "google-chrome");
+  fs.mkdirSync(path.join(profile, "Default", "Extensions", "fcoeoabgfenejglbffodgkkbkcdhcgfn"), { recursive: true });
+}
+
 export async function world(signed = true, more: Record<string, unknown> = {}, started = true): Promise<World> {
   const w = new World();
   await w.withTree("Lhotákovi");
   list(w, more);
   await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--url", BOOK]); // B0001
   await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T0001
-  const home = w.env.HOME ?? w.home;
-  const profile = process.platform === "darwin" ? path.join(home, "Library", "Application Support", "Google", "Chrome") : process.platform === "win32" ? path.join(w.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "Google", "Chrome", "User Data") : path.join(home, ".config", "google-chrome");
-  fs.mkdirSync(path.join(profile, "Default", "Extensions", "fcoeoabgfenejglbffodgkkbkcdhcgfn"), { recursive: true });
+  browserHere(w);
   if (signed) sign(w);
   if (started) await w.ok(["session", "start", "T1"], { env: AGENT });
   return w;

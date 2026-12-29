@@ -370,7 +370,8 @@ region; the catalogue of its archive, its library, its survey office):
 **Open it, then write it.** A source goes in once its page was opened and
 shows what it says it has: what it holds, its address, its years. What only a
 person can go through (a login, a refusal, a print, a reading room): `--by
-hand`, said as such, never as opened. A service that finds nothing is not one
+hand`, said as such, never as opened (at an address its site's own setting
+decides who goes there, whatever is written). A service that finds nothing is not one
 that does not work: `--by hand` or `--gone` only after a try with an address
 that surely exists, written exactly, with its diacritics, in two
 municipalities. Nothing of a kind found after a real search: `--none`, with

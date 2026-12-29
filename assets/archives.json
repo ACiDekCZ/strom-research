@@ -1130,6 +1130,29 @@
       "checked": "2026-12-29"
     },
     {
+      "host": "pamatkovykatalog.cz",
+      "name": "Památkový katalog (Národní památkový ústav)",
+      "archive": "pamatkovy-katalog",
+      "level": "manual",
+      "refuses": {
+        "ai": [
+          "GPTBot",
+          "OAI-SearchBot",
+          "ClaudeBot",
+          "Claude-SearchBot",
+          "Google-Extended",
+          "PerplexityBot"
+        ]
+      },
+      "quoteFrom": "robots",
+      "browserOnly": true,
+      "terms": "https://pamatkovykatalog.cz/robots.txt",
+      "quote": "User-agent: GPTBot / User-agent: OAI-SearchBot / User-agent: ClaudeBot / User-agent: Claude-SearchBot … User-agent: Google-Extended … User-agent: PerplexityBot … Disallow: /",
+      "robots": "User-agent: * · Disallow: (nothing) · one group of some 75 AI and scraping agents by name (GPTBot, OAI-SearchBot, ClaudeBot, Claude-SearchBot, CCBot, Google-Extended, PerplexityBot, Google-Agent …) · Disallow: /",
+      "scope": "by hand only: its robots.txt keeps AI agents off by name, the whole site — not through the agent's browser either; the person looks the monument up and tells its number and what the entry says",
+      "checked": "2026-12-29"
+    },
+    {
       "host": "vodnimlyny.cz",
       "name": "Vodní mlýny (databáze vodních mlýnů)",
       "archive": "vodnimlyny",
@@ -2155,11 +2178,18 @@
     {
       "host": "services.gugik.gov.pl",
       "name": "GUGiK – Uniwersalna Usługa Geokodowania (UUG)",
-      "level": "unknown",
+      "archive": "gugik-uug",
+      "level": "manual",
+      "refuses": {
+        "all": true
+      },
+      "quoteFrom": "robots",
       "browserOnly": true,
+      "terms": "https://services.gugik.gov.pl/robots.txt",
+      "quote": "User-agent: * … Disallow: /*",
       "robots": "User-agent: * · Allow: /$ · /index.php · /cgi-bin/* … · Disallow: /*",
-      "scope": "the geocoding service of the Polish address register (a municipality and a number: the point): it has a public description for programs (/uug/opis.html), no terms of use found, and its robots.txt keeps every robot off /uug/ — a person asks it in their own browser, one address at a time",
-      "checked": "2026-12-28"
+      "scope": "the geocoding service of the Polish address register (a municipality and a number: the point): by hand only — it has a public description for programs (/uug/opis.html), no terms of use found, and its robots.txt keeps every robot off /uug/; the person asks it in their own browser, one address at a time",
+      "checked": "2026-12-29"
     }
   ],
   "censusDays": {

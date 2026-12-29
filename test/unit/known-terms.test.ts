@@ -86,8 +86,9 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   // the gazetteer, behind a check set up against AI crawlers (2026-12-28): a person's browser, by default the person's hand
   assert.equal(level("dir.icm.edu.pl"), "restricted");
   assert.deepEqual([termsFor({}, "dir.icm.edu.pl")?.browserOnly, termsFor({}, "dir.icm.edu.pl")?.byDefault?.way], [true, "manual"]);
-  // the geocoding service: its robots.txt closes it, no terms of use that would open it
-  for (const h of ["genealogiawarchiwach.pl", "fbc.pionier.net.pl", "tsdial.archives.gov.ua", "services.gugik.gov.pl"]) {
+  // the geocoding service: its robots.txt closes it to every robot, no terms of use that would open it
+  assert.equal(level("services.gugik.gov.pl"), "manual");
+  for (const h of ["genealogiawarchiwach.pl", "fbc.pionier.net.pl", "tsdial.archives.gov.ua"]) {
     assert.equal(level(h), "unknown", h);
     assert.equal(termsFor({}, h)?.browserOnly, true, h);
   }
@@ -365,6 +366,8 @@ const BY_HAND: Record<string, { hosts: string[]; kind?: string; refuses?: KnownT
   "cuzk-uazk": { hosts: ["uazk.cuzk.gov.cz"], kind: "robots", refuses: { all: true } },
   myheritage: { hosts: ["myheritage.com"], kind: "robots", refuses: { ai: ["Anthropic-ai", "ChatGPT-User", "ClaudeBot", "GPTBot"] } },
   "dfg-viewer": { hosts: ["dfg-viewer.de"], kind: "robots", refuses: { ai: ["ClaudeBot", "GPTBot"] } },
+  "gugik-uug": { hosts: ["services.gugik.gov.pl"], kind: "robots", refuses: { all: true } },
+  "pamatkovy-katalog": { hosts: ["pamatkovykatalog.cz"], kind: "robots", refuses: { ai: ["GPTBot", "OAI-SearchBot", "ClaudeBot", "Claude-SearchBot", "Google-Extended", "PerplexityBot"] } },
   vodnimlyny: { hosts: ["vodnimlyny.cz"], kind: "robots", refuses: { ai: ["GPTBot", "ClaudeBot", "PerplexityBot"] }, more: ["terms"] },
   metrikai: { hosts: ["metrikai.lt"], kind: "robots", refuses: { ai: ["ClaudeBot", "Claude-SearchBot", "Claude-User", "anthropic-ai", "GPTBot"] } },
   lagis: { hosts: ["lagis.hessen.de", "www.lagis-hessen.de"], kind: "robots", refuses: { ai: ["GrokBot", "xAI-Grok", "Grok-DeepSearch", "meta-externalagent", "Amazonbot", "ImagesiftBot"] }, more: ["terms"] },

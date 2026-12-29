@@ -7,6 +7,7 @@ import { readAsset } from "./assets.ts";
 import { REGION_SOURCE_KINDS, type House, type Place, type RecordSet, type RegionSourceKind, type Repository } from "./model.ts";
 import { gapSaid, inLists, ownItems, regionLists, regionRows, regionsOfPlace, REGION_KIND_SAID, type RegionList } from "./regionsources.ts";
 import { placeRegions, settleRegion, type PlaceRegions } from "./sourceregion.ts";
+import { sourceWay, type Way } from "./sourceroute.ts";
 import { foldText } from "./text.ts";
 import type { Tree } from "./tree.ts";
 
@@ -15,8 +16,26 @@ export interface HouseSourceItem {
   id: string;
   what: string;
   where?: string;
-  /** strom: strom asks the service itself (spec 145 T15), the agent only picks from what it found. */
+  /**
+   * strom: strom asks the service itself (spec 145 T15), the agent only picks from what it found. As the list ships it,
+   * hand: a place with no site, a person's; at a site its archive decides (spec 211 K3.3, `way`), and in what sourcesFor
+   * gives it is as it goes now.
+   */
   by: "agent" | "hand" | "strom";
+  /** The site that decides, where `where` is more than an address. */
+  url?: string;
+  /** Never but by a person, whatever its site: the street panorama. */
+  hand?: "panorama";
+  /** The person's own, chosen to be gone through by them. */
+  own?: true;
+  /** How it is gone through at its site: said to the one who goes. */
+  how?: string;
+  /** By hand before its site decided (spec 211 K3.3): a research that says nothing of it did not go through it. */
+  wasHand?: true;
+  /** Its print before it was only worded anew (printOf): lists made over it hold. */
+  print?: string;
+  /** How it is gone through now (core/sourceroute.ts): given by sourcesFor. */
+  way?: Way;
   /** It looks at the house's point: left out of a search for a picture of a house with no point good enough (spec 145 T17). */
   point?: true;
   /** The historical lands of the region it speaks of (spec 208): listed only for a municipality of one of them. None: each. */
@@ -224,6 +243,16 @@ function whereIs(tree: Reader | undefined, place: Place | undefined, src: HouseS
  * come after; once it is done it stands in the place of the general one where it has the part.
  */
 export function sourcesFor(place: Place | undefined, part: SourcePart, src: HouseSourceData = houseSourceData(), tree?: Reader): SourceGroup[] {
+  return listedFor(place, part, src, tree).map((g) => ({ ...g, items: g.items.map((x) => goneThrough(tree, x)) }));
+}
+
+/** An item as it is gone through now: by its site, not by the word it is kept with. */
+function goneThrough(tree: Reader | undefined, x: HouseSourceItem): HouseSourceItem {
+  const way = sourceWay(tree, x);
+  return { ...x, by: !way.agent ? "hand" : x.by === "strom" ? "strom" : "agent", way, ...(way.agent && x.by === "hand" ? { wasHand: true as const } : {}) };
+}
+
+function listedFor(place: Place | undefined, part: SourcePart, src: HouseSourceData, tree: Reader | undefined): SourceGroup[] {
   const { at, lists } = whereIs(tree, place, src);
   const units = at.regions.map((r) => r.region);
   const regions = [...new Set(units)].filter((r): r is SourceRegion => !!r?.[part]?.length);
@@ -249,7 +278,7 @@ export function sourcesFor(place: Place | undefined, part: SourcePart, src: Hous
 /** How a source of a list is named to strom and in what a house keeps (spec 210): one strom ships by its ID, a region's own with the region's key. */
 export const sourceRefOf = (g: SourceGroup, x: Pick<HouseSourceItem, "id">): string => (g.own ? `${g.own.key}:${x.id}` : x.id);
 
-const itemLine = (x: HouseSourceItem, ref: string | undefined, of?: string, note?: string) => `  - ${ref ? `[${ref}] ` : ""}${note ? `(${note}) ` : ""}${of ? `${of}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.where ? ` — ${x.where}` : ""}`;
+const itemLine = (x: HouseSourceItem, ref: string | undefined, of?: string, note?: string) => `  - ${ref ? `[${ref}] ` : ""}${note ? `(${note}) ` : ""}${of ? `${of}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : x.way?.route === "browser" || x.way?.route === "signed" ? "through your browser: " : ""}${x.what}${x.where ? ` — ${x.where}` : ""}${x.how && x.by !== "hand" ? `. How: ${x.how}` : ""}`;
 
 /** The items of a group as lines; where its land is not sure, each source of one land says which (K1.2). */
 function groupLines(g: SourceGroup, items: HouseSourceItem[], opts: { named?: boolean; note?: (ref: string) => string | undefined } = {}): string[] {

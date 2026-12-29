@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.48.0
 
-*In preparation: the betas up to 1.48.0-beta.3. The section is complete with the release.*
+*In preparation: the betas up to 1.48.0-beta.4. The section is complete with the release.*
 
 - **Houses: the sources of each region found by the research itself:** with *House history* on, the agent looks once
   for where the history of houses can be drawn from in each region where houses are researched (Bohemia, Moravia,
@@ -17,13 +17,17 @@ The changes of each version in short. The full notes and the install lines are o
   house sources` shows the regions and their lists; `strom house sources find --region <region>` puts a region first in
   the queue, with *House history* off too. New starting sources come with strom for Saxony and Lesser Poland. A person
   can add a source of their own, set an address right or leave a source out, and choose which sources a house is
-  researched by: those not gone through yet, only some, or all again (`strom house request A0001 --scope all`). The
-  Strom app shows the regions, their sources and this choice from 3.43.0.
+  researched by: those not gone through yet, only some, or all again (`strom house request A0001 --scope all`).
+  Whether the agent goes through a source itself follows the settings of its site, as at an archive, so the scanned
+  cadastral maps of the Czech surveying archive are now opened by the agent in the browser, sheet by sheet and slowly.
+  What a person keeps for themselves stays theirs. The Strom app shows the regions, their sources and this choice from
+  3.43.0.
 - **Houses: the sources by the land, and how much was read:** the old topographies the agent goes through for a Czech
   municipality now follow its land: Schaller and Sommer in Bohemia, Wolný and Vlastivěda moravská in Moravia, Kneifl and
   Ens in Silesia. Of each source gone through, `strom house show` says how much was read: the whole, only some years or
-  pages, or a part. "Nothing found" holds only for what was read. The method also tells a renumbering of houses from a
-  move better.
+  pages, or a part. "Nothing found" holds only for what was read; a source that did not open or was read in part stays
+  so in the list, and sources that came later stay new. A holder or a resident is written with the years, or with a
+  plain word that they are not known. The method also tells a renumbering of houses from a move better.
 - **A contradiction of a house read again, or settled:** when a find elsewhere contradicts a source where nothing was
   found, it is written at the house and nothing is read again by itself. A person can have only that source and only the
   given years read once more (`strom house reread`, one session of the agent); what was found is written beside the
@@ -49,7 +53,8 @@ The changes of each version in short. The full notes and the install lines are o
   overtaken by an edit is shown with the value now; a proposal that no variant of a hypothesis holds can be accepted; a
   source's long title from the app is kept whole; a result of a task handed over waits until strom has saved its other
   work; a package of a research is checked before it is unpacked; a bridge to the Strom app still starting on a busy
-  computer is said to be starting; a file sent again from a phone no longer ends with a connection error.
+  computer is said to be starting; a file sent again from a phone no longer ends with a connection error; closing a
+  session no longer ends a task that still waits for a person.
 
 ## 1.47.0
 

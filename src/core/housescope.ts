@@ -8,8 +8,11 @@ import { UsageError } from "./errors.ts";
 import { housesOfTask, houseWork, townOrigin, townRecord, type HouseRow } from "./houses.ts";
 import { sourceSaid, sourcesFor, sourceRefOf, words, type SourcePart } from "./housesources.ts";
 import type { House, HouseScope, Place, RegionSourceKind, Task } from "./model.ts";
+import { hostOfUrl } from "./archivesview.ts";
+import type { Way } from "./sourceroute.ts";
 import { sessionsShort } from "./sessionshort.ts";
 import { regionLists, sameUrl, type RegionList } from "./regionsources.ts";
+import { plainAddress } from "./regionsourcesview.ts";
 import type { Tree } from "./tree.ts";
 
 export type SourceState = "read" | "part" | "unavailable" | "left" | "new" | "unknown";
@@ -25,8 +28,9 @@ export interface HouseSourceState {
   what: string;
   where?: string;
   kind?: RegionSourceKind;
-  /** Who goes through it: by hand is the person's, in no task of the agent. */
+  /** Who goes through it now, as its site is (core/sourceroute.ts): by hand is the person's, in no task of the agent. */
   by: "agent" | "hand" | "strom";
+  way: Way;
   state: SourceState;
   /** With read and part: what was read of it, as said. */
   years?: string;
@@ -105,7 +109,7 @@ export function houseSourceStates(tree: Tree, row: Row): HouseSourceState[] {
   const h = row.id ? tree.get<House>(row.id) : undefined;
   const town = place ? townRecord(tree, place.id) : undefined;
   const lists = regionLists(tree);
-  const items = new Map<string, { s: HouseSourceState; added?: string; at?: string; research: boolean; marks?: string[]; names: string[]; ofHouse?: true }>();
+  const items = new Map<string, { s: HouseSourceState; added?: string; at?: string; research: boolean; marks?: string[]; names: string[]; ofHouse?: true; wasHand?: true; url?: string }>();
   for (const part of TAKEN)
     for (const g of sourcesFor(place, part, undefined, tree))
       for (const x of g.items) {
@@ -117,7 +121,9 @@ export function houseSourceStates(tree: Tree, row: Row): HouseSourceState[] {
         }
         const own = g.own?.sources.find((s) => s.id === x.id);
         items.set(ref, {
-          s: { ref, part, ...(g.region ? { region: g.region } : {}), what: x.what, ...(x.where ? { where: x.where } : {}), ...(x.kind ? { kind: x.kind } : {}), by: x.by, state: "unknown" },
+          s: { ref, part, ...(g.region ? { region: g.region } : {}), what: x.what, ...(x.where ? { where: x.where } : {}), ...(x.kind ? { kind: x.kind } : {}), by: x.by, way: x.way!, state: "unknown" },
+          ...(x.wasHand ? { wasHand: true as const } : {}),
+          ...(x.url ? { url: x.url } : {}),
           ...(own?.added ? { added: own.added } : x.added ? { at: x.added } : own?.at ? { at: own.at } : {}),
           research: own?.origin === "research",
           ...(x.marks ? { marks: x.marks } : {}),
@@ -156,8 +162,21 @@ export function houseSourceStates(tree: Tree, row: Row): HouseSourceState[] {
     }
     if (i.marks && said.some((t) => i.marks!.some((m) => t.includes(words(m))))) return i.s;
     const last = i.s.part === "town" ? later(skeleton, lastAsked(i.names)) : lastHouse(i.names);
-    return { ...i.s, state: !last || since(i, last) ? "new" : "unknown" };
+    return { ...i.s, state: !last || since(i, last) ? "new" : leftToPerson(i, last, [h, town]) ? "left" : "unknown" };
   });
+}
+
+/**
+ * Whether the last look left a source to the person, none of its lines naming it: by hand then, the agent's now (its
+ * site decides, or the person opened it since — spec 211 K4.4). One of a special house only where its step by hand is
+ * written: any other house has nothing to do with it.
+ */
+function leftToPerson(i: { s: HouseSourceState; wasHand?: true; url?: string }, last: Look, recs: (House | undefined)[]): boolean {
+  if (i.s.by === "hand" || !(i.wasHand || (i.s.way.since && i.s.way.since > last.from))) return false;
+  if (i.s.part !== "special") return true;
+  const host = (url: string | undefined) => hostOfUrl(url ?? "")?.replace(/^www\./, "");
+  const its = host(i.url ?? plainAddress(i.s.where));
+  return !!its && recs.some((r) => r?.manual.some((m) => host(m.url) === its));
 }
 
 /**
@@ -179,8 +198,11 @@ function since(i: { added?: string; at?: string; research: boolean }, last: { fr
   return !!i.at && i.at > last.to.slice(0, 10);
 }
 
-/** Whether a task of the agent goes through a source of itself: not one by hand, nor one of a special house only. */
-const ofAgent = (s: HouseSourceState): boolean => s.by !== "hand" && s.part !== "special";
+/**
+ * Whether a task of the agent goes through a source of itself: not one by hand, nor one of a special house only — unless
+ * it was begun with there, or left to the person.
+ */
+const ofAgent = (s: HouseSourceState): boolean => s.by !== "hand" && (s.part !== "special" || UNFINISHED.includes(s.state));
 
 /**
  * The sources of a house its task may take of itself, by how they stand: those of the agent, but a municipality's with no

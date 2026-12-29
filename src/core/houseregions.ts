@@ -227,7 +227,7 @@ export function regionsBridge(tree: Tree, rows: HouseRow[] = houseRows(tree)): {
   const lists = regionLists(tree);
   const revs: string[] = [];
   const items = regions.filter((r) => r.houses > 0).slice(0, REGIONS_MAX).map((r): BridgeRegion => {
-    const part = regionSourcesPart(r.key, lists.find((l) => l.key === r.key));
+    const part = regionSourcesPart(r.key, lists.find((l) => l.key === r.key), tree);
     revs.push(part.rev);
     return bridgeRegion(r, part);
   });
@@ -240,7 +240,7 @@ export function regionSourcesOf(tree: Tree, key: string): ReturnType<typeof regi
   const r = regionsNow(tree).regions.find((x) => x.key === key && x.houses > 0);
   if (!r) return undefined;
   const list = regionLists(tree).find((l) => l.key === key);
-  return regionSourcesView(bridgeRegion(r, regionSourcesPart(key, list)), list);
+  return regionSourcesView(bridgeRegion(r, regionSourcesPart(key, list, tree)), list, tree);
 }
 
 /**

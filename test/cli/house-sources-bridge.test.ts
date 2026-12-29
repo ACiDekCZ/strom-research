@@ -96,7 +96,7 @@ test("the list of a region over the bridge: read, added to, set right, left out,
     const first = await get();
     assert.equal(first.status, 200, JSON.stringify(first.body));
     const { rev, region, sources } = first.body;
-    assert.match(rev, /^[0-9a-f]{16}$/u);
+    assert.match(rev, /^[0-9a-f]{16}-[0-9a-f]{8}$/u);
     assert.deepEqual([region.key, region.houses, region.towns, region.state], [REGION, 2, 1, "none"]);
     assert.equal(first.body.building, undefined);
     const item = s0.houses.regions.items.find((x: any) => x.key === REGION);
@@ -150,7 +150,7 @@ test("the list of a region over the bridge: read, added to, set right, left out,
     assert.deepEqual([found.origin, found.who, found.can.delete, found.can.text, found.can.url], ["found", "person", false, false, true]);
     // under the lock too: the command itself refuses another list
     const cmd = await w.run(["house", "sources", "remove", id, "--region", REGION, "--rev", "0123456789abcdef", "--json"], USER);
-    assert.deepEqual([cmd.code === 0, cmd.json.code, cmd.json.details.rev], [false, "house.sources.changed", now.rev]);
+    assert.deepEqual([cmd.code === 0, cmd.json.code, cmd.json.details.rev.split("-")[0]], [false, "house.sources.changed", now.rev.split("-")[0]]);
 
     // a shipped one: its address set right and back again, left out with no reason, taken back
     const shipped = sources.find((s: any) => s.url);

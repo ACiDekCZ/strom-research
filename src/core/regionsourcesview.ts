@@ -8,7 +8,8 @@ import crypto from "node:crypto";
 import { UsageError } from "./errors.ts";
 import type { BridgeRegion } from "./houseregions.ts";
 import { REGION_SOURCE_KINDS, type RegionSourceKind } from "./model.ts";
-import { kindsLacking, regionRows, sameUrl, sameWords, shippedSources, type RegionList, type RegionSourceRow } from "./regionsources.ts";
+import { waySaid, type SourceWay } from "./sourceroute.ts";
+import { kindsLacking, regionRows, sameUrl, sameWords, shippedSources, wayOfRow, type RegionList, type RegionSourceRow } from "./regionsources.ts";
 
 /** The most of a source's address, its words, its years, the reason it is left out for (as the record keeps them). */
 export const SOURCE_URL_MAX = 2000;
@@ -25,7 +26,7 @@ export function addressWrong(url: string): "url.scheme" | "url.login" | "url.lon
   return u.username || u.password || /^https?:\/\/[^/?#]*@/iu.test(url) ? "url.login" : undefined;
 }
 
-export interface RegionSourceView {
+export interface RegionSourceView extends SourceWay {
   id: string;
   kind?: RegionSourceKind;
   text: string;
@@ -36,6 +37,7 @@ export interface RegionSourceView {
   /** Without an address: where it is, in words. */
   where?: string;
   years?: string;
+  /** Who goes through it now, as its site is; of the person's own source what they chose. */
   who: "research" | "person";
   origin: "supplied" | "found" | "person";
   addedAt?: string;
@@ -59,12 +61,13 @@ export function plainAddress(where: string | undefined): string | undefined {
 
 const day = (at: string | undefined): string | undefined => at?.slice(0, 10);
 
-function rowView(x: RegionSourceRow, list: RegionList | undefined, shipped: Map<string, { what: string; where?: string }>): RegionSourceView {
+function rowView(tree: object | undefined, key: string, x: RegionSourceRow, list: RegionList | undefined, shipped: Map<string, { what: string; where?: string }>): RegionSourceView {
   const is = shipped.get(x.id);
   const kept = list?.sources.find((s) => (x.shipped ? s.of === x.id : s.id === x.id));
   const url = plainAddress(x.where);
   const supplied = x.shipped && kept?.url ? plainAddress(is?.where) : undefined;
   const whole = x.own === true;
+  const way = wayOfRow(tree, key, list, x);
   const added = x.shipped ? undefined : day(kept?.added ?? kept?.at);
   return {
     id: x.id,
@@ -73,7 +76,8 @@ function rowView(x: RegionSourceRow, list: RegionList | undefined, shipped: Map<
     ...(x.shipped && x.what === is?.what ? { lang: "en" } : {}),
     ...(url ? { url } : x.where ? { where: x.where.slice(0, 1000) } : {}),
     ...(x.years ? { years: x.years } : {}),
-    who: x.by === "hand" ? "person" : "research",
+    who: (whole ? x.by === "hand" : !way.agent) ? "person" : "research",
+    ...waySaid(way),
     origin: x.shipped ? "supplied" : whole ? "person" : "found",
     ...(added ? { addedAt: added } : {}),
     ...(x.opened ? { openedAt: day(x.opened)! } : {}),
@@ -86,15 +90,18 @@ function rowView(x: RegionSourceRow, list: RegionList | undefined, shipped: Map<
 }
 
 export interface RegionSourcesPart {
-  /** Another whenever anything of the list changes — nothing else: a task of the region begun changes no list. */
+  /**
+   * Another whenever anything of the list changes, or the way to a source of it — nothing else: a task of the region
+   * begun changes no list. Before the dash the list alone, after it how its sources are gone through now.
+   */
   rev: string;
   searched: RegionSourceKind[];
   missing: { kind: RegionSourceKind; where: string }[];
   sources: RegionSourceView[];
 }
 
-/** The list of a region: what is of it alone. */
-export function regionSourcesPart(key: string, list: RegionList | undefined): RegionSourcesPart {
+/** The list of a region: what is of it alone; how its sources are gone through where the research is given. */
+export function regionSourcesPart(key: string, list: RegionList | undefined, tree?: object): RegionSourcesPart {
   const { rows, none } = regionRows(key, list);
   const lacking = new Set(kindsLacking(key, list));
   const shipped = new Map(shippedSources(key).map((x) => [x.item.id, x.item]));
@@ -102,18 +109,21 @@ export function regionSourcesPart(key: string, list: RegionList | undefined): Re
     searched: REGION_SOURCE_KINDS.filter((k) => !lacking.has(k)),
     // a kind there is a source of is found, whatever was said before
     missing: none.filter((n) => !rows.some((r) => r.kind === n.kind && !r.gone && !r.off)).map((n) => ({ kind: n.kind, where: n.what ?? "" })),
-    sources: rows.map((x) => rowView(x, list, shipped)),
+    sources: rows.map((x) => rowView(tree, key, x, list, shipped)),
   };
-  return { rev: crypto.createHash("sha256").update(JSON.stringify(said)).digest("hex").slice(0, 16), ...said };
+  const print = (v: unknown): string => crypto.createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
+  const ways = said.sources.map(({ route, sign, why, archive, who }) => [route, sign, why, archive, who]);
+  const alone = said.sources.map(({ route: _r, sign: _s, why: _w, archive: _a, who: _p, ...x }, i) => ({ ...x, by: rows[i]!.by }));
+  return { rev: `${print({ ...said, sources: alone })}-${print(ways).slice(0, 8)}`, ...said };
 }
 
 /** How many sources of a list hold: not left out, not gone. */
 export const validSources = (sources: Pick<RegionSourceView, "invalid" | "dropped">[]): number => sources.filter((s) => !s.invalid && !s.dropped).length;
 
 /** A region's list whole, as GET /houses/sources gives it. */
-export function regionSourcesView(region: BridgeRegion, list: RegionList | undefined): RegionSourcesPart & { region: Record<string, unknown>; building?: true } {
+export function regionSourcesView(region: BridgeRegion, list: RegionList | undefined, tree?: object): RegionSourcesPart & { region: Record<string, unknown>; building?: true } {
   const { key, name, houses, towns, state, base, at, refreshing } = region;
-  const { rev, ...part } = regionSourcesPart(key, list);
+  const { rev, ...part } = regionSourcesPart(key, list, tree);
   return { rev, region: { key, name, houses, towns, state, base, ...(at ? { at } : {}) }, ...(state === "queued" || state === "running" || refreshing ? { building: true as const } : {}), ...part };
 }
 
@@ -218,11 +228,14 @@ function changedTwice(sources: RegionSourceView[], row: RegionSourceView, change
   );
 }
 
-/** The list a write was made over is not the one there is (`--rev` of the app's write): nothing is written. */
+/**
+ * The list a write was made over is not the one there is (`--rev` of the app's write): nothing is written. The list alone:
+ * how its sources are gone through hangs on where the command runs, and the bridge has compared the whole of it.
+ */
 export function assertRev(key: string, list: RegionList | undefined, rev: unknown): void {
   if (rev === undefined) return;
   const now = regionSourcesPart(key, list).rev;
-  if (rev !== now) throw new UsageError(`the list of ${key} has changed since`, { code: "house.sources.changed", hint: `strom house sources --region ${key}`, details: { rev: now } });
+  if (String(rev).split("-")[0] !== now.split("-")[0]) throw new UsageError(`the list of ${key} has changed since`, { code: "house.sources.changed", hint: `strom house sources --region ${key}`, details: { rev: now } });
 }
 
 /** The app adds no second one of a source on the list, whatever stands there (a terminal and an agent join them). */
