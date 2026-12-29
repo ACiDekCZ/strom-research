@@ -7,7 +7,8 @@
 import { UsageError } from "./errors.ts";
 import { housesOfTask, houseWork, townOrigin, townRecord, type HouseRow } from "./houses.ts";
 import { sourceSaid, sourcesFor, sourceRefOf, words, type SourcePart } from "./housesources.ts";
-import type { House, HouseScope, Place, RegionSourceKind, Session, Task } from "./model.ts";
+import type { House, HouseScope, Place, RegionSourceKind, Task } from "./model.ts";
+import { sessionsShort } from "./sessionshort.ts";
 import { regionLists, sameUrl, type RegionList } from "./regionsources.ts";
 import type { Tree } from "./tree.ts";
 
@@ -60,7 +61,7 @@ function lastSession(tree: Tree, mine: (t: Task) => boolean): { from: string; to
   const done = tree.list<Task>("task").filter((t) => !t.retracted && t.state === "done" && mine(t));
   if (!done.length) return undefined;
   const ids = new Set(done.map((t) => t.id));
-  const sessions = tree.list<Session>("session").filter((s) => !!s.task && ids.has(s.task) && !s.from);
+  const sessions = sessionsShort(tree).filter((s) => !!s.task && ids.has(s.task) && !s.from);
   if (!sessions.length) {
     const from = done.map((t) => t.updated).sort().at(-1)!;
     return { from, to: from };
@@ -163,7 +164,8 @@ export const SCOPE_BASE = 1 / 3;
 /** How much of a whole session of these houses a task of this scope takes (none: all of it): shared out, never measured. */
 export function scopeShare(tree: Tree, rows: Row[], scope: HouseScope | undefined): number {
   if (!scope || scope.kind === "all") return 1;
-  const n = once(rows.flatMap((r) => houseSourceStates(tree, r))).filter(ofAgent).length;
+  // those of a special house too: the person may choose one, and what the app adds up of all of them is the whole
+  const n = once(rows.flatMap((r) => houseSourceStates(tree, r))).filter((s) => s.by !== "hand").length;
   return n ? SCOPE_BASE + (1 - SCOPE_BASE) * ((scope.sources?.length ?? 0) / n) : 1;
 }
 

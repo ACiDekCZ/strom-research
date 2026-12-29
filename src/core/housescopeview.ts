@@ -41,7 +41,7 @@ export function houseScopeInfo(tree: Tree, row: HouseRow): HouseScopeInfo | unde
   // the words of a source strom ships are English, unless the research or the person said them anew
   const reworded = new Set(lists.flatMap((l) => l.sources.filter((s) => s.of && s.what).map((s) => s.of!)));
   const session = houseSession(tree);
-  const n = states.filter((s) => mine(s) && s.part !== "special").length || 1;
+  const n = states.filter(mine).length || 1;
   const share = (part: number) => ({ minutes: cents(session.minutes * part), ...(session.usd !== undefined ? { usd: Math.round(session.usd * part * 10_000) / 10_000 } : {}) });
   return {
     ...(region ? { region: { key: region.key, name: lists.find((l) => l.key === region.key)?.name ?? regionName(region, tree.lang) } } : {}),

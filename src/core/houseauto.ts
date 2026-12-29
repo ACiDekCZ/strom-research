@@ -40,6 +40,7 @@ import { compareHouses } from "./streets.ts";
 import { kinship } from "./kin.ts";
 import { webRequestsOf } from "./metrics.ts";
 import { lateSources, scopeChecklist, sourceChecklist } from "./housesources.ts";
+import { sessionsShort } from "./sessionshort.ts";
 import { houseSourceStates, planScope, scopeSources, type HouseScopeAsk, type HouseScopePlan, type HouseSourceState } from "./housescope.ts";
 import { layersFor } from "./maplayers.ts";
 import { familiesAsChild } from "./people.ts";
@@ -134,8 +135,7 @@ export function houseAuto(tree: Tree, rows: HouseRow[] = houseRows(tree)): { hou
 /** What one session of a kind took here, measured (minutes and its price), the middle of them. */
 export function measured(tree: Tree, pick: (t: Task) => boolean): { minutes: number; usd: number } | undefined {
   const tasks = new Map(tree.list<Task>("task").map((t) => [t.id, t]));
-  const done = tree
-    .list<Session>("session")
+  const done = sessionsShort(tree)
     .filter((s) => s.state !== "open" && s.ended && !s.metrics?.costPartial && (s.metrics?.costUsd ?? 0) > 0 && !!s.task && tasks.has(s.task) && pick(tasks.get(s.task)!));
   if (done.length < HOUSE_MEASURED_MIN) return undefined;
   const mid = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)]!;

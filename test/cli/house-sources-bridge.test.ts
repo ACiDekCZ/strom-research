@@ -215,7 +215,7 @@ test("a house asked for by its sources: the scope of its detail, the refusals, u
     assert.equal(s.default, "all");
     assert.equal(s.counts.new, s.sources.filter((x: any) => x.unpassed).length);
     assert.ok(s.counts.person > 0 && s.sources.some((x: any) => x.who === "person" && !x.unpassed));
-    const n = s.sources.filter((x: any) => x.unpassed || (x.who === "research" && x.state !== "new")).length;
+    const n = s.sources.filter((x: any) => x.who === "research").length;
     assert.ok(Math.abs(s.estimate.base.minutes + n * s.estimate.perSource.minutes - s.estimate.base.minutes * 3) < 2, JSON.stringify(s.estimate));
     assert.ok(!("usd" in s.estimate.base) && s.estimate.measured === false);
     // no list of houses has it
