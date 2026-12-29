@@ -106,7 +106,6 @@ test("the map of the places before the point (item of the data): sure where it a
     // two regions, a region of the past, one of another country, not located: nothing sure
     for (const e of [
       { at: "2026-11-01", regions: [{ id: "cz-moravia" }, { id: "cz-bohemia" }, { id: "cz-czechia" }] },
-      { at: "2026-11-01", regions: [{ id: "cz-moravia", to: 1742 }, { id: "cz-czechia" }] },
       { at: "2026-11-01", regions: [{ id: "cz-moravia", to: 1742 }, { id: "pl-poland", from: 1945 }] },
       { at: "2026-11-01", regions: [{ id: "cz-moravia" }, { id: "pl-poland" }] },
       { at: "2026-11-01", regions: [], state: "none" },
@@ -136,6 +135,83 @@ test("the map of the places before the point (item of the data): sure where it a
     });
     assert.equal(of("L0001", open(w)), "cz-bohemia sure data");
     assert.match(of("L0002", open(w)), /^cz-bohemia unsure/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a land of the map that ended still says where the municipality lies: the one that ended last, never of two that ended together, never where another holds or strom knows not every land of the country", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    const t = open(w);
+    t.withTreeLock(() => {
+      create<Place>(t, "place", { names: [{ name: "Lhota" }], jurisdictions: [], coords: { ...BORDER } } as never, (id) => `+${id}`);
+      // a point in the box of the shipped region of a country strom knows a part of
+      create<Place>(t, "place", { names: [{ name: "Dolní Lhota" }], jurisdictions: [], coords: { lat: 50, lon: 20 } } as never, (id) => `+${id}`);
+    });
+    const file = path.join(w.cwd, "history", "places.json");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const reader = open(w);
+    let n = 0;
+    const of = (name: string, regions: object[]) => {
+      fs.writeFileSync(file, JSON.stringify({ places: { [name]: { at: "2026-11-01", regions } } }));
+      fs.utimesSync(file, 1000 + ++n, 1000 + n);
+      return said(reader.get<Place>(name === "Lhota" ? "L0001" : "L0002")!, [], reader);
+    };
+    const state = [{ id: "at-habsburg", to: 1918 }, { id: "cz-czechoslovakia", from: 1918, to: 1992 }, { id: "cz-czechia", from: 1993 }];
+    const both = "cz-bohemia,cz-moravia unsure position";
+    assert.equal(of("Lhota", [{ id: "cz-moravia", to: 1949 }, ...state]), "cz-moravia sure map");
+    assert.equal(of("Lhota", [{ id: "cz-bohemia", to: 1742 }, { id: "cz-moravia", from: 1742, to: 1918 }, ...state]), "cz-moravia sure map");
+    // one land in two spans: the last of them counts
+    assert.equal(of("Lhota", [{ id: "cz-bohemia", to: 1938 }, { id: "cz-moravia", to: 1940 }, { id: "cz-bohemia", from: 1945, to: 1948 }, ...state]), "cz-bohemia sure map");
+    // together; another holds; one strom does not know holds; the state of today is none of the country's
+    assert.equal(of("Lhota", [{ id: "cz-bohemia", to: 1949 }, { id: "cz-moravia", to: 1949 }, ...state]), both);
+    assert.equal(of("Lhota", [{ id: "cz-bohemia", to: 1949 }, { id: "cz-moravia" }, ...state]), "cz-moravia sure map");
+    assert.equal(of("Lhota", [{ id: "cz-moravia", to: 1949 }, { id: "cz-lhotecko", from: 1949 }, ...state]), both);
+    assert.equal(of("Lhota", [{ id: "cz-moravia", to: 1742 }, { id: "de-germany" }]).split(" ").slice(1).join(" "), "unsure position");
+    // strom knows a part of the country alone: a land of the past may be another one's today
+    assert.doesNotMatch(of("Dolní Lhota", [{ id: "pl-malopolska", to: 1795 }, { id: "pl-poland", from: 1919 }]), /sure map/u);
+    // its point against it leaves it open
+    const u = open(w);
+    u.withTreeLock(() => update<Place>(u, "L0001", "place", (p) => ({ ...p, coords: { lat: 50, lon: 14 } }), { op: "place.edit", summary: "x" }));
+    fs.writeFileSync(file, JSON.stringify({ places: { Lhota: { at: "2026-11-01", regions: [{ id: "cz-moravia", to: 1949 }, ...state] } } }));
+    assert.equal(said(open(w).get<Place>("L0001")!, [], open(w)), "cz-bohemia unsure position");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a district that lay in two lands: the map tells which of them, then the point; never a third one, both without the map", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    const t = open(w);
+    const spots = { Lhota: { lat: 49.75, lon: 16.4 }, "Dolní Lhota": { lat: 50.3, lon: 16.2 }, "Horní Lhota": undefined };
+    t.withTreeLock(() => {
+      for (const [name, coords] of Object.entries(spots)) create<Place>(t, "place", { names: [{ name }], jurisdictions: [{ kind: "district", name: "Svitavy", recordsets: [] }], ...(coords ? { coords } : {}) } as never, (id) => `+${id}`);
+    });
+    const file = path.join(w.cwd, "history", "places.json");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const reader = open(w);
+    let n = 0;
+    const all = (regions?: object[], raw?: string) => {
+      if (regions || raw !== undefined) fs.writeFileSync(file, raw ?? JSON.stringify({ places: Object.fromEntries(Object.keys(spots).map((k) => [k, { at: "2026-11-01", regions }])) }));
+      if (fs.existsSync(file)) fs.utimesSync(file, 1000 + ++n, 1000 + n);
+      return ["L0001", "L0002", "L0003"].map((id) => said(reader.get<Place>(id)!, [], reader));
+    };
+    const both = "cz-bohemia,cz-moravia sure data";
+    assert.deepEqual(all(), [both, both, both], "no map: both, wherever its point lies");
+    assert.deepEqual(all(undefined, "{"), [both, both, both], "a broken one");
+    assert.deepEqual(all([{ id: "cz-bohemia" }, { id: "cz-czechia" }]), Array(3).fill("cz-bohemia sure map"));
+    assert.deepEqual(all([{ id: "cz-bohemia", to: 1949 }, { id: "cz-czechia" }]), Array(3).fill("cz-bohemia sure map"));
+    // its point lies out of the land of the map: as the record says
+    assert.deepEqual(all([{ id: "cz-moravia" }, { id: "cz-czechia" }]), ["cz-moravia sure map", both, "cz-moravia sure map"]);
+    // the map knows the place and leaves its land open: the point where it lies in one of the two alone
+    assert.deepEqual(all([{ id: "cz-czechia" }]), [both, "cz-bohemia sure position", both]);
+    // both, a third land, another country: nothing the record does not say
+    for (const regions of [[{ id: "cz-bohemia" }, { id: "cz-moravia" }], [{ id: "cz-silesia" }, { id: "cz-czechia" }], [{ id: "cz-silesia", to: 1949 }, { id: "cz-czechia" }], [{ id: "pl-poland" }], [{ id: "at-austria" }]])
+      assert.deepEqual(all(regions), [both, both, both], JSON.stringify(regions));
   } finally {
     w.cleanup();
   }

@@ -12,9 +12,15 @@ import { recordIndex } from "./placeid.ts";
 import { regionSlug, stateSaid } from "./sourceregion.ts";
 import type { Tree } from "./tree.ts";
 
+/** A place of the facts on the map: the IDs of its regions that hold today ("cz-moravia", "cz-czechia"), and those of the same country that ended, each with its last year. */
+export interface MapEntry {
+  now: string[];
+  ended?: [string, number][];
+}
+
 export interface PlaceEvidence {
-  /** The regions of the map that hold today, by their IDs ("cz-moravia", "cz-czechia"), of each place of the facts that is it. */
-  map: string[][];
+  /** What the map says of each place of the facts that is it. */
+  map: MapEntry[];
   /** The one country the other records name its region with. */
   country?: string;
   /** Its name that may be a district's: the countries other records say a region of this name in. */
@@ -23,17 +29,22 @@ export interface PlaceEvidence {
 
 const NONE: PlaceEvidence = { map: [] };
 
-/** The regions of an entry of the map that hold today: with no end, or with one no sooner than it was written. */
-function today(entry: unknown): string[] {
+/** An entry of the map: its regions that hold today (with no end, or with one no sooner than it was written), those of their country that ended. */
+function readEntry(entry: unknown): MapEntry {
   const e = entry as { regions?: unknown; state?: unknown; at?: unknown } | null;
-  if (!e || typeof e !== "object" || e.state !== undefined || !Array.isArray(e.regions)) return [];
+  if (!e || typeof e !== "object" || e.state !== undefined || !Array.isArray(e.regions)) return { now: [] };
   const year = Number(/^\d{4}/u.exec(typeof e.at === "string" ? e.at : "")?.[0] ?? Infinity);
-  return e.regions.flatMap((r: { id?: unknown; to?: unknown } | null) => (r && typeof r.id === "string" && /^[a-z]{2}-/u.test(r.id) && (r.to === undefined || (typeof r.to === "number" && r.to >= year)) ? [r.id] : []));
+  const links = e.regions.filter((r: { id?: unknown; to?: unknown } | null): r is { id: string; to?: number } => !!r && typeof r.id === "string" && /^[a-z]{2}-/u.test(r.id) && (r.to === undefined || typeof r.to === "number"));
+  const now = links.filter((r) => r.to === undefined || r.to >= year).map((r) => r.id);
+  const ended = new Map<string, number>();
+  // one region in more spans: till the last of them
+  for (const r of links) if (r.to !== undefined && !now.includes(r.id) && now.some((n) => n.slice(0, 3) === r.id.slice(0, 3))) ended.set(r.id, Math.max(r.to, ended.get(r.id) ?? r.to));
+  return { now, ...(ended.size ? { ended: [...ended] } : {}) };
 }
 
 /** The map by the place records: a place of the facts two records could be says nothing. */
-function mapOf(tree: Tree, file: string): Map<string, string[][]> {
-  const out = new Map<string, string[][]>();
+function mapOf(tree: Tree, file: string): Map<string, MapEntry[]> {
+  const out = new Map<string, MapEntry[]>();
   let places: unknown;
   try {
     places = (JSON.parse(fs.readFileSync(file, "utf8")) as { places?: unknown } | null)?.places;
@@ -43,9 +54,9 @@ function mapOf(tree: Tree, file: string): Map<string, string[][]> {
   if (!places || typeof places !== "object") return out;
   const record = recordIndex(tree);
   for (const [form, entry] of Object.entries(places)) {
-    const ids = today(entry);
-    const id = ids.length ? record(form)?.id : undefined;
-    if (id) out.set(id, [...(out.get(id) ?? []), ids]);
+    const read = readEntry(entry);
+    const id = read.now.length ? record(form)?.id : undefined;
+    if (id) out.set(id, [...(out.get(id) ?? []), read]);
   }
   return out;
 }
@@ -63,7 +74,7 @@ function countriesOf(tree: Tree, src: HouseSourceData): Map<string, Set<string>>
   return out;
 }
 
-const memo = new WeakMap<object, { of: string; src: HouseSourceData; map: Map<string, string[][]>; countries: Map<string, Set<string>> }>();
+const memo = new WeakMap<object, { of: string; src: HouseSourceData; map: Map<string, MapEntry[]>; countries: Map<string, Set<string>> }>();
 
 /** What is known of a municipality besides its record; a reader that is no research on the disk: nothing. */
 export function evidenceOf(tree: Pick<Tree, "get"> | undefined, place: Place, src: HouseSourceData): PlaceEvidence {

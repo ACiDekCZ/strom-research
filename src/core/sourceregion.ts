@@ -343,22 +343,36 @@ export function placeRegions(tree: Reader | undefined, place: Place | undefined,
 }
 
 /**
- * The one region the research's map of its places puts a municipality in today, of those a list may be made for; none
- * where the map says nothing of it, two of them, or a region of another country than the one it lies in today.
+ * The regions the research's map of its places puts a municipality in today, of those a list may be made for: `region`
+ * the one, none where the map says two of them; its country, where it says one. A land that ended (the map gives many
+ * till the year the state gave them up) still says where the municipality lies, where no other holds — the one that
+ * ended last, never of two that ended together, and only in a country strom knows every land of: elsewhere the place
+ * may have come to a land it does not know.
  */
-function mapped(more: PlaceEvidence, all: (RegionOf | KnownRegion)[], src: HouseSourceData): { country?: string; region?: RegionOf } {
-  const countries = new Set(more.map.flat().map((id) => id.slice(0, 2).toUpperCase()));
-  if (countries.size !== 1) return {};
+function mapped(more: PlaceEvidence, all: (RegionOf | KnownRegion)[], src: HouseSourceData): { country?: string; region?: RegionOf; said: boolean } {
+  const countries = new Set(more.map.flatMap((e) => e.now).map((id) => id.slice(0, 2).toUpperCase()));
+  if (countries.size !== 1) return { said: false };
   const country = [...countries][0]!;
-  const found = new Map<string, RegionOf>();
-  for (const id of new Set(more.map.flat())) {
-    const mine = all.filter((r) => r.country === country && !isCountryWide(r));
+  const mine = all.filter((r) => r.country === country && !isCountryWide(r));
+  const of = (id: string): RegionOf[] => {
     const exact = mine.filter((r) => r.key === id);
-    for (const r of exact.length ? exact : mine.filter((r) => slugsOf(r, src).has(id.slice(3)))) found.set(r.key, r);
-    // a country with no lands to tell apart is its region
-    for (const r of all) if (isCountryWide(r) && "region" in r && r.region?.whole && r.country === country) found.set(r.key, r);
+    return exact.length ? exact : mine.filter((r) => slugsOf(r, src).has(id.slice(3)));
+  };
+  const found = new Map<string, RegionOf>();
+  // a country with no lands to tell apart is its region
+  for (const r of all) if (isCountryWide(r) && "region" in r && r.region?.whole && r.country === country) found.set(r.key, r);
+  const lands = mine.filter((r) => "region" in r && r.region?.whole);
+  for (const e of more.map) {
+    const now = [...new Set(e.now)].filter((id) => countryOf(id.slice(3).replaceAll("-", " "), src) !== country);
+    let hold = now.flatMap(of);
+    if (!now.length && lands.length) {
+      const ended = (e.ended ?? []).flatMap(([id, to]) => of(id).filter((r) => lands.includes(r)).map((r) => ({ r, to })));
+      const last = Math.max(...ended.map((x) => x.to));
+      hold = ended.filter((x) => x.to === last).map((x) => x.r);
+    }
+    for (const r of hold) found.set(r.key, r);
   }
-  return { country, ...(found.size === 1 ? { region: [...found.values()][0]! } : {}) };
+  return { country, said: found.size > 0, ...(found.size === 1 ? { region: [...found.values()][0]! } : {}) };
 }
 
 function settle(tree: Reader | undefined, place: Place, known: KnownRegion[], src: HouseSourceData, more: PlaceEvidence): PlaceRegions {
@@ -394,6 +408,20 @@ function settle(tree: Reader | undefined, place: Place, known: KnownRegion[], sr
     return { regions: near.length ? near : may, sure: false, by };
   };
 
+  /**
+   * A district that lay in two lands: its record says both. The map tells which of the two, where its point does not
+   * say otherwise; where it knows the place and leaves its land open, the point alone in the box of one. Never a third
+   * one; a place not on the map stays in both.
+   */
+  const ofTwo = (two: RegionOf[]): PlaceRegions => {
+    const both: PlaceRegions = { regions: two, sure: true, by: "data" };
+    if (map.country !== two[0]!.country) return both;
+    const m = two.find((r) => r.key === map.region?.key);
+    if (m) return !c || at.some((u) => u.key === m.key) ? { regions: [m], sure: true, by: "map" } : both;
+    const near = map.said ? [] : two.filter((r) => at.some((u) => u.key === r.key));
+    return near.length === 1 && near[0]!.region?.whole ? { regions: near, sure: true, by: "position" } : both;
+  };
+
   // 1. what its record names: a district says more than a name of a land, which its country may rule out
   const sets: { kind: Kind; keys: string[] }[] = [];
   for (const h of hits) {
@@ -408,10 +436,10 @@ function settle(tree: Reader | undefined, place: Place, known: KnownRegion[], sr
     const one = whole.length ? whole : common(districts);
     if (one.length === 1) return { regions: get(one), sure: true, by: "data" };
     if (one.length) {
-      // a district on the border of two: its record says both; a name of more regions, an archive that keeps the registers
+      // a district on the border of two: its record says both (ofTwo); a name of more regions, an archive that keeps the registers
       // of more, a town's name two countries share say only which it may be
       const regions = get(one);
-      if (one.length === 2 && districts.length && new Set(regions.map((r) => r.country)).size === 1) return { regions, sure: true, by: "data" };
+      if (one.length === 2 && districts.length && new Set(regions.map((r) => r.country)).size === 1) return ofTwo(regions);
       return pick(regions, "data");
     }
     return { regions: get((districts.length ? districts : sets).flatMap((s) => s.keys)), sure: false, by: "data" };
