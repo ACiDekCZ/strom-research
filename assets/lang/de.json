@@ -2160,6 +2160,8 @@
   "ui.help.cmd.repair.undo": "Zurücklegen, was strom repair entfernt oder überschrieben hat (aus seinen Kopien in .strom/quarantine/)",
   "ui.help.cmd.fixes.review": "Die ohne Originaleintrag belegten Angaben beantworten: belegt lassen oder auf wahrscheinlich setzen",
   "ui.help.cmd.house.confirm": "Eine Umnummerierung, die Lage eines Hauses oder dass eine Nummer nicht dasselbe Haus ist, bestätigen",
+  "ui.help.cmd.house.sources.edit": "Eine Quelle zur Geschichte der Häuser berichtigen: eine von Hand hinzugefügte ganz, bei anderen Adresse und Jahre",
+  "ui.help.cmd.house.sources.remove": "Eine von Hand hinzugefügte Quelle zur Geschichte der Häuser löschen",
   "ui.help.cmd.connector.use": "Wie ein Downloader sein Archiv erreicht: direkt oder über den eigenen Browser",
   "ui.help.cmd.link.on": "Der Strom-App erlauben, die Forschung per Klick zu öffnen",
   "ui.help.cmd.link.off": "Die Forschung nicht mehr per Klick aus der Strom-App öffnen",

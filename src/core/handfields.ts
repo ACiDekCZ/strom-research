@@ -108,7 +108,7 @@ const MEDIA_LINK = { type: "+", ref: "D!", event: "+", order: "+", at: "+", inpu
 const ITEM = { id: "+", origin: "+", at: "V" } as const satisfies Fields<HouseItem>;
 const HOUSE_SOURCE = { source: "D", page: "W", url: "U" } as const satisfies Fields<HouseSource>;
 /** Who held or lived in a house: of a living one only that somebody did. */
-const DWELLER = { ...ITEM, name: "T", person: "D", link: "V", unlinked: "V", from: "T", to: "T", certainty: "+", sources: HOUSE_SOURCE } as const;
+const DWELLER = { ...ITEM, name: "T", person: "D", link: "V", unlinked: "V", from: "T", to: "T", died: "T", certainty: "+", sources: HOUSE_SOURCE } as const;
 
 /** The rule of every field of every record. */
 export const FIELDS = {
@@ -214,9 +214,9 @@ export const FIELDS = {
     fieldNames: { ...ITEM, name: "T", kind: "+", lat: "+", lon: "+", house: "+", url: "U", source: "D" },
     streets: { ...ITEM, name: "T", was: "T", from: "T", renumbered: "T", text: "T", url: "U", source: "D" },
     regions: {
-      ...ITEM, key: "+", name: "T", country: "+", names: "T", was: "+", done: "+", base: "+",
+      ...ITEM, key: "+", name: "T", country: "+", names: "T", was: "+", done: "+", base: "+", used: "+",
       gaps: "-",
-      sources: { ...ITEM, kind: "+", what: "T", url: "U", years: "T", by: "+", opened: "+", of: "+", none: "+", gone: "+", failed: "+", why: "T", off: { at: "+", by: "+", why: "T" } },
+      sources: { ...ITEM, kind: "+", what: "T", url: "U", years: "T", by: "+", opened: "+", of: "+", none: "+", found: "+", gone: "+", failed: "+", why: "T", off: { at: "+", by: "+", why: "T" } },
     },
     nameBy: "V", look: "V", lookCheck: "V", pictureSearch: "V", locationSearch: "V", pictures: "V", sensitive: "V", byUser: "V", same: "V",
     notSameAs: "V", hideLocation: "V", reveal: "V", window: "V", done: "V",

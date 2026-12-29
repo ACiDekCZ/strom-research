@@ -306,6 +306,11 @@ sheets differ — no clear colour: "uncertain".
   of people who died more than a hundred years ago.** Today's holders and
   residents are never looked for nor written; an event of the 20th century
   that is sensitive (a confiscation, an expulsion) with `--sensitive`.
+- **Who may be living is not written**: a holder or a resident whose time in
+  the house reaches the last hundred years only with a documented death — a
+  person of the tree with one (`--person`), or `--died <year>` by the source
+  given. strom refuses any other; they are left out then, in an event, a note
+  or without their years too.
 - Then look at it whole (`strom house show A0001`, the skeleton:
   `strom house show --town L0001`) and close the task.
 <!-- end -->

@@ -182,6 +182,8 @@ export interface RegionSourceRow {
   failed?: string[];
   why?: string;
   off?: HouseRegionSource["off"];
+  /** The person's own: they may change it whole and delete it; any other: its address and years, left out. */
+  own?: true;
 }
 
 /** A region's list whole: the shipped sources with what the research says of them, then its own; the kinds the region has not. */
@@ -203,6 +205,7 @@ export function regionRows(key: string, list: RegionList | undefined): { rows: R
       ...(s.failed?.length ? { failed: s.failed } : {}),
       ...(s.why ? { why: s.why } : {}),
       ...(s.off ? { off: s.off } : {}),
+      ...(deletable(s) ? { own: true as const } : {}),
     });
   }
   return { rows, none: own.filter((s) => s.none && s.kind).map((s) => ({ id: s.id, kind: s.kind!, ...(s.what ? { what: s.what } : {}) })) };
@@ -219,7 +222,7 @@ function overlaid(item: HouseSourceItem, s: HouseRegionSource | undefined): Regi
     ...(s?.url ? { url: s.url } : {}),
     ...(s?.years ? { years: s.years } : {}),
     by: s?.by ?? item.by,
-    origin: s?.what || s?.url ? s.origin : "strom",
+    origin: s && corrects(s) ? s.origin : "strom",
     ...(s?.opened ? { opened: s.opened } : {}),
     ...(s?.gone ? { gone: s.gone } : {}),
     ...(s?.failed?.length ? { failed: s.failed } : {}),
@@ -235,7 +238,7 @@ export function inLists(item: HouseSourceItem, lists: RegionList[]): HouseSource
     for (const s of l.sources) {
       if (s.of !== item.id) continue;
       if (s.off || s.gone) return undefined;
-      if (s.what || s.url || s.by) out = { ...out, ...(s.what ? { what: `${s.what}${s.years ? ` (${s.years})` : ""}` } : {}), ...(s.url ? { where: s.url } : {}), ...(s.by && out.by !== "strom" ? { by: s.by } : {}) };
+      if (corrects(s)) out = { ...out, ...(s.what || s.years ? { what: `${s.what ?? out.what}${s.years ? ` (${s.years})` : ""}` } : {}), ...(s.url ? { where: s.url } : {}), ...(s.by && out.by !== "strom" ? { by: s.by } : {}) };
     }
   return out;
 }
@@ -425,6 +428,9 @@ function homeOf(tree: Tree, r: RegionOf): string {
   return townRecordOf(tree, place).id;
 }
 
+/** The ID of a new source of a list: never one of a source deleted. */
+const nextSource = (l: HouseRegion): string => nextId(l.used ? [...l.sources, { id: `s${l.used}` }] : l.sources, "s");
+
 /** Change a region's list (made when there is none): inside the lock. Returns it as it is then. */
 function writeList(tree: Tree, r: RegionOf, origin: HouseOrigin, summary: string, change: (l: HouseRegion) => void): RegionList {
   return tree.withTreeLock(() => {
@@ -495,7 +501,8 @@ export function addRegionSource(tree: Tree, r: RegionOf, s: Omit<HouseRegionSour
     if (s.none && kindOf(l, r.key, s.kind)) throw new UsageError(`the list has a source of ${s.kind} already`, { code: "house.sources.none", hint: `strom house sources --region ${r.key}` });
     if (!s.none && s.kind) l.sources = l.sources.filter((x) => !(x.none && x.kind === s.kind && x.origin !== "user"));
     const now_ = now().slice(0, 10);
-    const item = { ...s, at: now_ };
+    // a source the research found the person wrote too: theirs now, left out rather than deleted
+    const item = { ...s, at: now_, ...(person && same && !same.of && !same.none && same.origin !== "user" ? { found: true as const } : {}) };
     if (same) {
       id = same.id;
       const { off, ...rest } = same;
@@ -506,7 +513,7 @@ export function addRegionSource(tree: Tree, r: RegionOf, s: Omit<HouseRegionSour
       if (person && off) delete same.off;
       if (!s.why) delete same.why;
     } else {
-      id = nextId(l.sources, "s");
+      id = nextSource(l);
       l.sources.push({ id, ...item });
     }
   });
@@ -542,7 +549,7 @@ export function markRegionSource(tree: Tree, r: RegionOf, ref: string, how: "ok"
     if (!s && !shippedSources(l.key).some((x) => x.item.id === ref)) throw new UsageError(`no source ${ref} in the list of ${l.name}`, { code: "house.sources.unknown", hint: `strom house sources --region ${l.key}` });
     const day = now().slice(0, 10);
     if (s && !person && (s.off || (s.origin === "user" && how === "gone"))) throw personsWord(`${ref}${s.off ? " (left out)" : ""}`);
-    if (!s) l.sources.push((s = { id: nextId(l.sources, "s"), origin: by.origin, at: day, of: ref }));
+    if (!s) l.sources.push((s = { id: nextSource(l), origin: by.origin, at: day, of: ref }));
     if (how === "gone" && by.met) {
       if (s.gone) return;
       s.failed = [...new Set([...(s.failed ?? []).filter((d) => daysBetween(d, day) <= FAILED_KEPT), day])].sort();
@@ -561,10 +568,94 @@ export function markRegionSource(tree: Tree, r: RegionOf, ref: string, how: "ok"
       if (by.why) s.why = by.why;
     } else if (how === "off") s.off = { at: day, by: by.origin, ...(by.why ? { why: by.why } : {}) };
     else delete s.off;
-    // nothing left said of a shipped one: as it ships
-    if (s.of && !s.what && !s.url && !s.by && !s.years && !s.opened && !s.gone && !s.failed?.length && !s.off) l.sources = l.sources.filter((x) => x !== s);
+    asShipped(l, s);
   });
   return { list, id: ref, ...(noted ? { noted } : {}) };
+}
+
+/** What of a source the person changes: only what is given; null: taken off (an address, the years). */
+export interface RegionSourceChange {
+  kind?: RegionSourceKind;
+  what?: string;
+  url?: string | null;
+  years?: string | null;
+  by?: "agent" | "hand";
+}
+
+/** Whether the person may delete a source of a list (spec 210 K2.2): their own alone — a shipped one, one the research found is left out. */
+export const deletable = (s: Pick<HouseRegionSource, "origin" | "of" | "found"> | undefined): boolean => !!s && s.origin === "user" && !s.of && !s.found;
+
+const noSource = (l: HouseRegion, ref: string): UsageError => new UsageError(`no source ${ref} in the list of ${l.name}`, { code: "house.sources.unknown", hint: `strom house sources --region ${l.key}` });
+
+/** The row of a list as it is shown (regionRows), by the ID the commands take. */
+const rowOf = (list: RegionList, ref: string): RegionSourceRow | undefined => regionRows(list.key, list).rows.find((x) => x.id === ref);
+
+/**
+ * A source of the list set right by the person (spec 210 K2.2): their own whole; of a shipped one ("schaller") and of one
+ * the research found its address and years only. At once, no task of it; the person's word from then on, an agent never
+ * writes over it. A new address: what was said of the old one (opened, gone, not answering) goes.
+ */
+export function editRegionSource(tree: Tree, r: RegionOf, ref: string, change: RegionSourceChange, origin: HouseOrigin): { list: RegionList; id: string; row?: RegionSourceRow } {
+  if (origin !== "user") throw personsWord(`${ref}: setting a source right`);
+  let id = ref;
+  const list = writeList(tree, r, origin, `${ref} set right`, (l) => {
+    let s = l.sources.find((x) => x.id === ref || x.of === ref);
+    const shipped = shippedSources(l.key).find((x) => x.item.id === (s?.of ?? ref))?.item;
+    if (!s && !shipped) throw noSource(l, ref);
+    const day = now().slice(0, 10);
+    if (s?.none && (change.kind || change.url || change.years || change.by)) throw new UsageError(`${ref} says there is no source of ${s.kind}: only where it was looked for (what) is changed`, { code: "house.sources.none", hint: `one there is after all: strom house sources add --region ${l.key} --kind ${s.kind} --what "…"` });
+    if (!(s ? s.none || deletable(s) : false) && (change.kind || change.what !== undefined || change.by)) {
+      throw new UsageError(`${ref} is ${s && !s.of ? "a source the research found" : "a source strom ships"}: its address and its years are set right, the rest stays as it is`, { code: "house.sources.fixed", hint: `not wanted: strom house sources mark ${ref} --region ${l.key} --off "<why>"` });
+    }
+    if (!s) l.sources.push((s = { id: nextSource(l), origin, at: day, of: ref }));
+    const before = s.url ?? shipped?.where;
+    if (change.kind) s.kind = change.kind;
+    if (change.what !== undefined) s.what = change.what;
+    for (const k of ["url", "years"] as const) {
+      const v = change[k];
+      if (v === null) delete s[k];
+      else if (v !== undefined) s[k] = v;
+    }
+    if (!s.of && !s.none) {
+      if (change.by === "agent" && !s.url) throw new UsageError("a source the agent goes through itself has an address (--url)", { code: "house.body" });
+      if (change.by) s.by = change.by;
+      else if (!s.url) s.by = "hand";
+      if (s.origin !== "user") s.found = true;
+    }
+    s.origin = s.of && !corrects(s) && !s.off ? "research" : origin;
+    s.at = day;
+    if (sameUrl(s.url ?? shipped?.where) !== sameUrl(before)) for (const k of ["opened", "gone", "failed", "why"] as const) delete s[k];
+    if (l.sources.some((x) => x !== s && contentOf(x) === contentOf(s))) throw new UsageError("the list has this source already", { code: "house.sources.same", hint: `strom house sources --region ${l.key}` });
+    // a kind there is a source of now is not "not found" any more
+    if (!s.none && s.kind) l.sources = l.sources.filter((x) => !(x.none && x.kind === s.kind && x.origin !== "user"));
+    asShipped(l, s);
+    id = s.of ?? s.id;
+  });
+  const row = rowOf(list, id);
+  return { list, id, ...(row ? { row } : {}) };
+}
+
+/**
+ * A source the person added deleted by them (spec 210 K2.2), returned as it was; its ID is never given again. A shipped one
+ * and one the research found are left out instead (markRegionSource off): deleted, an agent would write them again.
+ */
+export function removeRegionSource(tree: Tree, r: RegionOf, ref: string, origin: HouseOrigin): { list: RegionList; removed: HouseRegionSource } {
+  if (origin !== "user") throw personsWord(`${ref}: deleting a source`);
+  let removed!: HouseRegionSource;
+  const list = writeList(tree, r, origin, `-source ${ref}`, (l) => {
+    const s = l.sources.find((x) => x.id === ref || x.of === ref);
+    if (!s && !shippedSources(l.key).some((x) => x.item.id === ref)) throw noSource(l, ref);
+    if (!s || !deletable(s)) throw new UsageError(`${ref} was not added by the person: it is left out, not deleted`, { code: "house.sources.fixed", hint: `strom house sources mark ${ref} --region ${l.key} --off "<why>"` });
+    removed = s;
+    l.sources = l.sources.filter((x) => x !== s);
+    l.used = Math.max(l.used ?? 0, Number(s.id.slice(1)) || 0);
+  });
+  return { list, removed };
+}
+
+/** Nothing left said of a shipped source: as it ships. */
+function asShipped(l: HouseRegion, s: HouseRegionSource): void {
+  if (s.of && !corrects(s) && !s.opened && !s.gone && !s.failed?.length && !s.off) l.sources = l.sources.filter((x) => x !== s);
 }
 
 /**
@@ -639,14 +730,14 @@ const corrects = (s: HouseRegionSource): boolean => !!(s.what || s.url || s.year
 
 /** One source two lists had, as one: opened the last day of both, gone where the other did not open it since, left out or written by the person in either. */
 function asOne(a: HouseRegionSource, b: HouseRegionSource): HouseRegionSource {
-  const { opened, gone, why, failed, off, ...rest } = a;
+  const { opened, gone, why, failed, off, found, ...rest } = a;
   const since = (x: HouseRegionSource, y: HouseRegionSource) => (y.opened ? (day: string) => day > y.opened! : () => true);
   const isGone = [[a, b] as const, [b, a] as const].find(([x, y]) => x.gone && since(x, y)(x.gone))?.[0];
   const silent = [...new Set([...(failed ?? []).filter(since(a, b)), ...(b.failed ?? []).filter(since(b, a))])].sort();
   const said = isGone?.why ?? why ?? b.why;
   const last = [opened, b.opened].filter((x): x is string => !!x).sort().at(-1);
   const left = off ?? b.off;
-  return { ...rest, ...(b.origin === "user" ? { origin: b.origin } : {}), ...(last ? { opened: last } : {}), ...(isGone ? { gone: isGone.gone } : {}), ...(silent.length ? { failed: silent } : {}), ...(said && (isGone || silent.length) ? { why: said } : {}), ...(left ? { off: left } : {}) };
+  return { ...rest, ...(b.origin === "user" ? { origin: b.origin } : {}), ...(last ? { opened: last } : {}), ...(isGone ? { gone: isGone.gone } : {}), ...(silent.length ? { failed: silent } : {}), ...(said && (isGone || silent.length) ? { why: said } : {}), ...(left ? { off: left } : {}), ...((found || b.found) && !deletable(a) && !deletable(b) ? { found: true } : {}) };
 }
 
 /** An address alone, as the lists give it with or without its https:// — never words that name a site. */
@@ -674,7 +765,7 @@ function keepOut(l: HouseRegion, theirs: HouseRegionSource[], ships: boolean): v
       return !!out.kind && is.kind === out.kind && (is.address && out.address ? is.address === out.address : !!out.what && is.what === out.what);
     };
     for (const s of l.sources) if (!s.off && !s.none && !kept.has(contentOf(s)) && !(s.of && ships && !hidden.has(s.of)) && same(s)) s.off = { ...x.off };
-    if (!ships) for (const item of items) if (!l.sources.some((s) => s.of === item.id) && same({ id: "", origin: "research", at: "", of: item.id })) l.sources.push({ id: nextId(l.sources, "s"), origin: x.off.by, at: x.off.at.slice(0, 10), of: item.id, off: { ...x.off } });
+    if (!ships) for (const item of items) if (!l.sources.some((s) => s.of === item.id) && same({ id: "", origin: "research", at: "", of: item.id })) l.sources.push({ id: nextSource(l), origin: x.off.by, at: x.off.at.slice(0, 10), of: item.id, off: { ...x.off } });
   }
 }
 
@@ -706,7 +797,7 @@ function takeOver(l: HouseRegion, old: HouseRegion): Map<string, string> {
     }
     const same = l.sources.findIndex((x) => contentOf(x) === contentOf(is));
     if (same >= 0) l.sources[same] = asOne(l.sources[same]!, is);
-    else l.sources.push({ ...is, id: nextId(l.sources, "s") });
+    else l.sources.push({ ...is, id: nextSource(l) });
     ids.set(s.id, same >= 0 ? l.sources[same]!.id : l.sources.at(-1)!.id);
   }
   keepOut(l, taken, old.key === l.key || isShipped(old.key));
@@ -729,6 +820,7 @@ function absorb(l: HouseRegion, old: HouseRegion): Map<string, string> {
   const was = [...new Set([...(l.was ?? []), old.key, ...(old.was ?? [])])].filter((k) => k !== l.key);
   if (was.length) l.was = was;
   if (!l.country && old.country) l.country = old.country;
+  if (old.key === l.key && old.used) l.used = Math.max(l.used ?? 0, old.used);
   const ids = takeOver(l, old);
   if (old.key === l.key) {
     if (l.base || old.base) l.base = [...new Set([...(l.base ?? []), ...(old.base ?? [])])];

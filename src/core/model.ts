@@ -1916,6 +1916,8 @@ export interface HouseHolder extends HouseItem {
   unlinked?: HouseUnlinked;
   from?: string;
   to?: string;
+  /** When they died, as the item's source says it: one of the last hundred years an agent may write only so (spec 210 K5.6). */
+  died?: string;
   how: (typeof HOUSE_HOLDER_HOWS)[number];
   certainty: HouseCertainty;
   sources?: HouseSource[];
@@ -1929,6 +1931,7 @@ export interface HouseResident extends HouseItem {
   role: (typeof HOUSE_RESIDENT_ROLES)[number];
   from?: string;
   to?: string;
+  died?: string;
   certainty?: HouseCertainty;
   sources?: HouseSource[];
 }
@@ -2136,6 +2139,8 @@ export interface HouseRegionSource extends HouseItem {
   /** The shipped source it says something of. */
   of?: string;
   none?: true;
+  /** Found by the research, its address or years set right by the person: the person's word (origin user), left out and never deleted. */
+  found?: true;
   /** The day it was found to answer no more, or to be no source of the region, and why. */
   gone?: string;
   why?: string;
@@ -2173,6 +2178,8 @@ export interface HouseRegion extends HouseItem {
   base?: string[];
   gaps?: HouseRegionGap[];
   sources: HouseRegionSource[];
+  /** The highest number of a source the person deleted: its ID is never given to another (a house says by it what was gone through). */
+  used?: number;
 }
 
 /**

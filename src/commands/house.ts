@@ -39,7 +39,8 @@ import { appHouseKey } from "../core/streets.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
 import { askRegions, regionEstimate, regionsNow } from "../core/houseregions.ts";
 import { settleRegion } from "../core/sourceregion.ts";
-import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinedInto, joinRegions, kindsLacking, listOf, markRegionSource, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources } from "../core/regionsources.ts";
+import { assertNotLiving, yearsIn } from "../core/houseliving.ts";
+import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinedInto, joinRegions, kindsLacking, listOf, editRegionSource, markRegionSource, removeRegionSource, type RegionSourceChange, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources } from "../core/regionsources.ts";
 import { siteRefusedSince, webDomain, webRequestsOf } from "../core/metrics.ts";
 import { MEASURED_AGENTS } from "../core/houseauto.ts";
 import {
@@ -175,8 +176,8 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>, person 
       ? part("ui.house.location", [`${h.location.lat}, ${h.location.lon} · ${h.location.how} · ${sure(h.location.certainty)}${h.location.confirmed ? ` · ${ui(lang, "ui.house.confirmed")} ${h.location.confirmed}` : ""}${src(h.location.sources)}${by(h.location.origin)}`])
       : undefined,
     part("ui.house.timeline", (h?.timeline ?? []).map((e) => `${e.id} ${e.date ?? "?"} ${e.kind}: ${e.text} · ${sure(e.certainty)}${h?.sensitive?.includes(e.id) ? ` · ${ui(lang, "ui.house.sensitive")}` : ""}${src(e.sources)}${by(e.origin)}`)),
-    part("ui.house.holders", (h?.holders ?? []).map((x) => `${x.id} ${x.name}${x.person ? ` (${x.person})` : ""}${span(x)} · ${x.how} · ${sure(x.certainty)}${src(x.sources)}${by(x.origin)}`)),
-    part("ui.house.residents", (h?.residents ?? []).map((x) => `${x.id} ${x.name}${x.person ? ` (${x.person})` : ""} · ${x.role}${span(x)}${x.certainty ? ` · ${sure(x.certainty)}` : ""}${src(x.sources)}${by(x.origin)}`)),
+    part("ui.house.holders", (h?.holders ?? []).map((x) => `${x.id} ${x.name}${x.person ? ` (${x.person})` : ""}${span(x)}${x.died ? ` †${x.died}` : ""} · ${x.how} · ${sure(x.certainty)}${src(x.sources)}${by(x.origin)}`)),
+    part("ui.house.residents", (h?.residents ?? []).map((x) => `${x.id} ${x.name}${x.person ? ` (${x.person})` : ""} · ${x.role}${span(x)}${x.died ? ` †${x.died}` : ""}${x.certainty ? ` · ${sure(x.certainty)}` : ""}${src(x.sources)}${by(x.origin)}`)),
     h?.look ? part("ui.house.look", [`${h.look.text} · ${sure(h.look.certainty)}${(h.look.images ?? []).map((i) => ` [${[i.url, i.file, i.license].filter(Boolean).join(" ")}]`).join("")}`]) : undefined,
     // none: what is not known of its look says it (Not known), once
     h?.lookCheck && !(h.lookCheck.next === "none" && (h.unknown ?? []).some((u) => u.about === "look"))
@@ -1068,13 +1069,23 @@ const person = (tree: Tree, v: unknown): string | undefined => {
   if (!tree.get(id)) throw new UsageError(`no person ${id}`, { code: "house.body", hint: "strom person find <name>" });
   return id;
 };
-const span = (opts: Record<string, unknown>) => ({ ...(opt(opts.since) ? { from: opt(opts.since)! } : {}), ...(opt(opts.until) ? { to: opt(opts.until)! } : {}) });
+const span = (opts: Record<string, unknown>) => ({ ...(opt(opts.since) ? { from: opt(opts.since)! } : {}), ...(opt(opts.until) ? { to: opt(opts.until)! } : {}), ...(opt(opts.died) ? { died: opt(opts.died)! } : {}) });
 /**
  * Today's holders and residents are never written (spec 030 K1.4a, K6.7): an open record (no --until) since a year of
- * the last HOUSE_RECENT years is refused unless it is a person of the tree (--person).
+ * the last HOUSE_RECENT years is refused unless it is a person of the tree (--person). To an agent anybody whose time
+ * reaches those years and whose death is not documented (spec 210 K5.6, core/houseliving.ts).
  */
 const HOUSE_RECENT = 100;
-function notToday(opts: Record<string, unknown>, person: string | undefined, what: "holder" | "resident"): void {
+function notToday(ctx: Context, tree: Tree, h: Pick<House, "id">, opts: Record<string, unknown>, person: string | undefined, what: "holder" | "resident"): void {
+  if (isAgent(ctx.env)) {
+    // an item written anew keeps the person the user linked it to
+    const old = replaces(opts) ? tree.get<House>(h.id)?.[`${what}s`]?.find((x) => x.id === replaces(opts)) : undefined;
+    const who = person ?? (old?.link?.by === "user" ? old.person : undefined);
+    const src = sources(tree, opts);
+    if (opts.died !== undefined && !yearsIn(text(opts.died, "died", 40)).length) throw new UsageError("--died: the year of the death", { code: "house.body" });
+    if (opts.died !== undefined && !src) throw new UsageError("--died goes with the source that says it: --source or --url", { code: "house.body" });
+    return assertNotLiving(tree, { name: text(opts.name, "name", 200), ...span(opts), ...(who ? { person: who } : {}), ...(src ? { sources: src } : {}) }, what);
+  }
   const s = span(opts);
   const year = Number(/\p{N}{4}/u.exec(s.from ?? "")?.[0] ?? NaN);
   if (person || s.to || !Number.isFinite(year) || year < new Date().getFullYear() - HOUSE_RECENT) return;
@@ -1088,6 +1099,8 @@ const SPAN: OptionDef[] = [
   { name: "since", type: "string", value: "<year>", description: "from when (a year, a year and month: 1858, 1868-05)", max: 40 },
   { name: "until", type: "string", value: "<year>", description: "until when", max: 40 },
 ];
+
+const DIED: OptionDef = { name: "died", type: "string", value: "<year>", description: "when they died, as the source given says it: one whose time there reaches the last 100 years an agent writes only so, or as a person of the tree with a recorded death", max: 40 };
 
 /**
  * A picture of the house itself taken into the research's materials (spec 145 T14): strom fetches its file itself, one
@@ -1303,6 +1316,7 @@ register(
       { name: "name", type: "string", value: "<name>", description: "the holder as the record names them", max: 200 },
       { name: "person", type: "string", value: "<P…>", description: "the person of the tree, where it is one (people off the tree only named)" },
       ...SPAN,
+      DIED,
       { name: "how", type: "string", value: "<how>", description: HOUSE_HOLDER_HOWS.join(", ") },
       CERTAINTY,
       ...SOURCE_OPTIONS,
@@ -1311,7 +1325,7 @@ register(
     ['strom house add holder A0001 --name "<holder>" --person P0001 --since 1858 --until 1890 --how marriage --source S0001 --certainty high'],
     (ctx, tree, h, opts) => {
       const p = person(tree, opts.person);
-      notToday(opts, p, "holder");
+      notToday(ctx, tree, h, opts, p, "holder");
       const { id } = addHouseItem(tree, h.id, "holders", {
         name: text(opts.name, "name", 200),
         ...(p ? { person: p } : {}),
@@ -1332,6 +1346,7 @@ register(
       { name: "person", type: "string", value: "<P…>", description: "the person of the tree, where it is one" },
       { name: "role", type: "string", value: "<role>", description: HOUSE_RESIDENT_ROLES.join(", ") },
       ...SPAN,
+      DIED,
       CERTAINTY,
       ...SOURCE_OPTIONS,
       REPLACES,
@@ -1339,7 +1354,7 @@ register(
     ['strom house add resident A0001 --name "<resident>" --role lodger --since 1880 --until 1880 --source S0001'],
     (ctx, tree, h, opts) => {
       const p = person(tree, opts.person);
-      notToday(opts, p, "resident");
+      notToday(ctx, tree, h, opts, p, "resident");
       const { id } = addHouseItem(tree, h.id, "residents", {
         name: text(opts.name, "name", 200),
         ...(p ? { person: p } : {}),
@@ -2322,6 +2337,78 @@ register(
       const { list, id, noted } = markRegionSource(tree, r, ref, how[0]!, { origin: agent ? "research" : "user", ...(why ? { why } : {}), ...(met ? { met } : {}) });
       if (noted) return { text: `${list.key} ${id}: no answer noted (${noted.join(", ")}) — it stays on the list; no answer again after ${FAILED_DAYS} days or more, and it is gone`, data: { region: list.key, id, how: "noted", failed: noted } };
       return { text: `${list.key} ${id}: ${{ ok: "opened, good", gone: "gone", off: "left out", on: "taken back in" }[how[0]!]}`, data: { region: list.key, id, how: how[0] } };
+    },
+  },
+  {
+    path: ["house", "sources", "edit"],
+    summary: "Set a source on a region's list right (the person's own): theirs whole, a shipped or found one's address and years",
+    group: "sources",
+    tree: true,
+    writes: true,
+    person: "Setting a source of a region's list right is the person's own: the Strom app or their terminal, never an agent",
+    description: [
+      "At once, with no task and no agent; the next brief of a house or a municipality there has it. A source the person",
+      "added: its kind, what it holds, its address, the years, who goes through it. One strom ships (schaller) or the",
+      "research found: its address and its years only — not wanted, it is left out (strom house sources mark --off). What is",
+      "set right here an agent never writes over.",
+    ].join("\n"),
+    args: [{ name: "source", description: "its ID: the region's own (s3), a shipped one (schaller)", required: true }],
+    options: [
+      REGION,
+      { name: "kind", type: "string", value: "<kind>", description: REGION_SOURCE_KINDS.join(", ") },
+      { name: "what", type: "string", value: "<text>", description: "what it holds, short: about 250 characters", max: 1000 },
+      { name: "url", type: "string", value: "<url>", description: "its address" },
+      { name: "no-url", type: "boolean", description: "no address (a shipped one: the address it ships with)" },
+      { name: "years", type: "string", value: "<years>", description: 'the years it covers ("1785-1791")', max: 100 },
+      { name: "no-years", type: "boolean", description: "no years said" },
+      { name: "by", type: "string", value: "agent|hand", description: "who goes through it" },
+    ],
+    examples: ['strom house sources edit schaller --region cz-bohemia --years "1785-1791"'],
+    refusesFirst(ctx) {
+      noArchive(ctx.tree());
+    },
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const r = regionOpt(tree, opts);
+      const ref = args[0]!.trim();
+      for (const k of ["url", "years"]) if (opts[k] !== undefined && opts[`no-${k}`] === true) throw new UsageError(`--${k} or --no-${k}, not both`, { code: "house.body" });
+      const change: RegionSourceChange = {
+        ...(opts.kind !== undefined ? { kind: oneOf(opts.kind, REGION_SOURCE_KINDS, "kind") } : {}),
+        ...(opts.what !== undefined ? { what: text(opts.what, "what", 1000) } : {}),
+        ...(opts.url !== undefined ? { url: webUrl(opts.url) } : opts["no-url"] === true ? { url: null } : {}),
+        ...(opts.years !== undefined ? { years: text(opts.years, "years", 100) } : opts["no-years"] === true ? { years: null } : {}),
+        ...(opts.by !== undefined ? { by: oneOf(opts.by, ["agent", "hand"] as const, "by") } : {}),
+      };
+      if (!Object.keys(change).length) throw new UsageError("what is right of it: --what, --kind, --url, --years, --by", { code: "house.body" });
+      if (tree.dryRun) return { text: `would set right ${r.key} ${ref}`, data: { region: r.key, id: ref } };
+      const { list, id, row } = editRegionSource(tree, r, ref, change, isAgent(ctx.env) ? "research" : "user");
+      return { text: `${list.key} ${id}: ${row ? [row.what, row.years, row.where].filter(Boolean).join(" — ") : "set right"}`, data: { region: list.key, id, ...(row ? { source: row } : {}) } };
+    },
+  },
+  {
+    path: ["house", "sources", "remove"],
+    summary: "Delete a source the person added to a region's list (the person's own); any other is left out instead",
+    group: "sources",
+    tree: true,
+    writes: true,
+    person: "Deleting a source of a region's list is the person's own: the Strom app or their terminal, never an agent",
+    description: [
+      "Only a source the person added. One strom ships or the research found is left out (strom house sources mark <id>",
+      '--off "<why>"): deleted, it would be found again. What the houses say was gone through in it stays.',
+    ].join("\n"),
+    args: [{ name: "source", description: "its ID on the region's list (s3)", required: true }],
+    options: [REGION],
+    examples: ["strom house sources remove s1 --region cz-bohemia"],
+    refusesFirst(ctx) {
+      noArchive(ctx.tree());
+    },
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const r = regionOpt(tree, opts);
+      const ref = args[0]!.trim();
+      if (tree.dryRun) return { text: `would delete ${r.key} ${ref}`, data: { region: r.key, id: ref } };
+      const { list, removed } = removeRegionSource(tree, r, ref, isAgent(ctx.env) ? "research" : "user");
+      return { text: `${list.key} ${removed.id} deleted: ${removed.what ?? removed.kind ?? ""}`, data: { region: list.key, id: removed.id, removed } };
     },
   },
   {

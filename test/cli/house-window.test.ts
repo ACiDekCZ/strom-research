@@ -184,7 +184,7 @@ test("the window of a house: written at its research's close, kept by the brief,
     // no. 33 (Cyrillic): a resident up to the last hundred years — nothing later looked for
     await w.ok(["house", "request", refOf(w, "33"), "--yes"]);
     const h33 = rowOf(w, "33").id!;
-    await research(w, h33, [["resident", h33, "--name", "Борис Лхотак", "--role", "farmer", "--since", "1890", "--until", "1950"]]);
+    await research(w, h33, [["resident", h33, "--name", "Борис Лхотак", "--role", "farmer", "--since", "1890", "--until", "1950", "--died", "1950", "--url", "https://example.org/matrika"]]);
     assert.deepEqual(await windowOf(w, h33), { from: 1890, to: 1950, past: "more", future: "none" });
     const later = await w.run(["house", "extend", h33, "--dir", "future", "--yes", "--json"]);
     assert.match(later.out + later.err, /house\.window\.none/u);
