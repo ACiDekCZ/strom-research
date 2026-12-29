@@ -96,7 +96,7 @@ async function researched(w: World) {
     ["resident", h9, "--name", "Lhotáková Marie".normalize("NFD"), "--role", "servant", "--since", "1862", "--until", "1868"], // r1
     ["resident", h9, "--name", "Иван Лхотак", "--role", "lodger", "--since", "1880", "--until", "1890"], // r2
     ["resident", h9, "--name", "Hostivít Lhoták", "--role", "tenant", "--since", "1927", "--until", "1929", "--died", "1929", "--url", "https://example.org/matrika"], // r3
-    ["resident", h9, "--name", "Lhoták Beze Roku", "--role", "other"], // r4
+    ["resident", h9, "--name", "Lhoták Beze Roku", "--role", "other", "--undated"], // r4
     ["resident", h9, "--name", "Vrbová Žofie", "--role", "servant", "--since", "1862", "--until", "1870"], // r5
     ["resident", h9, "--name", "Kvído Novotný", "--role", "lodger", "--since", "1870", "--until", "1880"], // r6
   ];

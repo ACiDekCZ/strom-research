@@ -63,6 +63,7 @@ import {
   houseWork,
   listRow,
   recordOf,
+  replaceable,
   setHouse,
   streetText,
   townRecordOf,
@@ -1207,7 +1208,8 @@ const HOUSE_RECENT = 100;
 function notToday(ctx: Context, tree: Tree, h: Pick<House, "id">, opts: Record<string, unknown>, person: string | undefined, what: "holder" | "resident"): void {
   if (isAgent(ctx.env)) {
     // an item written anew keeps the person the user linked it to
-    const old = replaces(opts) ? tree.get<House>(h.id)?.[`${what}s`]?.find((x) => x.id === replaces(opts)) : undefined;
+    // (one that is never replaced is said first: a year added would not help)
+    const old = replaces(opts) ? (replaceable(tree, h.id, `${what}s`, replaces(opts)!) as House["holders"][number]) : undefined;
     const who = person ?? (old?.link?.by === "user" ? old.person : undefined);
     const src = sources(tree, opts);
     if (opts.died !== undefined && !yearsIn(text(opts.died, "died", 40)).length) throw new UsageError("--died: the year of the death", { code: "house.body" });

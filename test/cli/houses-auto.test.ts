@@ -633,7 +633,9 @@ test("the list of sources by country (spec 145 T5): a municipality's point in a 
   const cz = sourcesFor(place(49.61, 15.12), "house");
   assert.deepEqual(cz.map((g) => g.region), ["Czechia (Bohemia, Moravia, Silesia)"]);
   assert.ok(cz[0]!.items.some((x) => x.id === "ruian" && x.by === "agent"));
-  assert.ok(cz[0]!.items.some((x) => x.id === "sketch" && x.by === "hand"));
+  assert.ok(cz[0]!.items.some((x) => x.id === "registers" && x.by === "hand"));
+  // the scanned maps of the surveying archive: its site decides, the agent's browser goes there (spec 211)
+  assert.ok(cz[0]!.items.some((x) => x.id === "sketch" && x.by === "agent"));
   const town = sourcesFor(place(49.61, 15.12), "town")[0]!.items.map((x) => x.id);
   for (const id of ["schaller", "sommer", "geonames", "pictures", "monuments", "sheets"]) assert.ok(town.includes(id), id);
   // a special house: the general list and the region's besides

@@ -885,19 +885,26 @@ function keepLink(old: Linkable, item: Linkable): Linkable {
 }
 
 /**
- * Write an item in the place of one of the research's own (spec 145 T7: what a source's reading says in the place of a
- * claim taken over unread): its ID stays, the rest is the new item's. The person's item, one of a research taken in, a
+ * The item of a list to be written anew: one of the research's own. The person's item, one of a research taken in, a
  * number the person confirmed or said is another house are never replaced — refused with what to do instead.
  */
-export function replaceHouseItem<L extends HouseList>(tree: Tree, houseId: string, list: L, replaces: string, item: Omit<ItemOf<L>, "id" | "at" | "origin"> & { origin?: HouseOrigin }, what: string): { house: House; id: string } {
-  const h = tree.get<House>(houseId);
-  const old = ((h?.[list] ?? []) as (HouseItem & { confirmed?: string; notSame?: string })[]).find((x) => x.id === replaces);
-  if (!h || !old) throw new UsageError(`no ${replaces} in the ${list} of ${houseId}`, { code: "house.body", hint: `strom house show ${houseId}` });
+export function replaceable(tree: Pick<Tree, "get">, houseId: string, list: HouseList, replaces: string): HouseItem {
+  const old = ((tree.get<House>(houseId)?.[list] ?? []) as (HouseItem & { confirmed?: string; notSame?: string })[]).find((x) => x.id === replaces);
+  if (!old) throw new UsageError(`no ${replaces} in the ${list} of ${houseId}`, { code: "house.body", hint: `strom house show ${houseId}` });
   if (old.origin !== "research" || old.confirmed || old.notSame)
     throw new UsageError(`${houseId} ${replaces} is ${old.origin === "user" || old.confirmed || old.notSame ? "the person's word" : "of a research taken in"}: it stays`, {
       code: "house.confirmed",
       hint: `write what the source says as an item of its own (without --replaces)`,
     });
+  return old;
+}
+
+/**
+ * Write an item in the place of one of the research's own (spec 145 T7: what a source's reading says in the place of a
+ * claim taken over unread): its ID stays, the rest is the new item's (which may be replaced: replaceable).
+ */
+export function replaceHouseItem<L extends HouseList>(tree: Tree, houseId: string, list: L, replaces: string, item: Omit<ItemOf<L>, "id" | "at" | "origin"> & { origin?: HouseOrigin }, what: string): { house: House; id: string } {
+  const old = replaceable(tree, houseId, list, replaces);
   const house = update<House>(
     tree,
     houseId,
