@@ -1102,6 +1102,37 @@
       "checked": "2026-11-04"
     },
     {
+      "host": "vodnimlyny.cz",
+      "name": "Vodní mlýny (databáze vodních mlýnů)",
+      "archive": "vodnimlyny",
+      "level": "manual",
+      "refuses": {
+        "ai": [
+          "GPTBot",
+          "ClaudeBot",
+          "PerplexityBot"
+        ]
+      },
+      "quoteFrom": "robots",
+      "browserOnly": true,
+      "terms": "https://www.vodnimlyny.cz/robots.txt",
+      "quote": "# TDM, AI training, dataset creation and machine learning use are not permitted. / User-agent: GPTBot / Disallow: / … User-agent: ClaudeBot / Disallow: / … User-agent: PerplexityBot / Disallow: / …",
+      "more": [
+        {
+          "kind": "terms",
+          "quote": "Bez předchozího písemného souhlasu provozovatele není dovoleno tento obsah hromadně stahovat, kopírovat, extrahovat, scrapovat, indexovat nebo jinak systematicky zpracovávat pro účely automatizované analýzy textů a dat, strojového učení, trénování, ladění nebo provozu systémů umělé inteligence, včetně generativní AI. Tato výhrada se vztahuje i na automatizované nástroje, roboty, crawlery, scrapery a systémy třetích stran, které obsah webu využívají k tvorbě datových sad, modelů, znalostních bází nebo automaticky generovaných odpovědí.",
+          "checked": "2026-12-29",
+          "url": "https://www.vodnimlyny.cz/vytezovani-textu-a-dat/"
+        }
+      ],
+      "robots": "User-agent: GPTBot, CCBot, ClaudeBot, PerplexityBot, Bytespider, Applebot-Extended, Amazonbot, meta-externalagent (a group each) · Disallow: / · User-agent: OAI-SearchBot · Allow: / · User-agent: * · Disallow: /my-backup/",
+      "disallow": [
+        "/my-backup/"
+      ],
+      "scope": "by hand only: its robots.txt keeps AI agents off by name and its page on text and data mining reserves the content (texts, photographs, the database) from any AI system without the operator's written consent — not through the agent's browser either; the person looks the mill up in the browser and writes down or saves what is needed",
+      "checked": "2026-12-29"
+    },
+    {
       "host": "hosted-images.matricula-online.eu",
       "name": "Matricula (image server)",
       "level": "allowed",

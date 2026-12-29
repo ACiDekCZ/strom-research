@@ -69,11 +69,11 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   // Matricula: allowed, not for a person's browser only (its robots.txt group for AI crawlers is no agent's own web tool)
   assert.equal(level("data.matricula-online.eu"), "allowed");
   assert.equal(termsFor({}, "data.matricula-online.eu")?.browserOnly, undefined);
-  // the DDB's interface for programs: restricted until a person reads its terms of use; MyHeritage and the DFG-Viewer
-  // keep AI agents off by name: by hand only
+  // the DDB's interface for programs: restricted until a person reads its terms of use; MyHeritage, the DFG-Viewer
+  // and the database of water mills keep AI agents off by name: by hand only
   assert.equal(level("api.deutsche-digitale-bibliothek.de"), "restricted");
   // eBadatelna (SOA Praha): its robots.txt names AI agents (ClaudeBot, GPTBot) — by hand only, the agent's browser neither
-  for (const h of ["myheritage.com", "www.myheritage.com", "dfg-viewer.de", "ebadatelna.soapraha.cz"]) {
+  for (const h of ["myheritage.com", "www.myheritage.com", "dfg-viewer.de", "ebadatelna.soapraha.cz", "vodnimlyny.cz", "www.vodnimlyny.cz"]) {
     assert.equal(level(h), "manual", h);
     assert.equal(termsFor({}, h)?.browserOnly, true, h);
   }
@@ -364,6 +364,7 @@ const BY_HAND: Record<string, { hosts: string[]; kind?: string; refuses?: KnownT
   "cuzk-mapy": { hosts: ["archivnimapy.cuzk.cz"] },
   myheritage: { hosts: ["myheritage.com"], kind: "robots", refuses: { ai: ["Anthropic-ai", "ChatGPT-User", "ClaudeBot", "GPTBot"] } },
   "dfg-viewer": { hosts: ["dfg-viewer.de"], kind: "robots", refuses: { ai: ["ClaudeBot", "GPTBot"] } },
+  vodnimlyny: { hosts: ["vodnimlyny.cz"], kind: "robots", refuses: { ai: ["GPTBot", "ClaudeBot", "PerplexityBot"] }, more: ["terms"] },
   metrikai: { hosts: ["metrikai.lt"], kind: "robots", refuses: { ai: ["ClaudeBot", "Claude-SearchBot", "Claude-User", "anthropic-ai", "GPTBot"] } },
   lagis: { hosts: ["lagis.hessen.de", "www.lagis-hessen.de"], kind: "robots", refuses: { ai: ["GrokBot", "xAI-Grok", "Grok-DeepSearch", "meta-externalagent", "Amazonbot", "ImagesiftBot"] }, more: ["terms"] },
   "gov-genealogy": { hosts: ["gov.genealogy.net"], kind: "robots", refuses: { ai: ["GPTBot"] }, more: ["terms"] },

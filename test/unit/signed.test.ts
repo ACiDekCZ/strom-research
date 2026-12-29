@@ -205,7 +205,7 @@ test("settings not verified as the person's: no signature of them counts, a paus
 test("what may be signed: words the list quotes, none forbidden; the shipped archives as agreed", () => {
   const known = knownTerms({});
   const may = (h: string) => signable(archiveEntries(known, h));
-  for (const h of ["digi.ceskearchivy.cz", "images.soalitomerice.cz", "digi.nacr.cz", "www.landesarchiv-berlin.de", "metrikai.lt"]) assert.equal(may(h), true, h);
+  for (const h of ["digi.ceskearchivy.cz", "images.soalitomerice.cz", "digi.nacr.cz", "www.landesarchiv-berlin.de", "metrikai.lt", "www.vodnimlyny.cz"]) assert.equal(may(h), true, h);
   for (const h of ["www.ancestry.com", "neznamy.example.org"]) assert.equal(may(h), false, h);
   assert.notEqual(termsPrint(archiveEntries(known, "digi.nacr.cz")), termsPrint(archiveEntries(known, "metrikai.lt")));
   assert.equal(shortAnswer(" \n "), "refused");
