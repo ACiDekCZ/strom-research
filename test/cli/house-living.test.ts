@@ -64,6 +64,25 @@ test("an agent writes nobody who may be living of a house, new or in the place o
     // …and not made longer in its place
     await refused("holder", ["--since", "1880", "--until", "1938", "--replaces", "h1"]);
     assert.equal(of().holders[0]!.to, "1905");
+    // nothing says when: neither it nor its source — until a year is given, or that it is not known (spec 211 U4)
+    for (const args of [[], ["--source", src], ["--url", "https://example.org/kniha"], ["--since", "20. století"]]) {
+      const r = await add("holder", "Ozubec Lhoták".normalize("NFD"), args);
+      assert.equal(r.code, 2, args.join(" "));
+      assert.match(r.err, /with no year.*not known/su);
+      assert.match(r.err, /--undated/u);
+    }
+    assert.equal(of().holders.length, 1);
+    assert.equal((await add("resident", "Лхотка", [])).code, 2);
+    const undated = await w.ok(["house", "add", "holder", h, "--name", "Ozubec Lhoták st.", "--source", src, "--undated"], AGENT);
+    assert.ok(undated.out);
+    assert.equal(of().holders.length, 2);
+    assert.equal((await add("holder", "Ozubec Lhoták nejst.", ["--since", "18. století"])).code, 0);
+    const old = (await w.ok(["source", "add", "Kniha pozemková", "--date", "1790", "--json"])).json.source.id as string;
+    assert.equal((await add("resident", "Ozubec Lhoták", ["--source", old])).code, 0);
+    // said not to be known, yet within the last hundred years: refused as any other
+    await refused("holder", ["--since", "1905", "--until", "1938", "--undated"]);
+    // the person is not asked
+    assert.equal((await add("resident", "Bodlák Lhoták", [], USER)).code, 0);
     // the item's own source says the death; never without one
     assert.match((await add("holder", "Bodlák Lhoták", ["--since", "1905", "--until", "1938", "--died", "1938"])).err, /goes with the source/u);
     assert.match((await add("holder", "Bodlák Lhoták", ["--since", "1905", "--until", "1938", "--died", "dávno", "--source", src])).err, /the year of the death/u);

@@ -292,25 +292,32 @@ const whyOf = (lang: string, scope?: HouseScope): string =>
     phrase(lang, "house.research.why"),
   ].join(" ").slice(0, 1000);
 
-/** A house's task (with its neighbouring houses), made. */
-function createHouseTask(tree: Tree, records: House[], place: Place, asked?: string, scope?: HouseScope): Task {
+/** What a house's task says of its houses, the first the task's own. */
+function taskOfHouses(tree: Tree, records: House[], place: Place): Pick<Task, "subject" | "what" | "doneWhen"> {
   const lang = tree.lang;
   const town = placeName(place);
   const [first, ...more] = records;
   const label = (h: House) => `${town} ${h.house}${h.name ? ` (${h.name})` : ""}`;
   const what = more.length ? phrase(lang, "house.research.what.more", { house: label(first!), more: more.map((h) => h.house).join(", ") }) : phrase(lang, "house.research.what", { house: label(first!) });
+  return { subject: records.map((h) => h.id), what: what.slice(0, 200), doneWhen: phrase(lang, "house.research.done", { id: records.map((h) => h.id).join(", ") }).slice(0, 500) };
+}
+
+/** A house's task (with its neighbouring houses), made. */
+function createHouseTask(tree: Tree, records: House[], place: Place, asked?: string, scope?: HouseScope): Task {
+  const [first, ...more] = records;
+  const { subject, what, doneWhen } = taskOfHouses(tree, records, place);
   return create<Task>(
     tree,
     "task",
     {
       level: HOUSE_LEVEL,
       priority: 1,
-      subject: records.map((h) => h.id),
+      subject,
       state: "open",
-      what: what.slice(0, 200),
-      where: [phrase(lang, "house.research.where", { town })],
-      why: whyOf(lang, scope),
-      doneWhen: phrase(lang, "house.research.done", { id: records.map((h) => h.id).join(", ") }).slice(0, 500),
+      what,
+      where: [phrase(tree.lang, "house.research.where", { town: placeName(place) })],
+      why: whyOf(tree.lang, scope),
+      doneWhen,
       origin: houseOrigin(first!.id),
       ...(scope ? { scope } : {}),
       ...(more.length ? { houses: more.map((h) => h.id) } : {}),
@@ -318,6 +325,33 @@ function createHouseTask(tree: Tree, records: House[], place: Place, asked?: str
     },
     (id) => `+${id} task "history of the house ${first!.id}${more.length ? ` with ${more.map((h) => h.id).join(", ")}` : ""}" (houses)`,
   );
+}
+
+/**
+ * A task of more houses, some of them asked for with a scope of their own (spec 210 K5.4): the others stay as they were
+ * asked for. The task keeps its own house and whoever goes with it; those apart get a task of theirs. Given back: the
+ * task of the houses asked for now, undefined where it is yet to be made.
+ */
+function splitHouses(tree: Tree, t: Task, asked: House[], place: Place): Task | undefined {
+  const all = housesOfTask(t).map((r) => tree.get<House>(r)).filter((h): h is House => !!h);
+  const now = all.filter((h) => asked.some((a) => a.id === h.id));
+  const rest = all.filter((h) => !now.includes(h));
+  if (!rest.length || !now.length) return t;
+  const ours = now.includes(all[0]!);
+  const [stay, go] = ours ? [now, rest] : [rest, now];
+  const left = update<Task>(
+    tree,
+    t.id,
+    "task",
+    (x) => {
+      const { houses: _, ...one } = x;
+      return { ...one, ...taskOfHouses(tree, stay, place), ...(stay.length > 1 ? { houses: stay.slice(1).map((h) => h.id) } : {}) };
+    },
+    { op: "task.houses", summary: `${t.id} without ${go.map((h) => h.id).join(", ")}: a task of ${go.length > 1 ? "their" : "its"} own` },
+  );
+  if (!ours) return undefined;
+  createHouseTask(tree, rest, place, t.asked, t.scope);
+  return left;
 }
 
 /** A task of a house's history that only extends its window (spec 145 T35): one house, the way asked. */
@@ -1096,17 +1130,19 @@ export function askHouse(
     let task: Task;
     // a task at work has its brief already, one that extends its window goes through what it was asked for
     const kept = !!live && !!plan && (live.state === "doing" || !!live.extend);
-    if (live) {
-      if (plan && !kept) setScope(tree, live, plan.scope);
-      const add = records.slice(1).map((h) => h.id).filter((id) => !housesOfTask(live).includes(id));
-      task = toTop(tree, live, at, add, top);
+    // asked for otherwise than a task it shares with more houses: those keep what they were asked for
+    const its = live && plan && !kept && !sameScope(live.scope, plan.scope) ? splitHouses(tree, live, records, place) : live;
+    if (its) {
+      if (plan && !kept) setScope(tree, its, plan.scope);
+      const add = records.slice(1).map((h) => h.id).filter((id) => !housesOfTask(its).includes(id));
+      task = toTop(tree, its, at, add, top);
     } else {
       task = createHouseTask(tree, records, place, at, plan?.scope);
       if (top) task = toTop(tree, task, at);
     }
     // the municipality's skeleton before its house: "next" a moment later (the latest next goes first)
     if (town.task && top) toTop(tree, town.task, new Date(Date.parse(at) + 1).toISOString());
-    return { task: task.id, house: records[0]!.id, houses: records.map((h) => h.id), ...(town.task ? { town: town.task.id } : {}), ...(madePlace ? { place: madePlace } : {}), state: row.state, made: !live, again, ...(task.scope ? { scope: task.scope } : {}), ...(kept ? { kept: true as const } : {}) };
+    return { task: task.id, house: records[0]!.id, houses: records.map((h) => h.id), ...(town.task ? { town: town.task.id } : {}), ...(madePlace ? { place: madePlace } : {}), state: row.state, made: !its, again, ...(task.scope ? { scope: task.scope } : {}), ...(kept ? { kept: true as const } : {}) };
   });
 }
 
@@ -1124,9 +1160,11 @@ export function scopeAsked(
   return ask.kind || ask.sources?.length || ask.people !== undefined || !live ? planScope(tree, group, ask) : undefined;
 }
 
+const sameScope = (a: HouseScope | undefined, b: HouseScope | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
+
 /** What of its sources a task alive goes through, as the person asked now. */
 function setScope(tree: Tree, t: Task, scope: HouseScope | undefined): void {
-  if (JSON.stringify(t.scope) === JSON.stringify(scope)) return;
+  if (sameScope(t.scope, scope)) return;
   const ours = t.why === whyOf(tree.lang, t.scope);
   update<Task>(
     tree,

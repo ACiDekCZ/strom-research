@@ -1199,7 +1199,8 @@ const span = (opts: Record<string, unknown>) => ({ ...(opt(opts.since) ? { from:
 /**
  * Today's holders and residents are never written (spec 030 K1.4a, K6.7): an open record (no --until) since a year of
  * the last HOUSE_RECENT years is refused unless it is a person of the tree (--person). To an agent anybody whose time
- * reaches those years and whose death is not documented (spec 210 K5.6, core/houseliving.ts).
+ * reaches those years and whose death is not documented, and one with no time at all until it is said not to be known
+ * (spec 210 K5.6, core/houseliving.ts).
  */
 const HOUSE_RECENT = 100;
 function notToday(ctx: Context, tree: Tree, h: Pick<House, "id">, opts: Record<string, unknown>, person: string | undefined, what: "holder" | "resident"): void {
@@ -1210,7 +1211,7 @@ function notToday(ctx: Context, tree: Tree, h: Pick<House, "id">, opts: Record<s
     const src = sources(tree, opts);
     if (opts.died !== undefined && !yearsIn(text(opts.died, "died", 40)).length) throw new UsageError("--died: the year of the death", { code: "house.body" });
     if (opts.died !== undefined && !src) throw new UsageError("--died goes with the source that says it: --source or --url", { code: "house.body" });
-    return assertNotLiving(tree, { name: text(opts.name, "name", 200), ...span(opts), ...(who ? { person: who } : {}), ...(src ? { sources: src } : {}) }, what);
+    return assertNotLiving(tree, { name: text(opts.name, "name", 200), ...span(opts), ...(who ? { person: who } : {}), ...(src ? { sources: src } : {}) }, what, opts.undated === true);
   }
   const s = span(opts);
   const year = Number(/\p{N}{4}/u.exec(s.from ?? "")?.[0] ?? NaN);
@@ -1227,6 +1228,7 @@ const SPAN: OptionDef[] = [
 ];
 
 const DIED: OptionDef = { name: "died", type: "string", value: "<year>", description: "when they died, as the source given says it: one whose time there reaches the last 100 years an agent writes only so, or as a person of the tree with a recorded death", max: 40 };
+const UNDATED: OptionDef = { name: "undated", type: "boolean", description: "when is not known: the source gives no year and has no date (without a year an agent writes nobody unless it says so)" };
 
 /**
  * A picture of the house itself taken into the research's materials (spec 145 T14): strom fetches its file itself, one
@@ -1442,6 +1444,7 @@ register(
       { name: "name", type: "string", value: "<name>", description: "the holder as the record names them", max: 200 },
       { name: "person", type: "string", value: "<P…>", description: "the person of the tree, where it is one (people off the tree only named)" },
       ...SPAN,
+      UNDATED,
       DIED,
       { name: "how", type: "string", value: "<how>", description: HOUSE_HOLDER_HOWS.join(", ") },
       CERTAINTY,
@@ -1472,6 +1475,7 @@ register(
       { name: "person", type: "string", value: "<P…>", description: "the person of the tree, where it is one" },
       { name: "role", type: "string", value: "<role>", description: HOUSE_RESIDENT_ROLES.join(", ") },
       ...SPAN,
+      UNDATED,
       DIED,
       CERTAINTY,
       ...SOURCE_OPTIONS,

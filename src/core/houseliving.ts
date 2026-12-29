@@ -38,11 +38,31 @@ const DEATHS: ReadonlySet<string> = new Set(["DEAT", "BURI"]);
 export const deathRecorded = (p: Pick<Person, "events"> | undefined): boolean =>
   !!p?.events.some((e) => DEATHS.has(e.kind) && !e.retracted && e.status !== "disproven" && (e.citations.length > 0 || !!e.verified || ownerOf(e.origin) !== "research"));
 
-/** Refuse one who may be living to an agent (code house.living), saying why and what would hold. */
-export function assertNotLiving(tree: Pick<Tree, "get">, x: Dweller, what: "holder" | "resident"): void {
-  if (!reachesLiving(tree, x) || (x.died && x.sources?.length)) return;
+/** Whether a time says a century that surely ended before the living were born, in words of any language: "18. století". */
+const oldCentury = (d: string | undefined): boolean => {
+  const said = (d ?? "").match(/\p{Nd}+/gu) ?? [];
+  return said.length > 0 && said.every((n) => n.length <= 2 && Number(n.normalize("NFKC")) <= 19);
+};
+
+/** Whether anything says when someone was there: a year of their own, of their death, a century, the date of a source of theirs. */
+const datedAt = (tree: Pick<Tree, "get">, x: Dweller): boolean =>
+  [x.from, x.to, x.died].some((d) => yearsIn(d).length > 0 || oldCentury(d)) || !!x.sources?.some((s) => s.source && yearsIn(tree.get<Source>(s.source)?.date).length > 0);
+
+/**
+ * Refuse one who may be living to an agent (code house.living), saying why and what would hold; so one nothing says the
+ * time of, until the agent says that it is not known (undated).
+ */
+export function assertNotLiving(tree: Pick<Tree, "get">, x: Dweller, what: "holder" | "resident", undated = false): void {
+  if (x.died && x.sources?.length) return;
   const p = x.person ? tree.get<Person>(x.person) : undefined;
   if (deathRecorded(p)) return;
+  if (!reachesLiving(tree, x)) {
+    if (undated || datedAt(tree, x)) return;
+    throw new UsageError(`${x.name}: a ${what} with no year, and nothing of its source says when — whether they may be living is not known`, {
+      code: "house.undated",
+      hint: `when they were there: --since <year> or --until <year>; the source says no time and nobody of the last ${HOUSE_AGE} years is meant: --undated; otherwise they are left out`,
+    });
+  }
   const time = [x.from, x.to].filter(Boolean).join("–");
   throw new UsageError(`${x.name}${time ? ` ${time}` : ""}: a ${what} within the last ${HOUSE_AGE} years with no death recorded${p ? ` (${p.id})` : ""} may be living — an agent never writes them`, {
     code: "house.living",

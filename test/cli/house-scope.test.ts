@@ -327,3 +327,98 @@ test("a source strom ships later than its first list says the day it came", () =
   assert.deepEqual(none, []);
   for (const x of found) if (x.added) assert.match(x.added, /^2026-\d\d-\d\d$|^20(?:2[7-9]|[3-9]\d)-\d\d-\d\d$/u);
 });
+
+test("what a line of its own says of a source holds over the list that only names it at the end (spec 211 U4)", opts, async () => {
+  const w = new World();
+  try {
+    await village(w);
+    await request(w);
+    await skeleton(w);
+    const all = states(w).filter((s) => s.part === "house" && s.by !== "hand").map((s) => s.ref);
+    const [closed, part, ...rest] = all as [string, string, ...string[]];
+    await research(w, [
+      ["--of", closed, "--what", "Rejstřík", "--unavailable"],
+      ["--of", part, "--what", "Kronika", "--found", "no", "--range", "part", "--years", "1800-1850"],
+      ["--checklist", "--of", all.join(","), "--what", "prošlo"],
+    ], LOOK);
+    assert.deepEqual([state(w, closed), state(w, part), state(w, rest[0]!)], ["unavailable", "part", "read"]);
+    // the next task goes through them again: its list names one, a line of its own says the other
+    await request(w);
+    assert.deepEqual([...alive(w)!.scope!.sources!].sort(), [closed, part].sort());
+    await research(w, [["--of", part, "--what", "Kronika", "--found", "no", "--range", "whole"], ["--checklist", "--of", `${closed},${part}`, "--what", "prošlo"]]);
+    assert.deepEqual([state(w, closed), state(w, part)], ["read", "read"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a research of some sources alone looked at no other: what came and was not chosen stays new (spec 211 U4)", opts, async () => {
+  const w = new World();
+  try {
+    await village(w);
+    await request(w);
+    await skeleton(w);
+    await research(w, [["--checklist", "--what", "prošlo"]], LOOK);
+    for (const n of ["Kronika Lhoty", "Paměti Lhoty"]) await w.ok(["house", "sources", "add", "--region", "cz-moravia", "--kind", "topography", "--what", n, "--url", `https://example.org/${n.slice(0, 4)}`, "--by", "agent"], USER);
+    assert.deepEqual(refs(w, "new").sort(), ["cz-moravia:s1", "cz-moravia:s2"]);
+    await request(w, "--source", "cz-moravia:s1");
+    await research(w, [["--of", "cz-moravia:s1", "--what", "Kronika Lhoty", "--found", "no", "--range", "whole"]]);
+    assert.deepEqual([state(w, "cz-moravia:s1"), state(w, "cz-moravia:s2")], ["read", "new"]);
+    assert.equal((await request(w)).code, 0);
+    assert.deepEqual(alive(w)!.scope, { kind: "new", sources: ["cz-moravia:s2"] });
+
+    // the first research of all with the sources chosen: nobody looked at the others
+    const other = () => tasks(w).find((t) => t.subject.includes("A0002") && t.state === "open");
+    await w.ok(["house", "request", "A0002", "--source", "cz-moravia:s1", "--yes"], USER);
+    const t = other()!;
+    assert.equal(t.scope!.kind, "chosen");
+    const tree = open(w);
+    tree.withTreeLock(() => update<Task>(tree, t.id, "task", (x) => ({ ...x, state: "done" as const }), { op: "task.close", summary: "test" }));
+    const left = states(w, "A0002").filter((s) => s.by !== "hand" && s.part === "house" && s.ref !== "cz-moravia:s1");
+    assert.ok(left.length > 0);
+    assert.deepEqual([...new Set(left.map((s) => s.state))], ["new"]);
+    assert.equal(state(w, "cz-moravia:s1", "A0002"), "unknown");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("houses that share a task not begun yet: one asked for again with a scope leaves the others as they were asked for (spec 211 U4)", opts, async () => {
+  const w = new World();
+  try {
+    await village(w);
+    await request(w, "--with", "A0002");
+    const shared = alive(w)!;
+    assert.deepEqual([shared.subject, shared.houses, shared.scope], [["A0001", "A0002"], ["A0002"], undefined]);
+    // the task's own house: it stays, the other gets one of its own
+    const first = await request(w, "--source", "ruian");
+    assert.equal(first.code, 0, first.err);
+    const now = tasks(w).filter((t) => t.state === "open");
+    const [a, b] = ["A0001", "A0002"].map((h) => now.find((t) => t.subject.includes(h))!) as [Task, Task];
+    assert.equal(now.length, 2);
+    assert.deepEqual([a.id, a.subject, a.houses, a.scope], [shared.id, ["A0001"], undefined, { kind: "chosen", sources: ["ruian"], people: true }]);
+    assert.deepEqual([b.subject, b.houses, b.scope, b.origin], [["A0002"], undefined, undefined, "house:A0002"]);
+    assert.ok(b.asked);
+    assert.match(a.what, /9/u);
+    assert.doesNotMatch(a.what, /14/u);
+    assert.match(b.what, /14/u);
+    // the one that goes with it: that one apart, the task's own house as it was
+    const v = new World();
+    try {
+      await village(v);
+      await request(v, "--with", "A0002");
+      const was = alive(v)!;
+      const second = await v.run(["house", "request", "A0002", "--source", "ruian", "--yes", "--json"], USER);
+      assert.equal(second.code, 0, second.err);
+      const kept = open(v).get<Task>(was.id)!;
+      assert.deepEqual([kept.subject, kept.houses, kept.scope], [["A0001"], undefined, undefined]);
+      const its = open(v).get<Task>(second.json.task)!;
+      assert.deepEqual([its.subject, its.scope], [["A0002"], { kind: "chosen", sources: ["ruian"], people: true }]);
+      assert.doesNotMatch((await v.ok(["doctor"], USER)).out, /unknown field/u);
+    } finally {
+      v.cleanup();
+    }
+  } finally {
+    w.cleanup();
+  }
+});

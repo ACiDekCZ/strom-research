@@ -323,7 +323,8 @@ sheets differ — no clear colour: "uncertain".
   the house reaches the last hundred years only with a documented death — a
   person of the tree with one (`--person`), or `--died <year>` by the source
   given. strom refuses any other; they are left out then, in an event, a note
-  or without their years too.
+  or without their years too. One whose source gives no year and has no date
+  is written with `--undated`, when nobody of the last hundred years is meant.
 - Then look at it whole (`strom house show A0001`, the skeleton:
   `strom house show --town L0001`) and close the task.
 <!-- end -->

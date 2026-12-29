@@ -56,9 +56,16 @@ const PARTS = ["town", "house", "special"] as const;
 const TAKEN = ["house", "town", "special"] as const;
 const RANK: Record<Said, number> = { read: 4, part: 3, unavailable: 2, left: 1, unknown: 0 };
 
-/** The sessions of the done tasks `mine` picks: when the last one began (its brief given) and ended. */
-function lastSession(tree: Tree, mine: (t: Task) => boolean): { from: string; to: string } | undefined {
-  const done = tree.list<Task>("task").filter((t) => !t.retracted && t.state === "done" && mine(t));
+/** When a look of a house, or of a municipality's skeleton, began (its brief given) and ended. */
+interface Look {
+  from: string;
+  to: string;
+}
+
+const doneTasks = (tree: Tree, mine: (t: Task) => boolean): Task[] => tree.list<Task>("task").filter((t) => !t.retracted && t.state === "done" && mine(t));
+
+/** The last session of these done tasks. */
+function lastOf(tree: Tree, done: Task[]): Look | undefined {
   if (!done.length) return undefined;
   const ids = new Set(done.map((t) => t.id));
   const sessions = sessionsShort(tree).filter((s) => !!s.task && ids.has(s.task) && !s.from);
@@ -68,6 +75,23 @@ function lastSession(tree: Tree, mine: (t: Task) => boolean): { from: string; to
   }
   const last = sessions.reduce((a, b) => (b.started > a.started ? b : a));
   return { from: last.started, to: last.ended ?? last.started };
+}
+
+const lastSession = (tree: Tree, mine: (t: Task) => boolean): Look | undefined => lastOf(tree, doneTasks(tree, mine));
+
+/**
+ * The last session of these tasks that had a source in its hands: one of some sources alone looked at no other (spec 210
+ * K5.4) — what came onto the list before it and was not among them is as new as it was.
+ */
+function lastWith(tree: Tree, done: Task[]): (names: string[]) => Look | undefined {
+  const some = done.some((t) => t.scope?.sources);
+  const known = new Map<string, Look | undefined>();
+  return (names) => {
+    const its = some ? done.filter((t) => !t.scope?.sources || t.scope.sources.some((s) => names.includes(s))) : done;
+    const key = its.map((t) => t.id).join(" ");
+    if (!known.has(key)) known.set(key, lastOf(tree, its));
+    return known.get(key);
+  };
 }
 
 const ofRow = (row: Row, asked = false) => (t: Task) => (!asked || !!t.asked) && houseWork(t) === "house" && housesOfTask(t).some((h) => h === row.id || h === row.key);
@@ -102,33 +126,46 @@ export function houseSourceStates(tree: Tree, row: Row): HouseSourceState[] {
       }
   const passed = [...(h?.passed ?? []).map((p) => ({ p, town: false })), ...(town?.passed ?? []).map((p) => ({ p, town: true }))];
   const named = (ref: string) => [...items.values()].filter((i) => i.names.includes(ref)).length;
-  const lastHouse = lastSession(tree, ofRow(row));
+  const lastHouse = lastWith(tree, doneTasks(tree, ofRow(row)));
   // a skeleton done with no task of it left: by its day
   const skeleton = (place ? lastSession(tree, (t) => t.origin === townOrigin(place.id)) : undefined) ?? (town?.done ? { from: `${town.done.slice(0, 10)}T23:59:59.999Z`, to: town.done } : undefined);
-  const lastTown = later(skeleton, lastSession(tree, ofRow(row, true)));
+  const lastAsked = lastWith(tree, doneTasks(tree, ofRow(row, true)));
   const said = [h, town].map((r) => sourceSaid(r));
   const inOrder = PARTS.flatMap((part) => [...items.values()].filter((i) => i.s.part === part));
   return inOrder.map((i) => {
-    let best: { state: Said; years?: string; pages?: string; at?: string } | undefined;
-    const take = (state: Said, p: House["passed"][number]) => {
-      if (best && RANK[best.state] > RANK[state]) return;
-      best = { state, ...(p.range?.years ? { years: p.range.years } : {}), ...(p.range?.pages ? { pages: p.range.pages } : {}), ...(p.at ? { at: p.at } : {}) };
+    // what a line of its own says of it, and the last line that only names it among what was gone through
+    let own: { state: Said; p: House["passed"][number]; n: number } | undefined;
+    let listed: { p: House["passed"][number]; n: number } | undefined;
+    const take = (state: Said, p: House["passed"][number], n: number) => {
+      if (!own || RANK[own.state] <= RANK[state]) own = { state, p, n };
     };
-    for (const { p, town: ofTown } of passed) {
+    for (const [n, { p, town: ofTown }] of passed.entries()) {
       if (ofTown && i.ofHouse) continue;
       const of = p.of?.find((r) => i.names.includes(r));
       // a number two lists of one region gave to two sources: which one was meant is not known
-      if (of) take(named(of) > 1 ? "unknown" : p.unavailable ? "unavailable" : p.checklist ? "read" : p.range?.extent === "part" ? "part" : p.range ? "read" : "unknown", p);
-      else if (p.left?.some((r) => i.names.includes(r) && named(r) === 1)) take("left", p);
+      if (of && named(of) === 1 && p.checklist && !p.unavailable) listed = { p, n };
+      else if (of) take(named(of) > 1 ? "unknown" : p.unavailable ? "unavailable" : p.range?.extent === "part" ? "part" : p.range ? "read" : "unknown", p, n);
+      else if (p.left?.some((r) => i.names.includes(r) && named(r) === 1)) take("left", p, n);
       // written before the sources had names: by its address alone
-      else if (!p.of && p.url && i.s.where && sameUrl(p.url) === sameUrl(i.s.where)) take(p.range?.extent === "part" ? "part" : p.range ? "read" : "unknown", p);
+      else if (!p.of && p.url && i.s.where && sameUrl(p.url) === sameUrl(i.s.where)) take(p.range?.extent === "part" ? "part" : p.range ? "read" : "unknown", p, n);
     }
-    if (best) return { ...i.s, ...best };
+    const best = listed && (!own || own.state === "unknown" || (own.state !== "read" && laterTask(listed, own))) ? { state: "read" as const, p: listed.p } : own;
+    if (best) {
+      const { state, p } = best;
+      return { ...i.s, state, ...(p.range?.years ? { years: p.range.years } : {}), ...(p.range?.pages ? { pages: p.range.pages } : {}), ...(p.at ? { at: p.at } : {}) };
+    }
     if (i.marks && said.some((t) => i.marks!.some((m) => t.includes(words(m))))) return i.s;
-    const last = i.s.part === "town" ? lastTown : lastHouse;
+    const last = i.s.part === "town" ? later(skeleton, lastAsked(i.names)) : lastHouse(i.names);
     return { ...i.s, state: !last || since(i, last) ? "new" : "unknown" };
   });
 }
+
+/**
+ * Whether the line that names a source among what was gone through is of a later task than what a line of its own says: at
+ * the end of the same task it names them all, the one that did not open too — what was said of that one alone holds.
+ */
+const laterTask = (listed: { p: House["passed"][number]; n: number }, own: { p: House["passed"][number]; n: number }): boolean =>
+  !!listed.p.task && !!own.p.task && listed.p.task !== own.p.task && listed.n > own.n;
 
 const later = <T extends { from: string }>(a: T | undefined, b: T | undefined): T | undefined => (a && b ? (a.from > b.from ? a : b) : (a ?? b));
 
