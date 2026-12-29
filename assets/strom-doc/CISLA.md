@@ -869,6 +869,7 @@ nenapsáno) · `neplatí od <verze>`.
 | S10.4.2 | S10-houses.md | aplikace 3.40.0 | platí | Dům, který výzkum nezná, a obec, kterou nemá | A house the research does not know, and a town it does not have | Ein Haus, das die Forschung nicht kennt, und ein Ort, den sie nicht hat | Dom nieznany badaniu i miejscowość, której nie ma |
 | S10.5 | S10-houses.md | výzkum 1.38.0 | platí | Historie domů: domy samy | House history: houses on their own | Hausgeschichte: Häuser von selbst | Historia domów: domy same |
 | S10.5.1 | S10-houses.md | výzkum 1.38.0, aplikace 3.33.0 | platí | Zapnout a vypnout Historii domů | Turning House history on and off | Hausgeschichte ein- und ausschalten | Włączanie i wyłączanie Historii domów |
+| S10.5.2 | S10-houses.md | výzkum novější než 1.47.0, aplikace novější než 3.42.0 | platí | Prameny k domům podle území | Sources for houses by region | Quellen zu Häusern nach Gebiet | Źródła do historii domów według krain |
 | S10.6 | S10-houses.md | výzkum 1.38.0 | platí | Jak agent zkoumá dům | How the agent researches a house | Wie der Agent ein Haus erforscht | Jak agent bada dom |
 | S10.6.1 | S10-houses.md | výzkum 1.38.0 | platí | Prameny domu a co nejde ven | A house's sources and what does not go out | Quellen eines Hauses und was nicht hinausgeht | Źródła domu i co nie wychodzi na zewnątrz |
 | S10.6.2 | S10-houses.md | výzkum 1.38.0 | platí | Převzaté údaje s pramenem na webu | Taken-over facts with a source on the web | Übernommene Angaben mit Quelle im Web | Przejęte dane ze źródłem w sieci |

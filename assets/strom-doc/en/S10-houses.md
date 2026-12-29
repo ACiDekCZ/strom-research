@@ -19,6 +19,7 @@ pages. The chapter describes the Strom app 3.33.0 and the research 1.38.0.
 | the house's history beyond the family's time | **Further back**, **Further forward** ([S10.3.9](#S10.3.9)) | `strom house extend` ([S10.6.5](#S10.6.5)) |
 | a source that probably missed the house | **Read again…**, **Settled** in **What is not known** ([S10.3.11](#S10.3.11)) | `strom house reread` |
 | houses on their own | **Research for this tree › House history** ([S10.5.1](#S10.5.1)) | **Settings › History of the houses in this research** |
+| where the history of houses is drawn from, by region | **Research for this tree › Sources for houses** ([S10.5.2](#S10.5.2)) | `strom house sources`, `strom house sources find` |
 | own research of a house | **Take over research from a file…** ([S10.8](#S10.8)) | `strom house import` |
 | a conversation about a house | **Discuss with the agent** ([S10.9](#S10.9)) | `strom chat --house` |
 | the story of a house | ⋯ **Write the story of the house** ([S10.14](#S10.14)) | `strom house story` |
@@ -1062,7 +1063,8 @@ on.
   town with a shared surname, at most 3 houses.
 - **Town skeleton:** once per town, before its houses: the lordship and the estate, the parish, the cadastral area, old
   names, where the land registers and the census sheets are. The town's houses wait for it.
-- **Chain:** town skeleton → house → the look of the house ([S10.7](#S10.7)).
+- **Chain:** town skeleton → house → the look of the house ([S10.7](#S10.7)). In research newer than 1.47.0 the sources
+  of the region come once before the skeleton ([S10.5.2](#S10.5.2)).
 - **Order in the queue:** house tasks created on their own only after the family research; `strom queue` says so.
   Requested houses go to the top ([S10.4](#S10.4)).
 - **Limits:**
@@ -1111,6 +1113,65 @@ one tree (the tree's value wins). House history is off by default, Look of the h
 - **Enforced by the code:** turning on only by a person; what turning off sets aside.
 
 <!-- zdroj: research:src/core/config.ts houses (housesSwitch, nenastaveno off), houses.look (housesLook, nenastaveno on) · src/commands/setup.ts housesDecision 1679–1697 (requireHuman, okno systému, STROM_FOR_APP; vypnout kdokoli), ui.consent.houses(.tree) · src/cli/menu-settings.ts housesLabel/housesStep 253–297 (ui.settings.houses*, --for-tree) · src/core/live.ts housesWrite POST /houses (409 house.archive) · src/core/houses.ts houseHeld (jen vzniklé samy, af7194c5) · src/commands/tasks.ts 979–1045 (held: houses off) · src/core/waiting.ts 458–460 · app:src/ui/research-tree-settings-ui.ts renderResearchHousesRow (house.auto, researchHousesShown: ne archiv, ne čekající na agenta), src/ui/houses-auto-view.ts · strings.ts houses.auto.* · commity app 3ea32837, research 80bd90e2, 3c9e4853, 9242429a · nález: vypnutí odkládá jen úkoly vzniklé samy (spec 030 K6.1) -->
+
+<a id="S10.5.2"></a>
+### S10.5.2 Sources for houses by region
+
+The research itself finds where the history of houses can be drawn from, once for each region; the list then holds for
+all its towns and houses. It works for every country. The sources shipped with Strom are only a starting guide: the task
+checks, corrects and completes them.
+
+- **A region** is an area with common sources (Bohemia, Moravia, Saxony, Galicia), not a present-day administrative
+  region. The research takes it from the town's record (country, region, district, names, archive of the registers), then
+  from the research's map of places, last from the point. When the town's district lay in two lands, the
+  map of places decides between them, then the point; a town belongs to two regions only where neither decides.
+- **One region under more names:** its lists are joined by themselves and no source is lost. What is not certain stays
+  apart; `strom house sources` shows it with the command that joins it.
+- **A town whose place is not identified** belongs to no region and waits for no task. The general list holds for it, for
+  an uncertain one the sources of all the possible regions, and the agent is to identify its place first. It is then
+  sorted into a region by itself.
+- **The task “Sources for the history of houses”** with the region's name is created with House history on, once for each region
+  where houses are or were researched, also after an update of the research. Nothing starts without a run of the research.
+- **What it finds:** the register of addresses, topographies and gazetteers, the cadastre and old maps, the land registers
+  and their archive, field names, aerial photos, free pictures, the rules of house numbering. The task can be closed only
+  when each kind has a source written, or that there is none.
+- **What waits:** town skeletons and houses of a region that has no list yet. Houses of other regions and the family
+  research do not wait. The regions' tasks go one at a time, the region with the most houses first. When an attempt ends
+  without a result, the houses go on with the current sources.
+- **When the list is renewed by itself** (with House history on), only in the part concerned:
+  - a new version of the research ships other sources for the region;
+  - a source did not answer on two days at least **7 days** apart; one outage or a website's refusal does not count;
+  - the research met a town or a period the list does not cover.
+- **When not:** because of age; for the same reason sooner than after **30 days**; while the region has a live task; for a
+  reason whose task a person discarded. During a renewal the current list holds and houses do not wait.
+- **Finished houses and towns** do not open again by themselves because of a new list. The new sources are gone through
+  when the house is requested again.
+- **In the app:** the row **Sources for houses** below House history shows the state of the regions: “found” with the
+  date, “found …, being updated”, “default for now”, “queued”, “being found”, or “last attempt unfinished”; from four
+  regions on only counts. **Find sources…** opens a window with a choice of regions; those without a list are
+  preselected. A region already found can be found again, a queued one cannot. **Add to queue** puts the tasks at the top of
+  the queue, where they wait for the next run of the research: nothing starts right away.
+- **In the terminal:** `strom house sources` shows the regions and their state, `--region <region>` the whole list.
+  `strom house sources find --region <region>` puts the task at the top of the queue; it first gives the estimate and
+  asks (Enter = no).
+- **Limits:**
+  - at a person's request the task can be queued also with House history off (the sources are only prepared, houses are
+    not researched) and without waiting 30 days; no second task for the same region is created;
+  - the estimate is 20 minutes of agent work per region until the research has its own measurement;
+  - the agent does not overwrite what a person wrote in the list or left out of it;
+  - the list permits nothing: a new website has unknown terms and the careful rules hold for it ([R9](R9-archives.md));
+    only a person gives consent;
+  - the row in the app is not there on a phone or another connected device, in a Strom archive, for a research waiting
+    for an agent, for an older research and for a tree without a house in a town; when the research is not running, the
+    button is inactive.
+- **Controls:** app: **Research → Other actions → Research for this tree… → Sources → Sources for houses**; terminal:
+  `strom house sources`, `strom house sources find --region <region>`.
+- **Since:** research newer than 1.47.0, app newer than 3.42.0
+- **Enforced by the code:** the choice of the region, one task per region, the waiting, the reasons and periods of
+  renewal, the person's word in the list. **Method only:** only a source the agent opened goes into the list; others are
+  marked to be gone through by hand.
+
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo, sameRegions · src/core/regionsources.ts listsApart · research:10c035ac src/core/houseregions.ts raiseRegions, refreshDue (REFRESH_DAYS 30), askRegions, regionEstimate (REGION_MINUTES 20) · src/core/regionsources.ts REGION_KIND_SAID, markRegionSource (FAILED_DAYS 7), addRegionGap · src/core/sourceregion.ts placeRegions · src/core/houses.ts houseChain, regionsTried · src/core/queue.ts houseOrder · src/commands/house.ts house sources, find · assets/method/house.md house-region, house-region-refresh · assets/housesources.json · app:d07eb0e0 src/ui/house-regions-ui.ts, src/ui/houses-regions-view.ts, strings houses.regions · dirigent:spec/209 -->
 
 <a id="S10.6"></a>
 ## S10.6 How the agent researches a house
@@ -1195,8 +1256,9 @@ sources and archives allowed in the research ([R9](R9-archives.md)).
     GFDL, Free Art License, OGL; not NC, ND, “all rights reserved”).
 - **Controls:** terminal: `strom house sources <house>`, `--town <town>`, `--look`.
 - **Topographies by land** (research newer than 1.47.0): the research takes the land of a municipality from its record
-  (country, region, district, names, archive of the registers), never from the point. When it is not certain, it gives
-  the sources of all the possible lands and names the land at each.
+  (country, region, district, names, archive of the registers); when the record says nothing or the district lay in
+  two lands, the research's map of places decides, then the point. When it is not certain, it gives the sources of all
+  the possible lands and names the land at each.
   - **Bohemia:** Schaller (1785–1791), Sommer (1833–1849), Sedláček's Místopisný slovník (1908);
   - **Moravia:** Wolný, Die Markgrafschaft Mähren (1835–1842); Vlastivěda moravská, Místopis (only the public volumes
     of 1897–1926, about 17 court districts);
@@ -1206,6 +1268,9 @@ sources and archives allowed in the research ([R9](R9-archives.md)).
     never an image of the page;
   - a finished town skeleton does not open by itself. The agent goes through the land's missing sources once, in the
     task of a house a person requested.
+- **The region's list** (research newer than 1.47.0): a town and a house get the list of their region as soon as the
+  research has found it ([S10.5.2](#S10.5.2)); until then the shipped sources hold, elsewhere the general part. Saxony
+  and Lesser Poland now have shipped sources too.
 - **Terrain relief** (research newer than 1.47.0): a layer for the whole of Czechia ([S10.3.1](#S10.3.1)). At a house
   that is gone it is a guide for the agent (walls, a mill race, a dam, a way); by itself it does not prove the location.
 - **Since:** research 1.38.0
@@ -1214,7 +1279,7 @@ sources and archives allowed in the research ([R9](R9-archives.md)).
 
 <!-- zdroj: research:src/core/housesources.ts, assets/housesources.json (cz, at, by; town, house, special, look) · assets/maplayers.json (cz-ortho, cz-ortho-1950, CC BY 4.0) · assets/method/house.md (Prameny, never out) · src/commands/house.ts notToday 416–419 (HOUSE_RECENT 100, --person), material --witness --witness-consent 809–830, notFree 344 · src/core/houses.ts freeLicence 875 · commity 3c9e4853, c96eb4e8, 648b7f1b · nálezy: ochrana dnešních lidí hlídaná jen částečně (spec 030 K1.4a, K6.7), licence materiálu nehlídá kód (K8.5), robots.txt přes strom net web --check neověřeno -->
 
-<!-- zdroj: research:b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo · b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
 
 <a id="S10.6.2"></a>
 ### S10.6.2 Taken-over facts with a source on the web
@@ -1830,7 +1895,9 @@ follow-up task only when a person asks for one.
 |---|---|
 | `strom house list [--town <town>]` | the tree's houses, with a record and from facts only: house, municipality, number, name, people, years, state |
 | `strom house show <house>` / `--town <town>` | the whole house / the town skeleton |
+| `strom house sources` | the regions of the research's houses and the state of their sources; `--region <region>` a region's whole list (research newer than 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house sources <house>` | the task's list of sources ([S10.6.1](#S10.6.1)) |
+| `strom house sources find --region <region>` | find a region's sources, also again, on a person's word (research newer than 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house add <town> <number> [--name]` | a new house, even without people of the tree |
 | `strom house add <kind> <house> …` | an entry in the house: event, holder, resident, number (`--proposed`), location (also `--none`: not found, [S10.6.3](#S10.6.3)), passed, to go through by hand, not known, only in the reading room, look, look check, picture, picture of the house (`look-picture`), view from the map (`look-map`), field name, map, summary, material, name |
 | `strom house add street --town <town>` | a renaming of a street or a renumbering of its houses in the town skeleton (from research 1.44.0, [S10.6.3](#S10.6.3)) |

@@ -18,6 +18,7 @@ stránce domu, v knize a ve stránkách rodu. Kapitola popisuje aplikaci Strom 3
 | historie domu za dobou rodiny | **Dál do minulosti**, **Dál do budoucnosti** ([S10.3.9](#S10.3.9)) | `strom house extend` ([S10.6.5](#S10.6.5)) |
 | pramen, který dům nejspíš přehlédl | **Přečíst znovu…**, **Vyřešeno** v **Co nevíme** ([S10.3.11](#S10.3.11)) | `strom house reread` |
 | domy samy | **Výzkum u stromu › Historie domů** ([S10.5.1](#S10.5.1)) | **Nastavení › Historie domů v tomto výzkumu** |
+| odkud se čerpá historie domů, podle území | **Výzkum u stromu › Prameny k domům** ([S10.5.2](#S10.5.2)) | `strom house sources`, `strom house sources find` |
 | vlastní rešerše domu | **Převzít rešerši ze souboru…** ([S10.8](#S10.8)) | `strom house import` |
 | rozhovor o domě | **Probrat s agentem** ([S10.9](#S10.9)) | `strom chat --house` |
 | vyprávění o domě | ⋯ **Napsat vyprávění o domě** ([S10.14](#S10.14)) | `strom house story` |
@@ -978,7 +979,8 @@ Se zapnutou **Historií domů** zakládá výzkum úkoly domů sám. Výchozí j
   společným příjmením, nejvýš 3 domy.
 - **Kostra obce:** jednou na obec, před jejími domy: panství a velkostatek, farnost, katastrální území, staré názvy,
   kde jsou pozemkové knihy a sčítací archy. Domy obce na ni čekají.
-- **Řetěz:** kostra obce → dům → podoba domu ([S10.7](#S10.7)).
+- **Řetěz:** kostra obce → dům → podoba domu ([S10.7](#S10.7)). Od výzkumu novějšího než 1.47.0 stojí před kostrou
+  jednou prameny území ([S10.5.2](#S10.5.2)).
 - **Pořadí ve frontě:** úkoly domů vzniklé samy až po výzkumu rodiny; `strom queue` to řekne. Vyžádané domy jdou na
   vršek ([S10.4](#S10.4)).
 - **Hranice:**
@@ -1023,6 +1025,59 @@ Se zapnutou **Historií domů** zakládá výzkum úkoly domů sám. Výchozí j
 - **Hlídá kód:** zapnutí jen člověkem; co vypnutí odloží.
 
 <!-- zdroj: research:src/core/config.ts houses (housesSwitch, nenastaveno off), houses.look (housesLook, nenastaveno on) · src/commands/setup.ts housesDecision 1679–1697 (requireHuman, okno systému, STROM_FOR_APP; vypnout kdokoli), ui.consent.houses(.tree) · src/cli/menu-settings.ts housesLabel/housesStep 253–297 (ui.settings.houses*, --for-tree) · src/core/live.ts housesWrite POST /houses (409 house.archive) · src/core/houses.ts houseHeld (jen vzniklé samy, af7194c5) · src/commands/tasks.ts 979–1045 (held: houses off) · src/core/waiting.ts 458–460 · app:src/ui/research-tree-settings-ui.ts renderResearchHousesRow (house.auto, researchHousesShown: ne archiv, ne čekající na agenta), src/ui/houses-auto-view.ts · strings.ts houses.auto.* · commity app 3ea32837, research 80bd90e2, 3c9e4853, 9242429a · nález: vypnutí odkládá jen úkoly vzniklé samy (spec 030 K6.1) -->
+
+<a id="S10.5.2"></a>
+### S10.5.2 Prameny k domům podle území
+
+Odkud se dá čerpat historie domů, zjistí výzkum sám, jednou pro každé území; seznam pak platí pro všechny jeho obce a
+domy. Funguje pro každou zemi. Prameny dodané se Stromem jsou jen výchozí vodítko: úkol je ověří, opraví a doplní.
+
+- **Území** je oblast se společnými prameny (Čechy, Morava, Sasko, Halič), ne dnešní kraj. Výzkum ho určí ze záznamu
+  obce (stát, kraj, okres, názvy, archiv matrik), pak z mapy míst výzkumu, naposled z bodu. Když okres
+  obce ležel ve dvou zemích, rozhodne mezi nimi mapa míst, pak bod; do dvou území patří obec jen tam, kde to nerozhodne
+  ani jedno.
+- **Totéž území pod více názvy:** jeho seznamy se spojí samy a žádný pramen se neztratí. Co není jisté, zůstane zvlášť;
+  ukáže to `strom house sources` s příkazem ke spojení.
+- **Obec bez určeného místa** do žádného území nepatří a na žádný úkol nečeká. Platí pro ni obecný seznam, u nejisté
+  prameny všech možných území, a agent má její místo nejdřív určit. Do území se pak zařadí sama.
+- **Úkol „Prameny pro historii domů“** s názvem území vznikne se zapnutou Historií domů, jednou pro každé území, kde se domy
+  zkoumají nebo už zkoumaly, i po aktualizaci výzkumu. Bez běhu výzkumu nic nezačne.
+- **Co zjišťuje:** registr adres, topografie a místopisy, katastr a staré mapy, pozemkové knihy a jejich archiv, pomístní
+  jména, letecké snímky, volné obrázky, pravidla číslování domů. Úkol jde zavřít, až je ke každému druhu zapsaný pramen,
+  nebo že nic není.
+- **Kdo čeká:** kostry obcí a domy území, které ještě nemá seznam. Domy jiných území a výzkum rodiny nečekají. Úkoly
+  území jdou po jednom, nejdřív území s nejvíc domy. Když pokus skončí bez výsledku, domy pokračují s dosavadními
+  prameny.
+- **Kdy se seznam sám obnoví** (se zapnutou Historií domů), jen v dotčené části:
+  - nová verze výzkumu dodává pro území jiné prameny;
+  - pramen neodpovídal ve dvou dnech aspoň **7 dní** od sebe; jeden výpadek ani odmítnutí webu se nepočítá;
+  - výzkum narazil na obec nebo dobu, kterou seznam nepokrývá.
+- **Kdy ne:** kvůli stáří; ze stejného důvodu dřív než za **30 dní**; dokud má území živý úkol; z důvodu, jehož úkol
+  člověk zahodil. Při obnově platí dosavadní seznam a domy nečekají.
+- **Hotové domy a obce** se kvůli novému seznamu samy znovu neotevřou. Nové prameny přijdou na řadu, až se dům znovu
+  zadá.
+- **V aplikaci:** řádek **Prameny k domům** pod Historií domů ukazuje stav území: „zjištěno“ s datem, „zjištěno …,
+  doplňuje se“, „zatím výchozí“, „ve frontě“, „zjišťuje se“, případně „pokus se nedokončil“; od čtyř území jen počty.
+  **Zjistit prameny…** otevře okno s výběrem území; předvybraná jsou ta bez seznamu. Zjištěné území jde zjistit znovu,
+  to ve frontě ne. **Zařadit do fronty** dá úkoly na začátek fronty, kde počkají na další běh výzkumu: hned se nic nespustí.
+- **V terminálu:** `strom house sources` ukáže území a jejich stav, `--region <území>` celý seznam. `strom house sources
+  find --region <území>` dá úkol na začátek fronty; předem řekne odhad a zeptá se (Enter = ne).
+- **Hranice:**
+  - na žádost člověka jde úkol zařadit i s vypnutou Historií domů (prameny se jen připraví, domy se zkoumat nezačnou)
+    a bez čekání 30 dní; druhý úkol pro totéž území nevznikne;
+  - odhad je 20 minut práce agenta na území, dokud výzkum nemá vlastní měření;
+  - co v seznamu zapsal nebo vyřadil člověk, agent nepřepíše;
+  - seznam nic nepovoluje: nový web má neznámé podmínky a platí pro něj opatrná pravidla ([R9](R9-archives.md)),
+    souhlas dává jen člověk;
+  - řádek v aplikaci není na telefonu ani jiném připojeném zařízení, v Archivu Stromu, u výzkumu, který čeká na agenta,
+    u staršího výzkumu a u stromu bez domu s obcí; když výzkum neběží, je tlačítko neaktivní.
+- **Ovládání:** aplikace: **Výzkum → Další → Výzkum u tohoto stromu… → Prameny → Prameny k domům**; terminál:
+  `strom house sources`, `strom house sources find --region <území>`.
+- **Platí od:** výzkum novější než 1.47.0, aplikace novější než 3.42.0
+- **Hlídá kód:** určení území, jeden úkol na území, čekání, důvody a lhůty obnovy, slovo člověka v seznamu. **Jen
+  metodika:** do seznamu jde jen pramen, který agent otevřel; ostatní označí k ručnímu projití.
+
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo, sameRegions · src/core/regionsources.ts listsApart · research:10c035ac src/core/houseregions.ts raiseRegions, refreshDue (REFRESH_DAYS 30), askRegions, regionEstimate (REGION_MINUTES 20) · src/core/regionsources.ts REGION_KIND_SAID, markRegionSource (FAILED_DAYS 7), addRegionGap · src/core/sourceregion.ts placeRegions · src/core/houses.ts houseChain, regionsTried · src/core/queue.ts houseOrder · src/commands/house.ts house sources, find · assets/method/house.md house-region, house-region-refresh · assets/housesources.json · app:d07eb0e0 src/ui/house-regions-ui.ts, src/ui/houses-regions-view.ts, strings houses.regions · dirigent:spec/209 -->
 
 <a id="S10.6"></a>
 ## S10.6 Jak agent zkoumá dům
@@ -1100,7 +1155,8 @@ povolené ve výzkumu ([R9](R9-archives.md)).
     License, OGL; ne NC, ND, „všechna práva vyhrazena“).
 - **Ovládání:** terminál: `strom house sources <dům>`, `--town <obec>`, `--look`.
 - **Topografie podle země** (výzkum novější než 1.47.0): výzkum určí zemi obce z jejího záznamu (stát, kraj, okres,
-  názvy, archiv matrik), nikdy z bodu. U nejisté dá prameny všech možných zemí a u každého zemi uvede.
+  názvy, archiv matrik); když záznam nic neříká nebo okres ležel ve dvou zemích, rozhodne mapa míst výzkumu, pak bod.
+  U nejisté dá prameny všech možných zemí a u každého zemi uvede.
   - **Čechy:** Schaller (1785–1791), Sommer (1833–1849), Sedláčkův Místopisný slovník (1908);
   - **Morava:** Wolný, Die Markgrafschaft Mähren (1835–1842); Vlastivěda moravská, Místopis (jen veřejné svazky
     1897–1926, asi 17 soudních okresů);
@@ -1109,6 +1165,8 @@ povolené ve výzkumu ([R9](R9-archives.md)).
     strany;
   - hotová kostra obce se sama neotevře. Chybějící prameny země projde agent jednou, v úkolu domu, který vyžádal
     člověk.
+- **Seznam území** (výzkum novější než 1.47.0): obec i dům dostanou seznam svého území, jakmile ho výzkum zjistí
+  ([S10.5.2](#S10.5.2)); do té doby platí dodané prameny, jinde obecná část. Dodané jsou nově i pro Sasko a Malopolsko.
 - **Reliéf terénu** (výzkum novější než 1.47.0): vrstva pro celé Česko ([S10.3.1](#S10.3.1)). U zaniklého domu je pro
   agenta vodítkem (zdi, náhon, hráz, cesta); sama polohu nedokládá.
 - **Platí od:** výzkum 1.38.0
@@ -1117,7 +1175,7 @@ povolené ve výzkumu ([R9](R9-archives.md)).
 
 <!-- zdroj: research:src/core/housesources.ts, assets/housesources.json (cz, at, by; town, house, special, look) · assets/maplayers.json (cz-ortho, cz-ortho-1950, CC BY 4.0) · assets/method/house.md (Prameny, never out) · src/commands/house.ts notToday 416–419 (HOUSE_RECENT 100, --person), material --witness --witness-consent 809–830, notFree 344 · src/core/houses.ts freeLicence 875 · commity 3c9e4853, c96eb4e8, 648b7f1b · nálezy: ochrana dnešních lidí hlídaná jen částečně (spec 030 K1.4a, K6.7), licence materiálu nehlídá kód (K8.5), robots.txt přes strom net web --check neověřeno -->
 
-<!-- zdroj: research:b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo · b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
 
 <a id="S10.6.2"></a>
 ### S10.6.2 Převzaté údaje s pramenem na webu
@@ -1667,7 +1725,9 @@ domu a seznam pramenů; zapisuje jen to, co zjistí, s pramenem, a navazující 
 |---|---|
 | `strom house list [--town <obec>]` | domy stromu, se záznamem i jen z faktů: dům, obec, číslo, jméno, lidé, roky, stav |
 | `strom house show <dům>` / `--town <obec>` | celý dům / kostra obce |
+| `strom house sources` | území domů výzkumu a stav jejich pramenů; `--region <území>` celý seznam území (výzkum novější než 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house sources <dům>` | seznam pramenů úkolu ([S10.6.1](#S10.6.1)) |
+| `strom house sources find --region <území>` | zjistit prameny území, i znovu, na slovo člověka (výzkum novější než 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house add <obec> <číslo> [--name]` | nový dům, i bez lidí stromu |
 | `strom house add <druh> <dům> …` | zápis do domu: událost, držitel, obyvatel, číslo (`--proposed`), poloha (i `--none`: neurčena, [S10.6.3](#S10.6.3)), prošlo se, k ručnímu projití, nevíme, jen v badatelně, podoba, kontrola podoby, obrázek, obrázek domu (`look-picture`), pohled z mapy (`look-map`), pomístní jméno, mapa, shrnutí, materiál, jméno |
 | `strom house add street --town <obec>` | přejmenování ulice nebo přečíslování jejích domů v kostře obce (od výzkumu 1.44.0, [S10.6.3](#S10.6.3)) |

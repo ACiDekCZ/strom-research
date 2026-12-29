@@ -20,6 +20,7 @@ die Forschung 1.38.0.
 | Geschichte des Hauses über die Zeit der Familie hinaus | **Weiter zurück**, **Weiter nach vorn** ([S10.3.9](#S10.3.9)) | `strom house extend` ([S10.6.5](#S10.6.5)) |
 | eine Quelle, in der das Haus wohl übersehen wurde | **Erneut lesen…**, **Geklärt** in **Was nicht bekannt ist** ([S10.3.11](#S10.3.11)) | `strom house reread` |
 | Häuser von selbst | **Forschung für diesen Stammbaum › Hausgeschichte** ([S10.5.1](#S10.5.1)) | **Einstellungen › Hausgeschichte in dieser Forschung** |
+| woraus die Geschichte der Häuser geschöpft wird, nach Gebiet | **Forschung für diesen Stammbaum › Quellen zu Häusern** ([S10.5.2](#S10.5.2)) | `strom house sources`, `strom house sources find` |
 | eigene Recherche zu einem Haus | **Recherche aus Datei übernehmen…** ([S10.8](#S10.8)) | `strom house import` |
 | Gespräch über ein Haus | **Mit Agent besprechen** ([S10.9](#S10.9)) | `strom chat --house` |
 | Erzählung über das Haus | ⋯ **Erzählung über das Haus schreiben** ([S10.14](#S10.14)) | `strom house story` |
@@ -1149,7 +1150,8 @@ einschalten darf sie nur ein Mensch.
   Häuser desselben Ortes mit gemeinsamem Nachnamen, höchstens 3 Häuser.
 - **Ortsgerüst:** einmal je Ort, vor seinen Häusern: Herrschaft und Großgut, Pfarrei, Katastralgemeinde, alte Namen,
   wo die Grundbücher und die Zählbögen liegen. Die Häuser des Ortes warten darauf.
-- **Kette:** Ortsgerüst → Haus → Aussehen des Hauses ([S10.7](#S10.7)).
+- **Kette:** Ortsgerüst → Haus → Aussehen des Hauses ([S10.7](#S10.7)). Bei einer Forschung neuer als 1.47.0 stehen vor
+  dem Gerüst einmal die Quellen des Gebiets ([S10.5.2](#S10.5.2)).
 - **Reihenfolge in der Warteschlange:** von selbst entstandene Hausaufgaben erst nach der Familienforschung;
   `strom queue` sagt es. Angeforderte Häuser kommen an die Spitze ([S10.4](#S10.4)).
 - **Grenzen:**
@@ -1202,6 +1204,71 @@ Häuser an.
 - **Prüft der Code:** Einschalten nur durch einen Menschen; was das Ausschalten zurückstellt.
 
 <!-- zdroj: research:src/core/config.ts houses (housesSwitch, nenastaveno off), houses.look (housesLook, nenastaveno on) · src/commands/setup.ts housesDecision 1679–1697 (requireHuman, okno systému, STROM_FOR_APP; vypnout kdokoli), ui.consent.houses(.tree) · src/cli/menu-settings.ts housesLabel/housesStep 253–297 (ui.settings.houses*, --for-tree) · src/core/live.ts housesWrite POST /houses (409 house.archive) · src/core/houses.ts houseHeld (jen vzniklé samy, af7194c5) · src/commands/tasks.ts 979–1045 (held: houses off) · src/core/waiting.ts 458–460 · app:src/ui/research-tree-settings-ui.ts renderResearchHousesRow (house.auto, researchHousesShown: ne archiv, ne čekající na agenta), src/ui/houses-auto-view.ts · strings.ts houses.auto.* · commity app 3ea32837, research 80bd90e2, 3c9e4853, 9242429a · nález: vypnutí odkládá jen úkoly vzniklé samy (spec 030 K6.1) -->
+
+<a id="S10.5.2"></a>
+### S10.5.2 Quellen zu Häusern nach Gebiet
+
+Woraus sich die Geschichte der Häuser schöpfen lässt, ermittelt die Forschung selbst, einmal je Gebiet; die Liste gilt
+dann für alle Orte und Häuser des Gebiets. Das geht für jedes Land. Die mit Strom gelieferten Quellen sind nur ein
+Ausgangspunkt: die Aufgabe prüft, berichtigt und ergänzt sie.
+
+- **Ein Gebiet** ist ein Raum mit gemeinsamen Quellen (Böhmen, Mähren, Sachsen, Galizien), kein heutiger
+  Verwaltungsbezirk. Die Forschung bestimmt es aus dem Eintrag des Ortes (Staat, Region, Bezirk, Namen, Archiv der
+  Matriken), dann aus der Ortskarte der Forschung, zuletzt aus dem Punkt. Lag der Bezirk des
+  Ortes in zwei Ländern, entscheidet zwischen ihnen die Ortskarte, dann der Punkt; zu zwei Gebieten gehört ein Ort nur
+  dort, wo keines von beiden entscheidet.
+- **Dasselbe Gebiet unter mehreren Namen:** seine Listen werden von selbst verbunden, keine Quelle geht verloren. Was
+  nicht sicher ist, bleibt getrennt; `strom house sources` zeigt es mit dem Befehl zum Verbinden.
+- **Ein Ort ohne bestimmte Lage** gehört zu keinem Gebiet und wartet auf keine Aufgabe. Für ihn gilt die allgemeine
+  Liste, bei einem unsicheren die Quellen aller möglichen Gebiete, und der Agent soll seine Lage zuerst bestimmen. Die
+  Zuordnung kommt dann von selbst.
+- **Die Aufgabe „Quellen für die Hausgeschichte“** mit dem Namen des Gebiets entsteht bei eingeschalteter Hausgeschichte, einmal
+  für jedes Gebiet, in dem Häuser erforscht werden oder wurden, auch nach einer Aktualisierung der Forschung. Ohne einen
+  Lauf der Forschung beginnt nichts.
+- **Was sie ermittelt:** Adressregister, Topografien und Ortsbeschreibungen, Kataster und alte Karten, Grundbücher und ihr
+  Archiv, Flurnamen, Luftbilder, freie Bilder, Regeln der Hausnummerierung. Die Aufgabe lässt sich erst schließen, wenn
+  zu jeder Art eine Quelle eingetragen ist oder dass es keine gibt.
+- **Was wartet:** Ortsgerüste und Häuser eines Gebiets, das noch keine Liste hat. Häuser anderer Gebiete und die
+  Familienforschung warten nicht. Die Aufgaben der Gebiete laufen einzeln, zuerst das Gebiet mit den meisten Häusern.
+  Endet ein Versuch ohne Ergebnis, geht es bei den Häusern mit den bisherigen Quellen weiter.
+- **Wann sich die Liste von selbst erneuert** (bei eingeschalteter Hausgeschichte), nur im betroffenen Teil:
+  - eine neue Version der Forschung liefert für das Gebiet andere Quellen mit;
+  - eine Quelle antwortete an zwei Tagen im Abstand von mindestens **7 Tagen** nicht; ein einzelner Ausfall oder eine
+    Ablehnung der Website zählt nicht;
+  - die Forschung stieß auf einen Ort oder eine Zeit, die die Liste nicht abdeckt.
+- **Wann nicht:** wegen des Alters; aus demselben Grund früher als nach **30 Tagen**; solange das Gebiet eine laufende
+  Aufgabe hat; aus einem Grund, dessen Aufgabe ein Mensch verworfen hat. Während der Erneuerung gilt die bisherige Liste
+  und die Häuser warten nicht.
+- **Fertige Häuser und Orte** öffnen sich wegen einer neuen Liste nicht von selbst wieder. Die neuen Quellen kommen an die
+  Reihe, wenn das Haus erneut angefordert wird.
+- **In der App:** die Zeile **Quellen zu Häusern** unter der Hausgeschichte zeigt den Stand der Gebiete: „ermittelt“ mit
+  Datum, „ermittelt …, wird ergänzt“, „vorerst Standard“, „in der Warteschlange“, „wird ermittelt“, gegebenenfalls
+  „letzter Versuch nicht beendet“; ab vier Gebieten nur Anzahlen. **Quellen ermitteln…** öffnet ein Fenster mit der
+  Auswahl der Gebiete; vorausgewählt sind die ohne Liste. Ein ermitteltes Gebiet lässt sich neu ermitteln, eines in der
+  Warteschlange nicht. **In die Warteschlange** setzt die Aufgaben an den Anfang der Warteschlange, wo sie auf den nächsten Lauf der
+  Forschung warten: sofort startet nichts.
+- **Im Terminal:** `strom house sources` zeigt die Gebiete und ihren Stand, `--region <Gebiet>` die ganze Liste.
+  `strom house sources find --region <Gebiet>` setzt die Aufgabe an den Anfang der Warteschlange; vorher nennt es die
+  Schätzung und fragt (Enter = nein).
+- **Grenzen:**
+  - auf Wunsch eines Menschen lässt sich die Aufgabe auch bei ausgeschalteter Hausgeschichte einreihen (die Quellen
+    werden nur vorbereitet, Häuser werden nicht erforscht) und ohne die 30 Tage abzuwarten; eine zweite Aufgabe für
+    dasselbe Gebiet entsteht nicht;
+  - die Schätzung beträgt 20 Minuten Arbeit des Agenten je Gebiet, solange die Forschung keine eigene Messung hat;
+  - was ein Mensch in die Liste eingetragen oder aus ihr genommen hat, überschreibt der Agent nicht;
+  - die Liste erlaubt nichts: eine neue Website hat unbekannte Bedingungen und für sie gelten die vorsichtigen Regeln
+    ([R9](R9-archives.md)); die Einwilligung gibt nur ein Mensch;
+  - die Zeile in der App gibt es nicht auf dem Telefon oder einem anderen verbundenen Gerät, im Strom-Archiv, bei einer
+    Forschung, die auf einen Agenten wartet, bei einer älteren Forschung und bei einem Stammbaum ohne Haus mit Ort; läuft
+    die Forschung nicht, ist die Schaltfläche inaktiv.
+- **Bedienung:** App: **Forschung → Weitere Aktionen → Forschung für diesen Stammbaum… → Quellen → Quellen zu Häusern**;
+  Terminal: `strom house sources`, `strom house sources find --region <Gebiet>`.
+- **Gilt seit:** Forschung neuer als 1.47.0, App neuer als 3.42.0
+- **Prüft der Code:** Bestimmung des Gebiets, eine Aufgabe je Gebiet, das Warten, Gründe und Fristen der Erneuerung, das
+  Wort des Menschen in der Liste. **Nur Methodik:** in die Liste kommt nur eine Quelle, die der Agent geöffnet hat;
+  andere kennzeichnet er zum Durchgehen von Hand.
+
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo, sameRegions · src/core/regionsources.ts listsApart · research:10c035ac src/core/houseregions.ts raiseRegions, refreshDue (REFRESH_DAYS 30), askRegions, regionEstimate (REGION_MINUTES 20) · src/core/regionsources.ts REGION_KIND_SAID, markRegionSource (FAILED_DAYS 7), addRegionGap · src/core/sourceregion.ts placeRegions · src/core/houses.ts houseChain, regionsTried · src/core/queue.ts houseOrder · src/commands/house.ts house sources, find · assets/method/house.md house-region, house-region-refresh · assets/housesources.json · app:d07eb0e0 src/ui/house-regions-ui.ts, src/ui/houses-regions-view.ts, strings houses.regions · dirigent:spec/209 -->
 
 <a id="S10.6"></a>
 ## S10.6 Wie der Agent ein Haus erforscht
@@ -1288,7 +1355,8 @@ Region. Nur öffentliche Quellen und in der Forschung erlaubte Archive ([R9](R9-
     GFDL, Free Art License, OGL; nicht NC, ND, „alle Rechte vorbehalten“).
 - **Bedienung:** Terminal: `strom house sources <Haus>`, `--town <Ort>`, `--look`.
 - **Topografien nach Land** (Forschung neuer als 1.47.0): die Forschung bestimmt das Land der Gemeinde aus deren Eintrag
-  (Staat, Region, Bezirk, Namen, Archiv der Matriken), nie aus dem Punkt. Ist es unsicher, nennt sie die Quellen aller
+  (Staat, Region, Bezirk, Namen, Archiv der Matriken); wenn der Eintrag nichts sagt oder der Bezirk in zwei
+  Ländern lag, entscheidet die Ortskarte der Forschung, dann der Punkt. Ist es unsicher, nennt sie die Quellen aller
   möglichen Länder und bei jeder das Land.
   - **Böhmen:** Schaller (1785–1791), Sommer (1833–1849), Sedláčeks Místopisný slovník (1908);
   - **Mähren:** Wolný, Die Markgrafschaft Mähren (1835–1842); Vlastivěda moravská, Místopis (nur die öffentlichen Bände
@@ -1299,6 +1367,9 @@ Region. Nur öffentliche Quellen und in der Forschung erlaubte Archive ([R9](R9-
     ein Bild der Seite;
   - ein fertiges Gerüst des Ortes öffnet sich nicht von selbst. Die fehlenden Quellen des Landes geht der Agent einmal
     durch, in der Aufgabe eines Hauses, das ein Mensch angefordert hat.
+- **Liste des Gebiets** (Forschung neuer als 1.47.0): Ort und Haus bekommen die Liste ihres Gebiets, sobald die Forschung
+  sie ermittelt hat ([S10.5.2](#S10.5.2)); bis dahin gelten die mitgelieferten Quellen, anderswo der allgemeine Teil.
+  Mitgelieferte Quellen gibt es nun auch für Sachsen und Kleinpolen.
 - **Geländerelief** (Forschung neuer als 1.47.0): eine Ebene für ganz Tschechien ([S10.3.1](#S10.3.1)). Bei einem
   verschwundenen Haus ist es für den Agenten ein Anhaltspunkt (Mauern, Mühlgraben, Damm, Weg); allein belegt es die Lage
   nicht.
@@ -1308,7 +1379,7 @@ Region. Nur öffentliche Quellen und in der Forschung erlaubte Archive ([R9](R9-
 
 <!-- zdroj: research:src/core/housesources.ts, assets/housesources.json (cz, at, by; town, house, special, look) · assets/maplayers.json (cz-ortho, cz-ortho-1950, CC BY 4.0) · assets/method/house.md (Prameny, never out) · src/commands/house.ts notToday 416–419 (HOUSE_RECENT 100, --person), material --witness --witness-consent 809–830, notFree 344 · src/core/houses.ts freeLicence 875 · commity 3c9e4853, c96eb4e8, 648b7f1b · nálezy: ochrana dnešních lidí hlídaná jen částečně (spec 030 K1.4a, K6.7), licence materiálu nehlídá kód (K8.5), robots.txt přes strom net web --check neověřeno -->
 
-<!-- zdroj: research:b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo · b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
 
 <a id="S10.6.2"></a>
 ### S10.6.2 Übernommene Angaben mit Quelle im Web
@@ -1948,7 +2019,9 @@ legt eine Folgeaufgabe nur an, wenn ein Mensch darum bittet.
 |---|---|
 | `strom house list [--town <Ort>]` | Häuser des Stammbaums, mit Datensatz und nur aus Angaben: Haus, Gemeinde, Nummer, Name, Personen, Jahre, Stand |
 | `strom house show <Haus>` / `--town <Ort>` | das ganze Haus / das Ortsgerüst |
+| `strom house sources` | die Gebiete der Häuser der Forschung und der Stand ihrer Quellen; `--region <Gebiet>` die ganze Liste eines Gebiets (Forschung neuer als 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house sources <Haus>` | Liste der Quellen der Aufgabe ([S10.6.1](#S10.6.1)) |
+| `strom house sources find --region <Gebiet>` | Quellen eines Gebiets ermitteln, auch erneut, auf das Wort eines Menschen (Forschung neuer als 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house add <Ort> <Nummer> [--name]` | ein neues Haus, auch ohne Personen des Stammbaums |
 | `strom house add <Art> <Haus> …` | Eintrag ins Haus: Ereignis, Besitzer, Bewohner, Nummer (`--proposed`), Lage (auch `--none`: nicht bestimmt, [S10.6.3](#S10.6.3)), durchgesehen, von Hand durchzugehen, unbekannt, nur im Lesesaal, Aussehen, Prüfung des Aussehens, Bild, Bild des Hauses (`look-picture`), Ansicht aus der Karte (`look-map`), Flurname, Karte, Zusammenfassung, Material, Name |
 | `strom house add street --town <Ort>` | Umbenennung einer Straße oder Umnummerierung ihrer Häuser im Ortsgerüst (ab Forschung 1.44.0, [S10.6.3](#S10.6.3)) |

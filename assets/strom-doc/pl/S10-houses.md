@@ -19,6 +19,7 @@ jest w aplikacji w oknie **Domy** i na stronie domu, w księdze i na stronach ro
 | historia domu poza czas rodziny | **Dalej w przeszłość**, **Dalej w przyszłość** ([S10.3.9](#S10.3.9)) | `strom house extend` ([S10.6.5](#S10.6.5)) |
 | źródło, w którym dom zapewne przeoczono | **Przeczytaj ponownie…**, **Rozstrzygnięte** w **Czego nie wiemy** ([S10.3.11](#S10.3.11)) | `strom house reread` |
 | domy same | **Badanie dla drzewa › Historia domów** ([S10.5.1](#S10.5.1)) | **Ustawienia › Historia domów w tym badaniu** |
+| skąd czerpie się historię domów, według krain | **Badanie dla drzewa › Źródła do historii domów** ([S10.5.2](#S10.5.2)) | `strom house sources`, `strom house sources find` |
 | własna kwerenda domu | **Przejmij kwerendę z pliku…** ([S10.8](#S10.8)) | `strom house import` |
 | rozmowa o domu | **Omów z agentem** ([S10.9](#S10.9)) | `strom chat --house` |
 | opowieść o domu | ⋯ **Napisz opowieść o domu** ([S10.14](#S10.14)) | `strom house story` |
@@ -1034,7 +1035,8 @@ człowiek.
   wspólnym nazwiskiem, najwyżej 3 domy.
 - **Szkielet miejscowości:** raz na miejscowość, przed jej domami: dobra i majątek, parafia, obręb katastralny, dawne
   nazwy, gdzie są księgi gruntowe i arkusze spisowe. Domy miejscowości na niego czekają.
-- **Łańcuch:** szkielet miejscowości → dom → wygląd domu ([S10.7](#S10.7)).
+- **Łańcuch:** szkielet miejscowości → dom → wygląd domu ([S10.7](#S10.7)). W badaniu nowszym niż 1.47.0 przed szkieletem
+  są raz źródła krainy ([S10.5.2](#S10.5.2)).
 - **Kolejność w kolejce:** zadania domów powstałe same dopiero po badaniu rodziny; `strom queue` to mówi. Zamówione
   domy idą na początek ([S10.4](#S10.4)).
 - **Granice:**
@@ -1081,6 +1083,64 @@ drzewa (wartość drzewa wygrywa). Historia domów jest domyślnie wyłączona, 
 - **Pilnuje kod:** włączenie tylko przez człowieka; co wyłączenie odkłada.
 
 <!-- zdroj: research:src/core/config.ts houses (housesSwitch, nenastaveno off), houses.look (housesLook, nenastaveno on) · src/commands/setup.ts housesDecision 1679–1697 (requireHuman, okno systému, STROM_FOR_APP; vypnout kdokoli), ui.consent.houses(.tree) · src/cli/menu-settings.ts housesLabel/housesStep 253–297 (ui.settings.houses*, --for-tree) · src/core/live.ts housesWrite POST /houses (409 house.archive) · src/core/houses.ts houseHeld (jen vzniklé samy, af7194c5) · src/commands/tasks.ts 979–1045 (held: houses off) · src/core/waiting.ts 458–460 · app:src/ui/research-tree-settings-ui.ts renderResearchHousesRow (house.auto, researchHousesShown: ne archiv, ne čekající na agenta), src/ui/houses-auto-view.ts · strings.ts houses.auto.* · commity app 3ea32837, research 80bd90e2, 3c9e4853, 9242429a · nález: vypnutí odkládá jen úkoly vzniklé samy (spec 030 K6.1) -->
+
+<a id="S10.5.2"></a>
+### S10.5.2 Źródła do historii domów według krain
+
+Skąd można czerpać historię domów, badanie ustala samo, raz dla każdej krainy; lista obowiązuje potem dla wszystkich jej
+miejscowości i domów. Działa to dla każdego państwa. Źródła dostarczone ze Stromem są tylko punktem wyjścia: zadanie je
+sprawdza, poprawia i uzupełnia.
+
+- **Kraina** to obszar ze wspólnymi źródłami (Czechy, Morawy, Saksonia, Galicja), a nie dzisiejsze województwo. Badanie
+  ustala ją z zapisu miejscowości (państwo, region, powiat, nazwy, archiwum ksiąg metrykalnych), potem z mapy miejsc
+  badania, na końcu z punktu. Gdy powiat miejscowości leżał w dwóch krajach historycznych, rozstrzyga między nimi mapa
+  miejsc, potem punkt; do dwóch krain miejscowość należy tylko tam, gdzie nie rozstrzygnie żadne z nich.
+- **Ta sama kraina pod kilkoma nazwami:** jej listy łączą się same i żadne źródło nie ginie. To, co niepewne, zostaje
+  osobno; pokazuje to `strom house sources` z poleceniem połączenia.
+- **Miejscowość bez ustalonego miejsca** nie należy do żadnej krainy i nie czeka na żadne zadanie. Obowiązuje dla niej
+  lista ogólna, przy niepewnej źródła wszystkich możliwych krain, a agent ma najpierw ustalić jej miejsce. Do krainy
+  przypisze się potem sama.
+- **Zadanie „Źródła do historii domów”** z nazwą krainy powstaje przy włączonej Historii domów, raz dla każdej krainy, w której
+  domy są lub były badane, także po aktualizacji badania. Bez uruchomienia badania nic się nie zaczyna.
+- **Co ustala:** rejestr adresów, topografie i opisy miejscowości, kataster i stare mapy, księgi gruntowe i ich archiwum,
+  nazwy terenowe, zdjęcia lotnicze, wolne obrazy, zasady numeracji domów. Zadanie można zamknąć dopiero wtedy, gdy przy
+  każdym rodzaju jest zapisane źródło albo to, że niczego nie ma.
+- **Co czeka:** szkielety miejscowości i domy krainy, która nie ma jeszcze listy. Domy innych krain i badanie rodziny nie
+  czekają. Zadania krain idą pojedynczo, najpierw kraina z największą liczbą domów. Gdy próba kończy się bez wyniku, domy
+  są badane dalej z dotychczasowymi źródłami.
+- **Kiedy lista odnawia się sama** (przy włączonej Historii domów), tylko w części, której to dotyczy:
+  - nowa wersja badania dostarcza dla krainy inne źródła;
+  - źródło nie odpowiadało w dwóch dniach odległych o co najmniej **7 dni**; jedna awaria ani odmowa strony się nie
+    liczy;
+  - badanie trafiło na miejscowość lub okres, których lista nie obejmuje.
+- **Kiedy nie:** z powodu wieku; z tego samego powodu wcześniej niż po **30 dniach**; dopóki kraina ma żywe zadanie;
+  z powodu, którego zadanie człowiek odrzucił. Podczas odnawiania obowiązuje dotychczasowa lista, a domy nie czekają.
+- **Gotowe domy i miejscowości** nie otwierają się same ponownie z powodu nowej listy. Nowe źródła zostaną przejrzane, gdy
+  dom zostanie zamówiony ponownie.
+- **W aplikacji:** wiersz **Źródła do historii domów** pod Historią domów pokazuje stan krain: „ustalone” z datą,
+  „ustalone …, uzupełniane”, „na razie domyślne”, „w kolejce”, „w ustalaniu”, ewentualnie „ostatnia próba
+  niedokończona”; od czterech krain tylko liczby. **Ustal źródła…** otwiera okno z wyborem krain; wstępnie zaznaczone są
+  te bez listy. Ustaloną krainę można ustalić ponownie, tej w kolejce nie. **Dodaj do kolejki** umieszcza zadania na początku
+  kolejki, gdzie czekają na następne uruchomienie badania: nic nie rusza od razu.
+- **W terminalu:** `strom house sources` pokazuje krainy i ich stan, `--region <kraina>` całą listę. `strom house sources
+  find --region <kraina>` umieszcza zadanie na początku kolejki; najpierw podaje szacunek i pyta (Enter = nie).
+- **Granice:**
+  - na żądanie człowieka zadanie można dodać do kolejki także przy wyłączonej Historii domów (źródła zostaną tylko
+    przygotowane, domy nie będą badane) i bez czekania 30 dni; drugie zadanie dla tej samej krainy nie powstaje;
+  - szacunek to 20 minut pracy agenta na krainę, dopóki badanie nie ma własnego pomiaru;
+  - tego, co człowiek zapisał na liście lub z niej usunął, agent nie nadpisuje;
+  - lista na nic nie zezwala: nowa strona ma nieznane warunki i obowiązują dla niej ostrożne zasady
+    ([R9](R9-archives.md)); zgodę daje tylko człowiek;
+  - wiersza w aplikacji nie ma na telefonie ani innym połączonym urządzeniu, w Archiwum Strom, przy badaniu, które czeka
+    na agenta, przy starszym badaniu i przy drzewie bez domu z miejscowością; gdy badanie nie działa, przycisk jest
+    nieaktywny.
+- **Obsługa:** aplikacja: **Badanie → Więcej → Badanie dla tego drzewa… → Źródła → Źródła do historii domów**; terminal:
+  `strom house sources`, `strom house sources find --region <kraina>`.
+- **Obowiązuje od:** badanie nowsze niż 1.47.0, aplikacja nowsza niż 3.42.0
+- **Pilnuje kod:** ustalenie krainy, jedno zadanie na krainę, czekanie, powody i terminy odnawiania, słowo człowieka na
+  liście. **Tylko metodyka:** na listę trafia tylko źródło, które agent otworzył; inne oznacza do ręcznego przejrzenia.
+
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo, sameRegions · src/core/regionsources.ts listsApart · research:10c035ac src/core/houseregions.ts raiseRegions, refreshDue (REFRESH_DAYS 30), askRegions, regionEstimate (REGION_MINUTES 20) · src/core/regionsources.ts REGION_KIND_SAID, markRegionSource (FAILED_DAYS 7), addRegionGap · src/core/sourceregion.ts placeRegions · src/core/houses.ts houseChain, regionsTried · src/core/queue.ts houseOrder · src/commands/house.ts house sources, find · assets/method/house.md house-region, house-region-refresh · assets/housesources.json · app:d07eb0e0 src/ui/house-regions-ui.ts, src/ui/houses-regions-view.ts, strings houses.regions · dirigent:spec/209 -->
 
 <a id="S10.6"></a>
 ## S10.6 Jak agent bada dom
@@ -1165,8 +1225,9 @@ i archiwa dozwolone w badaniu ([R9](R9-archives.md)).
     Free Art License, OGL; nie NC, ND, „wszelkie prawa zastrzeżone”).
 - **Obsługa:** terminal: `strom house sources <dom>`, `--town <miejscowość>`, `--look`.
 - **Topografie według kraju historycznego** (badanie nowsze niż 1.47.0): badanie ustala kraj gminy z jej zapisu
-  (państwo, region, powiat, nazwy, archiwum ksiąg metrykalnych), nigdy z punktu. Gdy jest niepewny, podaje źródła
-  wszystkich możliwych krajów i przy każdym nazywa kraj.
+  (państwo, region, powiat, nazwy, archiwum ksiąg metrykalnych); gdy zapis nic nie mówi albo powiat leżał w dwóch
+  krajach, rozstrzyga mapa miejsc badania, potem punkt. Gdy jest niepewny, podaje źródła wszystkich możliwych krajów
+  i przy każdym nazywa kraj.
   - **Czechy właściwe:** Schaller (1785–1791), Sommer (1833–1849), Místopisný slovník Sedláčka (1908);
   - **Morawy:** Wolný, Die Markgrafschaft Mähren (1835–1842); Vlastivěda moravská, Místopis (tylko publiczne tomy
     1897–1926, około 17 powiatów sądowych);
@@ -1175,6 +1236,9 @@ i archiwa dozwolone w badaniu ([R9](R9-archives.md)).
     obraz strony;
   - gotowy szkielet miejscowości sam się nie otwiera. Brakujące źródła kraju agent przegląda raz, w zadaniu domu, który
     zamówił człowiek.
+- **Lista krainy** (badanie nowsze niż 1.47.0): miejscowość i dom dostają listę swojej krainy, gdy tylko badanie ją ustali
+  ([S10.5.2](#S10.5.2)); do tego czasu obowiązują źródła dostarczone, gdzie indziej część ogólna. Dostarczone źródła mają
+  teraz także Saksonia i Małopolska.
 - **Rzeźba terenu** (badanie nowsze niż 1.47.0): warstwa dla całych Czech ([S10.3.1](#S10.3.1)). Przy domu, którego już
   nie ma, jest dla agenta wskazówką (mury, młynówka, grobla, droga); sama położenia nie dowodzi.
 - **Obowiązuje od:** badanie 1.38.0
@@ -1183,7 +1247,7 @@ i archiwa dozwolone w badaniu ([R9](R9-archives.md)).
 
 <!-- zdroj: research:src/core/housesources.ts, assets/housesources.json (cz, at, by; town, house, special, look) · assets/maplayers.json (cz-ortho, cz-ortho-1950, CC BY 4.0) · assets/method/house.md (Prameny, never out) · src/commands/house.ts notToday 416–419 (HOUSE_RECENT 100, --person), material --witness --witness-consent 809–830, notFree 344 · src/core/houses.ts freeLicence 875 · commity 3c9e4853, c96eb4e8, 648b7f1b · nálezy: ochrana dnešních lidí hlídaná jen částečně (spec 030 K1.4a, K6.7), licence materiálu nehlídá kód (K8.5), robots.txt přes strom net web --check neověřeno -->
 
-<!-- zdroj: research:b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo · b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
 
 <a id="S10.6.2"></a>
 ### S10.6.2 Przejęte dane ze źródłem w sieci
@@ -1777,7 +1841,9 @@ o nie poprosi.
 |---|---|
 | `strom house list [--town <miejscowość>]` | domy drzewa, z zapisem i tylko z faktów: dom, miejscowość, numer, nazwa, osoby, lata, stan |
 | `strom house show <dom>` / `--town <miejscowość>` | cały dom / szkielet miejscowości |
+| `strom house sources` | krainy domów badania i stan ich źródeł; `--region <kraina>` cała lista krainy (badanie nowsze niż 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house sources <dom>` | lista źródeł zadania ([S10.6.1](#S10.6.1)) |
+| `strom house sources find --region <kraina>` | ustalić źródła krainy, także ponownie, na słowo człowieka (badanie nowsze niż 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house add <miejscowość> <numer> [--name]` | nowy dom, także bez osób drzewa |
 | `strom house add <rodzaj> <dom> …` | wpis do domu: wydarzenie, właściciel, mieszkaniec, numer (`--proposed`), położenie (także `--none`: nieustalone, [S10.6.3](#S10.6.3)), przejrzano, do ręcznego przejrzenia, nie wiadomo, tylko w czytelni, wygląd, kontrola wyglądu, obraz, zdjęcie domu (`look-picture`), widok z mapy (`look-map`), nazwa terenowa, mapa, podsumowanie, materiał, nazwa |
 | `strom house add street --town <miejscowość>` | zmiana nazwy ulicy albo przenumerowanie jej domów w szkielecie miejscowości (od badania 1.44.0, [S10.6.3](#S10.6.3)) |
