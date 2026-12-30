@@ -4,13 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { register } from "../cli/registry.ts";
 import { counted, lines, numberIn, table } from "../cli/format.ts";
-import { exportGedcom, GED_PROFILES, type AppMediaFile, type GedProfile } from "../gedcom/export.ts";
+import { linesText } from "../gedcom/lines.ts";
+import { exportGedcom, exportLines, GED_PROFILES, type AppMediaFile, type GedProfile } from "../gedcom/export.ts";
 import { LIVING_MODES, livingModeOf, livingOf, protectGedcom, rawRecords, type LivingMode } from "../gedcom/privacy.ts";
 import { labels } from "../gedcom/labels.ts";
 import { servedCopy, treeMedia } from "../core/treemedia.ts";
 import type { Context } from "../cli/context.ts";
 import { hasGedErrors, validateGedcom, type GedFinding } from "../gedcom/validate.ts";
-import { writeFileAtomic } from "../core/json.ts";
+import { writeFileAtomic, writeLinesAtomic } from "../core/json.ts";
 import { verifyFast } from "../core/integrity.ts";
 import { ancestorGenerations, familiesAsChild, familiesAsPartner } from "../core/people.ts";
 import { resolveResearch } from "./research.ts";
@@ -234,20 +235,23 @@ export function writeTreeGed(
   // images (excerpts.mb, counted on their own); beyond it by their name and hash alone, said — the file for any program none
   const mediaMb = set?.mb ?? new Settings(tree.env, {}).excerpts(tree.config).mb;
   const media = opts.for === "strom" && opts.images !== false ? inlineMedia(tree, shared, mediaMb * 1024 * 1024) : undefined;
-  const made = exportGedcom(tree, { for: opts.for, ...(opts.head ? { head: opts.head } : {}), ...(hidden ? { hidden } : {}), ...(media ? { appMedia: media.appMedia } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(lineNamed ? { lineNames: lineNamed } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), stromVersion: opts.stromVersion, ...(persons ? { persons } : {}), ...(opts.person ? { main: opts.person.id, untied: true } : {}), ...(trace ? { trace } : {}), ...(images ? { excerpts: images.of } : {}), ...(clips ? { clips } : {}), ...(research ? { research } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(houses ? { houses } : {}), ...(appRecords ? { appRecords } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(decideHere ? { decideHere } : {}), ...(decideClaims ? { decideClaims } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}) });
-  const shielded = guard ? protectGedcom(made.text, { mode: guard.mode, living: guard.living, livingLabel: labels(tree.lang)("livingPerson"), omittedLabel: labels(tree.lang)("traceOmitted"), ...(whole ? { whole } : {}) }) : undefined;
-  const result = shielded
-    ? { ...made, text: shielded.text, stats: { ...made.stats, persons: made.stats.persons - shielded.left.persons, families: made.stats.families - shielded.left.families, events: made.stats.events - shielded.left.events, sources: made.stats.sources - shielded.left.sources } }
-    : made;
-  const findings = validateGedcom(result.text, opts.for === "standard" ? { strict: true } : {});
+  const made = exportLines(tree, { for: opts.for, ...(opts.head ? { head: opts.head } : {}), ...(hidden ? { hidden } : {}), ...(media ? { appMedia: media.appMedia } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(lineNamed ? { lineNames: lineNamed } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), stromVersion: opts.stromVersion, ...(persons ? { persons } : {}), ...(opts.person ? { main: opts.person.id, untied: true } : {}), ...(trace ? { trace } : {}), ...(images ? { excerpts: images.of } : {}), ...(clips ? { clips } : {}), ...(research ? { research } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(houses ? { houses } : {}), ...(appRecords ? { appRecords } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(decideHere ? { decideHere } : {}), ...(decideClaims ? { decideClaims } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}) });
+  const shielded = guard ? protectGedcom(linesText(made.lines), { mode: guard.mode, living: guard.living, livingLabel: labels(tree.lang)("livingPerson"), omittedLabel: labels(tree.lang)("traceOmitted"), ...(whole ? { whole } : {}) }) : undefined;
+  // (a protected file as its text; the full one line by line, never one text of all of it)
+  const text = shielded?.text;
+  const stats = shielded
+    ? { ...made.stats, persons: made.stats.persons - shielded.left.persons, families: made.stats.families - shielded.left.families, events: made.stats.events - shielded.left.events, sources: made.stats.sources - shielded.left.sources }
+    : made.stats;
+  const findings = validateGedcom(text ?? made.lines, opts.for === "standard" ? { strict: true } : {});
   const file = opts.out ?? gedFile(tree, opts.for, opts.research, guard?.mode);
   if (!hasGedErrors(findings) && !tree.dryRun) {
     if (guard && file.startsWith(path.join(tree.root, "output") + path.sep)) ignoreOutputs(tree, file, IGNORE_PROTECTED, "The files with the living protected stay out of the history");
     else if (opts.for === "strom" && file.startsWith(path.join(tree.root, "output") + path.sep)) ignoreStromGed(tree, file);
-    writeFileAtomic(file, result.text);
+    if (text === undefined) writeLinesAtomic(file, made.lines);
+    else writeFileAtomic(file, text);
   }
   const extended = ext ? { families: ext.families.length, people: [...ext.added].filter((id) => !(guard?.mode === "omit" && hidden?.has(id))).length } : undefined;
-  return { ...result, findings, file, for: opts.for, ...(extended ? { extended } : {}), ...(guard && shielded ? { living: { mode: guard.mode, count: shielded.living, ...(inFull ? { full: inFull } : {}) } } : {}), ...(images && set ? { images: images.report, imageSettings: set } : {}), ...(media && (media.said.files || media.said.left) ? { media: { ...media.said, mb: mediaMb } } : {}) };
+  return { stats, findings, file, for: opts.for, ...(extended ? { extended } : {}), ...(guard && shielded ? { living: { mode: guard.mode, count: shielded.living, ...(inFull ? { full: inFull } : {}) } } : {}), ...(images && set ? { images: images.report, imageSettings: set } : {}), ...(media && (media.said.files || media.said.left) ? { media: { ...media.said, mb: mediaMb } } : {}) };
 }
 
 /** The files of the app's tree in a file that leaves the computer: each record's working copy once, within `max` bytes. */

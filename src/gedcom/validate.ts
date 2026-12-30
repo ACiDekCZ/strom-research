@@ -230,11 +230,12 @@ function contextOf(anc: string[]): string | undefined {
   return undefined;
 }
 
-export function validateGedcom(text: string, opts: { strict?: boolean } = {}): GedFinding[] {
+/** The findings of a file: its text, or its lines (none with a line break in it). */
+export function validateGedcom(text: string | readonly string[], opts: { strict?: boolean } = {}): GedFinding[] {
   const out: GedFinding[] = [];
   const add = (level: GedFinding["level"], line: number, message: string) => out.push({ level, line, message });
-  if (text.charCodeAt(0) === 0xfeff) add("warn", 1, "file starts with a byte-order mark");
-  const rows = text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
+  if ((typeof text === "string" ? text : (text[0] ?? "")).charCodeAt(0) === 0xfeff) add("warn", 1, "file starts with a byte-order mark");
+  const rows = typeof text !== "string" ? text : text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
   const defined = new Map<string, string>();
   const pointers: { xref: string; line: number; tag: string }[] = [];
   const stack: string[] = [];

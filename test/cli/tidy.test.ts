@@ -330,19 +330,19 @@ test("by itself, the reading is summed up once, and its time is never taken from
   put(s("metrics", "usage", "N0001.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ctx: 1000 })}\n`.repeat(3), 0);
   put(s("runs", "N0001.log"), `${"a line of a log\n".repeat(20_000)}`, 1);
   // each reading of the sessions' use made slow, as on a research with thousands of sessions
-  const open = fs.openSync;
+  const read = fs.readFileSync;
   let times = 0;
-  (fs as { openSync: unknown }).openSync = (...a: Parameters<typeof open>) => {
+  (fs as { readFileSync: unknown }).readFileSync = (...a: Parameters<typeof read>) => {
     if (String(a[0]).endsWith(path.join("usage", "N0001.jsonl"))) {
       times++;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
     }
-    return open(...a);
+    return read(...a);
   };
   try {
     autoTidy(tree, { bytes: 1_000_000, ms: 1000 });
   } finally {
-    fs.openSync = open;
+    fs.readFileSync = read;
   }
   assert.equal(times, 1, "summed up once");
   assert.ok(fs.existsSync(s("runs", "N0001.log.gz")), "the log made smaller, however long the summary took");

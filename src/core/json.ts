@@ -106,11 +106,30 @@ export function removeRetrying(file: string, platform: NodeJS.Platform = process
  * never waited for a file another program holds (the widget's files: the bridge's tick is never held up by a reader).
  */
 export function writeFileAtomic(file: string, content: string, opts: { patient?: boolean } = {}): void {
+  putInPlace(file, (tmp) => fs.writeFileSync(tmp, content, "utf8"), opts);
+}
+
+/** How many lines are written at once (writeLinesAtomic): a few megabytes of the longest. */
+const LINES_AT_ONCE = 20_000;
+
+/** The same for a text given by its lines, each ended with a line break: never one text of all of them in the memory. */
+export function writeLinesAtomic(file: string, lines: readonly string[]): void {
+  putInPlace(file, (tmp) => {
+    const fd = fs.openSync(tmp, "w");
+    try {
+      for (let i = 0; i < lines.length; i += LINES_AT_ONCE) fs.writeFileSync(fd, `${lines.slice(i, i + LINES_AT_ONCE).join("\n")}\n`, "utf8");
+    } finally {
+      fs.closeSync(fd);
+    }
+  });
+}
+
+function putInPlace(file: string, write: (tmp: string) => void, opts: { patient?: boolean } = {}): void {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true });
   const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`);
-  fs.writeFileSync(tmp, content, "utf8");
   try {
+    write(tmp);
     if (opts.patient === false) fs.renameSync(tmp, file);
     else renameRetrying(tmp, file);
   } catch (err) {

@@ -147,8 +147,19 @@ export class GedWriter {
   }
 
   toString(): string {
-    return this.lines.join("\n") + "\n";
+    return linesText(this.lines);
   }
+}
+
+/** Lines as a file holds them, each ended. (Never the text and one more "\n": whoever reads it first makes a copy of all of it.) */
+export function linesText(lines: string[]): string {
+  if (!lines.length) return "\n";
+  const last = lines.length - 1;
+  const was = lines[last]!;
+  lines[last] = `${was}\n`;
+  const text = lines.join("\n");
+  lines[last] = was;
+  return text;
 }
 
 /** Reassemble a text value from a tag line and its CONC/CONT children (for tests and import). */
