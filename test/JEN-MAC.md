@@ -5,9 +5,9 @@ A test that cannot run there is never removed or turned off quietly: it skips it
 the developer's folders still runs it (the whole `npm test` before a release). The workflow's step "Skipped here"
 lists what each shard skipped.
 
-On ubuntu-24.04: 46 tests skip (measured 2026-11-22; two more since 1225, one more since spec 151, one more since K067, one more since B091, one more since spec 201 V3, one more since spec 207; three of the branch `beta` run everywhere since 2026-12-24). They are:
+On ubuntu-24.04: 47 tests skip (measured 2026-11-22; two more since 1225, one more since spec 151, one more since K067, one more since B091, one more since spec 201 V3, one more since spec 207, one more since B102; three of the branch `beta` run everywhere since 2026-12-24). They are:
 
-## macOS itself (12)
+## macOS itself (13)
 
 | Test file | Tests | Why |
 |---|---|---|
@@ -15,6 +15,7 @@ On ubuntu-24.04: 46 tests skip (measured 2026-11-22; two more since 1225, one mo
 | `test/cli/widget.test.ts` | 2 | the macOS widget's files under `~/Library` |
 | `test/cli/remove.test.ts` | 1 | the trash of a Mac (`~/.Trash`) |
 | `test/unit/readable.test.ts` | 1 | `sips` and PDFKit (`osascript`): a HEIC photo, a PDF of text |
+| `test/unit/readable-formats.test.ts` | 1 | `sips`: a WebP lying on its side, turned upright by strom |
 | `test/cli/links-bridge.test.ts` | 1 | links of another installation set up through the macOS app bundle |
 | `test/cli/setup-icloud.test.ts` | 1 | iCloud's Desktop & Documents Folders (`~/Library/Mobile Documents`): the setup's suggestion and doctor's warning (K067) |
 

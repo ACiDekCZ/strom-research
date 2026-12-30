@@ -1,7 +1,8 @@
 // Images that are no JPEG or PNG, read on every way strom reads (B102): the readers of a book, their crops and halves, a
-// blind reader, the finder and the checker of an entry, the writer of its words, a document of several pages, a view of
-// the agent — each gets the JPEG made of the image, as it is shown, whatever its file is called; what cannot be read is
-// said with why, no reader is started for it and the others are read. Made-up pictures and names only.
+// blind reader, the finder and the checker of an entry, the writer of its words, a source read again, the files of the
+// material sorted, a document of several pages, a view of the agent (the bridge: live-read.test; a result looked at:
+// result-review.test) — each gets the JPEG made of the image, as it is shown, whatever its file is called; what cannot
+// be read is said with why, no reader is started for it and the others are read. Made-up pictures and names only.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -52,7 +53,7 @@ import path from "node:path";
 const p = process.env.STROM_PROMPT ?? "";
 const dir = fs.mkdtempSync(path.join(process.env.SEEN, "r" + String(fs.readdirSync(process.env.SEEN).length).padStart(2, "0") + "-"));
 fs.writeFileSync(path.join(dir, "prompt.txt"), p);
-for (const m of p.matchAll(/^[^:\\n]*?(M\\d{4}|page \\d+|cut-out)[^:\\n]*: (\\/[^\\n]*\\.(?:jpg|png))/gm)) fs.copyFileSync(m[2], path.join(dir, String(fs.readdirSync(dir).length).padStart(2, "0") + " " + m[1] + path.extname(m[2])));
+for (const m of p.matchAll(/^[^\\/\\n]*?(M\\d{4}|open|page \\d+|cut-out)[^\\/\\n]*: (\\/[^\\n]*\\.(?:jpg|png))/gm)) fs.copyFileSync(m[2], path.join(dir, String(fs.readdirSync(dir).length).padStart(2, "0") + " " + m[1] + path.extname(m[2])));
 const report = /Write your report to (.+?) AS YOU GO/.exec(p)?.[1];
 let out = "";
 if (p.includes("find that entry on it")) for (const m of p.matchAll(/^### (S\\d{4}) — .*\\n(?:(?!###)[\\s\\S])*?^image (M\\d{4}):/gm)) out += "## " + m[1] + " · " + m[2] + "\\nresult: found\\nregion: 0.6,0.1,0.3,0.3\\n\\n";
@@ -92,7 +93,7 @@ async function research(): Promise<{ w: World; dir: string; seen: () => { prompt
     from = all.length;
     return now.map((r) => ({
       prompt: fs.readFileSync(path.join(kept, r, "prompt.txt"), "utf8"),
-      pictures: fs.readdirSync(path.join(kept, r)).filter((f) => f !== "prompt.txt").sort().map((f) => ({ of: /(M\d{4}|page \d+|cut-out)/.exec(f)![1]!, img: decodeImage(new Uint8Array(fs.readFileSync(path.join(kept, r, f)))) })),
+      pictures: fs.readdirSync(path.join(kept, r)).filter((f) => f !== "prompt.txt").sort().map((f) => ({ of: /(M\d{4}|open|page \d+|cut-out)/.exec(f)![1]!, img: decodeImage(new Uint8Array(fs.readFileSync(path.join(kept, r, f)))) })),
     }));
   };
   return { w, dir, seen };
@@ -250,6 +251,44 @@ test("strom document read: every page of a TIFF, a BMP, a WebP lying on its side
     const none = await w.run(["document", "read", file("jiná.webp", webp), "--agent", "script"], { env: { STROM_NO_CONVERT: "1" } });
     assert.notEqual(none.code, 0);
     assert.equal(seen().length, 0);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("strom document read --source, strom material sort: a source read again from its place, the files of the material sorted by what is on them", opts, async () => {
+  const { w, dir, seen } = await research();
+  try {
+    // the first a JPEG lying on its side: its excerpt is kept as the file lies, its reader sees the place as it is shown
+    put(dir, [["s01.jpg", () => jpegWithOrientation(lying(quarters()), 6)], ...EVERY.slice(1)]);
+    await w.ok(["media", "add", dir, "--recordset", "B1"]);
+    for (let i = 1; i <= 6; i++) {
+      await w.ok(["source", "add", `Křest ${i}`, "--recordset", "B1", "--clip", `B1:${i}@0.6,0.1,0.3,0.3`, "--transcript", "Jan Lhoták"]);
+      const r = (await w.ok(["document", "read", "--source", `S000${i}`, "--agent", "script", "--json"])).json;
+      assert.equal(r.state, "done", JSON.stringify(r));
+      const [p, ...more] = seen().flatMap((s) => s.pictures);
+      assert.equal(more.length, 0);
+      assert.deepEqual(corners(p!.img), ["green", "green", "green", "green"], `image ${i}`);
+      assert.deepEqual(r.pages[0].region, [0.591, 0.091, 0.318, 0.318], `image ${i}`);
+    }
+
+    const box = path.join(w.dir, "krabice");
+    fs.mkdirSync(box);
+    // (other bytes than the book's: a file known already is not taken in again)
+    put(box, [["pohled.tif", () => makeTiff(lying(quarters()), { compression: 32773, orientation: 6 })], ["parte.bmp", () => makeBmp(quarters(800, 600), { bpp: 24 })], ["svatba.webp", () => webpWithOrientation(webp, 68, 41, 6)], ["dvě strany.tif", () => tiffOfPages([makeTiff(quarters()), makeTiff(quarters())])], ["uříznutý.bmp", () => makeBmp(quarters(), { bpp: 32 }).slice(0, 90_000)]]);
+    const files = (await w.ok(["intake", ...fs.readdirSync(box).map((f) => path.join(box, f)), "--json"])).json.inputs.map((i: { id: string }) => i.id) as string[];
+    const sorted = await w.run(["material", "sort", ...files, "--json"], { dialog: true, env: { STROM_AGENT: "script" } });
+    assert.deepEqual([sorted.code, sorted.json.state, sorted.json.agent], [0, "done", "script"], sorted.err);
+    const [reader, ...more] = seen();
+    assert.equal(more.length, 0);
+    // every file opened, both pages of the TIFF of two; the one cut short judged by its name
+    assert.equal(reader!.pictures.length, 5);
+    for (const p of reader!.pictures) assert.deepEqual(corners(p.img), WHOLE);
+    const lines = reader!.prompt.split("\n");
+    const given = (name: string) => lines.slice(lines.findIndex((l) => l.includes(`"${name}"`)) + 1).filter((l) => /^ {2}(?:open|not opened)/u.test(l)).slice(0, 2).map((l) => l.replace(/: .*/u, "").trim());
+    assert.deepEqual(given("dvě strany.tif"), ["open (page 1 of 2)", "open (page 2 of 2)"]);
+    for (const name of ["pohled.tif", "parte.bmp", "svatba.webp"]) assert.equal(given(name)[0], "open", name);
+    assert.equal(given("uříznutý.bmp")[0], "not opened (not converted here (read.convert))");
   } finally {
     w.cleanup();
   }

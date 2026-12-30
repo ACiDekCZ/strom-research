@@ -299,13 +299,14 @@ export function locatorOf(src: Pick<Source, "locator" | "transcript">): string |
   return /[\p{L}\p{N}]/u.test(out.replace(/…/gu, "")) ? out : undefined;
 }
 
-/** Of a source read again, its excerpts on a page that lie in the page's place (fractions of the page, as shown): what must be read of it. */
-function excerptsOn(tree: Tree, source: string | undefined, page: ReadPage): { x: number; y: number; w: number; h: number }[] {
+/** Of a source read again, its excerpts on a page that lie in the page's place, as they lie in its file (fractions): what must be read of it. `orient`: how the image is turned to be shown. */
+function excerptsOn(tree: Tree, source: string | undefined, page: ReadPage, orient: number | undefined): { x: number; y: number; w: number; h: number }[] {
   if (!source || !page.region) return [];
   const src = tree.get<Source>(source);
   const [x, y, w, h] = page.region;
   const e = 0.002;
-  return (src?.type === "source" ? (src.clips ?? []) : []).filter((c) => c.media === page.file && c.region.x >= x - e && c.region.y >= y - e && c.region.x + c.region.w <= x + w + e && c.region.y + c.region.h <= y + h + e).map((c) => c.region);
+  const inside = (r: { x: number; y: number; w: number; h: number }) => r.x >= x - e && r.y >= y - e && r.x + r.w <= x + w + e && r.y + r.h <= y + h + e;
+  return (src?.type === "source" ? (src.clips ?? []) : []).filter((c) => c.media === page.file && inside(fileToShown(c.region, orient))).map((c) => c.region);
 }
 
 /**
@@ -319,7 +320,7 @@ function sharperOf(tree: Tree, shared: string, page: ReadPage, source?: string):
   if (!m?.width || m.part) return undefined;
   const [x, y, w, h] = page.region;
   const o = mediaOrient(shared, m);
-  const holds = excerptsOn(tree, source, page).map((r) => shownToFile(r, o));
+  const holds = excerptsOn(tree, source, page, o);
   return sharperCover(tree.list<Media>("media"), m, shownToFile({ x, y, w, h }, o), holds).use;
 }
 

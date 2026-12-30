@@ -6,7 +6,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { decodeImage } from "../../src/image/index.ts";
+import type { RawImage } from "../../src/image/image.ts";
 import { agentGone, hasGit } from "../helpers.ts";
+import { makeTiff } from "../image-samples.ts";
 import type { ReviewSaid } from "../../src/core/resultreview.ts";
 import { judged, type Judged } from "./result-review.helpers.ts";
 
@@ -54,6 +57,45 @@ test("each change, person, conflict and new detail with a scan gets a proposal; 
   const said = await x.w.ok(["task", "accept", x.file], tty);
   assert.match(said.out, /Návrhy agenta, nic ještě není rozhodnuto: 4\n {2}\[1\] agent: zapsat – “souhlasí”\n/u);
   assert.match(said.out, /\] Vojtěch Lhoták .*pohřeb 12\. 3\. 1911, Lhota · agent: nezapsat – “Na skenu je jiný den\.”; na skenu je něco jiného: “11\. März 1911”; pramen: Lhota Z 1900–1920/u);
+});
+
+test("a scan of the result that is a TIFF on its side: the agent sees the entry's place upright; one cut short is judged by the words alone (B102)", opts, async (t) => {
+  const x = await judged(t);
+  const o = { cwd: x.small };
+  // red above, blue below, as it is shown: lying in the file, its orientation says how it stands
+  const [w, h] = [900, 1200];
+  const shown = (px: number, py: number) => (py < h / 2 && px < w ? [200, 30, 30] : [30, 30, 200]);
+  const lying: RawImage = { width: h, height: w, channels: 3, data: new Uint8Array(w * h * 3) };
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) lying.data.set(shown(px, py), ((w - 1 - px) * h + py) * 3);
+  const tiff = makeTiff(lying, { compression: 8, orientation: 6 });
+  const put = async (name: string, bytes: Uint8Array, image: string, clip: string, event: string[]) => {
+    const f = path.join(x.there.dir, name);
+    fs.writeFileSync(f, bytes);
+    await x.there.ok(["media", "add", f, "--recordset", "B1", "--image", image], o);
+    const s = (await x.there.ok(["source", "add", `Zápis ${image}`, "--kind", "burial", "--recordset", "B1", "--clip", `B1:${image}@${clip}`, "--transcript", "mlynář ve Lhotě", "--json"], o)).json;
+    await x.there.ok(["event", "add", "P0001", ...event, "--cite", s.id ?? s.source.id], o);
+  };
+  await put("s0008.tif", tiff, "8", "0.1,0.1,0.8,0.3", ["RESI", "--date", "1890", "--place", "Lhota"]);
+  await put("s0009.tif", tiff.slice(0, 900), "9", "0.1,0.1,0.8,0.3", ["RESI", "--date", "1895", "--place", "Lhota"]);
+  await x.again();
+  const r = await x.review();
+  assert.deepEqual([r.exit, r.state, r.done, r.total], [0, "done", 6, 6], r.err);
+  const [asked, ...others] = x.started();
+  assert.equal(others.length, 0);
+  const of = (value: string) => asked!.items.find((i) => i.value === value) as unknown as { scans?: { source: number; scan: number }[]; sources: { transcript?: string }[] };
+  const file = (n: number) => new RegExp(`^scan ${n}: (.+)$`, "mu").exec(asked!.prompt)![1]!;
+  const { scans } = of("1890, Lhota");
+  assert.equal(scans?.length, 1);
+  const view = decodeImage(new Uint8Array(fs.readFileSync(file(scans![0]!.scan))));
+  // wide as the place is where the image is shown, and red all over: the lying one would be half blue
+  assert.ok(view.width > view.height * 1.5, `${view.width}×${view.height}`);
+  for (const [fx, fy] of [[0.23, 0.23], [0.77, 0.23], [0.23, 0.77], [0.77, 0.77]] as const) {
+    const at = (Math.floor(fy * view.height) * view.width + Math.floor(fx * view.width)) * view.channels;
+    assert.ok(view.data[at]! > 150 && view.data[at + 2]! < 90, `${fx},${fy}`);
+  }
+  const cut = of("1895, Lhota");
+  assert.equal(cut.scans, undefined);
+  assert.equal(cut.sources[0]!.transcript, "mlynář ve Lhotě");
 });
 
 test("the words of a result are data between marks nobody could know; an answer an item cannot have is none", opts, async (t) => {
