@@ -16,14 +16,20 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   dem Agenten eine Aufgabe geben und zurücknehmen, was er geändert hat. Eine nach einem Verbindungsabbruch erneut
   gesendete Anfrage wird nicht zweimal geschrieben. Einwilligungen, die Einstellungen der Archive und das Koppeln
   bleiben auf dem Computer. Die Strom-App bietet das ab 3.44.0.
+- **Eine Linie der Forschung nimmt nur, was zu ihr gehört:** Eine Linie der Nachkommen oder einer einzelnen Frage nahm
+  Aufgaben zu beliebigen Personen des Stammbaums; jetzt nimmt sie nur die ihrer eigenen Personen, und auch die Prüfung
+  des Stammbaums und die gesammelte Überprüfung der Linie richten sich nach ihnen. Aufgaben zu Häusern, Büchern, Quellen
+  und Orten bekommt die Linie, deren Personen sie dienen; die übrigen bleiben in der gemeinsamen Warteschlange, und eine
+  Linie ohne weitere Aufgaben sagt, wie viele dort sind. Eine Linie der Nachkommen schlägt jetzt auch selbst die Suche
+  nach fehlenden Heiraten, weiteren Kindern und Todesfällen vor, höchstens zehn Aufgaben auf einmal; nie bei jemandem,
+  der noch leben kann, und nie in Jahren, deren Einträge die Archive gewöhnlich noch sperren. Aufgaben, die eine ältere
+  Version einer solchen Linie irrtümlich gab, werden von ihr gelöst, und nichts wird gelöscht.
 - **Ein Stammbaum aus einem anderen Programm bringt mit, was bei seinen Zitaten steht:** Die Notiz und die Abschrift bei
   einem Zitat werden zu einer Quelle bei derselben Angabe, gekennzeichnet als aus einem fremden Stammbaum und nicht
   geprüft. Die Bilder und PDFs, die die Datei nennt, werden erst übernommen, wenn ein Mensch den angezeigten Ordnern
   zugestimmt hat; was fehlt oder nicht sicher ist, wird aufgelistet. Bei einem früher importierten Stammbaum: `strom
   input files I0001 --notes`, seine Bilder `strom input files I0001 --take`, mit `--folder`, wenn sie anderswo auf dem
   Computer liegen.
-- **Die in der Strom-App bearbeitete Notiz einer Quelle:** Die Änderung kommt jetzt in die Forschung, und `strom sync
-  undo` nimmt sie zurück. Wurde die Notiz auch in der Forschung geändert, wählt ein Mensch zwischen beiden.
 - **Bilder in WebP, TIFF, GIF und BMP:** Der Agent und die Leser lesen jetzt auch sie, ein mehrseitiges TIFF Seite für
   Seite; das Original bleibt unverändert. Ein abgeschnittenes oder beschädigtes Bild wird nicht gelesen, und strom sagt
   warum. Ausschnitte von Quellen entstehen auch aus diesen Formaten, aus HEIC und aus PDF, und ein einzelnes unlesbares
@@ -41,12 +47,14 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Eigene Hooks nur so, wie sie eingeschaltet wurden:** Ändern sich die Dateien eines Hooks, startet strom ihn nicht,
   sagt warum, und ein Mensch schaltet ihn mit `strom hook on <Name>` wieder ein. Bereits eingeschaltete Hooks laufen so
   weiter, wie sie sind. Einen Hook, der nicht eingeschaltet ist, kann nur ein Mensch ausprobieren.
-- **Kleinere Änderungen und Korrekturen:** Beim erneuten Lesen einer Quelle aus einem auf der Seite liegenden Foto sah
-  der Leser eine andere Stelle der Seite, und der Ausschnitt eines HEIC-Fotos wurde stillschweigend weggelassen; beides
-  ist behoben. Ein Ordner in der Forschung, der durch eine nach außen führende Verknüpfung ersetzt wurde, wird mit einer
-  Erklärung abgelehnt; eine Forschung, die als Ganzes auf einem anderen Laufwerk liegt, funktioniert weiter. `strom
-  house request` nimmt die neuen und die unfertigen Quellen auf einmal, und ein Schritt von Hand verschwindet, sobald
-  seine Seite gelesen ist.
+- **Kleinere Änderungen und Korrekturen:** Die in der Strom-App bearbeitete Notiz einer Quelle kommt jetzt in die
+  Forschung, `strom sync undo` nimmt die Änderung zurück, und wurde die Notiz auch in der Forschung geändert, wählt ein
+  Mensch zwischen beiden. Beim erneuten Lesen einer Quelle aus einem auf der Seite liegenden Foto sah der Leser eine
+  andere Stelle der Seite, und der Ausschnitt eines HEIC-Fotos wurde stillschweigend weggelassen; beides ist behoben.
+  Ein Ordner in der Forschung, der durch eine nach außen führende Verknüpfung ersetzt wurde, wird mit einer Erklärung
+  abgelehnt; eine Forschung, die als Ganzes auf einem anderen Laufwerk liegt, funktioniert weiter. `strom house request`
+  nimmt die neuen und die unfertigen Quellen auf einmal, und ein Schritt von Hand verschwindet, sobald seine Seite
+  gelesen ist.
 
 ## 1.48.0
 

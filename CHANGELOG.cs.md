@@ -15,12 +15,16 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   námitku, založit novou linii výzkumu, zadat agentovi úkol a vrátit, co změnil. Požadavek poslaný znovu po výpadku
   spojení se nezapíše dvakrát. Souhlasy, nastavení archivů a párování zůstávají na počítači. Aplikace Strom to nabízí od
   3.44.0.
+- **Linie výzkumu bere jen to, co k ní patří:** linie potomků a linie jedné otázky braly úkoly o komkoli z rodokmenu;
+  nově berou jen úkoly svých osob a stejně jde podle nich i kontrola stromu a hromadné ověření linie. Úkoly o domech,
+  knihách, pramenech a místech dostane linie, jejímž osobám slouží; ostatní zůstávají ve společné frontě a linie, které
+  úkoly dojdou, řekne, kolik jich tam je. Linie potomků nově také sama navrhuje hledání chybějících sňatků, dalších dětí
+  a úmrtí, nejvýš deset úkolů naráz; nikdy u nikoho, kdo může žít, ani v letech, jejichž zápisy archivy obvykle ještě
+  nezpřístupňují. Úkoly, které starší verze takové linii přidělila omylem, se od ní odpojí a nic se nemaže.
 - **Rodokmen z jiného programu přinese i to, co má u citací:** poznámka a přepis u citace se stanou pramenem u téhož
   údaje, s označením, že jsou z cizího rodokmenu a neověřené. Obrázky a PDF, které soubor uvádí, se převezmou až po
   souhlasu člověka s vypsanými složkami; co chybí nebo není jisté, strom vypíše. U dříve převzatého rodokmenu: `strom
   input files I0001 --notes`, jeho snímky `strom input files I0001 --take`, s `--folder`, když jsou v počítači jinde.
-- **Poznámka pramene upravená v aplikaci Strom:** úprava se nově přenese do výzkumu a `strom sync undo` ji vrátí. Když
-  se poznámka mezitím změnila i ve výzkumu, vybírá mezi oběma člověk.
 - **Snímky ve WebP, TIFF, GIF a BMP:** agent a čtenáři je nově také přečtou, vícestránkový TIFF po stránkách; originál
   zůstává beze změny. Uříznutý nebo poškozený snímek se nečte a strom řekne proč. Výřezy pramenů se dělají i z těchto
   formátů, z HEIC a z PDF, a jeden nečitelný snímek už nezastaví rodokmen pro aplikaci Strom: vynechá se jen jeho výřez
@@ -35,10 +39,11 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Vlastní hooky jen tak, jak byly zapnuté:** když se soubory hooku změní, strom ho nespustí, řekne proč a člověk ho
   zapne znovu příkazem `strom hook on <jméno>`. Už zapnuté hooky běží dál tak, jak jsou. Hook, který zapnutý není, může
   vyzkoušet jen člověk.
-- **Menší změny a opravy:** opětovné čtení pramene z fotky ležící na boku ukazovalo čtenáři jiné místo stránky a výřez u
-  fotky HEIC se tiše vynechal; obojí je opravené. Složka uvnitř výzkumu nahrazená odkazem, který vede ven, se odmítne s
-  vysvětlením; výzkum, který je na jiném disku celý, funguje dál. `strom house request` bere nové i nedokončené prameny
-  najednou a ruční krok zmizí, jakmile se jeho stránka přečte.
+- **Menší změny a opravy:** poznámka pramene upravená v aplikaci Strom se nově přenese do výzkumu, `strom sync undo` ji
+  vrátí, a když se mezitím změnila i ve výzkumu, vybírá mezi oběma člověk. Opětovné čtení pramene z fotky ležící na boku
+  ukazovalo čtenáři jiné místo stránky a výřez u fotky HEIC se tiše vynechal; obojí je opravené. Složka uvnitř výzkumu
+  nahrazená odkazem, který vede ven, se odmítne s vysvětlením; výzkum, který je na jiném disku celý, funguje dál. `strom
+  house request` bere nové i nedokončené prameny najednou a ruční krok zmizí, jakmile se jeho stránka přečte.
 
 ## 1.48.0
 

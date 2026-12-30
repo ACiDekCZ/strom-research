@@ -15,13 +15,18 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   otworzyć hipotezę lub dodać do niej zastrzeżenie, założyć nową linię badania, zlecić agentowi zadanie i cofnąć to, co
   zmienił. Żądanie wysłane ponownie po utracie połączenia nie zostaje zapisane dwa razy. Zgody, ustawienia archiwów i
   parowanie zostają na komputerze. Aplikacja Strom oferuje to od 3.44.0.
+- **Linia badania bierze tylko to, co do niej należy:** linia potomków i linia jednego pytania brały zadania o
+  kimkolwiek z drzewa; teraz biorą tylko zadania swoich osób, a według nich idzie też kontrola drzewa i zbiorcza
+  weryfikacja linii. Zadania o domach, księgach, źródłach i miejscach dostaje linia, której osobom służą; pozostałe
+  zostają we wspólnej kolejce, a linia, której zabraknie zadań, podaje, ile ich tam jest. Linia potomków sama też
+  proponuje teraz szukanie brakujących ślubów, dalszych dzieci i zgonów, najwyżej dziesięć zadań naraz; nigdy u nikogo,
+  kto może żyć, ani w latach, których wpisów archiwa zwykle jeszcze nie udostępniają. Zadania, które starsza wersja
+  omyłkowo przydzieliła takiej linii, zostają od niej odłączone i nic nie jest usuwane.
 - **Drzewo z innego programu przynosi także to, co ma przy cytatach:** notatka i transkrypcja przy cytacie stają się
   źródłem przy tym samym fakcie, z oznaczeniem, że pochodzą z cudzego drzewa i są niezweryfikowane. Obrazy i pliki PDF,
   które podaje plik, zostają przejęte dopiero po zgodzie człowieka na pokazane foldery; czego brakuje lub co nie jest
   pewne, strom wypisuje. Dla drzewa zaimportowanego wcześniej: `strom input files I0001 --notes`, jego obrazy `strom
   input files I0001 --take`, z `--folder`, gdy są w innym miejscu na komputerze.
-- **Notatka źródła zmieniona w aplikacji Strom:** zmiana trafia teraz do badania, a `strom sync undo` ją cofa. Gdy
-  notatka zmieniła się także w badaniu, wyboru między nimi dokonuje człowiek.
 - **Obrazy w formatach WebP, TIFF, GIF i BMP:** agent i czytelnicy teraz też je odczytują, wielostronicowy TIFF strona
   po stronie; oryginał pozostaje bez zmian. Ucięty lub uszkodzony obraz nie jest czytany, a strom podaje dlaczego.
   Wycinki źródeł powstają także z tych formatów, z HEIC i z PDF, a jeden nieczytelny obraz nie zatrzymuje już drzewa dla
@@ -38,11 +43,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Własne hooki tylko w postaci, w jakiej je włączono:** gdy pliki hooka się zmienią, strom go nie uruchamia, podaje
   dlaczego, a człowiek włącza go ponownie poleceniem `strom hook on <nazwa>`. Już włączone hooki działają dalej w
   obecnej postaci. Hook, który nie jest włączony, może wypróbować tylko człowiek.
-- **Mniejsze zmiany i poprawki:** ponowne czytanie źródła ze zdjęcia leżącego na boku pokazywało czytelnikowi inne
-  miejsce strony, a wycinek zdjęcia HEIC był po cichu pomijany; jedno i drugie jest poprawione. Folder wewnątrz badania
-  zastąpiony dowiązaniem prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem; badanie, które w całości jest na
-  innym dysku, działa dalej. `strom house request` bierze nowe i niedokończone źródła naraz, a krok ręczny znika, gdy
-  jego strona zostanie przeczytana.
+- **Mniejsze zmiany i poprawki:** notatka źródła zmieniona w aplikacji Strom trafia teraz do badania, `strom sync undo`
+  ją cofa, a gdy zmieniła się także w badaniu, wyboru między nimi dokonuje człowiek. Ponowne czytanie źródła ze zdjęcia
+  leżącego na boku pokazywało czytelnikowi inne miejsce strony, a wycinek zdjęcia HEIC był po cichu pomijany; jedno i
+  drugie jest poprawione. Folder wewnątrz badania zastąpiony dowiązaniem prowadzącym na zewnątrz zostaje odrzucony z
+  wyjaśnieniem; badanie, które w całości jest na innym dysku, działa dalej. `strom house request` bierze nowe i
+  niedokończone źródła naraz, a krok ręczny znika, gdy jego strona zostanie przeczytana.
 
 ## 1.48.0
 

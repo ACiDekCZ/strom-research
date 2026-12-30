@@ -15,13 +15,18 @@ The changes of each version in short. The full notes and the install lines are o
   start a new line, give the agent a task and take back what it changed. A request sent again after a lost connection is
   not written twice. Consents, the settings of archives and pairing stay on the computer. The Strom app offers it from
   3.44.0.
+- **A line of research takes only what belongs to it:** a line of descendants or of one question took tasks about
+  anybody in the family tree; now it takes only those of its own people, and so do its tree check and its verification
+  in bulk. Tasks about houses, books, sources and places go to the line whose people they serve; the others stay in the
+  common queue, and a line that has run out of tasks says how many are there. A line of descendants now also looks by
+  itself for marriages, further children and deaths that are missing, at most ten tasks at a time; never of anybody who
+  may be alive, nor in the years archives usually still keep closed. Tasks an older version put into such a line by
+  mistake leave it, and nothing is deleted.
 - **A family tree of another program brings what stands at its citations:** the note and the transcript at a citation
   become a source at the same fact, marked as from another family tree and unverified. The images and PDFs the file
   names are taken in only once a person agrees to the folders shown; what is missing or not certain is listed. A family
   tree imported earlier: `strom input files I0001 --notes`, its images `strom input files I0001 --take`, with `--folder`
   when they are elsewhere on the computer.
-- **A source's note edited in the Strom app:** the edit now comes to the research, and `strom sync undo` takes it back.
-  When the note was changed in the research too, a person chooses between the two.
 - **Images in WebP, TIFF, GIF and BMP:** the agent and the readers now read them too, a TIFF of more pages page by page;
   the original stays as it is. An image cut off or damaged is not read, and strom says why. Excerpts of sources are cut
   out of these formats, of HEIC and of PDF as well, and one image that cannot be read no longer stops the family tree
@@ -38,11 +43,12 @@ The changes of each version in short. The full notes and the install lines are o
 - **Own hooks only as they were turned on:** when the files of a hook change, strom does not start it, says why, and a
   person turns it on again with `strom hook on <name>`. Hooks already on go on as they are. A hook that is not on can be
   tried only by a person.
-- **Smaller changes and fixes:** a source read again from a photo lying on its side showed the reader another place of
-  the page, and the excerpt of a HEIC photo was left out without a word; both are put right. A folder inside a research
-  replaced by a link leading out of it is refused with an explanation; a research that is on another disk as a whole
-  works as before. `strom house request` takes the new sources and the unfinished ones at once, and a step by hand goes
-  away once its page has been read.
+- **Smaller changes and fixes:** a source's note edited in the Strom app now comes to the research, `strom sync undo`
+  takes it back, and when it was changed in the research too, a person chooses between the two. A source read again from
+  a photo lying on its side showed the reader another place of the page, and the excerpt of a HEIC photo was left out
+  without a word; both are put right. A folder inside a research replaced by a link leading out of it is refused with an
+  explanation; a research that is on another disk as a whole works as before. `strom house request` takes the new
+  sources and the unfinished ones at once, and a step by hand goes away once its page has been read.
 
 ## 1.48.0
 
