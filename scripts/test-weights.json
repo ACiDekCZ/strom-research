@@ -320,7 +320,7 @@
   "test/cli/index-first.test.ts": 6.2,
   "test/cli/index-lock.test.ts": 2.7,
   "test/cli/index-weak.test.ts": 1.4,
-  "test/cli/input-files.test.ts": 12.0,
+  "test/cli/input-files.test.ts": 12,
   "test/cli/input-names.test.ts": 2.7,
   "test/cli/instruction-take-back.test.ts": 6.1,
   "test/cli/intake-auto-single.test.ts": 6,

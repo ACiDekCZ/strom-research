@@ -110,6 +110,18 @@ test("taken in from there: numbers of there in such fields get the ones of here,
   assert.equal((recordHere(p, t) as any).events[0].verified.by, "N0050");
 });
 
+test("what another program's family tree wrote is no number of ours: a path that looks like one goes and comes as it is", () => {
+  const of = (type: string) => wholeRecords().find((r) => r.type === type)!;
+  const t = { ids: new Map([["P900007", "P0044"]]), now: (id: string) => id, by: "N0050", at: AT, audience: "own" } as unknown as Taking;
+  for (const word of ["P0999", "P900007", "E900007", "S0901"]) {
+    for (const [r, at] of [[of("source"), ["cited", "files", 0, "file"]], [of("source"), ["cited", "key"]], [of("input"), ["cited", 0, "file"]]] as [AnyRecord, At][]) {
+      const x = set(r, at, word);
+      const along = new Map([...beside(x), ["S0901", x], ["M0901", x]]); // the family tree itself goes too
+      for (const y of [within(outgoing(x, "own", NOBODY).record!, along, () => undefined), recordHere(x, t)]) assert.equal(at.reduce((o: any, k) => o[k], y), word, `${r.id} ${at.join(".")} ${word}`);
+    }
+  }
+});
+
 test("a day of a source with a year of somebody living left out of it: no day at all, the source goes", () => {
   const living = { ...NOBODY, ids: new Set(["P0050"]), asked: ["P0050"], years: new Map([["P0050", new Set(["1990"])]]), together: ["vojtechlhotak"], scrub: { free: (x: string) => x, record: (x: string) => x } } as unknown as Living;
   const s = { ...(wholeRecords().find((r) => r.type === "source") as any), date: "3 MAY 1990" } as AnyRecord;
