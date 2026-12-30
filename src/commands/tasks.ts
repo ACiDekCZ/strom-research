@@ -35,6 +35,7 @@ import { directionOf, ofResearch, scopes } from "../core/directions.ts";
 import { branchModeOf, lineOf, notTaken, placer, readOffline } from "../core/offline.ts";
 import { resolvePerson } from "../core/people.ts";
 import { foldText } from "../core/text.ts";
+import { alongLines } from "../core/together.ts";
 import { browserNames, browserWaitSaid, chosenBrowser, waitsForBrowser } from "../core/browserwait.ts";
 import { now, typeOfId, type Tree } from "../core/tree.ts";
 import { quietMinutes } from "../core/inboxsettle.ts";
@@ -477,6 +478,7 @@ function taskDetail(tree: Tree, t: Task): string {
     t.subject.length ? `about  ${t.subject.join(" ")}` : undefined,
     t.result ? `result ${t.result}${t.produced?.length ? ` → ${t.produced.join(" ")}` : ""}` : undefined,
     searches.length ? "\nalready searched there\n" + table(searches.map((s) => [`  ${s.id}`, s.result, truncate(s.question, 60), s.scope.years ?? ""])) : undefined,
+    alongLines(tree, t.id, Infinity).join("\n") || undefined,
     lessons.length ? "\nlessons for these record sets\n" + lessons.map((l) => `  ${l.id} ${l.rule}`).join("\n") : undefined,
     ...t.notes.map((n) => `note   ${n.text}`),
     t.awaitsCheck ? `check  the person checks ${t.awaitsCheck.url}: ${t.awaitsCheck.ask}` : undefined,

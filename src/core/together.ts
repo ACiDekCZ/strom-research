@@ -198,9 +198,27 @@ export function togetherSearches(tree: Tree, task: string, on?: { book: string; 
   });
 }
 
-/** Of a search in the task's own instructions: read for it already in another task's reading — what is left to do. */
-export function alongSaid(s: Search, task: string | undefined): string {
-  if (!s.together || s.retracted || !task || s.task !== task) return "";
-  const note = s.notes?.[0]?.text;
-  return `\n    read for this task already, with another task's question (question ${s.together.letter}): these images are not read again for the same question; a find is checked on the scan before it becomes a source — strom readings ${s.together.reading}${note ? `\n    ${note}` : ""}`;
+/** The most searches of its own a task's instructions say one by one; the older ones by their images alone. */
+const ALONG_SHOWN = 8;
+
+/**
+ * What was read for a task already in other tasks' readings: said with the task itself (its instructions, strom task
+ * show), never in a list cut to its room — else the same images are read, and paid for, again. Each search in one line:
+ * the book, the images, what came of it, where the report is. Nothing where the task has none.
+ */
+export function alongLines(tree: Tree, task: string, most = ALONG_SHOWN): string[] {
+  const all = togetherSearches(tree, task);
+  if (!all.length) return [];
+  const shown = all.slice(-most);
+  const older = new Map<string, number[]>();
+  for (const s of all.slice(0, -most))
+    for (const b of s.recordsets) older.set(b, [...(older.get(b) ?? []), ...(pageRanges(s.scope.pages) ?? []).flatMap((r) => Array.from({ length: r.to - r.from + 1 }, (_, i) => r.from + i))]);
+  return [
+    "read for this task already, with another task's question: these images are not read again for the same question; a find is checked on the scan before it becomes a source",
+    ...shown.map((s) => {
+      const note = s.notes?.[0]?.text;
+      return `  ${s.id} ${s.recordsets.join(" ")} images ${s.scope.pages} [${s.result}] "${truncate(s.question, 80)}"${note ? ` · ${truncate(note, 240)}` : ""} → strom readings ${s.together!.reading}`;
+    }),
+    ...[...older].map(([b, images]) => `  earlier: ${b} images ${runs([...new Set(images)].sort((x, y) => x - y))} — strom task show ${task}`),
+  ];
 }

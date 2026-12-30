@@ -210,3 +210,37 @@ test("read.together off: strom read says and asks what it always did, --also say
     x.cleanup();
   }
 });
+
+test("what was read for a task already is said with it also where its instructions are cut to fit: the book, the images, the result, the report", { skip, timeout: 120_000 }, async () => {
+  const x = await together();
+  try {
+    const r = await x.read(["--also", "T2: Křest Anny Lhotákové 1852", "--also", "T3: Děti Jana Lhotáka"], {
+      FAKE_CLAUDE_BLOCK_1: BLOCK("also:\n  A: nothing\n  B: nothing\n"),
+      FAKE_CLAUDE_BLOCK_2: BLOCK("also:\n  A: found — 12. 3. 1852 Anna, otec Jan Lhoták\n  B: nothing\n"),
+    });
+    assert.equal(r.code, 0, r.out + r.err);
+    const [q] = x.searches();
+    // a long research: the searches of the book alone fill the room
+    for (let i = 0; i < 40; i++) await x.w.ok(["search", "add", `Křty Lhotáků ${1800 + i}: ${"přečteno celé, žádný zápis ".repeat(8)}`, "--recordset", "B1", "--method", "page-by-page", "--result", "negative"]);
+    const whole = (await x.w.ok(["brief", "T2", "--budget", "1000000", "--json"])).json;
+    const premise = whole.sections.find((s: any) => s.name === "premise");
+    const line = new RegExp(`^  ${q.id} B0001 images 1-2 \\[inconclusive\\] "Křest Anny Lhotákové 1852" · .*2.* → strom readings ${q.together.reading}$`, "mu");
+    for (const budget of [whole.total - Math.round(premise.tokens / 2), whole.total - premise.tokens, 1500]) {
+      const b = (await x.w.ok(["brief", "T2", "--budget", String(budget), "--json"])).json;
+      assert.equal(b.sections.find((s: any) => s.name === "premise").cut, true, `${budget}: not cut`);
+      assert.match(b.text, line);
+      assert.equal(b.text.match(/read for this task already, with another task's question/gu)?.length, 1);
+      assert.equal(b.text.match(/→ strom readings/gu)?.length, 1, "its own alone, not the other task's");
+    }
+    const shown = (await x.w.ok(["task", "show", "T2"])).out;
+    assert.match(shown, /read for this task already, with another task's question/u);
+    assert.match(shown, line);
+    // the task that asked for the book, and one of nothing read along: no word of it
+    for (const t of ["T1", "T4"]) {
+      assert.doesNotMatch((await x.w.ok(["task", "show", t])).out, /read for this task already/u);
+      assert.doesNotMatch((await x.w.ok(["brief", t])).out, /read for this task already/u);
+    }
+  } finally {
+    x.cleanup();
+  }
+});
