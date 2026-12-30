@@ -23,6 +23,7 @@ import type { Task } from "./model.ts";
 import { TASK_PACK_KIND, TASK_PACK_LIMITS, TASK_PACK_MANIFEST, TASK_PACK_ZIP, TASK_RESULT_KIND } from "./taskpack.ts";
 import type { Tree } from "./tree.ts";
 import { readEntry, readZip } from "./zip.ts";
+import { writeInto } from "./inside.ts";
 
 export type HandJobState = "running" | "done" | "failed" | "cancelled";
 export type HandJobPhase = "reading" | "scans" | "saving" | "written";
@@ -92,7 +93,7 @@ export function saveJob(tree: Keyed, j: HandJob, nowMs = Date.now()): HandJob {
 export function openJob(tree: Keyed, j: HandJob): void {
   forgetOld(jobsDir(tree.root), KEPT_MS);
   fs.mkdirSync(jobsDir(tree.root), { recursive: true });
-  fs.writeFileSync(marker(tree.root, j.id, "open"), "");
+  writeInto(marker(tree.root, j.id, "open"), "");
   saveJob(tree, j);
 }
 

@@ -16,6 +16,7 @@ import type { Env } from "./paths.ts";
 import { stromLauncher } from "./self.ts";
 import { liveWorkers, runsAtWork } from "./workers.ts";
 import type { Tree } from "./tree.ts";
+import { appendInto, writeInto } from "./inside.ts";
 
 const MB = 1024 * 1024;
 /** A size for the log: MB, below one kB. */
@@ -252,7 +253,7 @@ export function compactHistory(tree: Tree, env: Env, opts: { now?: boolean } = {
       const said = (line: string) => {
         try {
           fs.mkdirSync(path.join(root, ".strom"), { recursive: true });
-          fs.appendFileSync(path.join(root, ".strom", "tidy.log"), `${new Date().toISOString()} ${line}\n`);
+          appendInto(path.join(root, ".strom", "tidy.log"), `${new Date().toISOString()} ${line}\n`);
         } catch {
           // the log is no reason to fail
         }
@@ -260,7 +261,7 @@ export function compactHistory(tree: Tree, env: Env, opts: { now?: boolean } = {
       const say = (state: Compacted, line: string) => {
         try {
           fs.mkdirSync(path.join(root, ".strom"), { recursive: true });
-          fs.writeFileSync(stateFile(root), JSON.stringify(state, null, 2));
+          writeInto(stateFile(root), JSON.stringify(state, null, 2));
         } catch {
           // the state is no reason to fail
         }

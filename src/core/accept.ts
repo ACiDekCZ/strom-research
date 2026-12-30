@@ -25,6 +25,7 @@ import { RECORD_TYPES } from "./model.ts";
 import { fileSha } from "./seal.ts";
 import { typeOfId, type Tree } from "./tree.ts";
 import { StromError } from "./errors.ts";
+import { appendInto } from "./inside.ts";
 
 /** What the check finds that accepting settles: a file not sealed as it is now, a last commit strom did not seal. */
 const SETTLED = new Set(["unsealed", "manual-edit", "history-edited", "quality-edited", "config-edited", "foreign-commit"]);
@@ -253,7 +254,7 @@ export function applyAccept(tree: Tree, agreed: AcceptPlan, at = new Date()): Ac
       git.initRepo(tree.root);
       // the history moved aside stays beside the research, never in the new one
       fs.mkdirSync(path.join(tree.root, ".git", "info"), { recursive: true });
-      fs.appendFileSync(path.join(tree.root, ".git", "info", "exclude"), "/.git-damaged-*/\n");
+      appendInto(path.join(tree.root, ".git", "info", "exclude"), "/.git-damaged-*/\n");
       git.resetCache(tree.root);
     }
     const n = plan.files.length;

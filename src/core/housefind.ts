@@ -25,6 +25,7 @@ import type { House, HouseCertainty, Place, Task } from "./model.ts";
 import type { FetchedPicture } from "./housepicture.ts";
 import { UsageError } from "./errors.ts";
 import type { Tree } from "./tree.ts";
+import { writeInto } from "./inside.ts";
 
 /** How far from the house's point Commons is asked for files (metres). */
 export const COMMONS_RADIUS_M = 150;
@@ -483,7 +484,7 @@ async function oldPictures(a: Asker, town: string, numbers: string[]): Promise<C
   kept[key] = { at: new Date(now).toISOString(), found };
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(kept, null, 2) + "\n");
+    writeInto(file, JSON.stringify(kept, null, 2) + "\n");
   } catch {
     // only not kept: asked again next time
   }

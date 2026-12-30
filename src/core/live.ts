@@ -1900,6 +1900,7 @@ import { WRITE_PHASES } from "./writeclock.ts";
 import { ofFolder, ofOne } from "./remembered.ts";
 import { handedError, isHanded, leftByResult } from "./handover.ts";
 import { theirsBeside } from "./theirs.ts";
+import { appendInto, writeInto } from "./inside.ts";
 
 export interface LiveInfo {
   port: number;
@@ -2333,7 +2334,7 @@ function readLast(root: string): LiveLast | undefined {
 function writeLast(root: string, last: LiveLast): void {
   try {
     const file = lastFile(root);
-    fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ ...last, root: realRoot(root) }, null, 2));
+    writeInto(`${file}.${process.pid}`, JSON.stringify({ ...last, root: realRoot(root) }, null, 2));
     fs.renameSync(`${file}.${process.pid}`, file);
   } catch {
     // the next start takes a new address
@@ -2376,12 +2377,12 @@ export function noteLive(root: string, text: string): void {
     if (!fs.existsSync(path.join(root, "strom.json"))) return;
     const file = liveLogFile(root);
     if (!fs.existsSync(path.dirname(file))) return;
-    fs.appendFileSync(file, `${new Date().toISOString()} [${process.pid}] ${text}\n`);
+    appendInto(file, `${new Date().toISOString()} [${process.pid}] ${text}\n`);
     const size = fs.statSync(file).size;
     if (size > LIVE_LOG_BYTES) {
       const kept = fs.readFileSync(file).subarray(size - LIVE_LOG_BYTES / 2);
       const from = kept.indexOf(10) + 1;
-      fs.writeFileSync(file, kept.subarray(from));
+      writeInto(file, kept.subarray(from));
     }
   } catch {
     // a log that cannot be written stops nothing
@@ -2535,7 +2536,7 @@ function writeOwner(root: string, starting = false): void {
   if (!fs.existsSync(path.join(root, TREE_FILE))) return;
   const file = liveOwnerFile(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ pid: process.pid, root: realRoot(root), at: new Date().toISOString(), ...(starting ? { starting } : {}) }));
+  writeInto(`${file}.${process.pid}`, JSON.stringify({ pid: process.pid, root: realRoot(root), at: new Date().toISOString(), ...(starting ? { starting } : {}) }));
   fs.renameSync(`${file}.${process.pid}`, file);
 }
 
@@ -2682,7 +2683,7 @@ export function notStartedWhy(root: string, since: number): { full: true } | { f
     const probe = path.join(root, ".strom", `.room-${process.pid}`);
     try {
       fs.mkdirSync(path.dirname(probe), { recursive: true });
-      fs.writeFileSync(probe, Buffer.alloc(64 * 1024));
+      writeInto(probe, Buffer.alloc(64 * 1024));
     } catch (e) {
       full = isDiskFull(e);
     } finally {
@@ -2945,7 +2946,7 @@ export function endBridge(pid: number, root: string, opts: { waitMs?: number; as
     let asked = false;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ pid, why: opts.why ?? "asked to end", ...(opts.back === undefined ? {} : { back: opts.back }) }));
+      writeInto(`${file}.${process.pid}`, JSON.stringify({ pid, why: opts.why ?? "asked to end", ...(opts.back === undefined ? {} : { back: opts.back }) }));
       fs.renameSync(`${file}.${process.pid}`, file);
       asked = true;
     } catch {
@@ -3112,7 +3113,7 @@ export function masked(url: string | undefined): string {
 function writeLive(root: string, info: LiveInfo): void {
   const file = liveFile(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ ...info, root: realRoot(root) }, null, 2));
+  writeInto(`${file}.${process.pid}`, JSON.stringify({ ...info, root: realRoot(root) }, null, 2));
   fs.renameSync(`${file}.${process.pid}`, file);
 }
 
@@ -12137,7 +12138,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         noteLive(root, "stop asked: in the Strom app (its address kept)");
         // taken by the stop's own watch: it waits for what the app sent being written, then ends (the answer goes first)
         try {
-          fs.writeFileSync(`${liveStopFile(root)}.${process.pid}`, JSON.stringify({ pid: process.pid, why: "stopped in the Strom app", back: false, by: "app" } satisfies StopAsk));
+          writeInto(`${liveStopFile(root)}.${process.pid}`, JSON.stringify({ pid: process.pid, why: "stopped in the Strom app", back: false, by: "app" } satisfies StopAsk));
           fs.renameSync(`${liveStopFile(root)}.${process.pid}`, liveStopFile(root));
         } catch (e) {
           return { code: 500, body: refusal(`the bridge could not be asked to end: ${errorText(e)}`, "live.failed") };
@@ -14335,7 +14336,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           if (!stopWaits) noteLive(root, `asked to end (${ask.why}) while something the app sent is written: ends once it is written`);
           stopWaits = true;
           safe("the stop's wait", () => {
-            fs.writeFileSync(`${liveBusyFile(root)}.${process.pid}`, JSON.stringify({ pid: process.pid, at: Date.now() }));
+            writeInto(`${liveBusyFile(root)}.${process.pid}`, JSON.stringify({ pid: process.pid, at: Date.now() }));
             fs.renameSync(`${liveBusyFile(root)}.${process.pid}`, liveBusyFile(root));
           });
           return;

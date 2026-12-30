@@ -36,6 +36,7 @@ import { keyed, keyOf, keysFor, loadAliases, modelId, noteAliases, resolveKey, s
 import type { TreeConfig } from "./model.ts";
 import { worsenings } from "./tunereset.ts";
 import type { Tree } from "./tree.ts";
+import { appendInto } from "./inside.ts";
 
 const DAY = 24 * 3600_000;
 /** The revision of the rules below: a change of what they do starts again where a reset held them back. */
@@ -291,7 +292,7 @@ export function readTuneLog(root: string, aliases: Aliases = loadAliases(root)):
 export function appendTuneLog(root: string, entries: (TuneLogEntry | TuneResetEntry)[]): void {
   if (!entries.length) return;
   fs.mkdirSync(tuneDir(root), { recursive: true });
-  fs.appendFileSync(logFile(root), entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  appendInto(logFile(root), entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
 }
 
 export { splitKey } from "./modelkey.ts";

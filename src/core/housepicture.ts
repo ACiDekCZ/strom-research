@@ -18,6 +18,7 @@ import { phrase } from "./phrases.ts";
 import { safeFolderName } from "./text.ts";
 import { setHouse } from "./houses.ts";
 import type { Tree } from "./tree.ts";
+import { writeInto } from "./inside.ts";
 
 /** The largest picture strom takes in (25 MB). */
 export const HOUSE_PICTURE_MAX = 25 * 1024 * 1024;
@@ -130,13 +131,13 @@ export function pictureInput(tree: Tree, h: House, p: FetchedPicture, shared: st
       const abs = path.join(tree.root, file);
       tree.remember(abs);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      fs.writeFileSync(abs, p.bytes);
+      writeInto(abs, p.bytes);
     }
   } else {
     const dest = sharedMediaPath(shared, p.sha, p.ext);
     if (!tree.dryRun && !fs.existsSync(dest)) {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, p.bytes);
+      writeInto(dest, p.bytes);
     }
     file = `media:${path.relative(shared, dest)}`;
   }

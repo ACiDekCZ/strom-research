@@ -28,6 +28,7 @@ import { notToSort, whatFor } from "./batches.ts";
 import { framesToAsk, REGIONS_TASK_FILES } from "./regions.ts";
 import { withRegions } from "./sortwhat.ts";
 import { Settings } from "./config.ts";
+import { copyInto } from "./inside.ts";
 
 /** How large one original may be (a TIFF of a page at 600 dpi is 50–150 MB). */
 export function originalMax(env: Env): number {
@@ -280,7 +281,7 @@ export function takeOriginal(tree: Tree, shared: string, file: string, sha: stri
       try {
         retryingHeld(file, process.platform, () => fs.renameSync(file, known.file!));
       } catch {
-        retryingHeld(file, process.platform, () => fs.copyFileSync(file, known.file!));
+        retryingHeld(file, process.platform, () => copyInto(file, known.file!));
         removeRetrying(file);
       }
     } else if (!tree.dryRun) fs.rmSync(file, { force: true });
@@ -301,7 +302,7 @@ export function takeOriginal(tree: Tree, shared: string, file: string, sha: stri
       try {
         retryingHeld(file, process.platform, () => fs.renameSync(file, dest));
       } catch {
-        retryingHeld(file, process.platform, () => fs.copyFileSync(file, dest));
+        retryingHeld(file, process.platform, () => copyInto(file, dest));
         removeRetrying(file);
       }
     }

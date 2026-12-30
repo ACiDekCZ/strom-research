@@ -35,6 +35,7 @@ import { lastBackup } from "./backup.ts";
 import { diskVersion } from "./self.ts";
 import { compareVersions } from "./semver.ts";
 import { ofFolder } from "./remembered.ts";
+import { isResearch, keepOwnFolders, writeInto } from "./inside.ts";
 
 export const TREE_FILE = "strom.json";
 /** The code of a write refused because the research is sealed on another computer (CLI, the bridge: 409). */
@@ -323,6 +324,7 @@ export class Tree {
     this.root = root;
     this.config = config;
     this.env = env;
+    isResearch(root);
   }
 
   static open(root: string, env: Env): Tree {
@@ -406,6 +408,7 @@ export class Tree {
         this.lockDepth--;
       }
     }
+    keepOwnFolders(this.root);
     return withLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000, ...(opts.yields ? { yields: true } : {}) }, () => {
       this.lockDepth = 1;
       try {
@@ -432,6 +435,7 @@ export class Tree {
 
   async holdTreeLock<T>(fn: () => Promise<T>): Promise<T> {
     if (this.lockDepth > 0) return fn();
+    keepOwnFolders(this.root);
     const take = () => acquireLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000 });
     const enter = () => {
       this.lockDepth = 1;
@@ -593,7 +597,7 @@ export class Tree {
   restore(sp: Savepoint): void {
     for (const [file, content] of this.lineUndo ?? []) {
       if (content === null) fs.rmSync(file, { force: true });
-      else fs.writeFileSync(file, content);
+      else writeInto(file, content);
     }
     this.lineUndo = undefined;
     if (sp.cache && sp.single) {
@@ -672,7 +676,7 @@ export class Tree {
         // renamed into place like every write: a folder's stamp (core/mediaindex.ts) sees the change
         else {
           const tmp = `${file}.${process.pid}.undo.tmp`;
-          fs.writeFileSync(tmp, content);
+          writeInto(tmp, content);
           try {
             renameRetrying(tmp, file);
           } catch (e) {

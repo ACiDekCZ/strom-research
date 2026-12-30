@@ -23,6 +23,7 @@ import { foldText } from "./text.ts";
 import type { AppClient, Input, Source } from "./model.ts";
 import { viaEnv } from "./devicevia.ts";
 import { parseImageList } from "./media.ts";
+import { streamInto } from "./inside.ts";
 
 /**
  * The environment of a strom a server runs for the person (a send written, the app's tree taken in, an original, a
@@ -258,7 +259,7 @@ export function receiveOriginal(r: Receiver, req: http.IncomingMessage, res: htt
   const dir = path.join(shared, "media", ".incoming");
   fs.mkdirSync(dir, { recursive: true });
   const part = path.join(dir, `${sha}-${crypto.randomBytes(4).toString("hex")}.part`);
-  const out = fs.createWriteStream(part);
+  const out = streamInto(part);
   const hash = crypto.createHash("sha256");
   let size = 0;
   let over = false;

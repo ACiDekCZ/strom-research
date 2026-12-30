@@ -33,6 +33,7 @@ import { settleFound } from "./taskfound.ts";
 import { LEFT_MAX } from "./taskresult.ts";
 import { Tree, type KnownTree } from "./tree.ts";
 import { spawnRun, type StromResult } from "./warmwriter.ts";
+import { openInto } from "./inside.ts";
 
 type Json = Record<string, unknown>;
 
@@ -230,7 +231,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     const dir = path.join(handoverDir(b.root), "out");
     fs.mkdirSync(dir, { recursive: true });
     const [out, err] = [path.join(dir, `${name}.json`), path.join(dir, `${name}.err`)];
-    const fds = [fs.openSync(out, "w"), fs.openSync(err, "w")] as const;
+    const fds = [openInto(out, "w"), openInto(err, "w")] as const;
     const { command, args } = stromLauncher();
     const child = spawn(command, [...args, "handover", "make", act, "--json"], {
       cwd: b.root, env: { ...forApp(b.env, b.root), ...viaEnv(via), [TICKET_ENV]: issueTicket(t, act, request) }, stdio: ["ignore", ...fds], detached: true, windowsHide: true,

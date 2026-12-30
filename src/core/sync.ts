@@ -89,6 +89,7 @@ import { applyHouseChange, gedHouses, givenHouses, housesGone, houseWordsSaid, j
 import { isAgent } from "./which.ts";
 import { idOrder } from "./idorder.ts";
 import { ofFolder } from "./remembered.ts";
+import { writeInto } from "./inside.ts";
 
 // ── snapshots ────────────────────────────────────────────────────────────────
 
@@ -2300,7 +2301,7 @@ function rebuiltAt(tree: Tree, head: string, only?: Set<string>): Snapshot | und
   try {
     const config = git.showFile(tree.root, head, "strom.json");
     if (!config) return undefined;
-    fs.writeFileSync(path.join(dir, "strom.json"), config);
+    writeInto(path.join(dir, "strom.json"), config);
     const near = wholeHistory.on ? undefined : recordsAt(tree, head);
     if (near) {
       const then = Tree.open(dir, tree.env);
@@ -2318,7 +2319,7 @@ function rebuiltAt(tree: Tree, head: string, only?: Set<string>): Snapshot | und
     for (const [file, text] of git.showFiles(tree.root, head, files)) {
       if (text === undefined) continue;
       fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
-      fs.writeFileSync(path.join(dir, file), text);
+      writeInto(path.join(dir, file), text);
     }
     return snapshotOfTree(Tree.open(dir, tree.env));
   } finally {
@@ -2685,7 +2686,7 @@ const receivedFile = (root: string, intake: string) => path.join(root, SYNC_INBO
 
 function writeReceived(root: string, r: Received): void {
   const file = receivedFile(root, r.intake);
-  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify(r, null, 2));
+  writeInto(`${file}.${process.pid}`, JSON.stringify(r, null, 2));
   fs.renameSync(`${file}.${process.pid}`, file);
 }
 
@@ -2891,7 +2892,7 @@ function noteSeen(root: string, appTree: string, intake: string, snap: Snapshot,
   const fields = [...[...(snap.places?.keys() ?? [])].map((k) => `place:${k}`), ...houseWordsSaid(snap.houses).map((w) => `house:${w}`)];
   const file = seenFile(root, appTree);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ intake, persons, facts, children, fields } satisfies Seen));
+  writeInto(`${file}.${process.pid}`, JSON.stringify({ intake, persons, facts, children, fields } satisfies Seen));
   fs.renameSync(`${file}.${process.pid}`, file);
 }
 
@@ -3026,7 +3027,7 @@ export function receiveTree(
   const file = path.join(dir, `strom-app-${stamp.replace(/[:.]/g, "-")}-${crypto.randomBytes(3).toString("hex")}.ged`);
   const idsFrom = performance.now();
   const given = withKnownIds(root, env, text);
-  fs.writeFileSync(file, given.text);
+  writeInto(file, given.text);
   if (opts.times) opts.times.ids = performance.now() - idsFrom;
   const mark = { intake: `R${stamp.replace(/[^0-9]/g, "").slice(0, 17)}-${crypto.randomBytes(2).toString("hex")}`, at: stamp };
   if (opts.times) opts.times.intake = mark.intake;
@@ -3322,7 +3323,7 @@ export function noteNothingSent(root: string, reason: string): SendReason {
   const why = (SEND_REASONS as readonly string[]).includes(reason) ? (reason as SendReason) : "cancelled";
   const dir = path.join(root, SYNC_INBOX);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `nothing-${Date.now()}.json`), JSON.stringify({ reason: why, at: new Date().toISOString() }));
+  writeInto(path.join(dir, `nothing-${Date.now()}.json`), JSON.stringify({ reason: why, at: new Date().toISOString() }));
   return why;
 }
 
@@ -3372,7 +3373,7 @@ export const ADOPT_FOR_MS = 60 * 60_000;
  */
 export function awaitAdoption(root: string, token: string, transfer?: string, existing = false): void {
   fs.mkdirSync(path.join(root, ".strom"), { recursive: true });
-  fs.writeFileSync(path.join(root, ADOPT_FILE), JSON.stringify({ token, at: new Date().toISOString(), ...(transfer ? { transfer } : {}), ...(existing ? { existing } : {}) }));
+  writeInto(path.join(root, ADOPT_FILE), JSON.stringify({ token, at: new Date().toISOString(), ...(transfer ? { transfer } : {}), ...(existing ? { existing } : {}) }));
 }
 
 /**
@@ -3413,7 +3414,7 @@ export function receiveAdopted(root: string, text: string, from?: string): strin
   // linked to the app, and its first people come by a send (adoptedEmpty)
   const dir = path.join(root, SYNC_INBOX);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `adopt-${new Date().toISOString().replace(/[:.]/g, "-")}.ged`), text);
+  writeInto(path.join(dir, `adopt-${new Date().toISOString().replace(/[:.]/g, "-")}.ged`), text);
   let name = "tree";
   try {
     name = JSON.parse(fs.readFileSync(path.join(root, "strom.json"), "utf8")).name || name;
@@ -3423,10 +3424,10 @@ export function receiveAdopted(root: string, text: string, from?: string): strin
   // whole, its images too: the files of the app's tree become records of the material as it is taken in (spec 108);
   // the copy the research keeps of it goes without them (strom sync)
   const kept = path.join(dir, `${safeFolderName(name)}.ged`);
-  fs.writeFileSync(kept, text);
+  writeInto(kept, text);
   // which copy of the app handed it over (its page's origin): said where it went
   const a = JSON.parse(fs.readFileSync(path.join(root, ADOPT_FILE), "utf8")) as Record<string, string>;
-  fs.writeFileSync(path.join(root, ADOPT_FILE), JSON.stringify({ ...a, received: new Date().toISOString(), ...(from ? { from } : {}) }));
+  writeInto(path.join(root, ADOPT_FILE), JSON.stringify({ ...a, received: new Date().toISOString(), ...(from ? { from } : {}) }));
   return kept;
 }
 
@@ -3448,7 +3449,7 @@ export function noteAdoptAsked(root: string): void {
   try {
     const a = JSON.parse(fs.readFileSync(path.join(root, ADOPT_FILE), "utf8")) as Record<string, string>;
     if (a.asked && Date.parse(a.asked) >= Date.parse(a.at ?? "")) return;
-    fs.writeFileSync(path.join(root, ADOPT_FILE), JSON.stringify({ ...a, asked: new Date().toISOString() }));
+    writeInto(path.join(root, ADOPT_FILE), JSON.stringify({ ...a, asked: new Date().toISOString() }));
   } catch {
     // nothing waits
   }
@@ -3472,7 +3473,7 @@ export function adoptedEmpty(text: string): boolean {
 /** The app's tree taken in (its input; `app`: the version of the app that handed it over): the research waits for no tree any more. */
 export function markAdopted(root: string, input: string | undefined, app?: string): void {
   const a = JSON.parse(fs.readFileSync(path.join(root, ADOPT_FILE), "utf8")) as Record<string, string>;
-  fs.writeFileSync(path.join(root, ADOPT_FILE), JSON.stringify({ ...a, done: new Date().toISOString(), ...(input ? { input } : {}), ...(app ? { app } : {}) }));
+  writeInto(path.join(root, ADOPT_FILE), JSON.stringify({ ...a, done: new Date().toISOString(), ...(input ? { input } : {}), ...(app ? { app } : {}) }));
 }
 
 /** The app's tree taken in since `since` (ms): its input (empty when it brought nothing to write), the app's version. */
@@ -3489,7 +3490,7 @@ export function adoptedAt(root: string, since: number): { input?: string; app?: 
 export function noteAdoptFailed(root: string, why: "empty" | "other", reason?: string): void {
   const dir = path.join(root, SYNC_INBOX);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `adopt-failed-${Date.now()}.json`), JSON.stringify({ why, at: new Date().toISOString(), ...(reason ? { reason } : {}) }));
+  writeInto(path.join(dir, `adopt-failed-${Date.now()}.json`), JSON.stringify({ why, at: new Date().toISOString(), ...(reason ? { reason } : {}) }));
 }
 
 /** A family tree file without the images written into it (data: URLs): a GEDCOM's FILE with its CONC lines, a JSON's strings. */

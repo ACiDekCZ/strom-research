@@ -36,6 +36,7 @@ import { displayName } from "../core/people.ts";
 import { settleProposals } from "../core/proposalsettle.ts";
 import { idOrder } from "../core/idorder.ts";
 import type { WritePhase } from "../core/writeclock.ts";
+import { writeInto } from "../core/inside.ts";
 
 /**
  * What was written, line by line (the operations' summaries, in English — for an agent or a script); a person at the
@@ -534,7 +535,7 @@ function numbers(v: unknown, max: number): Set<number> | undefined {
  */
 function heldAfterPlan(file: string | undefined): void {
   if (!file) return;
-  fs.writeFileSync(file, "planned\n");
+  writeInto(file, "planned\n");
   const until = Date.now() + 60_000;
   const pause = new Int32Array(new SharedArrayBuffer(4));
   while (fs.existsSync(file) && Date.now() < until) Atomics.wait(pause, 0, 0, 50);
@@ -780,7 +781,7 @@ register(
         if (stored) {
           tree.remember(path.join(tree.root, stored));
           fs.mkdirSync(path.join(tree.root, "inputs"), { recursive: true });
-          fs.writeFileSync(path.join(tree.root, stored), keptText!);
+          writeInto(path.join(tree.root, stored), keptText!);
         }
         const made = create<SyncInput>(
           tree,

@@ -24,6 +24,7 @@ import { findImage, mediaMime } from "./media.ts";
 import type { Input, Media, Region } from "./model.ts";
 import { IMAGE_MAX, VIEW_MIN } from "../agents/images.ts";
 import { isWorkerId } from "./workers.ts";
+import { appendInto, writeInto } from "./inside.ts";
 
 /**
  * Longest side of a view by default: what every vision model takes in without shrinking it again. A view made for
@@ -228,7 +229,7 @@ export function freshViews(files: string[]): void {
 export function makeView(tree: Tree, source: string, key: string, spec: ViewSpec, meta: ViewMeta = {}): View {
   const { view, record } = drawView(tree, source, key, spec, meta);
   try {
-    fs.appendFileSync(path.join(path.dirname(view.file), "views.jsonl"), JSON.stringify(record) + "\n");
+    appendInto(path.join(path.dirname(view.file), "views.jsonl"), JSON.stringify(record) + "\n");
   } catch {
     // the record is no reason to fail the view
   }
@@ -319,7 +320,7 @@ function drawView(tree: Tree, source: string, key: string, spec: ViewSpec, meta:
     if (spec.grid) img = grid(img);
     dims = { width: img.width, height: img.height };
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, encodeImage(img, spec.png ? "png" : "jpeg"));
+    writeInto(file, encodeImage(img, spec.png ? "png" : "jpeg"));
   } else if (spec.rotate === 90 || spec.rotate === 270) dims = { width: outH, height: outW };
   // Which images were looked at, and by whom (session costs, "who read this"); how big, what kind, for whom (the
   // reading of scans measured: core/metrics.ts)

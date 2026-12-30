@@ -18,6 +18,7 @@ import { EXIT, StromError } from "./errors.ts";
 import { canonicalize, readJsonIfExists, writeJson } from "./json.ts";
 import { configDir, type Env } from "./paths.ts";
 import { sha256, signRecord, verifyRecord } from "./seal.ts";
+import { writeInto } from "./inside.ts";
 
 /** What of a tree is needed: its folder and its key. */
 export interface Keyed {
@@ -118,7 +119,7 @@ export function takeTicket(tree: Keyed, env: Env, act: string, nowMs = Date.now(
   forgetOld(used, HOUR, nowMs);
   try {
     fs.mkdirSync(used, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(used, nonce), "", { flag: "wx", mode: 0o600 });
+    writeInto(path.join(used, nonce), "", { flag: "wx", mode: 0o600 });
   } catch {
     throw no();
   }

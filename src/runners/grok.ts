@@ -20,6 +20,7 @@ import { commandLine, deniedCall, refusedByStrom, usageNumber, tellUsage, tellWe
 import { effortArgs } from "../agents/effort.ts";
 import { isolated, type Env } from "../core/paths.ts";
 import type { AgentWeb } from "../core/metrics.ts";
+import { writeInto } from "../core/inside.ts";
 
 /**
  * Grok's own web tools (grok 1.0.46: web_fetch with its url, web_search with its query — the names from its tool
@@ -129,7 +130,7 @@ export const grokRunner: Runner = {
   run(opts: RunOptions): Promise<RunResult> {
     const promptFile = opts.logFile.replace(/\.log$/, "") + ".prompt.md";
     fs.mkdirSync(path.dirname(promptFile), { recursive: true });
-    fs.writeFileSync(promptFile, opts.prompt);
+    writeInto(promptFile, opts.prompt);
     const id = randomUUID();
     const env = grokEnv(opts.env, opts.timeoutMs, opts.reader, opts.clean);
     // Its text comes in pieces; the last message (after the last tool call) is its answer.

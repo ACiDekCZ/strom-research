@@ -25,6 +25,7 @@ import { phrase } from "./phrases.ts";
 import { recordsBySha } from "./shaindex.ts";
 import { now, type Tree } from "./tree.ts";
 import { imageSizeOfFile } from "../image/index.ts";
+import { copyInto } from "./inside.ts";
 
 // ── the citations ───────────────────────────────────────────────────────
 
@@ -752,7 +753,7 @@ function copyWhole(from: string, dest: string, sha: string): boolean {
   const tmp = `${dest}.${process.pid}.tmp`;
   try {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(from, tmp, fs.constants.COPYFILE_FICLONE);
+    copyInto(from, tmp, fs.constants.COPYFILE_FICLONE);
     if (fileSha256(tmp) !== sha) return false;
     fs.renameSync(tmp, dest);
     return true;

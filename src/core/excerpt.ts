@@ -22,6 +22,7 @@ import { crop, resize, toGrey, upright, type RawImage } from "../image/image.ts"
 import { decodeImage, encodeImage, exifOrientation, exifOrientationOf, formatOf, imageSize } from "../image/index.ts";
 import { idOrder } from "./idorder.ts";
 import { writeJson } from "./json.ts";
+import { writeInto } from "./inside.ts";
 
 /** How an excerpt is made: its longest side, its pixels at most, JPEG quality, grey or in colour. */
 export interface ExcerptLevel {
@@ -136,7 +137,7 @@ function keep(cache: string, jpeg: Uint8Array): void {
   fs.mkdirSync(path.dirname(cache), { recursive: true });
   // a JPEG too by its name: one left by a strom that ended under it goes as old excerpts go (strom tidy)
   const part = `${cache}.${process.pid}-${threadId}.part.jpg`;
-  fs.writeFileSync(part, jpeg);
+  writeInto(part, jpeg);
   try {
     fs.renameSync(part, cache);
   } catch {

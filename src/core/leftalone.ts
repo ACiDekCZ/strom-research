@@ -19,6 +19,7 @@ import { Settings } from "./config.ts";
 import { hostState, knownHosts, leftAloneFor } from "./net.ts";
 import { onHost, setHosts } from "./archivewait.ts";
 import { taskRecordsets } from "./frontier.ts";
+import { writeInto } from "./inside.ts";
 
 /** A host a fetch of the session was told is left alone: until when (ms, rounded up to the minute as it was said), when told. */
 export interface Told {
@@ -53,7 +54,7 @@ export function noteLeftAlone(root: string, session: string, host: string, until
     if (!Object.keys(kept).length) return void fs.rmSync(file, { force: true });
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ hosts: kept }) + "\n");
+    writeInto(tmp, JSON.stringify({ hosts: kept }) + "\n");
     fs.renameSync(tmp, file);
   } catch {
     // nothing kept: the next fetch is told again (exit 7), as before

@@ -35,6 +35,7 @@ import { holdsPath, pathForms } from "../core/self.ts";
 import { CUT_DEFAULT_DEPTH, cutDepthOf, personCut, personHousehold, type CutDepth } from "../core/personcut.ts";
 import { extendedCut, extendedTrace } from "../core/extendedcut.ts";
 import { displayName, resolvePerson } from "../core/people.ts";
+import { writeInto } from "../core/inside.ts";
 
 function findingRows(f: GedFinding[]): string {
   return table(f.slice(0, 30).map((x) => [x.level === "error" ? "ERROR" : "warn", `line ${x.line}`, x.message]));
@@ -107,7 +108,7 @@ function ignoreOutputs(tree: Tree, file: string, patterns: string[], subject: st
   const inHistory = tracked(tree.root, rel);
   if (!add.length && !inHistory) return;
   tree.withTreeLock(() => {
-    if (add.length) fs.writeFileSync(ignore, `${had}${had && !had.endsWith("\n") ? "\n" : ""}${add.join("\n")}\n`);
+    if (add.length) writeInto(ignore, `${had}${had && !had.endsWith("\n") ? "\n" : ""}${add.join("\n")}\n`);
     if (inHistory) runGit(tree.root, ["rm", "--cached", "--quiet", "--", rel]);
     tree.commit(subject, [".gitignore"]);
   });

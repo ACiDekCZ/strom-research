@@ -129,6 +129,7 @@ import { refuseInHistorySession } from "../core/pastevents.ts";
 import { askedAgain, noteLeftAlone } from "../core/leftalone.ts";
 import { opsLogsOf } from "../core/opslog.ts";
 import { idOrder } from "../core/idorder.ts";
+import { copyInto, openInto, writeInto } from "../core/inside.ts";
 
 /** Which session of the research started a connector (strom connector new): its agent may discard it in that session. */
 function madeMarker(root: string, name: string): string {
@@ -1170,15 +1171,15 @@ register(
         can: ["find", "list", "fetch"],
         policy: { automation: "unknown", terms: "", termsSummary: "", robots: "", officialExport: "" },
       };
-      fs.writeFileSync(path.join(dir, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
-      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ type: "module", private: true }, null, 2) + "\n");
-      fs.writeFileSync(path.join(dir, "sdk.ts"), readAsset("plugins", "connectors", "sdk.ts")!);
-      fs.writeFileSync(path.join(dir, "connector.ts"), fill(readAsset("plugins", "connectors", "template.ts")!));
+      writeInto(path.join(dir, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
+      writeInto(path.join(dir, "package.json"), JSON.stringify({ type: "module", private: true }, null, 2) + "\n");
+      writeInto(path.join(dir, "sdk.ts"), readAsset("plugins", "connectors", "sdk.ts")!);
+      writeInto(path.join(dir, "connector.ts"), fill(readAsset("plugins", "connectors", "template.ts")!));
       // the archive's terms strom's list knows (assets/archives.json): quoted for the agent, in the brief too
       const known = knownTermsOf(ctx, [url.hostname]);
       const discovery = fill(readAsset("plugins", "connectors", "DISCOVERY.md")!);
-      fs.writeFileSync(path.join(dir, "DISCOVERY.md"), known ? discovery.replace("\n## 1. ", () => `\n## What strom knows of this archive\n\n${known.text.replaceAll(/^ {2}/gmu, "- ")}\n\n## 1. `) : discovery);
-      fs.writeFileSync(path.join(dir, "README.md"), `# ${title} — strom connector\n\nPortal: ${url.origin}\n\nHow the portal is mapped (catalogue search, book IDs, image URLs, requests per image) — written by whoever builds it.\n`);
+      writeInto(path.join(dir, "DISCOVERY.md"), known ? discovery.replace("\n## 1. ", () => `\n## What strom knows of this archive\n\n${known.text.replaceAll(/^ {2}/gmu, "- ")}\n\n## 1. `) : discovery);
+      writeInto(path.join(dir, "README.md"), `# ${title} — strom connector\n\nPortal: ${url.origin}\n\nHow the portal is mapped (catalogue search, book IDs, image URLs, requests per image) — written by whoever builds it.\n`);
       // started in a session at work: its agent may take it away again in that session when it serves nothing
       // (strom connector discard) — in the research's own .strom, never in the plugin's folder
       const tree = ctx.hasTree() ? ctx.tree() : undefined;
@@ -1192,7 +1193,7 @@ register(
           discardable = true;
           const made: MadeConnector = { session: session.id, tree: tree.config.id, ...(session.research ? { research: session.research } : {}), at: new Date().toISOString(), folder };
           fs.mkdirSync(path.dirname(marker), { recursive: true });
-          fs.writeFileSync(marker, JSON.stringify(made) + "\n");
+          writeInto(marker, JSON.stringify(made) + "\n");
         } else fs.rmSync(marker, { force: true }); // one of an older connector of that name names nothing now
       }
       const rel = ctx.display(dir);
@@ -1494,7 +1495,7 @@ register(
       }
       measure(ctx, c, meter, { via: "direct", cmd: "probe", requests: meter.requests() });
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(jarFile, JSON.stringify(cookies.entries(), null, 2) + "\n");
+      writeInto(jarFile, JSON.stringify(cookies.entries(), null, 2) + "\n");
       // an image where the archive gives none to tools (its terms, or no permission yet): not kept; a terms page: as a page only
       const image = /^image\//i.test(res.contentType) || (res.body.length >= 64 && imageMagic(res.body));
       if ((image && !keepImages) || (termsPage === "terms" && !/^text\/html/i.test(res.contentType)))
@@ -2279,7 +2280,7 @@ function probeResult(ctx: Context, c: Connector, method: string, url: string, re
   const fromUrl = decodeURIComponent((URL.canParse(res.url) ? new URL(res.url) : new URL(url)).pathname.split("/").filter(Boolean).at(-1) ?? "") || "index.html";
   const name = String(save ?? fromUrl).replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "_").replace(/^\.+/, "_");
   const file = path.join(dir, name);
-  fs.writeFileSync(file, res.body);
+  writeInto(file, res.body);
   const textual = /^(text\/|application\/(json|xml|javascript|x-javascript)|image\/svg)/.test(res.contentType);
   const check = botCheck(res.body, res.headers);
   // a big page or script, or a minified one (one long line), is past what an agent can read whole (a live run: a
@@ -2381,7 +2382,7 @@ function keepForGrep(c: Connector, pg: PlanPage, page: PageAnswer): void {
   try {
     const dir = path.join(c.dir, ".test", "probe", "browser");
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, `${tail}-${pg.key}${ext}`), page.body);
+    writeInto(path.join(dir, `${tail}-${pg.key}${ext}`), page.body);
   } catch {
     // a copy to read: the page itself is kept in the tree
   }
@@ -2926,7 +2927,7 @@ async function startBackground(ctx: Context, c: Connector, request: Extract<Conn
   const waits = alone.length ? alone.reduce((a, b) => (b.until > a.until ? b : a)) : undefined;
   const log = backgroundLog(tree.root, recordset);
   fs.mkdirSync(path.dirname(log), { recursive: true });
-  const out = fs.openSync(log, "a");
+  const out = openInto(log, "a");
   const { command, args } = stromLauncher();
   const argv = [
     ...args,
@@ -3903,7 +3904,7 @@ async function takeOverPlans(ctx: Context, c: Connector, result: string | undefi
       fs.mkdirSync(inbox, { recursive: true });
       for (const t of mine) {
         const to = path.join(inbox, `s${String(t.item.n).padStart(4, "0")}${path.extname(t.file).toLowerCase()}`);
-        fs.copyFileSync(t.file, to);
+        copyInto(t.file, to);
         for (const x of [t.file, ...t.others]) fs.rmSync(x, { force: true });
       }
       inboxed.push(folder);

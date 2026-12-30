@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { LockedError } from "./errors.ts";
 import { stepEnd, stepStart } from "./timing.ts";
 import { ofFolder } from "./remembered.ts";
+import { keepInside, openInto, writeInto } from "./inside.ts";
 
 export interface LockInfo {
   pid: number;
@@ -147,7 +148,7 @@ function ageOf(file: string, ref: string): { here: number; disk: number } | unde
   try {
     const at = disk.stat(file).mtimeMs;
     if (!(at > 0)) return undefined;
-    fs.writeFileSync(ref, fs.readFileSync(ref));
+    writeInto(ref, fs.readFileSync(ref));
     return { here: Date.now() - at, disk: disk.stat(ref).mtimeMs - at };
   } catch {
     return undefined;
@@ -242,7 +243,7 @@ export function hardLinksHere(dir: string): boolean {
   const a = path.join(dir, `.link-test.${process.pid}.${Math.random().toString(36).slice(2)}`);
   const b = `${a}.2`;
   try {
-    fs.writeFileSync(a, "");
+    writeInto(a, "");
     makeLink(a, b);
     return true;
   } catch {
@@ -262,7 +263,7 @@ function exclusiveCreate(file: string, body: string): void {
   for (let attempt = 0; ; attempt++) {
     let fd: number;
     try {
-      fd = fs.openSync(file, "wx");
+      fd = openInto(file, "wx");
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if ((code === "EPERM" || code === "EBUSY") && attempt < 5) {
@@ -306,6 +307,7 @@ export function acquireLock(file: string, opts: LockOptions): () => void {
   const waitMs = opts.waitMs ?? 5000;
   const staleMs = opts.staleMs ?? 10 * 60 * 1000;
   const deadline = Date.now() + waitMs;
+  keepInside(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const machine = opts.machine ? machineId() : undefined;
   const info: LockInfo = { pid: process.pid, host: os.hostname(), at: new Date().toISOString(), owner: opts.owner, ...(opts.version ? { version: opts.version } : {}), ...(machine ? { machine } : {}), ...(opts.research ? { research: opts.research } : {}), ...(opts.agent ? { agent: opts.agent } : {}), ...(opts.yields ? { yields: true as const } : {}) };
@@ -317,7 +319,7 @@ export function acquireLock(file: string, opts: LockOptions): () => void {
   // fills it at once; an unreadable lock counts as damaged only after a long watch (damaged).
   const body = JSON.stringify(info);
   const aside = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  fs.writeFileSync(aside, body);
+  writeInto(aside, body);
   let unreadable: Unreadable | undefined;
   // waited for (another holds it): a step of its own while measured (the bridge's log says what /status waited for)
   let waiting = false;
@@ -374,7 +376,7 @@ export function acquireLock(file: string, opts: LockOptions): () => void {
       if (holder?.yields && asked !== holder.at) {
         asked = holder.at;
         try {
-          fs.writeFileSync(wantedFile(file), JSON.stringify({ pid: process.pid, owner: opts.owner, at: new Date().toISOString() }));
+          writeInto(wantedFile(file), JSON.stringify({ pid: process.pid, owner: opts.owner, at: new Date().toISOString() }));
         } catch {
           // asked or not: waited for as any lock
         }

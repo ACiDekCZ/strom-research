@@ -71,6 +71,7 @@ import {
 } from "../core/sort.ts";
 import { noteLive } from "../core/live.ts";
 import { readers } from "./readers.ts";
+import { writeInto } from "../core/inside.ts";
 
 const CANCEL_LOOK_MS = 500;
 const now = () => new Date().toISOString();
@@ -94,7 +95,7 @@ function fileView(ctx: Context, tree: Tree, shared: string, i: Input, max: numbe
       const t = textOfFile(file);
       const copy = path.join(work, "texts", `${i.id}.txt`);
       fs.mkdirSync(path.dirname(copy), { recursive: true });
-      fs.writeFileSync(copy, t.cut ? `${t.text}\n\n[strom: only the first ${t.chars} characters of this file are given here]\n` : t.text);
+      writeInto(copy, t.cut ? `${t.text}\n\n[strom: only the first ${t.chars} characters of this file are given here]\n` : t.text);
       return { input: i, views: [], text: { file: copy, chars: t.chars, ...(t.cut ? { cut: t.cut } : {}) } };
     } catch (e) {
       return { input: i, views: [], not: `its text not read here (${(e as Error).message.slice(0, 80)})` };

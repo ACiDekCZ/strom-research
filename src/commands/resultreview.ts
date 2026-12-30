@@ -29,6 +29,7 @@ import { takenResults } from "../core/handover.ts";
 import { appPlan, isOffered, keySaid, movedError, planOfAside, resultAside, SaidToApp, type AppPlan } from "./acceptapp.ts";
 import { pool } from "./read.ts";
 import { readers } from "./readers.ts";
+import { writeInto } from "../core/inside.ts";
 
 type Obj = Record<string, unknown>;
 const EVERY_MS = 1000;
@@ -225,7 +226,7 @@ class Scans {
     const f = this.r.files.find((x) => x.id === media || x.id === this.known.get(media));
     if (!f || !/^\.(jpe?g|png|webp|tiff?|gif|bmp)$/iu.test(f.ext)) return undefined;
     const file = path.join(this.dir, `${f.sha}${f.ext.toLowerCase()}`);
-    if (!fs.existsSync(file)) fs.writeFileSync(file, this.r.read(f), { mode: 0o600 });
+    if (!fs.existsSync(file)) writeInto(file, this.r.read(f), { mode: 0o600 });
     // (never by the number alone: the research may have another image of it)
     return { file, key: `H${f.sha.slice(0, 12)}` };
   }

@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import * as git from "./git.ts";
 import { StromError } from "./errors.ts";
+import { openInto } from "./inside.ts";
 
 const CHUNK = 1 << 20;
 const LF = 0x0a;
@@ -47,7 +48,7 @@ export function unquotePath(raw: Buffer): string {
  */
 export function filterExport(inFile: string, outFile: string, drop: Set<string>): void {
   const inFd = fs.openSync(inFile, "r");
-  const outFd = fs.openSync(outFile, "w");
+  const outFd = openInto(outFile, "w");
   try {
     let buf: Buffer = Buffer.alloc(0);
     let eof = false;
@@ -134,7 +135,7 @@ export function filterExport(inFile: string, outFile: string, drop: Set<string>)
 /** git with its stdin and stdout given as files (a stream of any size), its errors as text. */
 function gitFiles(cwd: string, args: string[], stdin: string | undefined, stdout: string | undefined): { status: number; stderr: string } {
   const inFd = stdin ? fs.openSync(stdin, "r") : undefined;
-  const outFd = stdout ? fs.openSync(stdout, "w") : undefined;
+  const outFd = stdout ? openInto(stdout, "w") : undefined;
   try {
     const bad = git.unsafeGitSettings(cwd);
     if (bad) return { status: 1, stderr: `the research's git settings (${bad.file}) have ${bad.key}: strom runs no git over them` };

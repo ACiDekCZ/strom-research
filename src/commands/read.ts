@@ -50,6 +50,7 @@ import { comparedLines, comparedNow } from "../core/readcompare.ts";
 import { readingsSeen } from "../core/secondowed.ts";
 import { alsoOutcomes, readAlso, recordAlso, togetherOffer, togetherSearches, togetherTasks, type AlsoOutcome } from "../core/together.ts";
 import { heldSaid, readerSaid, secondHeld, secondReader, type ReaderChoice, type SecondHeld } from "../core/secondreader.ts";
+import { writeInto } from "../core/inside.ts";
 
 /**
  * Of an image registered only in parts, the part a crop of the whole image (fractions or pixels of it) is on, and the
@@ -802,14 +803,14 @@ register({
       const settingsFile = path.join(own, "reader-settings.json");
       const seen = group.flatMap((g) => [g.view, ...(g.parts ?? []).map((p) => p.view)]);
       freshViews(seen);
-      fs.writeFileSync(settingsFile, JSON.stringify(readerSettings(seen, draft, permissionPath), null, 2));
+      writeInto(settingsFile, JSON.stringify(readerSettings(seen, draft, permissionPath), null, 2));
       // a reading again of an earlier one (strom fixes run): its stem, one line
       const again = typeof opts.again === "string" ? opts.again.replace(/[\p{Cc}\s]+/gu, " ").trim() : "";
       const context = contextSaid?.trim() ? `Context: ${contextSaid.trim()}\n` : "";
       // a blind reading says so in its head: its "unclear" over a place the researcher looked at before is a check
       const head = `# Reading ${label} · batch ${k + 1}${fetching ? "" : ` of ${groups.length}`}\nQuestion: ${question}\n${alsoHead(also)}${context}${opts.blind ? "Blind: yes\n" : ""}${again ? `Again: ${again}\n` : ""}${readHead({ agent: agentId, model, effort, instead: secondSet && instead && who !== second ? insteadHead(secondSet, instead) : undefined, images: group.map(readOf) })}\n${NEXT_BLOCK}\n`;
       writeFresh(tree.root, report, head);
-      fs.writeFileSync(draft, head);
+      writeInto(draft, head);
       const mirror = mirrorDraft(tree.root, draft, report);
       if (untilFound) atWork.set(k, draft);
       const prompt = readerPrompt({ question, images: group, report: draft, lang: tree.lang, context: contextSaid, blind: Boolean(opts.blind), ...(also.length ? { also } : {}) });

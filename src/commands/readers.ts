@@ -40,6 +40,7 @@ import { VERSION } from "../core/tree.ts";
 import { refuseInArchive } from "../core/state.ts";
 import { readProvider, type ReadBox, type ReadOutput, type ReadProvider } from "../core/readprovider.ts";
 import { linesPathOf, within, type DocPageView, type SourceAbout } from "../core/document.ts";
+import { copyInto, writeInto } from "../core/inside.ts";
 
 export interface Readers {
   /** The agent that reads (a service: its id). */
@@ -190,7 +191,7 @@ export function writeFresh(root: string, file: string, text: string): void {
   // failed: unable to stat" — what that command wrote taken back
   const temp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`);
   try {
-    fs.writeFileSync(temp, text, { flag: "wx" });
+    writeInto(temp, text, { flag: "wx" });
     renameRetrying(temp, file);
   } catch (e) {
     fs.rmSync(temp, { force: true });
@@ -323,7 +324,7 @@ export function claimStem(root: string, prefix: string, base: string, taken: (st
     const stem = n === 1 ? base : `${base}-run${n}`;
     if (taken(stem)) continue;
     try {
-      fs.writeFileSync(path.join(dir, `${prefix}-${stem}.claim`), `${process.pid}\n`, { flag: "wx" });
+      writeInto(path.join(dir, `${prefix}-${stem}.claim`), `${process.pid}\n`, { flag: "wx" });
       return stem;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "EEXIST") continue;
@@ -534,12 +535,12 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
     // would lead a reader outside every sandbox to write anywhere): copied into the research as it ends (1212)
     const draft = draftOf(own, report);
     const settingsFile = path.join(own, "reader-settings.json");
-    fs.writeFileSync(settingsFile, JSON.stringify(readerSettings(views, draft, permissionPath), null, 2));
+    writeInto(settingsFile, JSON.stringify(readerSettings(views, draft, permissionPath), null, 2));
     // the strom, agent and model that read, kept with the report (a later check of strom's knows them); the report
     // made at once, its stem taken (claimStem)
     const head = more.head ?? `# ${title}\nStrom: ${VERSION}\nAgent: ${agentId}\nModel: ${model ?? "default"}\n\n`;
     writeFresh(tree.root, report, head);
-    fs.writeFileSync(draft, head);
+    writeInto(draft, head);
     const mirror = mirrorDraft(tree.root, draft, report);
     const text = prompt(draft);
     // its time limit: by hand, else by its views and what the readers of this agent and model before it needed
@@ -713,7 +714,7 @@ function serviceReaders(ctx: Context, tree: Tree, shared: string, kind: string, 
       for (const view of pages) {
         if (stop.signal.aborted) break;
         const image = path.join(work, `page-${view.n}${path.extname(view.view) || ".jpg"}`);
-        fs.copyFileSync(view.view, image);
+        copyInto(view.view, image);
         let out: ReadOutput;
         try {
           const ended = new Promise<ReadOutput>((resolve) => stop.signal.addEventListener("abort", () => resolve({ outcome: "stopped", transcript: "", lines: [] }), { once: true }));

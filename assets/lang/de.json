@@ -5336,6 +5336,8 @@
   "ui.error.grep.in.missing": "--in {where}: in der Forschung nicht gefunden",
   "ui.error.grep.in.only": "--in {where}: durchsucht werden nur {folders} (data/ über strom find und die Befehle der Einträge)",
   "ui.error.grep.in.path": "--in {where}: ein Ordner der Forschung ({folders}, all) oder ein Pfad darin, vom Ordner der Forschung aus",
+  "ui.error.research.link": "{folder} ist eine Verknüpfung, die aus der Forschung hinausführt (nach {to}) – durch sie wird nichts geschrieben",
+  "ui.error.research.link.hint": "statt der Verknüpfung einen echten Ordner anlegen und hineinlegen, was zur Forschung gehört",
   "ui.error.grep.in.link": "--in {where}: ein symbolischer Link – wird nicht verfolgt",
   "ui.error.grep.outside": "--in {where}: eine Datei außerhalb der Forschung – eine gespeicherte Ausgabe von strom: mit dem eigenen Filter erneut ausführen",
   "ui.error.git.missing": "git ist nicht installiert – Strom führt darin die Geschichte der Forschung",

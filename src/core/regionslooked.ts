@@ -10,6 +10,7 @@ import path from "node:path";
 import type { Input, Task } from "./model.ts";
 import { signRecord, verifyRecord } from "./seal.ts";
 import type { Tree } from "./tree.ts";
+import { appendInto } from "./inside.ts";
 
 const KIND = "strom regions looked";
 const ID = /^I\d{4,}$/u;
@@ -35,7 +36,7 @@ function add(tree: Tree, photos: readonly Input[], at: string, gone?: true): voi
     return JSON.stringify({ ...line, sig: signRecord(key, KIND, line) }) + "\n";
   });
   fs.mkdirSync(path.dirname(lookedFile(tree.root)), { recursive: true });
-  fs.appendFileSync(lookedFile(tree.root), text.join(""));
+  appendInto(lookedFile(tree.root), text.join(""));
 }
 
 /** These photos were looked at (a sort's readers, a find's task done), whatever was found on them. */

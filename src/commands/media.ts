@@ -65,6 +65,7 @@ import { lastTabOn, pageShownSince, wholeScripts } from "../core/chromehook.ts";
 import { sayDefaultWay } from "./archives.ts";
 import { askTrouble, browserMissing, levelAt, refusalOf, troubleSaid } from "../core/archivetrouble.ts";
 import { consentSavesByHand, scriptPrint } from "../core/signedsave.ts";
+import { copyInto, writeInto } from "../core/inside.ts";
 
 const IMAGE_EXT = IMAGE_FILE_EXT;
 
@@ -101,7 +102,7 @@ export function registerImages(tree: Tree, shared: string, items: NewImage[], re
       if (k && !tree.dryRun && !fs.existsSync(path.join(shared, k.file))) {
         // its file is not here (a research handed over without its images): the same scan, put back where it was
         fs.mkdirSync(path.dirname(path.join(shared, k.file)), { recursive: true });
-        fs.copyFileSync(it.file, path.join(shared, k.file));
+        copyInto(it.file, path.join(shared, k.file));
         restored.push(k.id);
         continue;
       }
@@ -470,7 +471,7 @@ function fromDownloads(tree: Tree, shared: string, downloads: string, waits: Inb
         // another disk: copied as it was saved, then gone
         try {
           const at = fs.statSync(newest!).mtime;
-          fs.copyFileSync(newest!, to);
+          copyInto(newest!, to);
           fs.utimesSync(to, at, at);
           fs.rmSync(newest!, { force: true });
         } catch {
@@ -973,7 +974,7 @@ function picturesOf(tree: Tree, env: NodeJS.ProcessEnv, file: string, name: stri
     if (of > 1)
       return Array.from({ length: of }, (_, k) => {
         const out = path.join(tmp, `page-${k + 1}.tif`);
-        fs.writeFileSync(out, tiffPageAlone(bytes, k + 1));
+        writeInto(out, tiffPageAlone(bytes, k + 1));
         return { file: out, ext: ".tif" };
       });
   }
@@ -985,7 +986,7 @@ function picturesOf(tree: Tree, env: NodeJS.ProcessEnv, file: string, name: stri
   if (scans && scans.pages > 0 && scans.jpegs.every((j) => j !== undefined)) {
     return scans.jpegs.map((j, i) => {
       const out = path.join(tmp, `page-${i + 1}.jpg`);
-      fs.writeFileSync(out, j!);
+      writeInto(out, j!);
       return { file: out, ext: ".jpg" };
     });
   }
@@ -996,7 +997,7 @@ function picturesOf(tree: Tree, env: NodeJS.ProcessEnv, file: string, name: stri
     for (let p = 1; p <= first.pages; p++) {
       const r = p === 1 ? first : readableFile(tree.root, file, { env, page: p });
       const copy = path.join(tmp, `page-${p}${path.extname(r.file).toLowerCase() || ".jpg"}`);
-      fs.copyFileSync(r.file, copy);
+      copyInto(r.file, copy);
       out.push({ file: copy, ext: path.extname(copy) });
     }
     return out;
@@ -1103,7 +1104,7 @@ function takeNumbered(tree: Tree, shared: string, t: Task, w0: InboxWait, dir: s
           aside.push(path.basename(to));
         }
         const target = path.join(dir, `${n}${pics[i]!.ext}`);
-        fs.copyFileSync(pics[i]!.file, target);
+        copyInto(pics[i]!.file, target);
         placed.push(target);
       }
     }

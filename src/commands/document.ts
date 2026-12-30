@@ -79,6 +79,7 @@ import {
   type SourceAbout,
   type SourceRead,
 } from "../core/document.ts";
+import { copyInto, writeInto } from "../core/inside.ts";
 
 /** How often a reading at work looks whether it was cancelled (strom document cancel, from another process). */
 const CANCEL_LOOK_MS = 500;
@@ -237,7 +238,7 @@ function filesOf(ctx: Context, tree: Tree, args: string[], persons: string[], no
       const rel = `inputs/${id}-${safeFolderName(path.basename(p))}`;
       tree.remember(path.join(tree.root, rel));
       fs.mkdirSync(path.join(tree.root, "inputs"), { recursive: true });
-      fs.copyFileSync(p, path.join(tree.root, rel));
+      copyInto(p, path.join(tree.root, rel));
       stored = rel;
     } else stored = `media:${path.relative(shared, storeShared(shared, p, sha))}`;
     const input = create<Input>(
@@ -940,7 +941,7 @@ register({
       return { text: `${s.id}: queued, cancelled — nothing was read${kept}`, data: { id: s.id, state: done.state, cancelled: true } };
     }
     fs.mkdirSync(path.dirname(cancelPath(tree.root, s.id)), { recursive: true });
-    fs.writeFileSync(cancelPath(tree.root, s.id), `${now()}\n`);
+    writeInto(cancelPath(tree.root, s.id), `${now()}\n`);
     return { text: `${s.id}: its readers are being stopped (strom document show ${s.id})`, data: { id: s.id, state: s.state, cancelled: true } };
   },
 });

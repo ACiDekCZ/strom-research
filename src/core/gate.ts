@@ -23,6 +23,7 @@ import { readAsset } from "./assets.ts";
 import type { AgentLimit } from "../runners/runner.ts";
 import { ui } from "../cli/ui.ts";
 import { forClaude } from "./claudedir.ts";
+import { appendInto, writeInto } from "./inside.ts";
 
 export const GATE_INTERFACE = 1;
 const MANIFEST = "gate.json";
@@ -111,7 +112,7 @@ export function ensureGatesDir(shared: string): string {
       }
       if (old === text) continue;
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, text);
+      writeInto(file, text);
     }
   } catch (err) {
     // a folder strom may not write here (an agent's sandbox): the gates there still run
@@ -351,7 +352,7 @@ export function recordGate(root: string, rec: GateRecord): void {
   try {
     const dir = path.join(root, ".strom");
     fs.mkdirSync(dir, { recursive: true });
-    fs.appendFileSync(path.join(dir, GATE_LOG), JSON.stringify(rec) + "\n");
+    appendInto(path.join(dir, GATE_LOG), JSON.stringify(rec) + "\n");
   } catch {
     // nothing to write to: the run goes on
   }

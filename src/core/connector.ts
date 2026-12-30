@@ -40,6 +40,7 @@ import { goesThroughSources, houseSourceHosts } from "./housesites.ts";
 import { archiveEntries, coversWork, signedOf } from "./signed.ts";
 import { browserNext, browserNextHosts } from "./browsernext.ts";
 import { bookBrowserArchive, signedImages, treeBrowserArchives } from "./browserhelp.ts";
+import { writeInto } from "./inside.ts";
 
 /** The newest version of the contract. */
 export const INTERFACE = 1;
@@ -193,7 +194,7 @@ export function ensurePluginsDir(shared: string): string {
     }
     if (old === text) continue;
     try {
-      fs.writeFileSync(file, text);
+      writeInto(file, text);
     } catch (err) {
       // strom's own copies are refreshed when it may write here; a read-only sandbox keeps the old ones
       if (!readOnly(err)) throw err;
@@ -899,7 +900,7 @@ export function assembleTiles(workDir: string, tiles: unknown, width: unknown, h
   const gap = covered.indexOf(0);
   if (gap >= 0)
     return `the tiles leave a gap near ${Math.min((gap % cols) * CELL + CELL / 2, W - 1)},${Math.min(Math.floor(gap / cols) * CELL + CELL / 2, H - 1)} px of ${W}×${H} — a tile is missing, or its x, y is wrong`;
-  fs.writeFileSync(out, encodeImage(canvas!, /\.png$/i.test(out) ? "png" : "jpeg", 90));
+  writeInto(out, encodeImage(canvas!, /\.png$/i.test(out) ? "png" : "jpeg", 90));
   for (const f of files) if (f !== out) fs.rmSync(f, { force: true });
   return undefined;
 }
@@ -1289,7 +1290,7 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
         const answer = { id, status: got.status, type: got.contentType, headers: got.headers, url: got.url };
         if (typeof h.save === "string" && h.save) {
           const file = path.join(workDir, safeName(h.save));
-          fs.writeFileSync(file, got.body);
+          writeInto(file, got.body);
           send({ ...answer, file, bytes: got.body.length, ...sizeOf(got.body) });
         } else if (got.body.length > TEXT_MAX) refuse("too-big", `an answer of ${got.body.length} bytes is too big as text — ask with "save"`);
         else send({ ...answer, text: got.body.toString("utf8") });
@@ -1344,7 +1345,7 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
         const answer = { id, status: res.status, type: res.contentType, headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, clean(v)])), url: clean(res.url) };
         if (typeof h.save === "string" && h.save) {
           const file = path.join(workDir, safeName(h.save));
-          fs.writeFileSync(file, res.body);
+          writeInto(file, res.body);
           // an image's size from its header: a connector sees a thumbnail or a placeholder before it gives it as the image
           send({ ...answer, file, bytes: res.body.length, ...sizeOf(res.body) });
         } else if (res.body.length > TEXT_MAX) {

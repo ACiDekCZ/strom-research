@@ -11,6 +11,7 @@ import path from "node:path";
 import { acquireLock } from "./lock.ts";
 import { viaChecked } from "./devicevia.ts";
 import type { AppClient } from "./model.ts";
+import { writeInto } from "./inside.ts";
 
 /** A run's worker as the app is told it and sends it back (strom run: run-<pid>-<base36>). */
 export const RUN_ID = /^run-[A-Za-z0-9._-]{1,36}$/;
@@ -88,7 +89,7 @@ function writeWhole(file: string, data: unknown): boolean {
   const aside = `${file}.${process.pid}.tmp`;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(aside, JSON.stringify(data));
+    writeInto(aside, JSON.stringify(data));
     fs.renameSync(aside, file);
     return true;
   } catch {

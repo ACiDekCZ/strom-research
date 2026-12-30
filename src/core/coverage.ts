@@ -12,6 +12,7 @@ import type { Tree } from "./tree.ts";
 import { parseYears } from "./years.ts";
 import { dateYears } from "./gdate.ts";
 import { RECORD_KINDS } from "./frontier.ts";
+import { appendInto } from "./inside.ts";
 export { AGE_MARGIN, AGE_MARGIN_MAX } from "./config.ts";
 
 /** Images between two searches whose years are known, beyond which no year is guessed between them. */
@@ -331,7 +332,7 @@ function markSaid(tree: Tree, session: string, books: string[]): void {
   try {
     const file = markerFile(tree, session);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.appendFileSync(file, books.join("\n") + "\n");
+    appendInto(file, books.join("\n") + "\n");
   } catch {
     // only a reminder: said again next time
   }

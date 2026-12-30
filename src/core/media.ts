@@ -15,6 +15,7 @@ import { runsArg } from "../cli/format.ts";
 import { pictureKind } from "../image/index.ts";
 import { entriesOf } from "./scannames.ts";
 import { ofFolder } from "./remembered.ts";
+import { copyInto } from "./inside.ts";
 
 export const MAX_IN_TREE = 20 * 1024 * 1024;
 
@@ -44,7 +45,7 @@ export function storeShared(sharedDir: string, file: string, sha: string, ext: s
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     // a clone where Node can make one (Linux on Btrfs or XFS: no space taken until one of them changes), else a copy —
     // on macOS Node copies (it cannot clone), so an archive of scans takes its size again
-    fs.copyFileSync(file, dest, fs.constants.COPYFILE_FICLONE);
+    copyInto(file, dest, fs.constants.COPYFILE_FICLONE);
   }
   return dest;
 }

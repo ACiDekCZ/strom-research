@@ -10,6 +10,7 @@ import { StromError, UsageError } from "./errors.ts";
 import { hardLinksHere } from "./lock.ts";
 import type { Env } from "./paths.ts";
 import { AGENTS, detectAgent, isAgent } from "./which.ts";
+import { writeInto } from "./inside.ts";
 
 /** What the system says when it refuses writing (no right, a sandbox, a read-only disk). */
 const REFUSED = new Set(["EACCES", "EPERM", "EROFS"]);
@@ -188,7 +189,7 @@ export function gitRefusedWhere(cwd: string, text: string): string {
 export function writeRefusal(dir: string): NodeJS.ErrnoException | undefined {
   const file = path.join(dir, `.write-test.${process.pid}.${Math.random().toString(36).slice(2)}`);
   try {
-    fs.writeFileSync(file, "");
+    writeInto(file, "");
     fs.rmSync(file, { force: true });
     return undefined;
   } catch (err) {

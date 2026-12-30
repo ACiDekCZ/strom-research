@@ -25,6 +25,7 @@ import { readJsonIfExists, writeJson } from "./json.ts";
 import { VERSION } from "./tree.ts";
 import { fetchH2, type H2Init } from "./http2.ts";
 import { keptByHand, knownDisallow, knownOpen, knownPaceMs, loopbackGuard } from "./knownterms.ts";
+import { writeInto } from "./inside.ts";
 import dns from "node:dns";
 import { isIP } from "node:net";
 
@@ -499,7 +500,7 @@ function foregroundMark(file: string, pid = process.pid): string {
 function holdForeground(file: string): void {
   const mark = foregroundMark(file);
   try {
-    fs.writeFileSync(mark, "");
+    writeInto(mark, "");
     if (!foregroundMarks.size) process.once("exit", releaseForeground);
     foregroundMarks.add(mark);
   } catch {

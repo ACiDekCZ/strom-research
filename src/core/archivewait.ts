@@ -29,6 +29,7 @@ import { loadArchives, pendingQuestions, questionHosts, type PendingQuestion } f
 import { writableUnasked } from "./integrity.ts";
 import { taskRecordsets } from "./frontier.ts";
 import { phrase } from "./phrases.ts";
+import { writeInto } from "./inside.ts";
 
 function urlHost(u: string | undefined): string | undefined {
   if (!u) return undefined;
@@ -114,7 +115,7 @@ export function noteSessionWait(root: string, session: string, task: string, hos
     const file = waitsFile(root, session);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ task, hosts: all } satisfies SessionWait) + "\n");
+    writeInto(tmp, JSON.stringify({ task, hosts: all } satisfies SessionWait) + "\n");
     fs.renameSync(tmp, file);
   } catch {
     // nothing kept: the queue still holds the task back while the question waits

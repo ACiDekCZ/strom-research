@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { writeInto } from "./inside.ts";
 
 /** A process as Windows says it: its program (node.exe), its command line where it may be read, when it started (ms). */
 export interface WinProcess {
@@ -150,7 +151,7 @@ export function writeBeat(beat: Omit<Beat, "at">, env: NodeJS.ProcessEnv, now = 
   try {
     fs.mkdirSync(dir, { recursive: true });
     const file = beatFile(dir, beat.pid);
-    fs.writeFileSync(`${file}.tmp`, JSON.stringify({ ...beat, at: now }));
+    writeInto(`${file}.tmp`, JSON.stringify({ ...beat, at: now }));
     fs.renameSync(`${file}.tmp`, file);
   } catch {
     // no beat: Windows asked, as before

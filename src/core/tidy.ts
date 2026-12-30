@@ -40,6 +40,7 @@ import { compareVersions } from "./update.ts";
 import { devicesOn } from "./devices.ts";
 import { deviceAppFiles, deviceAppRoot, deviceAppState } from "./deviceapp.ts";
 import { DEVICE_VIA_ID } from "./devicevia.ts";
+import { appendInto, openInto, writeInto } from "./inside.ts";
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -167,7 +168,7 @@ export function setTidyAsked(root: string, again = false): void {
     // never asked
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ auto: false, asked, ...(again ? { askedAgain: now } : {}) }) + "\n");
+  writeInto(file, JSON.stringify({ auto: false, asked, ...(again ? { askedAgain: now } : {}) }) + "\n");
 }
 
 /**
@@ -224,7 +225,7 @@ export function setTidySaid(root: string, frees: number, at = Date.now()): void 
 export function setTidyOn(root: string): void {
   const file = path.join(root, ".strom", "tidy.json");
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ auto: true, since: new Date().toISOString() }) + "\n");
+  writeInto(file, JSON.stringify({ auto: true, since: new Date().toISOString() }) + "\n");
 }
 
 interface Entry {
@@ -584,9 +585,9 @@ export function shortenJournal(file: string, cut: (text: string) => string, hook
     const text = all.toString("utf8", 0, end);
     const kept = cut(text);
     if (kept.length >= text.length) return 0;
-    fs.writeFileSync(tmp, kept);
+    writeInto(tmp, kept);
     hooks.beforeRename?.();
-    for (let more = rest(); more.length; more = rest()) fs.appendFileSync(tmp, more);
+    for (let more = rest(); more.length; more = rest()) appendInto(tmp, more);
     try {
       fs.renameSync(tmp, file);
     } catch (e) {
@@ -600,7 +601,7 @@ export function shortenJournal(file: string, cut: (text: string) => string, hook
     if (fd !== undefined) {
       sleepSync(APPEND_MS);
       const late = rest();
-      if (late.length) fs.appendFileSync(file, late);
+      if (late.length) appendInto(file, late);
     }
     return end - Buffer.byteLength(kept);
   } catch (e) {
@@ -644,7 +645,7 @@ export function shrinkLog(src: string, dest: string, o: { chunk?: number; block?
   const inFd = fs.openSync(src, "r");
   let outFd: number | undefined;
   try {
-    outFd = fs.openSync(tmp, "w");
+    outFd = openInto(tmp, "w");
     const text = new StringDecoder("utf8");
     const cut = new ImageCut();
     const buf = Buffer.alloc(chunk);
@@ -784,7 +785,7 @@ export function tidy(tree: Tree, plan: TidyPlan, how: "person" | "auto", budget:
   if (removed || shrunk) {
     const line = `${new Date().toISOString()} ${how === "person" ? "strom tidy" : "kept in order"}: ${removed} removed, ${shrunk} shrunk, ${(freed / MB).toFixed(1)} MB freed${left ? `, ${left} left for next time` : ""}\n`;
     try {
-      fs.appendFileSync(path.join(tree.root, ".strom", "tidy.log"), line);
+      appendInto(path.join(tree.root, ".strom", "tidy.log"), line);
     } catch {
       // the log is no reason to fail
     }
@@ -871,7 +872,7 @@ export function sumUp(tree: Tree): boolean {
 function slowTidyOfTest(env: Env): void {
   if (!import.meta.url.endsWith(".ts")) return;
   const note = env.STROM_TEST_TIDY_NOTE;
-  if (note) fs.appendFileSync(note, `${process.pid} ${process.argv.slice(2).filter((a) => !a.startsWith("-")).slice(0, 2).join(" ")}\n`);
+  if (note) appendInto(note, `${process.pid} ${process.argv.slice(2).filter((a) => !a.startsWith("-")).slice(0, 2).join(" ")}\n`);
   const ms = Number(env.STROM_TEST_TIDY_MS);
   if (Number.isFinite(ms) && ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(ms, 60_000));
 }
@@ -1005,7 +1006,7 @@ export function tidyDevices(env: Env, at = Date.now()): { removed: number; freed
 export function tidyComputer(tree: Tree): void {
   try {
     const r = tidyDevices(tree.env);
-    if (r.removed) fs.appendFileSync(path.join(tree.root, ".strom", "tidy.log"), `${new Date().toISOString()} kept in order (this computer's caches): ${r.removed} removed, ${(r.freed / MB).toFixed(1)} MB freed\n`);
+    if (r.removed) appendInto(path.join(tree.root, ".strom", "tidy.log"), `${new Date().toISOString()} kept in order (this computer's caches): ${r.removed} removed, ${(r.freed / MB).toFixed(1)} MB freed\n`);
   } catch {
     // order is never a reason to fail
   }

@@ -11,6 +11,7 @@ import type { AgentWeb } from "../core/metrics.ts";
 import { findAgent } from "../core/which.ts";
 import { forClaude, isClaudeCommand } from "../core/claudedir.ts";
 import { startOf } from "../core/runsync.ts";
+import { keepInside } from "../core/inside.ts";
 
 export interface RunOptions {
   cwd: string;
@@ -408,6 +409,7 @@ export function recoverDelays(env: Env): number[] {
 }
 
 export function appendLog(file: string, chunk: string): void {
+  keepInside(file); // nor through a link in place of its folder
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // never through a link at its name: the log is in the research, which an agent's sandbox writes, and the strom
   // writing it may run outside that sandbox (a reader's, by the relay: 1212) — a link there is taken away first

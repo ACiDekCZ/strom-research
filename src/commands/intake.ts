@@ -51,6 +51,7 @@ import { isAgent } from "../core/which.ts";
 import { autoFind, findPlan, findTasks, photoAsked, proposeRegions, queueFind, queuePlaces, regionCountsSaid, regionLines, regionsFindOf, regionsOf, regionsRefused, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES, REGIONS_PER_TASK, setRegions, tileOf } from "../core/regions.ts";
 import { clientLabel, type SyncInput } from "../core/sync.ts";
 import { treeFilePrivacyOf } from "../gedcom/privacy.ts";
+import { copyInto } from "../core/inside.ts";
 
 /** The device of the Strom app a send came from (spec 094): none of any other input. */
 const clientOf = (i: Input) => (i as SyncInput).sync?.client;
@@ -351,7 +352,7 @@ register(
             const rel = `inputs/${id}-${safeFolderName(path.basename(file))}`;
             if (!tree.dryRun) {
               tree.remember(path.join(tree.root, rel));
-              fs.copyFileSync(file, path.join(tree.root, rel));
+              copyInto(file, path.join(tree.root, rel));
             }
             stored = rel;
           } else stored = `media:${path.relative(ctx.settings.shared()!.value, tree.dryRun ? file : storeShared(ctx.settings.shared()!.value, file, sha))}`;

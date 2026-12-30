@@ -23,6 +23,7 @@ import { foldText } from "./text.ts";
 import { readJsonIfExists } from "./json.ts";
 import type { Place } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { writeInto } from "./inside.ts";
 
 /** The catalogue strom asks: the National Archival Portal of the Czech National Archives (archives.json, allowed). */
 export const FUNDS_HOST = "archiv.gov.cz";
@@ -262,7 +263,7 @@ export async function findFunds(place: Place, a: { shared: string; env: NodeJS.P
   kept[key] = { at: new Date(now).toISOString(), count, funds, ...(left ? { left } : {}) };
   try {
     fs.mkdirSync(net, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(kept, null, 2) + "\n");
+    writeInto(file, JSON.stringify(kept, null, 2) + "\n");
   } catch {
     // only not kept: asked again next time
   }

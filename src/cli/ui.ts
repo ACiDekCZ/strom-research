@@ -4769,6 +4769,8 @@ export const UI = {
   "ui.error.grep.in.missing": "--in {where}: no such file or folder in the research",
   "ui.error.grep.in.only": "--in {where}: only {folders} are searched (data/ through strom find, the records' commands)",
   "ui.error.grep.in.path": "--in {where}: a folder of the research ({folders}, all) or a path inside one, as from the tree's folder",
+  "ui.error.research.link": "{folder} is a link leading out of the research (to {to}) — nothing is written through it",
+  "ui.error.research.link.hint": "a real folder in place of the link, with what belongs to the research moved into it",
   "ui.error.grep.in.link": "--in {where}: a symbolic link — not followed",
   "ui.error.grep.outside": "--in {where}: a file outside the research — a saved listing of strom: run it again with its own filter",
   "ui.error.git.missing": "git is not installed — Strom keeps the research history in git",

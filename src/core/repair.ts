@@ -26,6 +26,7 @@ import { RECORD_TYPES } from "./model.ts";
 import { fileSha, sha256 } from "./seal.ts";
 import type { Tree } from "./tree.ts";
 import { StromError } from "./errors.ts";
+import { copyInto, writeInto } from "./inside.ts";
 
 /** strom repair removing more records than this is the person's decision (and any record with a sign of lost history). */
 export const REPAIR_ASKS_ABOVE = 3;
@@ -353,7 +354,7 @@ export function applyRepair(tree: Tree, plan: RepairPlan, at = new Date()): Repa
     if (fs.existsSync(abs)) {
       const dest = path.join(into, rel);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.copyFileSync(abs, dest);
+      copyInto(abs, dest);
       sha = fileSha(dest);
     }
     if (want === undefined) {
@@ -362,13 +363,13 @@ export function applyRepair(tree: Tree, plan: RepairPlan, at = new Date()): Repa
       if (sha) manifest.removed.push({ path: rel, sha });
     } else {
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      fs.writeFileSync(abs, want);
+      writeInto(abs, want);
       restored.push(rel);
       if (sha) manifest.restored.push({ path: rel, sha, now: sha256(Buffer.from(want, "utf8")) });
     }
   }
   const kept = manifest.removed.length + manifest.restored.length > 0;
-  if (kept) fs.writeFileSync(path.join(into, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
+  if (kept) writeInto(path.join(into, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
   // sealed again even when the commits outside strom changed nothing of it (an empty one, notes only): else the last
   // commit stays unsealed and every write refused, with nothing left to repair
   if (!plan.headSealed) tree.commit(`Repair: restore the sealed state of ${plan.from.slice(0, 8)}\n\nCommits made outside strom were undone for data/, strom.json, history/ and quality/.`, SEALED_PATHS, true);
@@ -517,7 +518,7 @@ export function applyUndo(tree: Tree, agreed: UndoPlan): Undone {
     for (const f of plan.back) {
       const dest = path.join(tree.root, ...f.path.split("/"));
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.copyFileSync(path.join(dir, ...f.path.split("/")), dest);
+      copyInto(path.join(dir, ...f.path.split("/")), dest);
     }
     const files = plan.back.filter((f) => sealable(f.path));
     const records = plan.back.filter((f) => isRecordFile(f.path)).length;

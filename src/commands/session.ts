@@ -109,6 +109,7 @@ import { idOrder } from "../core/idorder.ts";
 import { assertNotHanded } from "../core/handover.ts";
 import { handedName, isSmall, refuseInSmall } from "../core/smalltree.ts";
 import { sessionFindingLines, sessionFindings } from "../core/sessioncheck.ts";
+import { appendInto, writeInto } from "../core/inside.ts";
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => o.summary));
@@ -422,7 +423,7 @@ register(
       const said = path.join(tree.root, ".strom", "clock", `${s.id}.close`);
       if (early && !(typeof opts.reason === "string" && opts.reason.trim()) && !fs.existsSync(said)) {
         fs.mkdirSync(path.dirname(said), { recursive: true });
-        fs.writeFileSync(said, new Date().toISOString() + "\n");
+        writeInto(said, new Date().toISOString() + "\n");
         // the task done over a place still open: said by what is open — the time is no reason here (N0287)
         if (unverified.length) {
           const first = unverified[0]!;
@@ -449,7 +450,7 @@ register(
         const state = fs.existsSync(asked) ? undefined : owedReadings(tree, { settings: ctx.settings, env: ctx.env, shared: ctx.settings.shared()?.value, session: s.id });
         if (state?.owed.length && !state.held) {
           fs.mkdirSync(path.dirname(asked), { recursive: true });
-          fs.writeFileSync(asked, new Date().toISOString() + "\n");
+          writeInto(asked, new Date().toISOString() + "\n");
           throw new UsageError(`not closed — ${counted(state.owed.length, "image")} this session wrote facts from ${state.owed.length === 1 ? "waits" : "wait"} for the second reader`, {
             hint: lines(...state.owed.slice(0, 5).map(owedLine), state.owed.length > 5 ? `… ${state.owed.length - 5} more: strom brief` : undefined, `compare, then close again — or the same command again closes it as it is (--reason "…")`),
             code: "session.second-owed",
@@ -1067,7 +1068,7 @@ function keepDenied(root: string, session: string, denied: string[], whole: Set<
   try {
     const dir = path.join(root, ".strom", "runs");
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, `${session}.denied.json`), JSON.stringify(kept, null, 2) + "\n", "utf8");
+    writeInto(path.join(dir, `${session}.denied.json`), JSON.stringify(kept, null, 2) + "\n", "utf8");
   } catch {
     // (diagnostics only)
   }
@@ -2077,7 +2078,7 @@ register(
         if (gateTrail.length) {
           try {
             fs.mkdirSync(path.join(root, ".strom", "runs"), { recursive: true });
-            fs.appendFileSync(path.join(root, ".strom", "runs", `${session.id}.log`), gateTrail.map(gateLogLine).join(""));
+            appendInto(path.join(root, ".strom", "runs", `${session.id}.log`), gateTrail.map(gateLogLine).join(""));
           } catch {
             // a log is no reason to stop the run
           }
@@ -2115,7 +2116,7 @@ register(
           brief = buildBrief(tree, { task, session, budget, shared: ctx.settings.shared()?.value, deadline, browser: sites });
           const briefFile = path.join(root, ".strom", "briefs", `${session.id}.md`);
           fs.mkdirSync(path.dirname(briefFile), { recursive: true });
-          fs.writeFileSync(briefFile, brief.text);
+          writeInto(briefFile, brief.text);
           // the tree's scan reader, a subagent with the shell and the file reader only
           if (runnerId === "claude" && !opts.interactive) agentsFile = claudeAgentsFile(tree, session.started);
         } catch (e) {
@@ -2170,7 +2171,7 @@ register(
         if (runsWith) {
           const log = path.join(root, ".strom", "runs", `${session.id}.log`);
           fs.mkdirSync(path.dirname(log), { recursive: true });
-          fs.appendFileSync(log, `strom: ${runsWith}\n`);
+          appendInto(log, `strom: ${runsWith}\n`);
         }
         between.end();
         try {

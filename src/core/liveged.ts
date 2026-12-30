@@ -31,6 +31,7 @@ import { putImage, sweepImages } from "./liveimages.ts";
 import { servedCopy, treeMedia } from "./treemedia.ts";
 import type { AppMediaFile } from "../gedcom/export.ts";
 import { idOrder } from "./idorder.ts";
+import { ready } from "./inside.ts";
 
 /** How a file for the app carries its images: in it (data URLs, as always) or by reference (spec 071, ?images=ref). */
 export type GedImages = "data" | "ref";
@@ -310,6 +311,7 @@ const storedName = (variant: string) => crypto.createHash("sha256").update(varia
 /** A file written whole or not at all (beside it, then put in its place). */
 async function writeWhole(file: string, data: string | Uint8Array): Promise<void> {
   const part = `${file}.${process.pid}.part`;
+  ready(part);
   await fs.promises.writeFile(part, data);
   await fs.promises.rename(part, file);
 }

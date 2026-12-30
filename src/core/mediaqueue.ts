@@ -19,6 +19,7 @@ import { fileSha256, sharedMediaPath } from "./media.ts";
 import { knownOriginal, originalMax, ORIGINAL_TYPES, takeOriginal, type TakenOriginal } from "./originals.ts";
 import { batchFileOf, batchFull, batchPath, batchRoom, noteBatch, openBatch, readBatch, type Batch, type BatchTaken } from "./batches.ts";
 import { readEntry, readZip, type ZipEntry } from "./zip.ts";
+import { copyInto, writeInto } from "./inside.ts";
 
 /** One file waiting to be written. */
 export interface QueueJob {
@@ -130,7 +131,7 @@ export function enqueue(root: string, part: string, job: Omit<QueueJob, "v" | "f
   const at = path.join(dir, `${Date.now()}-${job.sha.slice(0, 8)}-${rand}.json`);
   const tmp = path.join(dir, `.${path.basename(at)}.${process.pid}.tmp`);
   try {
-    fs.writeFileSync(tmp, JSON.stringify(full));
+    writeInto(tmp, JSON.stringify(full));
     fs.renameSync(tmp, at);
   } catch (e) {
     fs.rmSync(tmp, { force: true });
@@ -236,7 +237,7 @@ export function takeZip(env: Env, tree: Tree, shared: string, file: string, zipP
     if (full) return refuse(full);
     const tmp = `${file}.${n}`;
     try {
-      fs.writeFileSync(tmp, readEntry(file, e));
+      writeInto(tmp, readEntry(file, e));
       const one = takeOriginal(tree, shared, tmp, fileSha256(tmp), { name: base, persons, batch: b.id, path: where });
       if (one.known) {
         out.known.push(one.known);
@@ -264,7 +265,7 @@ function bytesBack(shared: string, job: QueueJob): boolean {
     for (const ext of [...t.ext, ".zip"]) {
       const kept = sharedMediaPath(shared, job.sha, ext);
       if (fs.existsSync(kept)) {
-        fs.copyFileSync(kept, job.file);
+        copyInto(kept, job.file);
         return true;
       }
     }

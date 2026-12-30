@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Env } from "./paths.ts";
 import { UsageError } from "./errors.ts";
+import { writeInto } from "./inside.ts";
 
 /** From how long before the end strom's output reminds the agent (a short session: its last quarter). */
 export const REMIND_MS = 10 * 60_000;
@@ -29,7 +30,7 @@ export function finishFile(root: string, session: string): string {
 /** `by`: the user (or their worker), or "limit" — the agent's plan near its limit under the user's cap (`why` says it). */
 export function askFinish(root: string, session: string, by: string, why?: string): void {
   fs.mkdirSync(path.dirname(finishFile(root, session)), { recursive: true });
-  fs.writeFileSync(finishFile(root, session), JSON.stringify({ at: new Date().toISOString(), by, ...(why ? { why } : {}) }) + "\n");
+  writeInto(finishFile(root, session), JSON.stringify({ at: new Date().toISOString(), by, ...(why ? { why } : {}) }) + "\n");
 }
 
 export function finishAsked(root: string, session: string): boolean {
@@ -152,7 +153,7 @@ export function timeLine(env: Env, o: { ranMs: number; root?: string | undefined
   if (kept)
     try {
       fs.mkdirSync(path.dirname(timeSaidFile(o.root!, o.session!)), { recursive: true });
-      fs.writeFileSync(timeSaidFile(o.root!, o.session!), JSON.stringify({ said: new Date(now).toISOString() }) + "\n");
+      writeInto(timeSaidFile(o.root!, o.session!), JSON.stringify({ said: new Date(now).toISOString() }) + "\n");
     } catch {
       // not kept: said again with the next command
     }

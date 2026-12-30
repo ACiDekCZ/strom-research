@@ -5336,6 +5336,8 @@
   "ui.error.grep.in.missing": "--in {where}: nie znaleziono w badaniu",
   "ui.error.grep.in.only": "--in {where}: przeszukiwane są tylko {folders} (data/ przez strom find i polecenia zapisów)",
   "ui.error.grep.in.path": "--in {where}: folder badania ({folders}, all) albo ścieżka w nim, licząc od folderu badania",
+  "ui.error.research.link": "{folder} to dowiązanie prowadzące poza badanie (do {to}) – nic nie jest przez nie zapisywane",
+  "ui.error.research.link.hint": "zamiast dowiązania utworzyć zwykły folder i przenieść do niego to, co należy do badania",
   "ui.error.grep.in.link": "--in {where}: dowiązanie symboliczne – nie jest śledzone",
   "ui.error.grep.outside": "--in {where}: plik poza badaniem – zapisany wynik polecenia strom: uruchomić ponownie z własnym filtrem",
   "ui.error.git.missing": "git nie jest zainstalowany – Strom prowadzi w nim historię badania",

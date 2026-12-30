@@ -21,6 +21,7 @@ import { isWorkerId } from "./workers.ts";
 import type { UsageSample } from "../runners/runner.ts";
 import type { Env } from "./paths.ts";
 import { aliasPair, noteAliases } from "./modelkey.ts";
+import { appendInto } from "./inside.ts";
 
 /** The folder of the measurements of a research. */
 export function metricsDir(root: string): string {
@@ -37,7 +38,7 @@ export function appendMetric(root: string, rel: string, record: Record<string, u
   try {
     const file = path.join(metricsDir(root), rel);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...record }) + "\n");
+    appendInto(file, JSON.stringify({ at: new Date().toISOString(), ...record }) + "\n");
   } catch {
     // a measurement is no reason to fail
   }

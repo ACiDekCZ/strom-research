@@ -38,6 +38,7 @@ import type { Input, Media, Person, Source } from "./model.ts";
 import { checkWith, readChoices, whoForApp, withArgs, type AgentHeld, type ReadChoices } from "./readchoice.ts";
 import { notAgain, readingOfSource, sourceReadForApp } from "./sourceread.ts";
 import { ofFolder } from "./remembered.ts";
+import { writeInto } from "./inside.ts";
 
 /** The readings the app may ask, unless the person set others (read.app). */
 export const APP_READ_DEFAULT = { hour: 20, day: 60 } as const;
@@ -123,7 +124,7 @@ export function noteAsked(root: string, id: string, what: "read" | "again" | "so
   fs.mkdirSync(readsDir(root), { recursive: true });
   const tmp = `${askedFile(root)}.${process.pid}.tmp`;
   const asked = Array.from({ length: Math.max(1, times) }, () => JSON.stringify({ at: new Date(now).toISOString(), id, what }));
-  fs.writeFileSync(tmp, [...keep, ...asked].join("\n") + "\n");
+  writeInto(tmp, [...keep, ...asked].join("\n") + "\n");
   fs.renameSync(tmp, askedFile(root));
 }
 

@@ -17,6 +17,7 @@ import type { AppCrop } from "./apprecords.ts";
 import { importDate } from "./import.ts";
 import { formatOf, imageSize } from "../image/index.ts";
 import { children, val, type GedNode } from "../gedcom/parse.ts";
+import { writeInto } from "./inside.ts";
 
 /** One file of the app's tree, as a send carries it (the same file at several places: one). */
 export interface SMediaFile {
@@ -194,7 +195,7 @@ export function keepBytes(store: string, sha: string, ext: string, bytes: Uint8A
   if (fs.existsSync(dest)) return dest;
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const part = `${dest}.${process.pid}.part`;
-  fs.writeFileSync(part, bytes);
+  writeInto(part, bytes);
   fs.renameSync(part, dest);
   return dest;
 }

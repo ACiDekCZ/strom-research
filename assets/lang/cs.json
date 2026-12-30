@@ -5336,6 +5336,8 @@
   "ui.error.grep.in.missing": "--in {where}: ve výzkumu nenalezeno",
   "ui.error.grep.in.only": "--in {where}: prohledávají se jen {folders} (data/ přes strom find a příkazy záznamů)",
   "ui.error.grep.in.path": "--in {where}: složka výzkumu ({folders}, all) nebo cesta v ní, od složky výzkumu",
+  "ui.error.research.link": "{folder} je odkaz, který vede ven z výzkumu (do {to}) – přes něj se nic nezapisuje",
+  "ui.error.research.link.hint": "místo odkazu dát skutečnou složku a přesunout do ní, co k výzkumu patří",
   "ui.error.grep.in.link": "--in {where}: symbolický odkaz – nesleduje se",
   "ui.error.grep.outside": "--in {where}: soubor mimo výzkum – uložený výpis příkazu strom: spustit znovu s vlastním filtrem",
   "ui.error.git.missing": "git není nainstalovaný – Strom v něm vede historii výzkumu",

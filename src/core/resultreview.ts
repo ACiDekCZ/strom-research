@@ -20,6 +20,7 @@ import type { ResultWritten } from "./model.ts";
 import { sha256 } from "./seal.ts";
 import type { HeldWhy } from "./taskhold.ts";
 import { clipText, oneLineName } from "./text.ts";
+import { writeInto } from "./inside.ts";
 
 export type JudgeKind = "change" | "same" | "conflict" | "new";
 export type ProposedChoice = "take" | "skip" | "later" | "same" | "other" | "now" | "proposed";
@@ -184,7 +185,7 @@ export function holdReview(root: string): () => void {
 /** Ask the look at a file to stop; false: none is at work. */
 export function askStop(tree: Keyed, sha: string): boolean {
   if (reviewOf(tree, sha)?.state !== "running") return false;
-  fs.writeFileSync(stopFile(tree.root, sha), "");
+  writeInto(stopFile(tree.root, sha), "");
   return true;
 }
 

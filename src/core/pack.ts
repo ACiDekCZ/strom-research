@@ -34,6 +34,7 @@ import { workingRel } from "./treemedia.ts";
 import { freeBytes } from "./originals.ts";
 import { dropReflogs, historyHas, rewriteWithout } from "./historyfilter.ts";
 import { MACHINE_AGENT_FILES } from "../agents/files.ts";
+import { copyInto, writeInto } from "./inside.ts";
 
 export const PACK_MANIFEST = "strom-pack.json";
 const MB = 1024 * 1024;
@@ -528,7 +529,7 @@ export function unpack(pack: { manifest: PackManifest; dir: string }, treesDir: 
         continue;
       }
       fs.mkdirSync(path.dirname(x.to), { recursive: true });
-      fs.copyFileSync(x.from, x.to);
+      copyInto(x.from, x.to);
     }
     const connectors: string[] = [];
     const kept: string[] = [];
@@ -593,7 +594,7 @@ function keepBatchesOnly(root: string, named: string[]): number {
   fs.rmSync(work, { recursive: true, force: true });
   if (!kept.length) return 0;
   fs.mkdirSync(path.join(work, "batches"), { recursive: true });
-  for (const b of kept) fs.writeFileSync(path.join(work, "batches", `${b.id}.json`), b.text);
+  for (const b of kept) writeInto(path.join(work, "batches", `${b.id}.json`), b.text);
   return kept.length;
 }
 

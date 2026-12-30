@@ -19,6 +19,7 @@ import { gitRefusedWhere, gitRefusedWords, gitUnwritable, refusedCode, writeRefu
 import { gitAtWork } from "./gitprocs.ts";
 import { sleepSync } from "./lock.ts";
 import { ofFolder } from "./remembered.ts";
+import { appendInto } from "./inside.ts";
 
 export interface GitResult {
   status: number;
@@ -543,13 +544,13 @@ export function initRepo(dir: string): void {
   git(dir, ["init", "-q"]);
   // Stable behaviour on every platform and with non-ASCII file names — written at once, not a git each.
   const settings = ["[core]", "\tautocrlf = false", "\tquotepath = off", "[commit]", "\tgpgsign = false", ...identityLines(dir)];
-  fs.appendFileSync(path.join(dir, ".git", "config"), `${settings.join("\n")}\n`);
+  appendInto(path.join(dir, ".git", "config"), `${settings.join("\n")}\n`);
 }
 
 /** Non-technical users have no git identity; set a local one if needed. */
 export function ensureIdentity(dir: string): void {
   const lines = identityLines(dir);
-  if (lines.length) fs.appendFileSync(path.join(dir, ".git", "config"), `${lines.join("\n")}\n`);
+  if (lines.length) appendInto(path.join(dir, ".git", "config"), `${lines.join("\n")}\n`);
 }
 
 /** The identity git lacks here (none set globally or in the repository), as lines of its config. */

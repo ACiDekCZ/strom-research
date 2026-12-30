@@ -13,6 +13,7 @@ import { configDir, type Env } from "./paths.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { findPack, unpack, type Unpacked } from "./pack.ts";
 import type { TreeConfig } from "./model.ts";
+import { writeInto } from "./inside.ts";
 
 /** The languages a sample research is made in (the Strom app's web: cs, en, de, pl). */
 export const DEMO_LANGS = ["cs", "en", "de", "pl"] as const;
@@ -155,7 +156,7 @@ export async function downloadDemo(base: string, lang: DemoLang, get: Fetch = fe
   if (!want || want !== sha) throw new StromError("the downloaded sample research is damaged (its SHA-256 does not match) — nothing was set up", { code: "demo.damaged", hint: "strom demo again" });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "strom-demo-"));
   const file = path.join(tmp, path.basename(demoFiles(base, lang, version).package));
-  fs.writeFileSync(file, pkg);
+  writeInto(file, pkg);
   return { version, file, dir: tmp, bytes: pkg.length };
 }
 
@@ -184,7 +185,7 @@ export function noteDemoVersion(env: Env, lang: DemoLang, version: string): void
   }
   all[lang] = version;
   try {
-    fs.writeFileSync(`${file}.tmp`, JSON.stringify(all, null, 2) + "\n");
+    writeInto(`${file}.tmp`, JSON.stringify(all, null, 2) + "\n");
     fs.renameSync(`${file}.tmp`, file);
   } catch {
     // not noted: the next strom demo offers the web's sample as one of a version not known

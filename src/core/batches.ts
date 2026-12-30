@@ -20,6 +20,7 @@ import { listSorts } from "./sort.ts";
 import { autoFind, framesToAsk, REGIONS_TASK_FILES } from "./regions.ts";
 import { withRegions, type SortWhat } from "./sortwhat.ts";
 import { Settings } from "./config.ts";
+import { writeInto } from "./inside.ts";
 
 /**
  * A file of the material sorted already for sorting's sake: one that is a house's (Input.houses: a photo of it, its
@@ -124,7 +125,7 @@ export function readBatch(root: string, id: string): Batch | undefined {
 export function writeBatch(root: string, b: Batch): void {
   fs.mkdirSync(dirOf(root), { recursive: true });
   const f = fileOf(root, b.id);
-  fs.writeFileSync(`${f}.${process.pid}`, JSON.stringify(b, null, 2));
+  writeInto(`${f}.${process.pid}`, JSON.stringify(b, null, 2));
   fs.renameSync(`${f}.${process.pid}`, f);
 }
 

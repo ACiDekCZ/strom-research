@@ -12,6 +12,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { writeInto } from "./inside.ts";
 
 /** The reference to an image in the tree's file for the app (2 FILE strom-image:<sha256>). */
 export const IMAGE_REF = "strom-image:";
@@ -56,7 +57,7 @@ export function putImage(root: string, bytes: Uint8Array): string {
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const part = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.part`;
-  fs.writeFileSync(part, bytes);
+  writeInto(part, bytes);
   fs.renameSync(part, file);
   return sha;
 }

@@ -14,6 +14,7 @@ import path from "node:path";
 import type { Env } from "./paths.ts";
 import { configDir } from "./paths.ts";
 import { detectAgent } from "./which.ts";
+import { appendInto, writeInto } from "./inside.ts";
 
 export const COMMAND_LOG = "commands.jsonl";
 /** Past this size the journal keeps its newest half. */
@@ -80,7 +81,7 @@ export function noteCommand(env: Env, root: string | undefined, rec: Omit<Comman
       ...(env.STROM_WORKER ? { worker: env.STROM_WORKER } : {}),
       ...(agentSessionOf(env) ? { session: agentSessionOf(env) } : {}),
     };
-    fs.appendFileSync(file, JSON.stringify(full) + "\n");
+    appendInto(file, JSON.stringify(full) + "\n");
     trim(file);
   } catch {
     // not noted
@@ -94,7 +95,7 @@ function trim(file: string): void {
   const keep = text.slice(text.length - Math.floor(COMMAND_LOG_BYTES / 2));
   const from = keep.indexOf("\n");
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, from >= 0 ? keep.slice(from + 1) : "");
+  writeInto(tmp, from >= 0 ? keep.slice(from + 1) : "");
   fs.renameSync(tmp, file);
 }
 

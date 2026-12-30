@@ -84,6 +84,7 @@ import { placeView, queueView } from "../core/placesview.ts";
 import { kindsAdded, kindsOf, kindsSetting } from "../core/eventkinds.ts";
 import { alignEmpty, kindNames, planAlign } from "../core/historyalign.ts";
 import { handedTo, isHanded } from "../core/handover.ts";
+import { writeInto } from "../core/inside.ts";
 
 /** A note under a question as its lines (what a device's dialog shows). */
 const noteLines = (note: string | undefined): string[] => (note ?? "").split("\n").filter((l) => l.trim());
@@ -1490,7 +1491,7 @@ async function fromFile(ctx: Context, run: Run, root: string, name: string, file
   const dir = path.join(root, SYNC_INBOX);
   fs.mkdirSync(dir, { recursive: true });
   const kept = path.join(dir, `${safeFolderName(name)}.json`);
-  fs.writeFileSync(kept, withoutImages(fs.readFileSync(file, "utf8")));
+  writeInto(kept, withoutImages(fs.readFileSync(file, "utf8")));
   if ((await run(["sync", kept, "--apply", "--force"], true)) !== 0) return stop(ctx, t("ui.link.new.failed", { name }));
   const tree = Tree.open(root, ctx.env);
   const sources = tree.list<Source>("source").filter((s) => !s.retracted && s.kind !== "family-tree").length;

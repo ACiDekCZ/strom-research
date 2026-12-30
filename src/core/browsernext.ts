@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Env } from "./paths.ts";
 import { UsageError } from "./errors.ts";
+import { writeInto } from "./inside.ts";
 
 /** Set by strom for an agent it starts: "on" with the browser, "off" without it. */
 export const SESSION_BROWSER_ENV = "STROM_SESSION_BROWSER";
@@ -90,7 +91,7 @@ export function browserInNext(env: Env, root: string | undefined, host: string, 
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
     const note: BrowserNext = { task: key, hosts: { ...had?.hosts, [host]: { by: me, at: new Date().toISOString() } } };
-    fs.writeFileSync(tmp, JSON.stringify(note) + "\n");
+    writeInto(tmp, JSON.stringify(note) + "\n");
     fs.renameSync(tmp, file);
     return "next";
   } catch {

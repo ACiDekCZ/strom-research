@@ -13,6 +13,7 @@ import { UsageError } from "./errors.ts";
 import type { InputList, Person } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { withoutFormat } from "./text.ts";
+import { writeInto } from "./inside.ts";
 
 /** A list's mark from the app (as a batch's). */
 export const LIST_ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -80,7 +81,7 @@ export function checkSentList(id: string, body: unknown): SentList | { code: str
 export function keepSentList(root: string, l: SentList): void {
   fs.mkdirSync(dirOf(root), { recursive: true });
   const f = fileOf(root, l.id);
-  fs.writeFileSync(`${f}.${process.pid}.tmp`, JSON.stringify(l));
+  writeInto(`${f}.${process.pid}.tmp`, JSON.stringify(l));
   fs.renameSync(`${f}.${process.pid}.tmp`, f);
 }
 

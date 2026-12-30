@@ -44,6 +44,7 @@ import { PLACES_IDENTIFY_ORIGIN, placesSessionCounts } from "./placeid.ts";
 import { fromDevice } from "./deviceagent.ts";
 import { agentInAncestry, ancestryUnread } from "./trust.ts";
 import { assertNotHanded } from "./handover.ts";
+import { writeInto } from "./inside.ts";
 
 /** Whose pointers: a worker's, an agent's own conversation's ("@<id>": no letter of a worker's name), or anyone else's (""). */
 function pointerName(env: Env): string {
@@ -191,11 +192,11 @@ export function setCurrent(tree: Tree, id: string | undefined, forget?: Session)
   }
   const line = JSON.stringify({ id, at: now() }) + "\n";
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, line);
+  writeInto(file, line);
   const research = tree.get<Session>(id)?.research;
   if (research) {
     fs.mkdirSync(researchPointers(tree), { recursive: true });
-    fs.writeFileSync(researchFile(tree, research), line);
+    writeInto(researchFile(tree, research), line);
   }
 }
 

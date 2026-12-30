@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { acquireLock, liveHolder, type LockInfo } from "./lock.ts";
 import { clearRunFiles } from "./runstate.ts";
+import { writeInto } from "./inside.ts";
 
 export interface Worker {
   id: string;
@@ -47,7 +48,7 @@ export function markPaused(root: string, id: string, paused: Paused | undefined)
   const file = pauseFile(root, id);
   if (!paused) return fs.rmSync(file, { force: true });
   fs.mkdirSync(dir(root), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(paused));
+  writeInto(file, JSON.stringify(paused));
 }
 
 function pausedOf(root: string, id: string): Paused | undefined {

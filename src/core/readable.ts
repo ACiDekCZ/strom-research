@@ -20,6 +20,7 @@ import { rotate, upright } from "../image/image.ts";
 import { cutShort, decodeImage, decodePicture, encodeImage, formatOf, pictureKind, shownSize, webpOrientation, withoutExif, type ImageFormat } from "../image/index.ts";
 import { pdfScans } from "../image/pdf.ts";
 import { TiffDamaged, TiffError, tiffOrientation, tiffPageAlone, tiffPages } from "../image/tiff.ts";
+import { writeInto } from "./inside.ts";
 
 /** How a HEIC photo, a PDF or another picture becomes JPEG here. */
 export type Converter = "sips" | "winrt" | "heif-convert" | "magick" | "pdfkit" | "windows-pdf" | "pdftoppm" | "dwebp";
@@ -172,7 +173,7 @@ function settle(work: string, dir: string, info: Info): void {
       // there already (Windows does not replace): the one there is the same
     }
   }
-  fs.writeFileSync(path.join(dir, "info.json"), JSON.stringify(info));
+  writeInto(path.join(dir, "info.json"), JSON.stringify(info));
   fs.rmSync(work, { recursive: true, force: true });
 }
 
@@ -331,7 +332,7 @@ export function pictureToReadable(file: string, kind: "webp" | "tiff", outDir: s
       // the converters read the first page alone: another one goes to them as a file of its own
       if (tiffPages(bytes) > 1) {
         from = path.join(outDir, "page.tif");
-        fs.writeFileSync(from, tiffPageAlone(bytes, page));
+        writeInto(from, tiffPageAlone(bytes, page));
       }
     } catch (e) {
       throw convertError(name, e instanceof Error ? e.message : String(e));
@@ -352,7 +353,7 @@ export function pictureToReadable(file: string, kind: "webp" | "tiff", outDir: s
     const got = new Uint8Array(fs.readFileSync(out));
     try {
       const flat = (orient ?? 1) > 1 ? encodeImage(upright(decodeImage(got), orient), made, 92) : withoutExif(got);
-      if (flat !== got) fs.writeFileSync(out, flat);
+      if (flat !== got) writeInto(out, flat);
     } catch (e) {
       throw convertError(name, e instanceof Error ? e.message : String(e));
     }
@@ -456,7 +457,7 @@ export function cuttableFile(root: string, file: string, opts: { env: Env; ms?: 
     if (stopped || conversion)
       try {
         fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(note, JSON.stringify({ ways, at: Date.now(), ...(stopped ? { ms: opts.ms } : { code: "read.convert", ...(e instanceof StromError && e.textCode ? { textCode: e.textCode } : {}), message: (e as Error).message }) } satisfies Failed));
+        writeInto(note, JSON.stringify({ ways, at: Date.now(), ...(stopped ? { ms: opts.ms } : { code: "read.convert", ...(e instanceof StromError && e.textCode ? { textCode: e.textCode } : {}), message: (e as Error).message }) } satisfies Failed));
       } catch {
         // not remembered: tried again the next time
       }
@@ -483,7 +484,7 @@ function pictureToJpeg(file: string, kind: "webp" | "tiff" | "gif" | "bmp", work
     const made = pictureToReadable(file, k, work, { ...opts, page, ...(why ? { why } : {}) });
     // a PNG (dwebp) as a JPEG too: one picture in the cache, whatever made it
     if (formatOf(head(made)) === "png") {
-      fs.writeFileSync(out, encodeImage(decodeImage(new Uint8Array(fs.readFileSync(made))), "jpeg", 92));
+      writeInto(out, encodeImage(decodeImage(new Uint8Array(fs.readFileSync(made))), "jpeg", 92));
       fs.rmSync(made);
     } else fs.renameSync(made, out);
     return { pages, how: how.picture ?? how.webp ?? "as-is" };
@@ -507,7 +508,7 @@ function pictureToJpeg(file: string, kind: "webp" | "tiff" | "gif" | "bmp", work
   if (kind === "webp") return bySystem("webp", 1);
   try {
     if (page > pages) return { pages, how: "embedded" };
-    fs.writeFileSync(out, encodeImage(decodePicture(bytes, page), "jpeg", 92));
+    writeInto(out, encodeImage(decodePicture(bytes, page), "jpeg", 92));
     return { pages, how: "embedded" };
   } catch (e) {
     if (kind !== "tiff" || !(e instanceof TiffError) || e instanceof TiffDamaged) throw convertError(name, e instanceof Error ? e.message : String(e));
@@ -533,7 +534,7 @@ function pdfToJpeg(file: string, work: string, page: number, env: Env, platform:
       // the page as the PDF shows it: its EXIF is not the PDF's (a viewer of the PDF ignores it), its /Rotate is
       let jpeg = withoutExif(scans.jpegs[n - 1]!);
       if (turn) jpeg = encodeJpeg(rotate(decodeJpeg(jpeg), turn as 90 | 180 | 270), 92);
-      fs.writeFileSync(path.join(work, `${n}.jpg`), jpeg);
+      writeInto(path.join(work, `${n}.jpg`), jpeg);
     }
     return { pages: scans.pages, how: "embedded" };
   }

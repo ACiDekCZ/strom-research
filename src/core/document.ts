@@ -22,6 +22,7 @@ import { sameFamily } from "./surnames.ts";
 import { variantKind, type VariantKind } from "./variantkind.ts";
 import type { Person, Place, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { writeInto } from "./inside.ts";
 
 /** D + the time it began (UTC, to the second) + 4 hex: D20261019153012-a1b2. */
 export const READ_ID = /^D\d{14}-[0-9a-f]{4}$/;
@@ -1460,7 +1461,7 @@ export function loadState(root: string, id: string): ReadState | undefined {
 export function saveState(root: string, s: ReadState): void {
   fs.mkdirSync(readsDir(root), { recursive: true });
   const tmp = `${statePath(root, s.id)}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n");
+  writeInto(tmp, JSON.stringify(s, null, 2) + "\n");
   fs.renameSync(tmp, statePath(root, s.id));
 }
 

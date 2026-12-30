@@ -16,6 +16,7 @@ import { pictureToReadable, readableFile } from "./readable.ts";
 import { resize, toRgb, upright, type RawImage } from "../image/image.ts";
 import { decodePicture, encodeImage, exifOrientationOf, formatOf, pictureKind } from "../image/index.ts";
 import { TiffError } from "../image/tiff.ts";
+import { writeInto } from "./inside.ts";
 
 /** The sizes asked for (the longer side, in pixels). */
 export const THUMB_SIZES = [128, 256, 512] as const;
@@ -108,7 +109,7 @@ export function makeThumb(root: string, file: string, sha: string, px: number, e
   const to = thumbPath(root, sha, px);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   const part = `${to}.${process.pid}.part`;
-  fs.writeFileSync(part, out);
+  writeInto(part, out);
   try {
     fs.renameSync(part, to);
   } catch {
