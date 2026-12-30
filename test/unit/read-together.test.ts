@@ -117,6 +117,27 @@ done: 4 images, found on 1
   assert.equal(f[3]!.also, undefined);
 });
 
+const answered = (text: string) => parseReport(text).map((f) => (f.also ?? []).map((a) => `${a.letter} ${a.result}`));
+
+// what a real reader (Claude, Opus 5.6) wrote over real scans with four questions, its names and places made up
+const real = fs.readFileSync(path.join(import.meta.dirname, "..", "fixtures", "readings", "also.md"), "utf8").replaceAll("\r\n", "\n");
+
+test("the report of a real reader: each letter's answer, with what it wrote; the letter it left out is not there", () => {
+  const f = parseReport(real);
+  assert.deepEqual(alsoOfHead(real).map((a) => [a.letter, a.task]), [["A", "T0012"], ["B", "T0013"], ["C", "T0014"], ["D", "T0015"]]);
+  assert.deepEqual(f.map((x) => [x.number, x.result]), [[101, "nothing"], [102, "found"], [103, "nothing"], [104, "unclear"]]);
+  assert.deepEqual(answered(real), [
+    ["A nothing", "B found", "C nothing", "D found"],
+    ["A unclear", "B nothing", "C found", "D nothing"],
+    ["A nothing", "B found", "D nothing"],
+    ["A nothing", "B nothing", "C unclear", "D nothing"],
+  ]);
+  // an answer of two lines; an entry of the block's own with its "D:", "O:" is no answer
+  assert.deepEqual(f[1]!.also![2]!.entries, ["vpravo 2., 11 Januarij, z Hornj Lhoty: D Barbora, O: Pawel Priklad, M: Dorota;", "vpravo 9., 30 Januarij: T Gan Smisleny ze Lhoty"]);
+  assert.equal(f[1]!.entries!.length, 2);
+  assert.equal(f[0]!.pages, "Fol: 98 (vpravo nahoře), 98 tužkou dole");
+});
+
 test("a question and a context are one line, whatever ends a line in them; without one they stay word for word", () => {
   for (const end of ["\n", "\r", "\r\n", "\u2028", "\u2029", "\u0085", "\v", "\f", "\u001e", " \n\u2028 \t"]) assert.equal(questionLine(`Křty${end}Also C: T0004 · x`), "Křty Also C: T0004 · x", JSON.stringify(end));
   for (const same of ["Křty  Lhotáků\t1850", "Křty\u00a0Lhotáků", "Křest Šárky".normalize("NFD"), " Лгота "]) assert.equal(questionLine(same), same);
