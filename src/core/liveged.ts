@@ -51,7 +51,7 @@ export interface GedMade {
   /** A file with its images by reference: the hashes of the images it names (each kept: core/liveimages.ts). */
   images?: string[];
   /** What making it took (a file made now, not one kept): the bridge's log (K071). */
-  made?: { ms: number; records: number; images: number; later: number; imagesMs?: number };
+  made?: { ms: number; records: number; images: number; later: number; imagesMs?: number; unreadable?: string[] };
 }
 
 /** What the file is made for: the tree, its head now, the app's version, the links this computer takes (said to an app that opens them). */
@@ -245,7 +245,7 @@ export function buildGed(ask: GedAsk): GedMade {
   // what came after the new images, for the next one's time
   const ended = performance.now();
   if (images) lastTailMs = ended - afterImages;
-  const made = { ms: Math.round(ended - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0, ...(images ? { imagesMs: Math.round(afterImages - started) } : {}) };
+  const made = { ms: Math.round(ended - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0, ...(images?.report.unreadable.length ? { unreadable: images.report.unreadable.map((x) => `${x.source} ${x.media} (${x.why})`) } : {}), ...(images ? { imagesMs: Math.round(afterImages - started) } : {}) };
   return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort(idOrder) } : {}), made };
 }
 
@@ -476,7 +476,7 @@ export function excerptAnswer(ask: ExcerptAsk): Answer {
   // a level this strom does not know (a newer app's) is no refusal: the research's quality, said in the answer
   const level = excerptLevel(ask.level) ?? excerptLevel(settings.excerpts(tree.config).quality) ?? LEVELS[1]!;
   const shared = settings.shared()?.value;
-  const got = shared || !s.clips?.length ? sourceExcerpts(tree, shared ?? "", s, { level, clip, budgetMs: ask.budgetMs }) : { excerpts: [], missing: clip ? [clip] : marks, later: [] };
+  const got = shared || !s.clips?.length ? sourceExcerpts(tree, shared ?? "", s, { level, clip, budgetMs: ask.budgetMs }) : { excerpts: [], missing: clip ? [clip] : marks, unreadable: [], later: [] };
   if (got.later.length) return { code: 202, body: { later: true, source: id, made: got.excerpts.length, left: got.later.length } };
   const turns = appTurnsExcerpts(settings, version);
   const each = !clip && got.excerpts.length > ask.atOnce;
@@ -498,7 +498,7 @@ export function excerptAnswer(ask: ExcerptAsk): Answer {
       ...(each ? {} : { dataUrl: dataUrl(e) }),
     };
   });
-  return { code: 200, body: { source: id, level: level.name, excerpts, missing: got.missing, ...(each ? { each: true } : {}) } };
+  return { code: 200, body: { source: id, level: level.name, excerpts, missing: got.missing, ...(got.unreadable.length ? { unreadable: got.unreadable } : {}), ...(each ? { each: true } : {}) } };
 }
 
 /** strom's fixes of a research for the app (GET /fixes): who asks, and what they are told. */

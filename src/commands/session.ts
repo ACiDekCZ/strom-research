@@ -52,7 +52,7 @@ import { heldSaves, takenLines, takeWaiting, type TakenFolder } from "./media.ts
 import { clockUp } from "../core/net.ts";
 import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../core/webfull.ts";
 import { resolveResearch } from "./research.ts";
-import { AFTER_SESSION_MS, gedFile, writeGedcoms, writeTreeGed } from "./output.ts";
+import { AFTER_SESSION_MS, gedFile, unreadableLines, writeGedcoms, writeTreeGed } from "./output.ts";
 import { head as gitHead } from "../core/git.ts";
 import { AfterRun, appGedOwed, oweAppGed } from "./afterrun.ts";
 import { auditLine, auditOf, audited, WAIT_CHECKLIST } from "../core/taskaudit.ts";
@@ -516,6 +516,7 @@ register(
           censusCloseLine(tree, s, ctx.settings),
           audits.length ? `check of each wait: ${WAIT_CHECKLIST}` : undefined,
           ged ? `GEDCOM ${geds.map((g) => ctx.display(g.file)).join(" · ")}: ${ged.stats.persons} persons, ${ged.stats.families} families` : byRun ? "GEDCOM: exported by strom run when the session ends" : undefined,
+          unreadableLines(geds.flatMap((g) => g.images?.unreadable ?? [])),
           newTasks.length ? `${counted(newTasks.length, "new task")} from the research frontier` : undefined,
           isSmall(tree) ? undefined : offMap(tree),
           // its result leaves this computer by the person alone
@@ -2598,9 +2599,10 @@ register(
         ui(lang, "ui.run.summary", { n: report.length, reason }),
         fetchGaveUp ? ui(lang, "ui.run.end.fetch", { task: fetchGaveUp, n: FETCH_RESUMES_MAX }) : undefined,
         parkedIdle.length ? ui(lang, "ui.run.end.idle", { tasks: parkedIdle.join(", "), n: MAX_IDLE_SESSIONS }) : undefined,
+        unreadableLines(afterRun.unreadable, lang),
         waiting ? `\n${waiting}` : undefined,
       ),
-      data: { sessions: report, stopped: reason, stop: stopCode, ...(fetchGaveUp ? { fetchGaveUp } : {}), ...(parkedIdle.length ? { parkedIdle } : {}), ...(unprepared.length ? { unprepared } : {}), ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
+      data: { sessions: report, stopped: reason, stop: stopCode, ...(fetchGaveUp ? { fetchGaveUp } : {}), ...(parkedIdle.length ? { parkedIdle } : {}), ...(afterRun.unreadable.length ? { unreadable: afterRun.unreadable } : {}), ...(unprepared.length ? { unprepared } : {}), ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
       exitCode: ["failed", "problems", "auth", "model", "denied", "denied.codex", "gate.error", "brief"].includes(stopCode) ? 1 : 0,
     };
   },

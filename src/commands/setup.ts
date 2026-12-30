@@ -89,6 +89,8 @@ import { loadRollup, manyWeb, type Unit } from "../core/readstats.ts";
 import { WEB_PER_HOST, WEB_SOFT } from "../core/metrics.ts";
 import { isArchive } from "../core/mode.ts";
 import { fixEnv, fixesDoctorLine } from "./fixchecks.ts";
+import { unreadableImages } from "../core/excerpt.ts";
+import { unreadableLine } from "./output.ts";
 import { followArchiveWay } from "./archives.ts";
 import { placeOf, sampleFiles } from "../core/clouddrive.ts";
 import { check } from "../core/check.ts";
@@ -900,6 +902,12 @@ function diagnoseInto(
       step("web", () => {
         const many = isArchive(tr) ? [] : manyWeb(tuned?.rollup?.units ?? [], Date.now(), Math.min(WEB_SOFT, ctx.settings.webPerHost(tr.config)));
         if (many.length) add("web", "warn", t("ui.doc.web.many", { list: many.slice(0, 3).map((h) => `${h.host} (${h.most})`).join(", ") }), "strom connector new");
+      });
+      // images here that no excerpt can be cut out of: the file for the app is without them (K086)
+      step("images", () => {
+        progress("images", tr.config.name);
+        const bad = timed("doctor.images", () => unreadableImages(tr, ctx.settings.shared()?.value));
+        if (bad.length) add("images", "warn", `${said(tr.config.name)}: ${unreadableLine(bad, lang)}`, t("ui.doc.images.fix"));
       });
       // what a fix of strom's left behind here, waiting for the person's decision (strom fixes); nothing in an archive
       step("fixes", () => {

@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { register } from "../cli/registry.ts";
-import { counted, lines, numberIn, table } from "../cli/format.ts";
+import { counted, lines, numberIn, table, truncate } from "../cli/format.ts";
 import { linesText } from "../gedcom/lines.ts";
 import { exportGedcom, exportLines, GED_PROFILES, type AppMediaFile, type GedProfile } from "../gedcom/export.ts";
 import { LIVING_MODES, livingModeOf, livingOf, protectGedcom, rawRecords, type LivingMode } from "../gedcom/privacy.ts";
@@ -18,7 +18,7 @@ import { resolveResearch } from "./research.ts";
 import type { Input, Person, Research, Source } from "../core/model.ts";
 import type { Tree } from "../core/tree.ts";
 import { UsageError } from "../core/errors.ts";
-import { excerptSettings, planExcerpts, type ExcerptReport } from "../core/excerpt.ts";
+import { excerptSettings, planExcerpts, type ExcerptReport, type UnreadableImage } from "../core/excerpt.ts";
 import { runGit, tracked } from "../core/git.ts";
 import { Settings } from "../core/config.ts";
 import { appDecidesClaims, appDecidesHere, appKnowsArchive, appKnowsFamsOrder, appReadsAppRecords, appReadsHouses, appReadsHouseMore, appKnowsNoCouple, appShowsHypothesisDecider, appShowsHypothesisLinks, appShowsReadings, appShowsOmittedImages, appDecidesConflicts, appOpensLinks, appReadsTitles, appShowsCoupleEvents, appShowsEdges, appShowsSourceReads, appShowsFactStatus, appShowsStoryDrafts, appTurnsExcerpts, appReadsSurnameGroups, appReadsLineNames, appReadsLines, appReadsPlaceRecords, appShowsOrigin, appShowsVerify, appConfirmsTranscripts, appReadsSourcesAgain, appShowsResearchTable, appDecidesHypotheses, appReadsSourceFields, appReadsMainCitation, appReadsNameStatus } from "../core/stromapp.ts";
@@ -285,6 +285,23 @@ const mbIn = (bytes: number, lang: string) => `${numberIn(lang, bytes / 1024 / 1
 const QUALITY_WORDS = { sharp: "ui.export.quality.sharp", normal: "ui.export.quality.normal", small: "ui.export.quality.small", smaller: "ui.export.quality.smaller" } as const;
 export const qualityIn = (q: string, lang: string) => (Object.hasOwn(QUALITY_WORDS, q) ? ui(lang, QUALITY_WORDS[q as keyof typeof QUALITY_WORDS]) : q);
 
+const WHY = { kind: "ui.images.unreadable.kind", damaged: "ui.images.unreadable.damaged", slow: "ui.images.unreadable.slow" } as const;
+
+/** The same in one line (strom doctor's table). */
+export function unreadableLine(list: UnreadableImage[], lang: string): string {
+  return `${ui(lang, "ui.images.unreadable", { n: list.length })} (${list.slice(0, 5).map((x) => `${x.source} ${x.media}: ${ui(lang, WHY[x.why])}`).join("; ")}${list.length > 5 ? "; …" : ""})`;
+}
+
+/** The sources whose image is here but cannot be read, each with the image and why — left out alone, the file is whole without it. */
+export function unreadableLines(list: UnreadableImage[], lang = "en", indent = ""): string | undefined {
+  if (!list.length) return undefined;
+  return lines(
+    indent + ui(lang, "ui.images.unreadable", { n: list.length }),
+    ...list.slice(0, 8).map((x) => `${indent}  ${x.source} ${truncate(x.title, 60)} · ${x.media}: ${ui(lang, WHY[x.why])}`),
+    list.length > 8 ? `${indent}  … (${list.length})` : undefined,
+  );
+}
+
 /**
  * What an export with images took in and left out, and what to do about it — what strom decided itself is said as a
  * warning; in `lang` (a person's research language, else English).
@@ -299,6 +316,7 @@ export function imagesLines(r: ExcerptReport, images: { for: ExcerptScope; mb: n
     r.outOfScope ? ui(lang, "ui.export.images.scope", { n: r.outOfScope, for: images.for }) : undefined,
     images.for !== "all" && r.uncited ? ui(lang, "ui.export.images.uncitedOut", { n: r.uncited }) : undefined,
     r.missing.length ? ui(lang, "ui.export.images.missing", { ids: few(r.missing) }) : undefined,
+    unreadableLines(r.unreadable, lang, "  "),
     r.unclipped.length ? ui(lang, "ui.export.images.unclipped", { ids: few(r.unclipped) }) : undefined,
     r.later.length ? ui(lang, "ui.export.images.later", { n: r.later.length }) : undefined,
   );

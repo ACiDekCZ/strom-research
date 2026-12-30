@@ -167,6 +167,7 @@
   "test/cli/event-main.test.ts": 2.3,
   "test/cli/evidence.test.ts": 4.2,
   "test/cli/examples.test.ts": 31.7,
+  "test/cli/excerpts-converted.test.ts": 9,
   "test/cli/excerpts-export.test.ts": 5.6,
   "test/cli/excerpts-kept.test.ts": 11.2,
   "test/cli/excerpts-links.test.ts": 3.6,

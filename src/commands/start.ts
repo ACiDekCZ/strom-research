@@ -62,7 +62,7 @@ import { enterWorker, liveWorkers } from "../core/workers.ts";
 import { phrase } from "../core/phrases.ts";
 import { ASK_FROM, codeFolder, ERROR_CODE, HELP_ENV, type AskFrom } from "../core/helpmode.ts";
 
-import { imageSettings, qualityIn, writeGedcoms, writeTreeGed } from "./output.ts";
+import { imageSettings, qualityIn, unreadableLines, writeGedcoms, writeTreeGed } from "./output.ts";
 import { shortcutName } from "../cli/wizard.ts";
 import { refuseInArchive, settleWaiting } from "../core/state.ts";
 import { claudeStateFile, saysDefaultClaudeDir } from "../core/claudedir.ts";
@@ -526,6 +526,7 @@ register(
                 r.outOfScope ? ui(lang, "ui.app.images.scope", { n: String(r.outOfScope), for: set.for }) : undefined,
                 set.for !== "all" && r.uncited ? ui(lang, "ui.app.images.uncitedOut", { n: String(r.uncited) }) : undefined,
                 r.unclipped.length ? ui(lang, "ui.app.images.unclipped", { n: String(r.unclipped.length) }) : undefined,
+                unreadableLines(r.unreadable, lang),
               )
             : undefined;
         // B, D: the app reaches strom on this computer — the app installed from a browser first (that of the browser

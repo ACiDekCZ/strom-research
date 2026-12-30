@@ -15,8 +15,9 @@ import { which } from "./which.ts";
 import { decodeJpeg } from "../image/jpeg-decode.ts";
 import { encodeJpeg } from "../image/jpeg-encode.ts";
 import { rotate } from "../image/image.ts";
-import { formatOf, withoutExif } from "../image/index.ts";
+import { decodeImage, decodePicture, encodeImage, formatOf, pictureKind, withoutExif, type ImageFormat } from "../image/index.ts";
 import { pdfScans } from "../image/pdf.ts";
+import { TiffError } from "../image/tiff.ts";
 
 /** How a HEIC photo or a PDF becomes JPEG here. */
 export type Converter = "sips" | "winrt" | "heif-convert" | "magick" | "pdfkit" | "windows-pdf" | "pdftoppm" | "dwebp";
@@ -286,6 +287,147 @@ export function pictureToReadable(file: string, kind: "webp" | "tiff", outDir: s
   const made = r.status === 0 && fs.existsSync(out) ? formatOf(head(out)) : "unknown";
   if (made !== "jpeg" && made !== "png") throw convertError(name, firstLine(r.stderr || r.stdout) || `${how} gave no picture`);
   return out;
+}
+
+/** What a picture is by its content (its name may say otherwise); "unknown" also when its file cannot be opened. */
+export function kindOfPicture(file: string): ImageFormat | "bmp" {
+  try {
+    return pictureKind(head(file));
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
+ * Whether something here converts a picture of this kind, as far as its kind tells: a TIFF of a rare sort and a PDF may
+ * still need a program that is not here (their conversion says it).
+ */
+export function converts(kind: ImageFormat | "bmp", env: Env, platform: NodeJS.Platform = process.platform): boolean {
+  if (kind === "heic") return !!waysHere(env, platform).heic;
+  if (kind === "webp") {
+    const ways = waysHere(env, platform);
+    return !!(ways.picture ?? ways.webp);
+  }
+  return kind !== "unknown";
+}
+
+/** Why no JPEG was made of a picture the last time (its converted folder's failed.json). */
+interface Failed {
+  /** What converts here: another way found since is tried at once. */
+  ways: string;
+  at: number;
+  /** It was stopped after so long, as its export had no more time: tried again only with more. */
+  ms?: number;
+  code?: string;
+  message?: string;
+}
+
+/** A conversion that failed is tried again after this long at the earliest: an export follows each commit, a broken picture never costs each of them its converter. */
+const FAILED_AGAIN_MS = 3600_000;
+
+/** Not converted yet, and no time for it now. */
+export const NOT_NOW = Symbol("not now");
+
+/**
+ * The picture an entry is cut out of: a JPEG or PNG as it is; of any other (HEIC, WebP, TIFF, GIF, BMP, a PDF's first
+ * page) the JPEG made of it, in the same cache as those made for reading. By its content, never its name. `ms`: the
+ * time a converter may take (it is stopped then: NOT_NOW, and tried again only with more time). `make` false: only what
+ * is made already. Throws a StromError (read.*) where nothing here converts it or the conversion fails.
+ */
+export function cuttableFile(root: string, file: string, opts: { env: Env; ms?: number | undefined; make?: boolean; platform?: NodeJS.Platform; run?: Run }): { file: string; asIs: boolean } | typeof NOT_NOW {
+  const kind = kindOfPicture(file);
+  const name = path.basename(file);
+  if (kind === "jpeg" || kind === "png") return { file, asIs: true };
+  if (kind === "unknown") throw convertError(name, "no picture strom knows, or a damaged one");
+  const platform = opts.platform ?? process.platform;
+  const run = opts.run ?? spawn;
+  const dir = convertedDir(root, file);
+  const target = path.join(dir, "1.jpg");
+  if (readInfo(dir) && fs.existsSync(target)) {
+    // used now: strom tidy keeps what is used
+    try {
+      const now = new Date();
+      if (opts.make !== false) fs.utimesSync(dir, now, now);
+    } catch {
+      // read only: nothing lost
+    }
+    return { file: target, asIs: false };
+  }
+  // (found before the time is measured out: what is found once is kept for the whole process)
+  const ways = JSON.stringify(waysHere(opts.env, platform, run));
+  const note = path.join(dir, "failed.json");
+  const before = readFailed(note);
+  if (before && before.ways === ways) {
+    if (before.ms !== undefined && opts.ms !== undefined && opts.ms <= before.ms) return NOT_NOW;
+    if (before.ms === undefined && Math.abs(Date.now() - before.at) < FAILED_AGAIN_MS) throw new StromError(before.message ?? name, { code: before.code ?? "read.convert", params: { file: name } });
+  }
+  if (opts.make === false) return NOT_NOW;
+  let stopped = false;
+  const inTime: Run = (cmd, args, o) => {
+    const timeout = Math.max(1, Math.min(o.timeout, opts.ms ?? o.timeout));
+    const from = performance.now();
+    const r = run(cmd, args, { ...o, timeout });
+    if (r.status === null && timeout < o.timeout && performance.now() - from >= timeout) stopped = true;
+    return r;
+  };
+  try {
+    if (kind === "heic" || kind === "pdf") readableFile(root, file, { env: opts.env, platform, run: inTime });
+    else pictureToCache(file, kind, dir, { env: opts.env, platform, run: inTime });
+    fs.rmSync(note, { force: true });
+    return { file: target, asIs: false };
+  } catch (e) {
+    const conversion = e instanceof StromError && e.code === "read.convert";
+    if (stopped || conversion)
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(note, JSON.stringify({ ways, at: Date.now(), ...(stopped ? { ms: opts.ms } : { code: "read.convert", message: (e as Error).message }) } satisfies Failed));
+      } catch {
+        // not remembered: tried again the next time
+      }
+    if (stopped) return NOT_NOW;
+    throw e;
+  }
+}
+
+function readFailed(file: string): Failed | undefined {
+  try {
+    const f = JSON.parse(fs.readFileSync(file, "utf8")) as Failed;
+    return typeof f.ways === "string" && typeof f.at === "number" ? f : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The JPEG of a picture that is no JPEG, PNG, HEIC or PDF put into the cache: decoded by strom (GIF, BMP, TIFF), else by the system (a WebP, a TIFF strom does not read). */
+function pictureToCache(file: string, kind: "webp" | "tiff" | "gif" | "bmp", dir: string, opts: { env: Env; platform: NodeJS.Platform; run: Run }): void {
+  const work = path.join(path.dirname(dir), `.${path.basename(dir)}-${process.pid}-${crypto.randomBytes(3).toString("hex")}`);
+  fs.mkdirSync(work, { recursive: true });
+  const out = path.join(work, "1.jpg");
+  const bySystem = (k: "webp" | "tiff"): Info => {
+    const how = waysHere(opts.env, opts.platform, opts.run);
+    const made = pictureToReadable(file, k, work, opts);
+    // a PNG (dwebp) as a JPEG too: one picture in the cache, whatever made it
+    if (formatOf(head(made)) === "png") {
+      fs.writeFileSync(out, encodeImage(decodeImage(new Uint8Array(fs.readFileSync(made))), "jpeg", 92));
+      fs.rmSync(made);
+    } else fs.renameSync(made, out);
+    return { pages: 1, how: how.picture ?? how.webp ?? "as-is" };
+  };
+  try {
+    let info: Info;
+    if (kind === "webp") info = bySystem("webp");
+    else
+      try {
+        fs.writeFileSync(out, encodeImage(decodePicture(new Uint8Array(fs.readFileSync(file))), "jpeg", 92));
+        info = { pages: 1, how: "embedded" };
+      } catch (e) {
+        if (kind !== "tiff" || !(e instanceof TiffError)) throw convertError(path.basename(file), e instanceof Error ? e.message : String(e));
+        info = bySystem("tiff");
+      }
+    settle(work, dir, info);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
 }
 
 function firstLine(s: string): string {

@@ -12,12 +12,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { readJsonIfExists, writeJson } from "../core/json.ts";
+import type { UnreadableImage } from "../core/excerpt.ts";
 import { acquireLock } from "../core/lock.ts";
 import { RECORD_TYPES, type RecordType } from "../core/model.ts";
 import type { Env } from "../core/paths.ts";
 import { autoTidy, LIMITS } from "../core/tidy.ts";
 import { Tree, VERSION } from "../core/tree.ts";
-import { AFTER_SESSION_MS, gedFile, writeTreeGed } from "./output.ts";
+import { AFTER_SESSION_MS, gedFile, unreadableLines, writeTreeGed } from "./output.ts";
 
 export interface AfterJob {
   root: string;
@@ -32,6 +33,8 @@ export interface AfterJob {
 export interface AfterDone {
   app?: number;
   tidy?: number;
+  /** The images the tree for the app is without, as they cannot be read. */
+  unreadable?: UnreadableImage[];
 }
 
 const owedFile = (root: string) => path.join(root, ".strom", "ged-owed.json");
@@ -108,16 +111,17 @@ function dropHalves(file: string): void {
   }
 }
 
-function writeApp(job: AfterJob, app: NonNullable<AfterJob["app"]>): void {
+function writeApp(job: AfterJob, app: NonNullable<AfterJob["app"]>): UnreadableImage[] {
   // one at a time: of two runs of the research the later one reads the later state
   const release = acquireLock(path.join(job.root, ".strom", "ged-app.lock"), { owner: "the tree for the Strom app", waitMs: 120_000, maxAgeMs: 60 * 60_000, machine: true });
   try {
     const owed = owedId(job.root);
     const tree = readWhole(job.root, job.env);
     dropHalves(gedFile(tree, "strom"));
-    writeTreeGed(tree, { for: "strom", stromVersion: app.version, budgetMs: AFTER_SESSION_MS, ...(app.head ? { head: app.head } : {}) });
+    const ged = writeTreeGed(tree, { for: "strom", stromVersion: app.version, budgetMs: AFTER_SESSION_MS, ...(app.head ? { head: app.head } : {}) });
     // owed again meanwhile (another run's session ended): it stays, that one's thread writes it
     if (owed !== undefined && owedId(job.root) === owed) fs.rmSync(owedFile(job.root), { force: true });
+    return ged.images?.unreadable ?? [];
   } finally {
     release();
   }
@@ -126,13 +130,16 @@ function writeApp(job: AfterJob, app: NonNullable<AfterJob["app"]>): void {
 /** The job done here: on its thread (afterrun-worker.ts), or on the run's own where no thread works. */
 export function doAfter(job: AfterJob): AfterDone {
   const done: AfterDone = {};
-  const timed = (what: keyof AfterDone, f: () => void) => {
+  const timed = (what: "app" | "tidy", f: () => void) => {
     const t = performance.now();
     f();
     done[what] = performance.now() - t;
   };
   try {
-    if (job.app) timed("app", () => writeApp(job, job.app!));
+    if (job.app) timed("app", () => {
+      const unreadable = writeApp(job, job.app!);
+      if (unreadable.length) done.unreadable = unreadable;
+    });
   } finally {
     // opened afresh: sessions begun since are not taken for gone
     if (job.tidy) timed("tidy", () => autoTidy(Tree.open(job.root, job.env), LIMITS.shrink, true));
@@ -151,6 +158,8 @@ export class AfterRun {
    * at its end, as an error. Written after all by a later session's end: nothing to say.
    */
   failed: unknown;
+  /** The images the last tree for the app written is without, as they cannot be read: the run says them at its end. */
+  unreadable: UnreadableImage[] = [];
 
   /** Begin a job, the one before done (settled). `said`: told how it went, once it is over. */
   async begin(job: AfterJob, said: (line: string) => void): Promise<void> {
@@ -168,7 +177,7 @@ export class AfterRun {
         if (over) return;
         over = true;
         if (d) {
-          if (job.app) this.failed = undefined;
+          if (job.app) this.wrote(d, said);
           ok(d);
         } else {
           said(`its thread did not do what follows a session (${why ?? "?"}): done by the run itself`);
@@ -194,6 +203,13 @@ export class AfterRun {
     });
   }
 
+  /** The tree for the app is written: what it is without, for the session's log and the run's end. */
+  private wrote(done: AfterDone, said: (line: string) => void): void {
+    this.failed = undefined;
+    this.unreadable = done.unreadable ?? [];
+    if (this.unreadable.length) said(unreadableLines(this.unreadable)!);
+  }
+
   /** Until what was begun is done; what its thread could not do is done now. Never fails itself: `failed` says it. */
   async settled(): Promise<void> {
     await this.at;
@@ -203,8 +219,7 @@ export class AfterRun {
     const { app, ...rest } = left.job;
     try {
       if (app) {
-        doAfter({ ...rest, app, tidy: false });
-        this.failed = undefined;
+        this.wrote(doAfter({ ...rest, app, tidy: false }), left.said);
       }
     } catch (e) {
       // the file for the app stays owed (oweAppGed): the next run's start makes it
