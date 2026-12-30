@@ -11,7 +11,7 @@ import { directionOf, scopes, type Scope } from "./directions.ts";
 import { treeEdges } from "./edge.ts";
 import * as git from "./git.ts";
 import type { Env } from "./paths.ts";
-import { researchPeople } from "./frontier.ts";
+import { linePeople } from "./frontier.ts";
 import { batchStatus } from "./batches.ts";
 import { materialWaiting } from "./originals.ts";
 import type { Family, Input, Person, Research, Session, Source, Task } from "./model.ts";
@@ -84,12 +84,12 @@ export function aiOf(raw: string | readonly string[] | undefined, housesOn: bool
 
 const live = <T extends { retracted?: unknown; mergedInto?: string }>(xs: T[]) => xs.filter((x) => !x.retracted && !x.mergedInto);
 
-/** The people a scope is of (a line's, a person alone, the whole tree's). */
+/** The people a scope is of (a line's of any kind — the descendants, a question's person —, a person alone, the whole tree's). */
 export function scopePeople(tree: Tree, scope: HealthScope): string[] {
   if (scope.kind === "person") return [scope.id];
   if (scope.kind === "line") {
     const r = tree.get<Research>(scope.id);
-    return r ? [...researchPeople(tree, r).keys()].filter((id) => !!tree.get(id)) : [];
+    return r ? [...linePeople(tree, r).keys()].filter((id) => !!tree.get(id)) : [];
   }
   return live(tree.list<Person>("person")).map((p) => p.id);
 }

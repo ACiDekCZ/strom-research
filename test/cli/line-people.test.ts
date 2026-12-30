@@ -1,7 +1,8 @@
 // Whose tasks a line takes (core/directions.ts ofResearch, core/afterdeath.ts): the people of the line, of every kind —
 // a line of descendants the descendants, a question its person, never the whole tree because strom proposes nothing for
 // them by itself. A task of an event dated after a death is raised in a line for its people alone; one an older strom
-// raised in such a line for a person outside it goes off the line once, and stays in the queue.
+// raised in such a line for a person outside it goes off the line once, and stays in the queue. The tree check and the
+// bulk verification of a line go through the same people, and their estimates (the app's too) count them.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,6 +10,8 @@ import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { misplacedAfterDeath, releaseAfterDeath } from "../../src/core/afterdeath.ts";
 import { lineTasks } from "../../src/core/handmany.ts";
+import { scopePeople } from "../../src/core/health.ts";
+import { verifyBulk } from "../../src/core/verify.ts";
 import { update } from "../../src/core/records.ts";
 import { researchProposals } from "../../src/commands/session.ts";
 import { taskQueue } from "../../src/commands/tasks.ts";
@@ -176,4 +179,77 @@ test("a line of descendants or a question whose tasks are done ends as a line of
   assert.equal(open(w).list("session").length, 0);
   assert.deepEqual(said.slice(1), [said[0], said[0]]);
   w.cleanup();
+});
+
+/** Births read in their originals: Josef's, Karel's and Pyotr's. */
+async function births(w: World): Promise<void> {
+  await w.ok(["repo", "add", "Archiv Lhota", "--automation", "manual"]);
+  await w.ok(["recordset", "add", "Lhota 1, N 1790-1850", "--repo", "R1", "--kinds", "baptism", "--places", "Lhota", "--years", "1790-1850", "--access", "online-free"]);
+  for (const [i, [person, year]] of ([[JOSEF, "1800"], [KAREL, "1825"], [PYOTR, "1801"]] as const).entries()) {
+    await w.ok(["source", "add", `Křest ${year}`, "--kind", "baptism", "--recordset", "B0001", "--locator", `fol. ${i + 1}`, "--information", "primary"]);
+    await w.ok(["event", "add", person, "BIRT", "--date", year, "--place", "Lhota", "--cite", `S000${i + 1}`, "--locator", `fol. ${i + 1}`]);
+  }
+}
+
+test("the tree check of a line goes through its people, of descendants and a question too: the estimate and the agent's brief", opts, async () => {
+  const w = await lines();
+  const people: Record<string, string[]> = { [DOWN]: [JAN, JOSEF, KAREL], [QUESTION]: [KAREL], [UP]: [PYOTR, VIT], [ALONE]: [MARIE] };
+  const minutes: Record<string, number> = {};
+  for (const [line, of] of Object.entries(people)) {
+    assert.deepEqual(scopePeople(open(w), { kind: "line", id: line }).sort(), of, line);
+    const { estimate } = (await w.ok(["health", "--ai", "A", "--scope", `line:${line}`, "--dry", "--json"])).json;
+    assert.equal(estimate.people, of.length, line);
+    minutes[line] = estimate.total.minutes[1];
+  }
+  assert.ok(minutes[DOWN]! >= minutes[QUESTION]! && minutes[QUESTION]! > 0, JSON.stringify(minutes));
+  const { task } = (await w.ok(["health", "--ai", "A", "--scope", `line:${DOWN}`, "--later", "--json"])).json;
+  const brief = (await w.ok(["brief", task])).out;
+  assert.match(brief, /The people of the scope \(3\)/u);
+  for (const p of people[DOWN]!) assert.ok(brief.includes(p), p);
+  w.cleanup();
+});
+
+test("the bulk verification of a line takes the facts of its people, of descendants and a question too; a line with none says so", opts, async () => {
+  const w = await lines();
+  await births(w);
+  const bulk = (line: string, ...more: string[]) => ["verify", "bulk", "--scope", "line", "--of", line, "--json", ...more];
+  const dry = async (line: string) => {
+    const r = (await w.ok(bulk(line, "--dry-run"))).json;
+    return [r.people, r.facts, r.estimate.sessions];
+  };
+  assert.deepEqual(await dry(DOWN), [2, 2, 2], "Josef, Karel");
+  assert.deepEqual(await dry(QUESTION), [1, 1, 1], "Karel");
+  assert.deepEqual(await dry(UP), [1, 1, 1], "Pyotr, as before");
+  assert.equal((await w.run(bulk(ALONE, "--dry-run"))).code === 0, false, "Marie has no fact to verify");
+  assert.throws(() => verifyBulk(open(w), { scope: "line", of: ALONE, dry: true }), { code: "verify.nothing" });
+  assert.throws(() => verifyBulk(open(w), { scope: "line", of: "G0099", dry: true }), { code: "verify.unknown" });
+  const made: string[] = (await w.ok(bulk(DOWN), { tty: true })).json.tasks;
+  const tree = open(w);
+  assert.deepEqual(made.map((id) => tree.get<Task>(id)!.subject[0]).sort(), [JOSEF, KAREL]);
+  assert.ok(made.every((id) => queue(tree, DOWN).includes(id)), "the line's own run does them");
+  w.cleanup();
+});
+
+/** What the Strom app asks the bridge with a body. */
+async function ask(url: string, body: unknown): Promise<{ status: number; body: any }> {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://stromapp.info" }, body: JSON.stringify(body) });
+  return { status: r.status, body: await r.json() };
+}
+
+test("the bridge: the app's estimates of a check and a bulk verification of a line of descendants and of a question count their people", { ...opts, skip: opts.skip || process.platform === "win32" }, async () => {
+  const w = await lines();
+  await births(w);
+  const { url } = (await w.ok(["live", "start", "--json"])).json;
+  try {
+    await (await fetch(`${url}/status`)).text();
+    for (const [line, checked, verified] of [[DOWN, 3, 2], [QUESTION, 1, 1]] as const) {
+      const health = await ask(`${url}/health`, { ai: ["A"], scope: { kind: "line", id: line }, dry: true });
+      assert.deepEqual([health.status, health.body.estimate?.people], [200, checked], JSON.stringify(health.body));
+      const bulk = await ask(`${url}/verify/bulk`, { scope: "line", of: line, dry: true });
+      assert.deepEqual([bulk.status, bulk.body.people, bulk.body.estimate?.sessions], [200, verified, verified], JSON.stringify(bulk.body));
+    }
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
 });

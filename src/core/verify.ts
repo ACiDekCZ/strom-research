@@ -26,7 +26,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { refuseShared } from "./sharednumber.ts";
-import type { Citation, Event, Family, Person, Session, Source, Task, TreeConfig } from "./model.ts";
+import type { Citation, Event, Family, Person, Research, Session, Source, Task, TreeConfig } from "./model.ts";
 import { now, VERSION, type Tree } from "./tree.ts";
 import { checkStatus, provesIt } from "./evidence.ts";
 import { factMark, fixedDecision } from "./readers.ts";
@@ -35,6 +35,7 @@ import { writableUnasked } from "./integrity.ts";
 import { kinship, mainPerson } from "./kin.ts";
 import { placer } from "./offline.ts";
 import { directionOf, scopes } from "./directions.ts";
+import { linePeople } from "./frontier.ts";
 import { livingBorn, readersOf, REVIEW_BATCH, sameModel } from "./review.ts";
 import { actsAsArchive, stateOf } from "./state.ts";
 import { ancestorGenerations, displayName, familiesAsPartner, lifespan } from "./people.ts";
@@ -986,9 +987,10 @@ export function verifyBulk(tree: Tree, o: BulkOptions): BulkResult {
     if (o.scope === "line") {
       if (!o.of) throw err("which line? --of G…", "verify.invalid", "strom research list");
       const id = o.of.trim().toUpperCase();
-      const s = scopes(tree).find((x) => x.research.id === id && !x.research.retracted);
-      if (!s) throw err(`no line ${id}`, "verify.unknown", "strom research list");
-      people = new Set(s.people.keys());
+      const line = tree.list<Research>("research").find((r) => r.id === id && !r.retracted);
+      if (!line) throw err(`no line ${id}`, "verify.unknown", "strom research list");
+      // whose the line is (of descendants or a question too), not whom strom proposes work for
+      people = new Set(linePeople(tree, line).keys());
     } else if (o.scope === "lineage") {
       if (!o.of) throw err("which lineage? --of P… (its founder)", "verify.invalid");
       const id = o.of.trim().toUpperCase();
