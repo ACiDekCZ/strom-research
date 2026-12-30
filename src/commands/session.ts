@@ -52,7 +52,9 @@ import { heldSaves, takenLines, takeWaiting, type TakenFolder } from "./media.ts
 import { clockUp } from "../core/net.ts";
 import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../core/webfull.ts";
 import { resolveResearch } from "./research.ts";
-import { writeGedcoms } from "./output.ts";
+import { AFTER_SESSION_MS, gedFile, writeGedcoms, writeTreeGed } from "./output.ts";
+import { head as gitHead } from "../core/git.ts";
+import { AfterRun, appGedOwed, oweAppGed } from "./afterrun.ts";
 import { auditLine, auditOf, audited, WAIT_CHECKLIST } from "../core/taskaudit.ts";
 import { checkSessions } from "../core/audit.ts";
 import { syncAgentFiles } from "../agents/files.ts";
@@ -86,7 +88,7 @@ import type { Env } from "../core/paths.ts";
 import { assertIntact, snapshot, verifyFast } from "../core/integrity.ts";
 import { guard } from "../core/guard.ts";
 import { hasErrors } from "../core/check.ts";
-import { autoTidy } from "../core/tidy.ts";
+import { autoTidy, sumUp } from "../core/tidy.ts";
 import { sessionSaid } from "../core/theirs.ts";
 import { Tree, VERSION } from "../core/tree.ts";
 import { Stretch } from "../core/timing.ts";
@@ -1526,6 +1528,8 @@ register(
     watching.unref();
     // the run ended as it should (not by an error): why it ended, for the Strom app (.strom/lines/ended.json)
     let ended = false;
+    // what follows each session beside the next task
+    const afterRun = new AfterRun();
     const older = olderBeside(root);
     if (older.length) out(ui(lang, "ui.run.older", { versions: older.join(", ") }));
     if (beside.length) out(ui(lang, "ui.run.others", { since: new Date(beside[0]!.since).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }) }));
@@ -1551,6 +1555,11 @@ register(
           commitNow(tree, `${s.id} interrupted: its run had stopped`);
           out(ui(lang, "ui.run.gone", { session: s.id, back: s.task ? ui(lang, "ui.run.back", { task: s.task }) : "" }));
         }
+      }
+      // the tree for the app a run killed meanwhile left unwritten
+      if (appGedOwed(root)) {
+        const cfg = Tree.open(root, runEnv).config;
+        if (ctx.settings.gedcomFor(cfg).includes("strom")) await afterRun.begin({ root, env: runEnv, app: { version: ctx.settings.stromVersion(cfg) }, tidy: false }, () => {});
       }
       between.step("agent setup");
       const bin = shimDir(Tree.open(root, runEnv), { pin: true });
@@ -2363,11 +2372,27 @@ register(
         // on a large research these take minutes: said, so the session's last step does not look as if still at work
         out(ui(lang, "ui.run.wrapUp", { session: s.id }));
         between.step("gedcom");
-        const geds = writeGedcoms(ctx, after);
+        // the standard file here, for the commit; the one for the Strom app beside the next task (commands/afterrun.ts)
+        const geds = ctx.settings.gedcomFor(after.config);
+        const stromVersion = ctx.settings.stromVersion(after.config);
+        if (geds.includes("standard")) writeTreeGed(after, { for: "standard", stromVersion, budgetMs: AFTER_SESSION_MS });
+        const app = geds.includes("strom") ? { version: stromVersion, head: gitHead(root) } : undefined;
+        if (app) oweAppGed(root);
         between.step("commit");
-        const committed = commitNow(after, `${s.id} ${s.state}: ${truncate(s.summary ?? "", 60)} · ${geds.map((g) => after.relative(g.file)).join(", ")}`);
-        between.step("tidy");
-        autoTidy(after);
+        const committed = commitNow(after, `${s.id} ${s.state}: ${truncate(s.summary ?? "", 60)} · ${geds.map((p) => after.relative(gedFile(after, p))).join(", ")}`);
+        // the reading summed up here: the next brief stands on it
+        between.step("summary");
+        sumUp(after);
+        // (the one of the session before is long done, as a rule)
+        between.step("before done");
+        const sessionLog = runLog;
+        await afterRun.begin({ root, env: runEnv, ...(app ? { app } : {}), tidy: true }, (line) => {
+          try {
+            if (fs.existsSync(sessionLog)) appendLog(sessionLog, `\n[strom] ${line}\n`);
+          } catch {
+            // a log is no reason to stop the run
+          }
+        });
         between.end();
         try {
           appendLog(runLog, `\n[strom] after the session: ${between.line()}\n`);
@@ -2524,6 +2549,8 @@ register(
           // the error that ends the run is the one to say; the session is taken over by the next run
         }
       }
+      // both files current and nothing of the run at work once it says it ended
+      await afterRun.settled();
       releaseTurn();
       clearInterval(beating);
       clearInterval(watching);

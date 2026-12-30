@@ -811,24 +811,16 @@ export const UNASKED = ["views", "fetch", "converted", "thumbs", "briefs"] as co
  * that tidies, or with nothing to tidy at its first look) — nothing else of what an older strom left goes unasked.
  * All of it within a budget each time (LIMITS.shrink: neither a session's end nor the bridge stands for minutes), and
  * by one at a time: where another session's end or the bridge is at it now, nothing is done twice. Never fails.
+ * `summed`: the caller summed the reading of scans up already (sumUp).
  */
-export function autoTidy(tree: Tree, budget: TidyBudget = LIMITS.shrink): void {
+export function autoTidy(tree: Tree, budget: TidyBudget = LIMITS.shrink, summed = false): void {
   slowTidyOfTest(tree.env);
   // the history too: packed in the background when it has grown (nothing of the research removed: core/history.ts)
   if (!tree.dryRun) compactSoon(tree.root, tree.env);
   let release: (() => void) | undefined;
   try {
     if (tree.dryRun) return;
-    // the reading of scans summed up after each session and once a day (core/readstats.ts): free, local — and what only
-    // adds accuracy or saves requests to an archive set by itself from it (core/tune.ts; never .strom/tune tidied)
-    let summed = false;
-    try {
-      const rollup = refreshRollup(tree);
-      summed = true;
-      if (rollup) selfTune(tree, { rollup });
-    } catch {
-      // a summary is no reason to fail
-    }
+    if (!summed) summed = sumUp(tree);
     // another at it now: it throws, and the order is that one's
     // (one held for hours is of a process that ended, its number given to another one by the system)
     release = acquireLock(path.join(tree.root, ".strom", "tidy.lock"), { owner: "keeping order", waitMs: 0, maxAgeMs: TIDY_LOCK_MAX_MS, machine: true });
@@ -851,6 +843,24 @@ export function autoTidy(tree: Tree, budget: TidyBudget = LIMITS.shrink): void {
     release?.();
     if (!tree.dryRun) tidyComputer(tree);
   }
+}
+
+/**
+ * The reading of scans summed up after each session and once a day (core/readstats.ts): free, local — and what only adds
+ * accuracy or saves requests to an archive set by itself from it (core/tune.ts; never .strom/tune tidied). The next
+ * task's brief stands on both. Whether it was summed up.
+ */
+export function sumUp(tree: Tree): boolean {
+  if (tree.dryRun) return false;
+  let summed = false;
+  try {
+    const rollup = refreshRollup(tree);
+    summed = true;
+    if (rollup) selfTune(tree, { rollup });
+  } catch {
+    // a summary is no reason to fail
+  }
+  return summed;
 }
 
 /**
