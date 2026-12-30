@@ -325,7 +325,7 @@ const ask = (url: string, method = "GET", body?: unknown): Promise<{ status: num
     req.end();
   });
 
-test("bridge: POST /lists/task (feature lists.agent) asks the list's task as the person; refusals by code; a device may not", bridgeOpts, async () => {
+test("bridge: POST /lists/task (feature lists.agent) asks the list's task as the person; refusals by code; a device may too (spec 157)", bridgeOpts, async () => {
   const w = new World();
   try {
     await setUp(w);
@@ -351,7 +351,7 @@ test("bridge: POST /lists/task (feature lists.agent) asks the list's task as the
     assert.deepEqual([again.body.task, again.body.again], [r.body.task, true]);
     const same = await ask(url, "POST", { name: "LHOTECTI VOJACI", request: "x" });
     assert.deepEqual([same.status, same.body.code], [409, "list.exists"]);
-    assert.deepEqual(deviceAllows("POST", "lists/task", { list: "l-1" }), { ok: false, action: "lists.task" });
+    assert.deepEqual(deviceAllows("POST", "lists/task", { list: "l-1" }), { ok: true, path: "lists/task" });
     // an archive says nothing of an agent's lists
     await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
     // (a /status asked while the research changes may be answered what was made before — core/livestatus.ts, found

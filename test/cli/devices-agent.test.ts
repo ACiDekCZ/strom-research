@@ -138,7 +138,7 @@ test("device/agent through the gateway: asked on the device (a yes, nothing writ
     // /status of the device: the feature and what it may do
     const status = await x(me, { m: "GET", p: "status" });
     assert.ok((status.data.features as string[]).includes("device.agent"), JSON.stringify(status.data.features));
-    assert.deepEqual((status.data.device.actions as string[]).slice(-2), ["agent.start", "agent.bridge"]);
+    for (const a of ["agent.start", "agent.bridge", "link.research", "link.review", "link.fixes", "link.finish"]) assert.ok((status.data.device.actions as string[]).includes(a), a);
 
     // refused before anything: not paired, a link of another research, of another scheme, not a link, a body of more,
     // what only the computer does — nothing written, nothing opened

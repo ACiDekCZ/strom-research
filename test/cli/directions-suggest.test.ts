@@ -282,7 +282,7 @@ test("/status.suggest.at: the moment of the state it is said with, never when th
   }
 });
 
-test("bridge: /status.suggest and directions.suggest; GET and POST /directions/suggest (400, 404, 503); POST /directions with suggestion; a device may read, not close; nothing in an archive or with queue.suggestLines no", { skip: bridgeSkip, timeout: 240_000 }, async () => {
+test("bridge: /status.suggest and directions.suggest; GET and POST /directions/suggest (400, 404, 503); POST /directions with suggestion; a device may too (spec 157); nothing in an archive or with queue.suggestLines no", { skip: bridgeSkip, timeout: 240_000 }, async () => {
   const w = new World();
   const clock = fixedClock(AT);
   Object.assign(w.env, clock.env, { STROM_LOCK_WAIT_MS: "1500" });
@@ -333,10 +333,10 @@ test("bridge: /status.suggest and directions.suggest; GET and POST /directions/s
     assert.equal(reopened.status, 200, JSON.stringify(reopened.body));
     assert.deepEqual(reopened.body.suggest.items.map((i: Item) => i.id), ["S-A-P0003"]);
 
-    // a device reads the suggestions, closes none
+    // a device reads the suggestions and closes them (spec 157)
     assert.equal(deviceAllows("GET", "directions/suggest").ok, true);
     const device = deviceAllows("POST", "directions/suggest/S-A-P0003", { do: "close" });
-    assert.deepEqual([device.ok, (device as { action?: string }).action], [false, "directions.suggest"]);
+    assert.deepEqual([device.ok, (device as { path?: string }).path], [true, "directions/suggest/S-A-P0003"]);
 
     // a new line from a suggestion: the suggestion only in the operation's record
     assert.deepEqual((await request(`${url}/directions`, "POST", { person: "P0003", direction: "ancestors", suggestion: 7 })).body.code, "directions.body");
