@@ -9,6 +9,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 *Připravuje se: bety do 1.48.0-beta.5. Oddíl bude úplný s vydáním.*
 
+*30. 12. 2026 · patří k aplikaci Strom 3.43.0.*
+
 - **Domy: prameny každého území si výzkum zjistí sám:** se zapnutou *Historií domů* agent jednou zjistí, odkud se dá
   čerpat historie domů v každém území, kde se domy zkoumají (Čechy, Morava, Sasko…): adresy, topografie, katastr,
   pozemkové knihy, pomístní jména, letecké snímky, obrázky, číslování domů. Seznam platí pro všechny obce a domy území a

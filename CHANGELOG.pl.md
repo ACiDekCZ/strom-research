@@ -9,6 +9,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 *W przygotowaniu: bety do 1.48.0-beta.5. Sekcja będzie kompletna z wydaniem.*
 
+*30.12.2026 · współpracuje z aplikacją Strom 3.43.0.*
+
 - **Domy: źródła każdej krainy badanie ustala samo:** przy włączonej *Historii domów* agent raz ustala, skąd można
   czerpać historię domów w każdej krainie, w której bada się domy (Czechy, Morawy, Saksonia…): adresy, topografie,
   kataster, księgi gruntowe, nazwy terenowe, zdjęcia lotnicze, ilustracje, numeracja domów. Lista obowiązuje dla

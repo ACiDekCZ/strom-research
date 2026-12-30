@@ -9,6 +9,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 *In Vorbereitung: die Betas bis 1.48.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
 
+*30.12.2026 · gehört zur Strom-App 3.43.0.*
+
 - **Häuser: die Quellen jedes Gebiets ermittelt die Forschung selbst:** Bei eingeschalteter *Hausgeschichte* ermittelt
   der Agent einmal, woraus sich die Geschichte der Häuser in jedem Gebiet schöpfen lässt, in dem Häuser erforscht werden
   (Böhmen, Mähren, Sachsen…): Adressen, Topografien, Kataster, Grundbücher, Flurnamen, Luftbilder, Bilder,
