@@ -13,7 +13,11 @@ import { Tree, VERSION } from "../../src/core/tree.ts";
 import { migrate } from "../../src/core/migrate.ts";
 import { verifyFast } from "../../src/core/integrity.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
-import { SCHEMA_VERSION, type Person } from "../../src/core/model.ts";
+import { SCHEMA_VERSION, type House, type Person, type Place } from "../../src/core/model.ts";
+import { validateRecord } from "../../src/core/validate.ts";
+import { update } from "../../src/core/records.ts";
+import { archiveLevel, archivesFile } from "../../src/core/terms.ts";
+import { floorNotes } from "../../src/core/floor.ts";
 
 const releases = path.join(import.meta.dirname, "..", "fixtures", "releases");
 const hasTar = spawnSync("tar", ["--version"]).status === 0;
@@ -150,4 +154,70 @@ test("the first run of another strom — a newer one, or an older one back from 
   assert.equal(readJsonFile(cfg).lastVersion, VERSION);
   assert.equal(readJsonFile(cfg).lastChannel, "stable");
   w.cleanup();
+});
+
+test("a research and settings of strom 1.47.0 with an archive by hand whose book is on a site of terms not known: by hand as it was, the way back offered now, the person's level counts, the archive as it was (B096)", { skip: !hasGit || !hasTar }, async () => {
+  const w = unpack(path.join(releases, "1.47.0.tar.gz"));
+  try {
+    const host = "katalog.example.org";
+    await w.ok(["recordset", "edit", "B0001", "--url", `https://${host}/apu/7`]); // its archive R0001 is by hand there
+    const settings = (r: object) => fs.writeFileSync(archivesFile(w.env), JSON.stringify({ archives: { [host]: r }, pending: [] }, null, 2) + "\n");
+    const level = () => archiveLevel(w.env, { url: `https://${host}/apu/7`, tree: Tree.open(w.cwd, w.env), readOnly: true }).level;
+    const asked = () => floorNotes(w.env, { tree: Tree.open(w.cwd, w.env) }).filter((n) => n.ask).map((n) => [n.host, n.by, n.holds.map((h) => (h.by === "tree" ? [h.repository, h.recordset] : h.by))]);
+    settings({ floor: "manual", floorBy: "strom", floorAt: "2026-12-15T10:00:00.000Z" });
+    assert.equal(level(), "manual");
+    assert.deepEqual(asked(), [[host, "strom", [["R0001", "B0001"]]]]);
+    settings({ floor: "manual", floorBy: "person", floorAt: "2026-12-15T10:00:00.000Z" });
+    assert.equal(level(), "manual", "the person's own level stays");
+    assert.deepEqual(asked(), []);
+    settings({ floor: "restricted", floorBy: "person", floorAt: "2026-12-15T10:00:00.000Z" });
+    assert.equal(level(), "restricted");
+    assert.deepEqual(asked(), []);
+    assert.equal((readJsonFile(path.join(w.cwd, "data", "repositories", "R0001.json")) as { automation?: string }).automation, "manual");
+    assert.equal((await w.run(["check"])).code, 0);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a house of a research of strom 1.47.0 (spec 208): what was gone through without its range stays as written, nothing supposed of it; a contradiction beside it; a skeleton done stays closed", { skip: !hasGit || !hasTar }, async () => {
+  const w = unpack(path.join(releases, "1.47.0.tar.gz"));
+  try {
+    const at = "2026-12-20";
+    await w.ok(["place", "add", "Lhota", "--kind", "village"]);
+    const place = Tree.open(w.cwd, w.env).list<Place>("place").find((p) => p.names[0]!.name === "Lhota")!.id;
+    await w.ok(["event", "add", "P1", "RESI", "--date", "1950", "--place", "Lhota", "--house", "9"]);
+    await w.ok(["house", "add", "name", "Lhota", "9", "--name", "U Lhotáků"], { tty: true });
+    await w.ok(["house", "add", "manual", "--town", place, "--what", "Památkový katalog"], { tty: true });
+    // the records as 1.47.0 wrote them: no range, nothing of a contradiction
+    const all = () => Tree.open(w.cwd, w.env).list<House>("house");
+    const file = (h: House) => path.join(w.cwd, "data", "houses", `${h.id}.json`);
+    const house = all().find((h) => !h.town)!;
+    const town = all().find((h) => h.town)!;
+    const passed: House["passed"] = [{ id: "p1", origin: "research", at, what: "Matrika Lhota", found: false }, { id: "p2", origin: "import", at, what: "Kronika" }, { id: "p3", origin: "research", at, what: "prošlo: Schaller", checklist: true }];
+    const write = (id: string, fields: Partial<House>) => {
+      const tree = Tree.open(w.cwd, w.env);
+      tree.withTreeLock(() => update<House>(tree, id, "house", (h) => ({ ...h, ...fields }), { op: "house.item", summary: id }));
+    };
+    write(house.id, { passed, unknown: [{ id: "u1", origin: "research", at, text: "Kdo stavěl?" }] });
+    write(town.id, { done: at, passed: [passed[2]!] });
+    const bytes = () => [house, town].map((h) => fs.readFileSync(file(h), "utf8"));
+    const before = bytes();
+    const tasks = Tree.open(w.cwd, w.env).list("task").length;
+    const show = (await w.ok(["house", "show", house.id])).out;
+    assert.match(show, /p1 Matrika Lhota · nic nenalezeno/u);
+    assert.doesNotMatch(show, /přečten|čteno|rozsah/u);
+    await w.ok([]);
+    await w.ok(["house", "sources", house.id]);
+    await w.ok(["export", "gedcom"]);
+    assert.deepEqual(bytes(), before);
+    assert.equal(Tree.open(w.cwd, w.env).list("task").length, tasks);
+    await w.ok(["house", "add", "unknown", house.id, "--against", "p1", "--text", "Pozemková kniha má dům už roku 1795"], { env: { CLAUDECODE: "1" } });
+    const now = Tree.open(w.cwd, w.env).get<House>(house.id)!;
+    assert.deepEqual(now.passed, passed);
+    assert.match(now.unknown[1]!.text, /„Matrika Lhota“/u);
+    assert.deepEqual(validateRecord(now), []);
+  } finally {
+    w.cleanup();
+  }
 });

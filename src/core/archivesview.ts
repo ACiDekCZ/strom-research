@@ -19,12 +19,13 @@ import crypto from "node:crypto";
 import http from "node:http";
 import path from "node:path";
 import type { Connector } from "./connector.ts";
-import { listConnectors } from "./connector.ts";
+import { listConnectors, unwritten } from "./connector.ts";
+import { floorNotes, holdsOf, type FloorHold, type FloorNote } from "./floor.ts";
 import { Settings, type ArchiveWaySetting } from "./config.ts";
 import { browserState } from "./browserhelp.ts";
-import { bare, refusalQuote, strictestEntry, within, type KnownTerms, type SaidMore } from "./knownterms.ts";
-import { signable, type Lapsed, type Paused, type Signed } from "./signed.ts";
-import { archiveLevel, archivesMode, knownTerms, loadArchives, treeSites, type ArchiveLevel, type ArchiveRecord, type LevelInput, type Way } from "./terms.ts";
+import { archiveOfPage, bare, refusalQuote, strictestEntry, within, type KnownTerms, type SaidMore } from "./knownterms.ts";
+import { coversOf, coversWork, signable, type Lapsed, type Paused, type SignCovers, type Signed } from "./signed.ts";
+import { archiveLevel, archivesMode, knownTerms, loadArchives, treeSites, type ArchiveLevel, rank, type ArchiveRecord, type Level, type LevelInput, type Way } from "./terms.ts";
 import { setHosts, waitsOnHost } from "./archivewait.ts";
 import { idOrder } from "./idorder.ts";
 import { ASKS_ARCHIVE, effectiveState, lacksImages, runOrder } from "./queue.ts";
@@ -69,10 +70,34 @@ export interface ViewItem {
   used: boolean;
   waiting: { n: number; first?: { id: string; title: string } };
   signable?: true;
-  signed?: { at: string; quoteAtSign: string; sourceAtSign: string; checkedAtSign?: string };
-  paused?: { at: string; answer: string; signedAt?: string };
-  lapsed?: { at: string; signedAt?: string; quoteAtSign?: string; sourceAtSign?: string };
+  /** `covers`: what the person was told it lets the agent's browser do (core/signed.ts) — the images alone, of one of before. */
+  signed?: { at: string; quoteAtSign: string; sourceAtSign: string; checkedAtSign?: string; covers: SignCovers[] };
+  paused?: { at: string; answer: string; signedAt?: string; covers?: SignCovers[] };
+  lapsed?: { at: string; signedAt?: string; quoteAtSign?: string; sourceAtSign?: string; covers?: SignCovers[] };
   refused?: { at: string; answer: string; until?: string };
+  /** What holds the archive stricter than its terms do, or than any archive whose terms are not known (B096). */
+  kept?: ViewKept;
+  /** Its downloaders here are not written yet: nothing can be downloaded from it with them. */
+  unfinished?: { connector: string; title: string };
+}
+
+/**
+ * Why an archive is stricter here than strom's list says of it — or, its terms not known (`unknown`), than strom goes to
+ * any such archive (core/floor.ts). `by`, `at`, `connector`: whose level it is and since when, `by` strom's own (an
+ * earlier reading), the person's or an agent's; without `by` nothing is kept, only `holds` hold it now. `back`: the
+ * person may take it back in the terminal (the link `archive` with `host`) — never by the app, and only said where
+ * nothing else holds it.
+ */
+export interface ViewKept {
+  host: string;
+  level: Level;
+  normally: Level;
+  unknown?: true;
+  by?: "strom" | "agent" | "person";
+  at?: string;
+  connector?: string;
+  holds: FloorHold[];
+  back?: true;
 }
 
 /** A row with what only strom needs of it: every host written to (not an image server other archives have, too), its connectors, whether archive.way moves it. */
@@ -217,8 +242,8 @@ function answerOf(status: number | undefined): string {
   return status ? `${status} ${http.STATUS_CODES[status] ?? ""}`.trim() : "refused";
 }
 
-function hostOfUrl(u: string | undefined): string | undefined {
-  return u && URL.canParse(u) ? bare(new URL(u).hostname) : undefined;
+export function hostOfUrl(u: string | undefined): string | undefined {
+  return u && URL.canParse(u) ? (archiveOfPage(u) ?? bare(new URL(u).hostname)) : undefined;
 }
 
 /** The rows' hosts and connectors: the list by its archives, the connectors, the research's own archives. */
@@ -246,7 +271,7 @@ function groupsOf(env: Env, tree: Tree, connectors: Connector[], treeHosts: Set<
   const same = (k: KnownTerms) => JSON.stringify([k.level, k.quote ?? "", !!k.byDefault]);
   const keyed = new Map<string, string>();
   // an address the archive had before is no other archive: its row is the new address's
-  const moved = new Map(known.flatMap((k) => (k.movedFrom ?? []).map((h) => [bare(h), bare(k.host)] as const)));
+  const moved = new Map(known.flatMap((k) => (k.movedFrom ?? []).map((h) => [bare(h), k.archive ?? bare(k.host)] as const)));
   for (const k of known) {
     const host = bare(k.host);
     if (targets.has(host)) continue;
@@ -317,6 +342,150 @@ function hostsOfTree(tree: Tree): { used: Set<string>; named: Set<string> } {
   return { used, named: new Set([...named, ...used]) };
 }
 
+/** Why a site is by hand here, in a word the app and the terminal say (spec 211 §5): its terms, the person's setting, its refusal, no browser of the agent's, an account. */
+export type HandWhy = "terms" | "setting" | "refused" | "browser" | "login";
+
+/** What the way of an address is read from: the rows, the choice for all archives, what each host's level needs. */
+interface AddressBase {
+  groups: Group[];
+  mode: ArchiveWaySetting;
+  input: Omit<LevelInput, "url">;
+  store: ReturnType<typeof loadArchives>;
+  /** The agent of the research has a browser here. */
+  ready: boolean;
+}
+
+function addressBase(env: Env, tree: Tree, shared: string | undefined): AddressBase {
+  const connectors = listConnectors(shared, env);
+  const agent = detectAgent(env) ?? new Settings(env, {}).agent(tree.config).value;
+  const store = loadArchives(env);
+  return {
+    groups: groupsOf(env, tree, connectors, hostsOfTree(tree).named),
+    mode: archivesMode(env),
+    input: { tree, sites: treeSites(tree), store, ...(shared ? { net: path.join(shared, "net") } : {}) },
+    store,
+    ready: browserState(env, agent, tree.root).state === "ready",
+  };
+}
+
+/** How a row stands: each of its hosts as its connectors take it, its image servers only where they refused strom; the strictest speaks. */
+function rowState(g: Group, o: { env: Env; mode: ArchiveWaySetting; input: Omit<LevelInput, "url"> }): { main: HostState[]; s: HostState } {
+  const statesOf = (h: string): HostState[] => {
+    const by = g.connectors.filter((c) => c.manifest.hosts.map(bare).includes(h));
+    return by.length ? by.map((c) => hostState({ ...o.input, connector: c }, o.env, h, o.mode)) : [hostState(o.input, o.env, h, o.mode)];
+  };
+  const main = [...g.hosts].flatMap(statesOf);
+  return { main, s: strictestHost([...main, ...[...g.images].flatMap(statesOf).filter((x) => x.level.refused)]) };
+}
+
+/** Why a host by hand is so, in a word; undefined: it is not. */
+function handWhy(s: HostState): HandWhy | undefined {
+  if (s.level.refused || s.level.paused) return "refused";
+  if (s.route !== "manual" && s.route !== "none") return undefined;
+  if (s.by === "person") return "setting";
+  return s.account ? "login" : "terms";
+}
+
+/** Why a site signed for its images alone is by hand in all else: as it would be with no signature. */
+function handBeside(s: HostState): HandWhy | undefined {
+  if (s.route !== "signed" || coversWork(s.level.signed)) return undefined;
+  if (!s.own && s.level.permission === "manual") return "setting";
+  return s.account ? "login" : "terms";
+}
+
+export interface HandReason {
+  why?: HandWhy;
+  /** Why what is no image there (a search, a page) is by hand, where the images alone are signed for. */
+  beside?: HandWhy;
+  archive?: string;
+}
+
+/** Why what waits at an address is the person's, where strom knows it, and the archive (its key in GET archives): each host looked at once. */
+export function handReasons(o: { env: Env; tree: Tree; shared?: string }): (url: string) => HandReason {
+  const env: Env = { ...o.env };
+  const { tree } = o;
+  const seen = new Map<string, HandReason>();
+  let base: AddressBase | undefined;
+  const look = (host: string): HandReason => {
+    const { groups, mode, input, ready } = (base ??= addressBase(env, tree, o.shared));
+    const on = (h: string) => within(host, h) || within(h, host);
+    const g = groups.find((x) => x.hosts.has(host) || x.images.has(host)) ?? groups.find((x) => [...x.hosts, ...x.images].some(on));
+    const by = g?.connectors.filter((c) => c.manifest.hosts.map(bare).includes(host)) ?? [];
+    const s = strictestHost(by.length ? by.map((c) => hostState({ ...input, connector: c }, env, host, mode)) : [hostState(input, env, host, mode)]);
+    const why = handWhy(s) ?? ((s.route === "signed" || s.route === "browser") && !ready ? "browser" : undefined);
+    const beside = handBeside(s);
+    return { ...(why ? { why } : {}), ...(beside ? { beside } : {}), ...(g ? { archive: g.key } : {}) };
+  };
+  return (url) => {
+    const host = hostOfUrl(url);
+    if (!host) return {};
+    if (!seen.has(host)) seen.set(host, look(host));
+    return seen.get(host)!;
+  };
+}
+
+/** The way to an address as the archives view shows its archive (spec 211 K3.3): the same row speaks, so the two never differ. */
+export interface AddressRoute {
+  route: ViewRoute;
+  /** Only by hand: the person's consent stopped or ended there. */
+  sign?: "paused" | "lapsed";
+  /** Only by hand and closed. */
+  why?: HandWhy;
+  /** Only signed: what the person's consent lets the agent's browser do there, as at its archive. */
+  covers?: SignCovers[];
+  /** Its key in GET archives; none: a site no archive of strom's. */
+  archive?: string;
+  /** The agent goes there itself: not by hand, not closed, nor where only the images of its books are let in. */
+  agent: boolean;
+  /** Since when, where the person opened what was by hand before. */
+  since?: string;
+}
+
+/** The way to each address, each archive looked at once; undefined: no address of a site. */
+export function addressRoutes(o: { env: Env; tree: Tree; shared?: string }): (url: string) => AddressRoute | undefined {
+  const env: Env = { ...o.env };
+  const seen = new Map<string, AddressRoute>();
+  const rows = new Map<Group, HostState>();
+  let base: AddressBase | undefined;
+  const look = (host: string): AddressRoute => {
+    const b = (base ??= addressBase(env, o.tree, o.shared));
+    const g = groupOn(b.groups, host);
+    let s = g && rows.get(g);
+    if (!s) {
+      s = g ? rowState(g, { ...b, env }).s : hostState(b.input, env, host, b.mode);
+      if (g) rows.set(g, s);
+    }
+    const closed = s.route === "manual" || s.route === "none";
+    const auto = s.level.auto?.why;
+    const why = closed ? (s.level.refused || s.level.paused || s.by === "person" || s.own || s.account ? handWhy(s) : auto === "no-browser" ? "browser" : auto === "setting" ? "setting" : handWhy(s)) : undefined;
+    const sign = s.route !== "manual" ? undefined : s.level.paused ? "paused" : s.level.lapsed && !s.level.refused ? "lapsed" : undefined;
+    const since = closed ? undefined : s.route === "signed" ? s.level.signed?.at : s.by === "person" && s.defaultRoute === "manual" ? b.store.archives[s.host]?.at : undefined;
+    return {
+      route: s.route,
+      ...(sign ? { sign } : {}),
+      ...(why ? { why } : {}),
+      ...(s.route === "signed" ? { covers: coversOf(s.level.signed) } : {}),
+      ...(g ? { archive: g.key } : {}),
+      agent: !closed && (s.route !== "signed" || coversWork(s.level.signed)),
+      ...(since ? { since } : {}),
+    };
+  };
+  return (url) => {
+    const host = hostOfUrl(url);
+    if (!host) return undefined;
+    if (!seen.has(host)) seen.set(host, look(host));
+    return seen.get(host)!;
+  };
+}
+
+/** The row a host belongs to: its own, else the one of the most specific site it lies on. */
+function groupOn(groups: Group[], host: string): Group | undefined {
+  const has = groups.find((g) => g.hosts.has(host)) ?? groups.find((g) => g.images.has(host));
+  if (has) return has;
+  const on = groups.flatMap((g) => [...g.hosts].filter((h) => within(host, h) || h === `www.${host}`).map((h) => ({ g, h })));
+  return on.sort((a, b) => b.h.length - a.h.length)[0]?.g;
+}
+
 /** The tasks of the research that stand on an archive's images: to be done, waiting, put aside — in the queue's order. */
 function tasksByHost(tree: Tree, today: string, ranked?: ViewInput["ranked"]): { task: Task; on: (hosts: string[]) => boolean }[] {
   const all = tree.list<Task>("task").filter((t) => !t.retracted);
@@ -362,19 +531,13 @@ export function archivesView(o: ViewInput): ArchivesView {
   const tasks = tasksByHost(tree, iso.slice(0, 10), o.ranked);
   let until: number | undefined;
   const groups = groupsOf(env, tree, connectors, named);
+  const kept = new Map(floorNotes(env, { tree, ...(o.shared ? { shared: o.shared } : {}), all: true, store, sites, connectors, hosts: groups.flatMap((g) => [...g.hosts]) }).map((n) => [n.host, n]));
   // an image server of several archives is no one's to decide for
   const servers = new Map<string, number>();
   for (const g of groups) for (const h of new Set([...g.hosts, ...g.images])) servers.set(h, (servers.get(h) ?? 0) + 1);
   const rows = groups.map((g): ViewRow => {
     const hosts = [...g.hosts, ...g.images];
-    const statesOf = (h: string): HostState[] => {
-      const by = g.connectors.filter((c) => c.manifest.hosts.map(bare).includes(h));
-      const input = { tree, sites, store, ...(net ? { net } : {}) };
-      return by.length ? by.map((c) => hostState({ ...input, connector: c }, env, h, mode)) : [hostState(input, env, h, mode)];
-    };
-    const main = [...g.hosts].flatMap(statesOf);
-    const speak = [...main, ...[...g.images].flatMap(statesOf).filter((s) => s.level.refused)];
-    const s = strictestHost(speak);
+    const { main, s } = rowState(g, { env, mode, input: { tree, sites, store, ...(net ? { net } : {}) } });
     const archiveAllows = s.route === "none" ? [] : s.route === "signed" ? (["manual"] as ViewWay[]) : commonWays(main);
     const closed = !!s.level.refused || !!s.level.paused;
     const allowed = closed ? archiveAllows.filter((w) => w === "manual") : archiveAllows.filter((w) => w !== "browser" || browser !== "agent-cannot");
@@ -383,12 +546,14 @@ export function archivesView(o: ViewInput): ArchivesView {
     const reason = reasonOf(k, s.level);
     const rec: ArchiveRecord = store.archives[s.host] ?? {};
     const its = tasks.filter((t) => t.on(hosts));
+    const why = keptOf(hosts.flatMap((h) => kept.get(h) ?? []), s, reason);
+    const unfinished = g.connectors.length && g.connectors.every(unwritten) ? g.connectors[0] : undefined;
     const state = stateFields(s, rec, iso);
     const ends = s.level.refused?.until;
     const timed = ends !== undefined && ends > at && ends < REFUSED_FOREVER;
     if (timed) until = Math.min(until ?? Infinity, ends);
     const maySign =
-      !!o.person && trust.verified && !store.broken && s.route === "manual" && s.by === "strom" && s.own && archiveAllows.length === 1 && reason.kind !== "unknown" && !!reason.quote && !!reason.refuses &&
+      !!o.person && trust.verified && !store.broken && (s.route === "signed" ? !coversWork(s.level.signed) : s.route === "manual" && s.by === "strom" && s.own) && archiveAllows.length === 1 && reason.kind !== "unknown" && !!reason.quote && !!reason.refuses &&
       browser !== "agent-cannot" && !timed && !s.level.refused?.unreadable && signable(g.entries);
     const item: ViewItem = {
       key: g.key,
@@ -407,6 +572,8 @@ export function archivesView(o: ViewInput): ArchivesView {
       waiting: { n: its.length, ...(its[0] ? { first: { id: its[0].task.id, title: cut(its[0].task.what, TITLE_MAX) } } : {}) },
       ...(maySign ? { signable: true as const } : {}),
       ...state,
+      ...(why ? { kept: why } : {}),
+      ...(unfinished ? { unfinished: { connector: unfinished.name, title: cut(unfinished.manifest.title, NAME_MAX) || unfinished.name } } : {}),
     };
     const follows = s.by === "strom" && !closed && !s.account && s.route !== "signed" && archiveAllows.some((w) => w === "slow" || w === "browser");
     return { item, hosts: hosts.filter((h) => g.hosts.has(h) || servers.get(h) === 1), connectors: g.connectors, follows };
@@ -417,14 +584,35 @@ export function archivesView(o: ViewInput): ArchivesView {
   return { rev: revOf(mode, shown), common: mode, commonAffected, rows: shown, ...(until ? { until } : {}) };
 }
 
+/** What holds a row stricter than its terms: a level strom keeps or a book of an archive by hand (a question first, then the strictest), else such a book where there is nothing to decide. */
+function keptOf(notes: FloorNote[], s: HostState, reason: ViewReason): ViewKept | undefined {
+  const n = [...notes].sort((a, b) => Number(b.ask) - Number(a.ask) || rank(b.floor) - rank(a.floor))[0];
+  if (n) {
+    return {
+      host: n.host,
+      level: n.floor,
+      normally: n.list,
+      ...(n.unknown ? { unknown: true as const } : {}),
+      ...(n.by ? { by: n.by } : {}),
+      ...(day(n.at) ? { at: n.at! } : {}),
+      ...(n.connector ? { connector: n.connector } : {}),
+      holds: n.holds,
+      ...(n.ask ? { back: true as const } : {}),
+    };
+  }
+  const level = s.level.level;
+  if (reason.kind !== "unknown" || !s.level.recordset || (level !== "manual" && level !== "forbidden")) return undefined;
+  return { host: s.host, level, normally: "restricted", unknown: true, holds: holdsOf(s.level, undefined) };
+}
+
 /** What stopped, ended or holds a signature, or the archive's refusal: at most one of them, the refusal of now first. */
 function stateFields(s: HostState, rec: ArchiveRecord, iso: string): Pick<ViewItem, "signed" | "paused" | "lapsed" | "refused"> {
   const { signed, paused, lapsed, refused }: { signed?: Signed; paused?: Paused; lapsed?: Lapsed; refused?: ArchiveLevel["refused"] } = s.level;
-  if (s.route === "signed" && signed) return { signed: { at: signed.at, quoteAtSign: signed.quote, sourceAtSign: signed.source, ...(signed.checked ? { checkedAtSign: signed.checked } : {}) } };
+  if (s.route === "signed" && signed) return { signed: { at: signed.at, quoteAtSign: signed.quote, sourceAtSign: signed.source, ...(signed.checked ? { checkedAtSign: signed.checked } : {}), covers: coversOf(signed) } };
   if (s.route !== "manual") return {};
-  if (paused) return { paused: { at: day(paused.at) ?? iso, answer: cut(String(paused.answer ?? "refused"), 80) || "refused", ...(day(paused.signedAt) ? { signedAt: paused.signedAt! } : {}) } };
+  if (paused) return { paused: { at: day(paused.at) ?? iso, answer: cut(String(paused.answer ?? "refused"), 80) || "refused", ...(day(paused.signedAt) ? { signedAt: paused.signedAt!, covers: coversOf(paused) } : {}) } };
   if (refused) return { refused: { at: day(refused.at) ?? iso, answer: answerOf(rec.refused?.status), ...(refused.until !== undefined && refused.until < REFUSED_FOREVER ? { until: new Date(refused.until).toISOString() } : {}) } };
-  if (lapsed) return { lapsed: { at: day(lapsed.at) ?? iso, ...(day(lapsed.signedAt) ? { signedAt: lapsed.signedAt! } : {}), ...(typeof lapsed.quote === "string" ? { quoteAtSign: lapsed.quote } : {}), ...(typeof lapsed.source === "string" ? { sourceAtSign: lapsed.source } : {}) } };
+  if (lapsed) return { lapsed: { at: day(lapsed.at) ?? iso, ...(day(lapsed.signedAt) ? { signedAt: lapsed.signedAt!, covers: coversOf(lapsed) } : {}), ...(typeof lapsed.quote === "string" ? { quoteAtSign: lapsed.quote } : {}), ...(typeof lapsed.source === "string" ? { sourceAtSign: lapsed.source } : {}) } };
   return {};
 }
 

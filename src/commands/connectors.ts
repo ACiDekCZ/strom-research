@@ -94,6 +94,7 @@ import {
   saveConsents,
   scanConnectors,
   suggestName,
+  unwritten,
   type Connector,
   type ConnectorRequest,
   type FoundBook,
@@ -989,7 +990,7 @@ register(
       const folder = s ? `folder: ${ctx.display(connectorsDir(s))} — copy a connector's folder in to install it (the contract: README.md there)` : "not set up yet: strom setup";
       const data = {
         folder: s ? connectorsDir(s) : undefined,
-        connectors: connectors.map((c) => ({ name: c.name, dir: c.dir, title: c.manifest.title, can: c.manifest.can, hosts: c.manifest.hosts, policy: c.manifest.policy, consent: consentState(ctx, c), routes: routesOf(c), via: routeOf(ctx.env, c).via })),
+        connectors: connectors.map((c) => ({ name: c.name, dir: c.dir, title: c.manifest.title, can: c.manifest.can, hosts: c.manifest.hosts, policy: c.manifest.policy, consent: consentState(ctx, c), routes: routesOf(c), via: routeOf(ctx.env, c).via, ...(unwritten(c) ? { unwritten: true } : {}) })),
         broken,
       };
       if (!connectors.length && !broken.length)
@@ -999,7 +1000,7 @@ register(
         };
       return {
         text: lines(
-          connectors.length ? table(connectors.map((c) => [c.name, c.manifest.title, c.manifest.can.join(","), `automation ${c.manifest.policy.automation}`, consentState(ctx, c), routeOf(ctx.env, c).via === "browser" ? "via your browser" : ""])) : undefined,
+          connectors.length ? table(connectors.map((c) => [c.name, c.manifest.title, c.manifest.can.join(","), `automation ${c.manifest.policy.automation}`, consentState(ctx, c), unwritten(c) ? "not written yet (nothing can be downloaded with it)" : routeOf(ctx.env, c).via === "browser" ? "via your browser" : ""])) : undefined,
           ...broken.map((b) => `${b.name}  ⚠ cannot run: ${b.problem}`),
           folder,
         ),
@@ -1027,6 +1028,7 @@ register(
         text: lines(
           `${c.name}${m.version ? ` ${m.version}` : ""} — ${m.title}  (${ctx.display(c.dir)})`,
           `can        ${m.can.join(", ")}`,
+          unwritten(c) ? "⚠ not written yet: its download is still the template's (connector.ts) — nothing can be downloaded with it" : undefined,
           m.newer ? `newer      ${m.newer.join(", ")} — from a newer contract, left out here (strom update runs them)` : undefined,
           `runs       ${m.run.join(" ")}`,
           `automation ${m.policy.automation}${m.policy.terms ? ` · terms ${m.policy.terms}` : " · terms not recorded"}`,
@@ -1043,7 +1045,7 @@ register(
           "hosts",
           ...m.hosts.map((h) => `  ${hostLine(ctx, bareHost(h), "en", imagesPace ? { c, images } : undefined)}`),
         ),
-        data: { name: c.name, connector: m, dir: c.dir, consent: consentState(ctx, c), ...(m.login ? { login: !!loginOf(ctx.env, c) } : {}), direct, pace, ...(imagesPace ? { imagesPace } : {}), routes: routesOf(c), via: routeOf(ctx.env, c).via, archives: levelsOf(ctx, c, true) },
+        data: { name: c.name, connector: m, dir: c.dir, consent: consentState(ctx, c), ...(m.login ? { login: !!loginOf(ctx.env, c) } : {}), direct, pace, ...(imagesPace ? { imagesPace } : {}), routes: routesOf(c), via: routeOf(ctx.env, c).via, archives: levelsOf(ctx, c, true), ...(unwritten(c) ? { unwritten: true } : {}) },
       };
     },
   },

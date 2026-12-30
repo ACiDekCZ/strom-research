@@ -56,7 +56,7 @@ import { asleepHosts, asleepOn, type Asleep } from "./leftalone.ts";
 import { forHistory, HISTORY_PLACES_ORIGIN, historyHeld, historyOrder, historyTurn, type HistoryTurn } from "./pastevents.ts";
 import { Settings } from "./config.ts";
 import { censusHidden } from "./census.ts";
-import { houseAutoTask, houseChain, houseHidden } from "./houses.ts";
+import { houseAutoTask, houseChain, houseHidden, regionOfTask, regionsTried } from "./houses.ts";
 import { personQueued, placesFirst } from "./placeid.ts";
 import { branchModeOf, placer, readOffline, reasonOf, type LineReason, type Placed } from "./offline.ts";
 import { isBulkTry, readsOriginals, VERIFY_EVERY, verifiesInTurn, verifyLacksImages } from "./verifyfacts.ts";
@@ -265,14 +265,30 @@ export function ancestorLines(tree: Tree, focus: string, max = 50): Map<string, 
 /**
  * The chain of a house's tasks kept in the ranked rows (spec 145 T1): a task with tasks alive ahead of it waits while
  * one of them is at work or none of them is in the rows (held, waiting), else it comes right after the last of them —
- * whatever was moved to the top. In place.
+ * whatever was moved to the top. The sources of a region (spec 209) come right before the first task that waits for
+ * them; a region's task that is not in the rows holds nothing. In place.
  */
 function houseOrder<R extends { task: Task }>(rows: R[], ahead: (t: Task) => Task[], day: string): void {
-  const before = new Map(rows.map((r) => [r.task.id, ahead(r.task)]));
   const ids = new Set(rows.map((r) => r.task.id));
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const of = before.get(rows[i]!.task.id)!;
-    if (of.length && (of.some((x) => effectiveState(x, day) === "doing") || !of.some((x) => ids.has(x.id)))) rows.splice(i, 1);
+  const region = (t: Task) => regionOfTask(t) !== undefined;
+  const before = new Map(rows.map((r) => [r.task.id, ahead(r.task).filter((x) => !region(x) || x.state === "doing" || ids.has(x.id))]));
+  for (let gone = true; gone; ) {
+    gone = false;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const { id } = rows[i]!.task;
+      const of = before.get(id)!;
+      if (!of.length || !(of.some((x) => effectiveState(x, day) === "doing" || (region(x) && !ids.has(x.id))) || !of.some((x) => ids.has(x.id)))) continue;
+      rows.splice(i, 1);
+      ids.delete(id);
+      gone = true;
+    }
+  }
+  for (const r of rows.filter((x) => region(x.task)).reverse()) {
+    const first = rows.findIndex((x) => before.get(x.task.id)!.some((y) => y.id === r.task.id));
+    const at = rows.indexOf(r);
+    if (first < 0 || first > at) continue;
+    rows.splice(at, 1);
+    rows.splice(first, 0, r);
   }
   // after its last task ahead (a chain is three long at most: skeleton, house, look)
   for (let pass = 0; pass < 3; pass++) {
@@ -332,6 +348,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   const houseHide = houseHidden(tree, settings.houses(tree.config), today);
   // the chain of a house's tasks in its order: skeleton, house, look (spec 145 T1), whatever was moved to the top
   const houseAhead = houseChain(tree, today);
+  let regionsDone: Set<string> | undefined;
   const waits = (t: Task) =>
     t.state !== "doing" &&
     (awaitsReview(t) || censusHide(t) || houseHide(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? placing(t).research ?? "")) || off(t) || !!decision(t) || !!asleep(t) || (modeOf(t) === "never" && !own(t)));
@@ -504,7 +521,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
           }`
         : undefined,
       hist ? historyWhy(turn!, t, t.id === turnTask, t.id === firstOfHistory?.id) : undefined,
-      houseAutoTask(t) ? "the history of the houses: after the research of the family" : undefined,
+      houseAutoTask(t) ? `the history of the houses: after the research of the family${regionOfTask(t) !== undefined ? ", a region's sources before its municipalities and houses" : ""}` : undefined,
       verifying
         ? verifyNow
           ? `verification against the originals: its turn, ${sinceVerify} sessions since the last one on it (one in ${VERIFY_EVERY}; the nearest ancestor first)`
@@ -533,7 +550,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
       ...(ahead || verifyNow ? { turn: true as const } : {}),
       ...(inBook ? { sameBook: sameBook!.book } : {}),
     };
-    return { task: t, why, storyTurn, extra, own: mine === "next" ? -1 : mine === "last" ? 1 : 0, nextAt: mine === "next" ? (bulkTry(t) ? triesAt : instructed(t) ? instructedAt : t.queueAt!.at) : "", tryAt: mine === "next" && (bulkTry(t) || instructed(t)) ? t.queueAt!.at : "", offLine: offRank, doing: t.state === "doing" ? 0 : 1, hist: !hist ? 0 : t.id === turnTask ? -1 : 1, house: !hist && houseAutoTask(t) ? 1 : 0, horder: hist ? order(t) : 0, first: first || placesAsked ? 0 : 1, blocked: blocked ? 1 : 0, inBook: inBook ? 0 : 1, story: storyTurn ? 0 : forStory(t) ? 2 : 1, score, gen, lineRank: lineAt ?? working.length };
+    return { task: t, why, storyTurn, extra, own: mine === "next" ? -1 : mine === "last" ? 1 : 0, nextAt: mine === "next" ? (bulkTry(t) ? triesAt : instructed(t) ? instructedAt : t.queueAt!.at) : "", tryAt: mine === "next" && (bulkTry(t) || instructed(t)) ? t.queueAt!.at : "", offLine: offRank, doing: t.state === "doing" ? 0 : 1, hist: !hist ? 0 : t.id === turnTask ? -1 : 1, house: !hist && houseAutoTask(t) ? (regionOfTask(t) !== undefined && !(regionsDone ??= regionsTried(tree)).has(t.id) ? 1 : 2) : 0, horder: hist ? order(t) : 0, first: first || placesAsked ? 0 : 1, blocked: blocked ? 1 : 0, inBook: inBook ? 0 : 1, story: storyTurn ? 0 : forStory(t) ? 2 : 1, score, gen, lineRank: lineAt ?? working.length };
   });
   const cmp = (a: (typeof rows)[number], b: (typeof rows)[number]) =>
         a.doing - b.doing ||

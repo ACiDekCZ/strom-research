@@ -45,13 +45,13 @@ import { spawnSync } from "node:child_process";
 import { configDir, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
-import { bare, knownDisallow, loopbackGuard, openByTerms, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
+import { archiveOfPage, bare, browserDisallow, loopbackGuard, openByTerms, pageHosts, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
 import { webDomain } from "./metrics.ts";
 import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, robotsVerdict, type NetVerdict, type Pace, type RefusedKind, type RobotsState, type ServicePace } from "./net.ts";
 import { ARCHIVE_WAYS, loadUserConfig, Settings, type ArchiveWaySetting } from "./config.ts";
 import { installation, type Installation } from "./self.ts";
 import { settingsTrust } from "./trust.ts";
-import { shortAnswer, signedOf, signState, type Lapsed, type Paused, type Signed, type SignState } from "./signed.ts";
+import { coversOf, shortAnswer, signedOf, signState, type Lapsed, type Paused, type Signed, type SignState } from "./signed.ts";
 import type { ConnectorManifest } from "./connector.ts";
 import type { RecordSet, Repository } from "./model.ts";
 import type { Tree } from "./tree.ts";
@@ -807,9 +807,10 @@ function listedAsOwn(stating: KnownTerms[], own: string | undefined): boolean {
  * by the address of a record set of its — the latter only where strom's own list does not state the host's terms (a
  * portal of the list follows its terms and the other sources, never the level of an archive whose book it shows; K051),
  * or where the list gives the portal the terms of that very archive (its own portal under another domain; K051 N1).
- * At the same level its own address before a record set's.
+ * At the same level its own address before a record set's. `taken`: the person took the site as any whose terms are not
+ * known (takenAsUnknown) — an archive by hand no more holds it through a book of its there.
  */
-function treeLevel(tree: LevelInput["tree"], host: string, sites: TreeSites | undefined = tree && treeSites(tree)): { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined {
+function treeLevel(tree: LevelInput["tree"], host: string, sites: TreeSites | undefined = tree && treeSites(tree), taken = false): { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined {
   if (!sites?.repos.length) return undefined;
   const site = webDomain(host);
   const { repos } = sites;
@@ -820,13 +821,42 @@ function treeLevel(tree: LevelInput["tree"], host: string, sites: TreeSites | un
     let hit: { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined;
     if (own && webDomain(own) === site) hit = { level: r.automation as Level, repo: r };
     else if (!stating.length || listedAsOwn(stating, own)) {
-      const recordset = sites.first(site, r.id);
+      const recordset = taken && !stating.length && r.automation === "manual" ? undefined : sites.first(site, r.id);
       if (recordset) hit = { level: r.automation as Level, repo: r, recordset };
     }
     if (!hit) continue;
     if (!best || rank(hit.level) > rank(best.level) || (rank(hit.level) === rank(best.level) && best.recordset && !hit.recordset)) best = hit;
   }
   return best;
+}
+
+/**
+ * The person's word on a site whose terms are not known: as any such archive ("restricted", their own level of that
+ * host, in settings verified as theirs). It comes before "by hand" the site has only through a book of an archive by
+ * hand on it — before nothing else: the terms of the site or of its downloader, the archive's own site, an archive that
+ * lets no automated access in and every other host hold as they did (B096).
+ */
+function takenAsUnknown(env: Env, host: string, rec: ArchiveRecord | undefined, verified: boolean): boolean {
+  return verified && rec?.floorBy === "person" && rec.floor === "restricted" && !termsKnown(env, host);
+}
+
+/** Whether strom's list, or one of the person's or a test's own, states the terms of a host. */
+export function termsKnown(env: Env, host: string): boolean {
+  return listStating(host).length > 0 || (termsFor(env, host)?.level ?? "unknown") !== "unknown";
+}
+
+/**
+ * Whether the person took the site of a book as any whose terms are not known, so that its archive's "by hand" is not
+ * the book's (the brief): the host of its address, or the downloaders' of it. Never the archive's own site.
+ */
+export function bookSiteTaken(env: Env, repo: Pick<Repository, "automation" | "url"> | undefined, url: string | undefined, connectors: ConnectorLike[]): boolean {
+  const host = urlHost(url);
+  if (!host || repo?.automation !== "manual") return false;
+  const own = urlHost(repo.url);
+  if (own && webDomain(own) === webDomain(host)) return false;
+  const { archives } = loadArchives(env);
+  const { verified } = settingsTrust(env);
+  return [host, ...connectors.map((c) => keyHost(c, url!))].some((h) => takenAsUnknown(env, h, archives[h], verified));
 }
 
 /** The archives of a tree that say a level, and the first record set of each at a site (its registrable domain). */
@@ -857,6 +887,9 @@ export function treeSites(tree: Pick<Tree, "list">): TreeSites {
 
 /** The host a connector keeps its level and permission for: the one of its hosts the address is on. */
 export function keyHost(c: ConnectorLike | undefined, url: string): string {
+  // a page of an archive on a host it shares with another service: that archive's (KnownTerms.pagesAt)
+  const its = archiveOfPage(url);
+  if (its) return its;
   const h = hostOf(url);
   if (!c) return h;
   const own = c.manifest.hosts.map(bare).filter((x) => within(h, x)).sort((a, b) => b.length - a.length)[0];
@@ -890,7 +923,9 @@ function decidedBefore(rec: ArchiveRecord, beside: ArchiveRecord, former: Archiv
  * permission and what the person reads of its terms. Writes what it saw — the first look (takeover), a floor made
  * stricter — unless readOnly; a store it cannot write changes nothing of the answer.
  */
-export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
+export function archiveLevel(env: Env, given: LevelInput): ArchiveLevel {
+  // (a connector of the shared host is of its other service, never of the archive's pages there)
+  const input = given.connector && archiveOfPage(given.url) ? { ...given, connector: undefined } : given;
   let store = (input.readOnly && input.store) || loadArchives(env);
   if (!store.takeover && !input.readOnly && !input.without && input.all) {
     const all = input.all();
@@ -911,7 +946,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   // permission, no acceptance, no milder level —, from every place what restricts, the person's default folder too
   const trust = settingsTrust(env);
   const theirs = trust.restrictionsFrom ? loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives : {};
-  const moved = formerHosts(env, host);
+  const moved = [...new Set([...formerHosts(env, host), ...pageHosts(host)])];
   const other: ArchiveRecord = decidedBefore(rec, past(theirs[host] ?? {}), moved.flatMap((h) => [store.archives[h], theirs[h]]).filter((r): r is ArchiveRecord => !!r).map(past), trust.verified);
   const c = input.connector;
   const from: { level: Claim; by: LevelSource }[] = [];
@@ -936,7 +971,8 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   }
   if (known) from.push({ level: known.level, by: "terms" });
   // (the research's record of the archive may still have its old address)
-  const t = [host, ...moved].map((h) => treeLevel(input.tree, h, input.sites)).reduce((a, b) => (b && (!a || rank(b.level) > rank(a.level)) ? b : a));
+  const taken = takenAsUnknown(env, host, rec, trust.verified);
+  const t = [host, ...moved].map((h) => treeLevel(input.tree, h, input.sites, taken)).reduce((a, b) => (b && (!a || rank(b.level) > rank(a.level)) ? b : a));
   if (t) from.push({ level: t.level, by: "tree" });
   const live = strictest(...from.map((f) => f.level));
   const floor = rec.floor || other.floor ? asLevel(strictest(rec.floor, other.floor)) : undefined;
@@ -945,7 +981,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   // settings too (an agent wiping net/ lifts nothing); each its own, never the floor (the site may say otherwise later,
   // the person lifts a refusal). The shared folder the settings name says it too, when this command uses another.
   const nets = [input.net, trust.sharedNamed ? path.join(trust.sharedNamed, "net") : undefined].filter((d): d is string => !!d);
-  const net = nets.length ? mergeNet(nets.map((d) => netOf(d, [host, hostOf(input.url)]))) : undefined;
+  const net = nets.length ? mergeNet(nets.map((d) => netOf(d, [...new Set([host, hostOf(input.url), ...pageHosts(host)])]))) : undefined;
   let browserOnly: ArchiveLevel["browserOnly"];
   // terms that expressly allow automated use: robots.txt alone yields — only as strom read it last, naming no AI agent
   const robotsYield = openByTerms(known) && net?.robotsNamesAi === false;
@@ -982,17 +1018,20 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   if (!input.readOnly && !without) {
     if (sign?.over || (sign?.signed && refused)) settleSigned(env, host, nets);
     // what strom saw is kept: the floor made stricter, a stricter reading of the connector, a milder one asked about
-    const stricter = rank(live) > rank(rec.floor ?? "allowed") && rank(live) > 0;
+    // (another archive's level that comes only through a book of its on a site the list says nothing of holds while the
+    // research has it so, and is never kept: the book may be under the wrong archive, and the site would stay shut; B096)
+    const lasting = t?.recordset && !listStating(host).length ? strictest(...from.filter((f) => f.by !== "floor" && f.by !== "tree" && f.by !== "robots" && f.by !== "check" && f.by !== "refused").map((f) => f.level)) : live;
+    const stricter = rank(lasting) > rank(rec.floor ?? "allowed") && rank(lasting) > 0;
     const seen = c ? rec.seen?.[c.name] : undefined;
     const seenStricter = c && seen && rank(claimOf(c)) > rank(seen.level);
     if (stricter || seenStricter || milder) {
       updateArchives(env, (s) => {
         const r = (s.archives[host] ??= {});
-        if (stricter && rank(live) > rank(r.floor ?? "allowed")) {
+        if (stricter && rank(lasting) > rank(r.floor ?? "allowed")) {
           // whose reading it was: the connector's own (its claim, its latch, its bot check), else the terms or the tree
           const its = from.filter((f) => f.by === "connector" || f.by === "new connector" || f.by === "kept" || f.by === "pages");
-          const byIt = c && its.length && rank(strictest(...its.map((f) => f.level))) >= rank(live);
-          Object.assign(r, { floor: asLevel(live), floorBy: "strom", floorAt: new Date().toISOString() });
+          const byIt = c && its.length && rank(strictest(...its.map((f) => f.level))) >= rank(lasting);
+          Object.assign(r, { floor: asLevel(lasting), floorBy: "strom", floorAt: new Date().toISOString() });
           if (byIt) r.floorConnector = c.name;
           else delete r.floorConnector;
         }
@@ -1054,7 +1093,7 @@ export function settleSigned(env: Env, host: string, net: string | undefined | r
   const s = signStateOf(env, loadArchives(env), host, nets, robots);
   if (s?.over) {
     const over = s.over;
-    writeSignState(env, s.hosts, (r) => (r.lapsed = { at: new Date().toISOString(), signedAt: over.at, quote: over.quote, source: over.source }));
+    writeSignState(env, s.hosts, (r) => (r.lapsed = { at: new Date().toISOString(), signedAt: over.at, quote: over.quote, source: over.source, covers: coversOf(over) }));
   } else if (s?.signed && nets.some((d) => !!netOf(d, s.hosts).client)) pauseSigned(env, host, "refused");
 }
 
@@ -1068,18 +1107,28 @@ export function pauseSigned(env: Env, host: string, answer: string): boolean {
   if (s.paused) return true;
   const was = s.hosts.map((h) => signedOf(loadArchives(env).archives[h])).find(Boolean);
   if (!was || s.lapsed) return false;
-  return writeSignState(env, s.hosts, (r) => (r.paused = { at: new Date().toISOString(), answer: shortAnswer(answer), signedAt: was.at }));
+  return writeSignState(env, s.hosts, (r) => (r.paused = { at: new Date().toISOString(), answer: shortAnswer(answer), signedAt: was.at, covers: coversOf(was) }));
 }
 
 /** One of the archive's states written at each of its hosts, its signature gone. */
 function writeSignState(env: Env, hosts: readonly string[], put: (r: ArchiveRecord) => void): boolean {
-  return updateArchives(env, (s) => {
+  const wrote = updateArchives(env, (s) => {
     for (const h of hosts) {
       const r = (s.archives[h] ??= {});
       delete r.signed;
       put(r);
     }
   });
+  if (wrote) ended = true;
+  return wrote;
+}
+
+let ended = false;
+/** Whether a signature ended here since it was last asked: what stood on it is settled once no lock is held (core/signedwait.ts). */
+export function signEnded(): boolean {
+  const was = ended;
+  ended = false;
+  return was;
 }
 
 /** What strom's own way straight to a connector's archive met, on any of its hosts — none where the person decided "slowly". */
@@ -1187,7 +1236,7 @@ function ownHand(env: Env, input: LevelInput, o: WayFacts): AutoWhy | undefined 
   const r = routesOf(env, input, o);
   if ((!o.browserOnly && !r.takes) || r.direct) return undefined;
   if (!o.browserOnly && !o.shut && !r.browser) return "closed";
-  return knownDisallow(o.host).includes("/") ? "closed" : undefined;
+  return browserDisallow(`https://${o.host}/`).includes("/") ? "closed" : undefined;
 }
 
 /**
@@ -1290,11 +1339,12 @@ export type Allowed = { ok: true; human: boolean } | { ok: false; why: "forbidde
  *   images     fetch, part, locate — by the route the connector takes
  * On a restricted archive by the person's permission, else by strom's default way (`auto`) — both at a person's pace.
  * `signed`: the archive's signature that holds (ArchiveLevel.signed), given only by a gate that keeps what it opens to the
- * task's own images (core/webgate.ts) — the images through the browser, nothing else; without it the archive is by hand.
+ * task at work (core/webgate.ts) — through the browser, the images and, where it covers them, the pages; nothing else;
+ * without it the archive is by hand.
  */
 export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOnly" | "auto">, activity: "catalogue" | "images" | "pages", route: Route = "direct", signed?: Signed): Allowed {
   if (a.level === "forbidden") return { ok: false, why: "forbidden" };
-  if (signed && activity === "images" && route === "browser") return { ok: true, human: true };
+  if (signed && route === "browser" && (activity === "images" || (activity === "pages" && coversOf(signed).includes("pages")))) return { ok: true, human: true };
   // by hand only (its terms, or the person's word) where only a person's browser goes: nothing automated at all — the
   // catalogue neither, the agent's browser neither; never a permission asked that could not help
   if (a.browserOnly && (a.level === "manual" || a.permission === "manual")) return { ok: false, why: "manual" };
@@ -1522,10 +1572,12 @@ export function forgetConnector(env: Env, name: string, hosts: string[], keep: (
   return gone;
 }
 
-/** A level set for hosts: stricter by anyone (an agent too), milder by the person alone (the caller asks them). */
+/** A level set for hosts: stricter by anyone (an agent too), milder by the person alone (the caller asks them). An agent saying the person's level again leaves it theirs. */
 export function setFloor(env: Env, hosts: string[], level: Level, by: "agent" | "person"): boolean {
   return updateArchives(env, (s) => {
     for (const h of hosts) {
+      const now = s.archives[h];
+      if (by === "agent" && now?.floorBy === "person" && now.floor === level) continue;
       const r = Object.assign((s.archives[h] ??= {}), { floor: level, floorBy: by, floorAt: new Date().toISOString() });
       delete r.floorConnector;
     }

@@ -17,6 +17,7 @@ import { UsageError } from "./errors.ts";
 import type { Event, House, HouseCertainty, HouseSource, Person, Place, Source, Status, Story, StoryDraft, Task } from "./model.ts";
 import { findHouse, houseRows, type HouseRow } from "./houses.ts";
 import { unreadWebClaims } from "./houseunread.ts";
+import { readersOf } from "./review.ts";
 import { familiesAsChild } from "./people.ts";
 import { phrase } from "./phrases.ts";
 import { create, update } from "./records.ts";
@@ -57,9 +58,9 @@ const citations = (sources: HouseSource[] | undefined) => (sources ?? []).filter
  * taken over unread from a page on the web: a lead) — its numbers, its timeline, its holders, its residents — and the
  * facts of the tree's people that are in it (E…).
  */
-export function houseStoryFacts(tree: Tree, h: House, row?: HouseRow): Map<string, Event> {
+export function houseStoryFacts(tree: Tree, h: House, row?: HouseRow, readersNow?: () => Map<string, Set<string>>): Map<string, Event> {
   const out = new Map<string, Event>();
-  const unread = new Set(unreadWebClaims(tree, [h]).map((c) => c.item));
+  const unread = new Set(unreadWebClaims(tree, [h], readersNow).map((c) => c.item));
   const add = (id: string, kind: string, certainty: HouseCertainty | "probable" | undefined, sources: HouseSource[] | undefined, extra: Partial<Event> = {}) =>
     out.set(id, { id, kind, status: unread.has(id) ? "lead" : CERTAINTY[certainty ?? "medium"], citations: citations(sources), ...extra });
   for (const n of h.numbers ?? []) if (!n.notSame) add(n.id, "number", n.certainty, n.sources, { value: n.number, ...(n.from || n.to ? { date: [n.from, n.to].filter(Boolean).join("–") } : {}) });
@@ -155,12 +156,15 @@ export function raiseHouseStories(tree: Tree, settings: Settings = new Settings(
     const rows = new Map(houseRows(tree, { on: true }).filter((r) => r.id).map((r) => [r.id!, r]));
     const tasks = tree.list<Task>("task");
     const made: string[] = [];
+    // who read each source: the same for all of them (a story's task changes neither a source nor a session)
+    let readers: Map<string, Set<string>> | undefined;
+    const readersNow = () => (readers ??= readersOf(tree));
     for (const h of records) {
       const row = rows.get(h.id);
       if (row?.state !== "done") continue;
       const reach = houseStoryReach(tree, h, row);
       if (!reach.enough) continue;
-      const fresh = houseStoryDue(tree, h, houseStoryFacts(tree, h, row), tasks);
+      const fresh = houseStoryDue(tree, h, houseStoryFacts(tree, h, row, readersNow), tasks);
       if (!fresh) continue;
       made.push(createStoryTask(tree, h, reach, fresh.length).id);
     }

@@ -26,10 +26,11 @@ import { beforeHanded } from "./handover.ts";
 import { dropTexts } from "./tasktexts.ts";
 import { birthEvent, deathEvent, displayName, familiesAsChild, familiesAsPartner, primaryName, sameSurname } from "./people.ts";
 import { booksOfTask, liveBook } from "./books.ts";
-import { houseIndex, housesOfTask, townOfTask } from "./houses.ts";
+import { houseIndex, housesOfTask, houseWork, regionOfTask, townOfTask } from "./houses.ts";
 import { recordIndex } from "./placeid.ts";
 import { inputPath, parseImageList } from "./media.ts";
 import { isScan } from "./pack.ts";
+import { listsForTask } from "./regionsources.ts";
 import { taskKind } from "./taskkind.ts";
 import { archiveLevel } from "./terms.ts";
 import { clipText } from "./text.ts";
@@ -432,6 +433,9 @@ export function cutTasks(tree: Tree, taskIds: readonly string[], o: CutOptions):
   for (const id of rings.bare) if (!rings.whole.has(id)) go(bareFamily(tree.get<Family>(id)!));
   for (const f of [...out.values()]) if (f.type === "family") for (const id of [...f.partners, ...f.children.map((c) => c.person)]) person(id, 3);
   for (const id of houses) go(untold(tree.get<House>(id)!));
+  // a task of houses: the sources of its region, as the research has them listed (after the houses: a record that goes whole, whole)
+  for (const p of parts)
+    if (houseWork(p.t) || regionOfTask(p.t)) for (const h of listsForTask(tree, p.t, [townOfTask(p.t), ...[...p.houses].map((id) => tree.get<House>(id)?.place)].filter((x): x is string => !!x))) go(h);
   for (const q of questions.values()) go(q);
 
   // the sources these stand on (as they go: what only the living cite is gone from them)

@@ -19,6 +19,7 @@ import { register, type CommandDef, type Input } from "../cli/registry.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import type { Context } from "../cli/context.ts";
 import { addressesPerson } from "../core/impersonal.ts";
+import { waitsForPerson } from "../core/ownsave.ts";
 import { counted, lines, shellArg, table, truncate } from "../cli/format.ts";
 import { humanTask } from "../cli/human.ts";
 import { ArchiveHeld, Cancelled, InputEnded, LockedError, NeedsConsentError, NeedsInputError, TaskTaken, UsageError, StromError } from "../core/errors.ts";
@@ -51,7 +52,9 @@ import { heldSaves, takenLines, takeWaiting, type TakenFolder } from "./media.ts
 import { clockUp } from "../core/net.ts";
 import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../core/webfull.ts";
 import { resolveResearch } from "./research.ts";
-import { writeGedcoms } from "./output.ts";
+import { AFTER_SESSION_MS, gedFile, writeGedcoms, writeTreeGed } from "./output.ts";
+import { head as gitHead } from "../core/git.ts";
+import { AfterRun, appGedOwed, oweAppGed } from "./afterrun.ts";
 import { auditLine, auditOf, audited, WAIT_CHECKLIST } from "../core/taskaudit.ts";
 import { checkSessions } from "../core/audit.ts";
 import { syncAgentFiles } from "../agents/files.ts";
@@ -74,6 +77,7 @@ import { OWN_GROUP } from "../runners/runner.ts";
 import { stromLauncher, unpinShim, writeShim } from "../core/self.ts";
 import { phrase } from "../core/phrases.ts";
 import { permissionWait, wakeSettled } from "../core/archivewait.ts";
+import { followSigned } from "../core/signedwait.ts";
 import { markPaused, runAlive, runsAtWork } from "../core/workers.ts";
 import { activeFetches, type ActiveFetch } from "../core/fetching.ts";
 import { askRunStop, recordEnded, recordRunEnd, RUN_ID, runEndOf, runStateWriter, runStopAsked, type RunStop } from "../core/runstate.ts";
@@ -84,7 +88,7 @@ import type { Env } from "../core/paths.ts";
 import { assertIntact, snapshot, verifyFast } from "../core/integrity.ts";
 import { guard } from "../core/guard.ts";
 import { hasErrors } from "../core/check.ts";
-import { autoTidy } from "../core/tidy.ts";
+import { autoTidy, sumUp } from "../core/tidy.ts";
 import { sessionSaid } from "../core/theirs.ts";
 import { Tree, VERSION } from "../core/tree.ts";
 import { Stretch } from "../core/timing.ts";
@@ -274,6 +278,8 @@ register(
       resumeStopped(ctx, tree);
       // a task that waited for a decision about an archive's images no question asks any more: back in the queue
       wakeSettled(tree, ctx.settings.shared()?.value);
+      // …and what the person let the agent do at an archive by hand, or lets no more, since (core/signedwait.ts)
+      followSigned(tree, ctx.settings.shared()?.value);
       const research = researchOf(tree, opts.research);
       // images the person saved for waiting tasks while no bridge ran: taken first, a task they complete back in the queue
       const taken = takeSaved(tree, ctx.settings.shared()?.value);
@@ -350,7 +356,8 @@ register(
     description:
       "The task must be done, parked or waiting — or --continue returns it to the queue for the next session.\n" +
       "--done \"<result>\" closes the session's task with its result first (strom task done in the same call); its result\n" +
-      "is the summary unless --summary says more. --also-done T…: another open task this session's work fulfilled as well\n" +
+      "is the summary unless --summary says more; a task that waits for the user stays waiting (its result: strom task done,\n" +
+      "once its aim is met). --also-done T…: another open task this session's work fulfilled as well\n" +
       "(the same baptism, the same parents) — closed with the result too, so it is not done again.",
     args: [{ name: "session", description: "session ID (default: the open one)" }],
     options: [
@@ -399,6 +406,12 @@ register(
           const t = requireRecord<Task>(tree, id, "task");
           if (held.has(id)) throw new UsageError(`${id} is being worked on in another session`, { hint: "only tasks nobody holds: strom task list" });
           if (t.state === "done" || t.state === "dropped") throw new UsageError(`${id} is ${t.state} already`, { hint: "leave it out of --also-done" });
+          // what only the person ends is not ended by the way (spec 211 U4)
+          if (waitsForPerson(tree, t))
+            throw new UsageError(`${id} waits for the user (${truncate(t.waitingOn ?? "", 120)}) — a session's close does not end it`, {
+              hint: `leave it out of --also-done; its aim met without what it waits for: strom task done ${id} --result "<what met it>"`,
+              code: "session.waiting",
+            });
         }
       }
       // A session of strom run closing early — its task back to the queue, or done over places its readers found unclear
@@ -444,12 +457,15 @@ register(
         }
       }
       let finished: { task: Task; said: string[] } | undefined;
+      // its task waits for the person: it stays so, --done says what the session did (spec 211 U4)
+      let stays: Task | undefined;
       if (done) {
         if (!s.task) throw new UsageError(`${s.id} has no task to close`, { hint: 'strom session close --summary "…" --next "…"' });
         // checked before anything is written: a close that needs more fails whole
         if (!String(opts.next ?? "").trim()) throw new UsageError("closing needs --next", { hint: 'e.g. --next "marriage of Josef ~1898 in B0002"' });
         const t = requireRecord<Task>(tree, s.task, "task");
-        if (t.state !== "done") finished = finishTask(tree, t.id, done, csvOpt(opts.produced));
+        if (waitsForPerson(tree, t)) stays = t;
+        else if (t.state !== "done") finished = finishTask(tree, t.id, done, csvOpt(opts.produced));
       }
       const alsoDone = also.map((id) => finishTask(tree, id, `fulfilled in ${s.id}${s.task ? ` (${s.task})` : ""}: ${alsoResult}`, csvOpt(opts.produced)));
       // a municipality's skeleton done: its record keeps the day, no task of it raised again (spec 030 part 2)
@@ -489,6 +505,7 @@ register(
         text: lines(
           wrote,
           ...(finished?.said ?? []),
+          stays ? `${stays.id} is not done: it waits for the user (${truncate(stays.waitingOn ?? "", 120)}) and stays so — the session is closed, its --done is the session's summary; the task's aim met without what it waits for: strom task done ${stays.id} --result "<what met it>"` : undefined,
           ...alsoDone.flatMap((a) => a.said),
           ...sessionFindingLines(unfit),
           ...coverage.map(coverageLine),
@@ -506,7 +523,7 @@ register(
           // In a conversation, the next task is best begun in a fresh context: all of this one is in strom.
           !s.runner && ctx.env.STROM_NONINTERACTIVE !== "1" ? freshContext(ctx, tree, s) : undefined,
         ),
-        data: { session: closed, ...(finished ? { task: finished.task } : {}), ...(alsoDone.length ? { alsoDone: alsoDone.map((a) => a.task) } : {}), ...(unfit.length ? { findings: unfit } : {}), ...(audits.length ? { audit: audits.map((a) => ({ task: a.task, kinds: a.kinds })) } : {}), ...(coverage.length ? { coverage } : {}), newTasks, ged: ged?.file, geds: geds.map((g) => g.file) },
+        data: { session: closed, ...(finished ? { task: finished.task } : {}), ...(stays ? { waiting: tree.get<Task>(stays.id) } : {}), ...(alsoDone.length ? { alsoDone: alsoDone.map((a) => a.task) } : {}), ...(unfit.length ? { findings: unfit } : {}), ...(audits.length ? { audit: audits.map((a) => ({ task: a.task, kinds: a.kinds })) } : {}), ...(coverage.length ? { coverage } : {}), newTasks, ged: ged?.file, geds: geds.map((g) => g.file) },
       };
     },
   },
@@ -1308,6 +1325,8 @@ register(
     // a task that waited for a decision about an archive's images no question asks any more (decided while the research
     // was busy, the question gone another way): back in the queue before a task is chosen
     if (!ctx.dryRun) wakeSettled(ctx.tree(), ctx.settings.shared()?.value);
+    // …and what the person let the agent do at an archive by hand, or lets no more, since (core/signedwait.ts)
+    if (!ctx.dryRun) followSigned(ctx.tree(), ctx.settings.shared()?.value);
     // the agent's CLI not here (its desktop app alone): said before anything is asked (core/agentcli.ts)
     requireAgentCli(ctx.settings.agent(ctx.tree().config).value, ctx.env, "strom run");
     ctx.confirmElsewhere(
@@ -1509,6 +1528,8 @@ register(
     watching.unref();
     // the run ended as it should (not by an error): why it ended, for the Strom app (.strom/lines/ended.json)
     let ended = false;
+    // what follows each session beside the next task
+    const afterRun = new AfterRun();
     const older = olderBeside(root);
     if (older.length) out(ui(lang, "ui.run.older", { versions: older.join(", ") }));
     if (beside.length) out(ui(lang, "ui.run.others", { since: new Date(beside[0]!.since).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }) }));
@@ -1534,6 +1555,11 @@ register(
           commitNow(tree, `${s.id} interrupted: its run had stopped`);
           out(ui(lang, "ui.run.gone", { session: s.id, back: s.task ? ui(lang, "ui.run.back", { task: s.task }) : "" }));
         }
+      }
+      // the tree for the app a run killed meanwhile left unwritten
+      if (appGedOwed(root)) {
+        const cfg = Tree.open(root, runEnv).config;
+        if (ctx.settings.gedcomFor(cfg).includes("strom")) await afterRun.begin({ root, env: runEnv, app: { version: ctx.settings.stromVersion(cfg) }, tidy: false }, () => {});
       }
       between.step("agent setup");
       const bin = shimDir(Tree.open(root, runEnv), { pin: true });
@@ -2346,11 +2372,27 @@ register(
         // on a large research these take minutes: said, so the session's last step does not look as if still at work
         out(ui(lang, "ui.run.wrapUp", { session: s.id }));
         between.step("gedcom");
-        const geds = writeGedcoms(ctx, after);
+        // the standard file here, for the commit; the one for the Strom app beside the next task (commands/afterrun.ts)
+        const geds = ctx.settings.gedcomFor(after.config);
+        const stromVersion = ctx.settings.stromVersion(after.config);
+        if (geds.includes("standard")) writeTreeGed(after, { for: "standard", stromVersion, budgetMs: AFTER_SESSION_MS });
+        const app = geds.includes("strom") ? { version: stromVersion, head: gitHead(root) } : undefined;
+        if (app) oweAppGed(root);
         between.step("commit");
-        const committed = commitNow(after, `${s.id} ${s.state}: ${truncate(s.summary ?? "", 60)} · ${geds.map((g) => after.relative(g.file)).join(", ")}`);
-        between.step("tidy");
-        autoTidy(after);
+        const committed = commitNow(after, `${s.id} ${s.state}: ${truncate(s.summary ?? "", 60)} · ${geds.map((p) => after.relative(gedFile(after, p))).join(", ")}`);
+        // the reading summed up here: the next brief stands on it
+        between.step("summary");
+        sumUp(after);
+        // (the one of the session before is long done, as a rule)
+        between.step("before done");
+        const sessionLog = runLog;
+        await afterRun.begin({ root, env: runEnv, ...(app ? { app } : {}), tidy: true }, (line) => {
+          try {
+            if (fs.existsSync(sessionLog)) appendLog(sessionLog, `\n[strom] ${line}\n`);
+          } catch {
+            // a log is no reason to stop the run
+          }
+        });
         between.end();
         try {
           appendLog(runLog, `\n[strom] after the session: ${between.line()}\n`);
@@ -2507,6 +2549,10 @@ register(
           // the error that ends the run is the one to say; the session is taken over by the next run
         }
       }
+      // both files current and nothing of the run at work once it says it ended
+      await afterRun.settled();
+      // the tree for the app not written: the run ended with an error, thrown once all of it is put away
+      if (afterRun.failed) ended = false;
       releaseTurn();
       clearInterval(beating);
       clearInterval(watching);
@@ -2543,6 +2589,7 @@ register(
       leaveQueues();
       unpinShim(root);
     }
+    if (afterRun.failed) throw afterRun.failed;
     // What the research now waits for from the user who started it.
     const waiting = waitingLines(Tree.open(root, runEnv), { shared: ctx.settings.shared()?.value, display: (p) => ctx.display(p) });
     const reason = reasonOf();

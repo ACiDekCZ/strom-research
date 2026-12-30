@@ -56,6 +56,13 @@ nur dort erledigt wird. Die Liste wird jedes Mal aus der Forschung berechnet, in
 
 <!-- zdroj: research:94e3711c src/core/missing.ts (MISSING_LIMIT 10, zároveň > 1/10), src/core/sync.ts people.missing, src/core/waiting.ts missingAskedItems, src/commands/sync.ts sync missing, src/cli/menu-waiting.ts decideMissing · app:78bdac63 src/ui/waiting-missing-ui.ts, strings.ts missingAsk -->
 
+- **Forschung neuer als 1.47.0:** in den Eintrag **In der App gelöscht, in der Forschung noch vorhanden** kommt
+  einmalig auch, was in der App hinzugefügt und wieder zurückgenommen wurde, bevor eine Forschung bis 1.46.0 es eintragen konnte: eine Angabe, eine Person, ein Kind von
+  Eltern, ein weiterer Name, eine Notiz. Was eine Quelle belegt, was ein Mensch schon entschieden hat und was unsicher
+  ist, wird nicht angeboten. Nach **Behalten** fragt die Forschung nicht noch einmal.
+
+<!-- zdroj: research:b76a3f3a src/core/sync.ts (přidané a zrušené v aplikaci, než to výzkum do 1.46.0 zapsal; jednou) -->
+
 <a id="R6.1.1"></a>
 ### R6.1.1 Die Zahl und was nur im Terminal ist
 
@@ -321,6 +328,13 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 - **Bedienung:** Terminal: **Was wartet** → Eintrag, `strom hypothesis decide H… --proposed | --keep-open`. Dieselbe
   Wahl gibt es in der Durchsicht einer Person: **Die Forschung erweitern** → **Eine Person durchsehen** → **Hypothesen
   zur Person (n)**.
+- **App neuer als 3.42.0 mit Forschung neuer als 1.47.0:** **Vom Agenten entschieden** zeigt die wirkliche Anzahl und
+  alle Entscheidungen, je 20 bis zur ältesten; auch die älteste lässt sich zurücknehmen.
+  - die Suche geht durch alle: Wortlaut (auch den früheren), Begründung, Namen von Personen, Nummer der Aufgabe und der
+    Person;
+  - **Was der Agent getan hat** grenzt die Liste ein: **Behalten**, **Wortlaut geändert**, **Aufgegeben**,
+    **Zusammengeführt**, **Wiederhergestellt**;
+  - läuft die Forschung nicht, erscheinen die älteren Entscheidungen, sobald sie läuft.
 - **Gilt seit:** Forschung 1.28.0
 - **Ab Forschung 1.29.0:** auch offene Hypothesen ohne Vorschlag (**Entscheiden**, **Offen lassen**), **Entscheidung
   ändern** und die Wahl **Wer die Hypothesen entscheidet**.
@@ -329,6 +343,8 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
   [R5.6.4](R5-conflicts.md#R5.6.4)).
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
+
+<!-- zdroj: app:9bb579fc, 77536d53, b5a331ed src/strings.ts reconsider.decided (filter, po 20, hledání) · research:da917b8b, 271617c8 -->
 
 <a id="R6.3.5"></a>
 ### R6.3.5 Stammt das aus einem Stammbaum?
@@ -433,6 +449,9 @@ Nachricht erledigen lassen.
   **Bilder**, **Briefe** (bis App 3.38.0 **Archive und Ämter**), **Familie**, **Web**, **Sonstiges**; ab App 3.38.0
   mehrere auf einmal und mit Ort und Phase, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · Terminal: in **Was
   wartet** der Buchstabe des Abschnitts, `?` schaltet auf **Wartet auf Antwort** um.
+- **Warum von Hand** (App neuer als 3.42.0 mit Forschung neuer als 1.47.0): bei einer Aufgabe, die ein Mensch
+  erledigt, steht in **Zu erledigen** der Grund „Von Hand: …“, z. B. Anmeldung, bezahlter Zugang oder Bedingungen der
+  Website ([S10.5.2](S10-houses.md#S10.5.2)).
 - **Gilt seit:** Forschung 1.14.0
 - **Ab Forschung 1.35.0:** die Forschung sendet beim Eintrag auch sein Buch. Die App 3.30.0 kann die Einträge nach
   Buch gruppieren ([S4.4.4](S4-research-from-the-app.md#S4.4.4)); in **Was wartet** gibt es eine Übersicht der Bücher
@@ -450,6 +469,8 @@ Nachricht erledigen lassen.
   keiner Linie helfen, in **Was wartet** erst nach der Arbeit an den Linien, mit dem Grund wie in der Warteschlange
   ([R2.3](R2-lines-and-queue.md#R2.3)). Sie werden getrennt gezählt („5 + 2“). Die App:
   [S4.4](S4-research-from-the-app.md#S4.4).
+
+<!-- zdroj: research:aa7b5630 src/core/signedwait.ts BY_HAND · app:2e7b08de strings „Ručně: …“ · dirigent:spec/211 -->
 
 <!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->

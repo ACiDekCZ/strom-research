@@ -11,6 +11,7 @@ import type { Session } from "../core/model.ts";
 import { bookOn, browserGate, otherWay, webGate, type WebGate } from "../core/webgate.ts";
 import { browserKept, withoutBrowserReason } from "../core/browserhelp.ts";
 import { detectAgent } from "../core/which.ts";
+import { coversWork } from "../core/signed.ts";
 import { answerChromeEvent, chromeEvent, isNavigate, navigateUrl } from "../core/chromehook.ts";
 import { answerCodexEvent, codexEvent, unwatchedOf } from "../core/codexhook.ts";
 import { knownPaceMs, knownSearch } from "../core/knownterms.ts";
@@ -176,15 +177,19 @@ function checkUrl(ctx: Context, url: string, browser = false) {
   const ok = g.allow && !g.blocked;
   const search = knownSearch(u.hostname);
   const a = g.level;
-  // an archive by hand whose images the person's consent opens: this page for the task's image, and no other
-  const one = browser && g.allow && !!g.consent;
-  const answer = !g.allow ? "refused" : g.blocked ? "refused now" : one ? "allowed, this page only" : g.why === "terms" ? "only this page (its terms)" : "allowed";
+  // an archive by hand whose images the person's consent opens: this page for the task's image, and no other — or, where
+  // it covers their whole work there, for the task's
+  const work = browser && g.allow && !!g.consent && coversWork(a?.signed);
+  const one = browser && g.allow && !!g.consent && !work;
+  const answer = !g.allow ? "refused" : g.blocked ? "refused now" : one ? "allowed, this page only" : work ? "allowed, for this task" : g.why === "terms" ? "only this page (its terms)" : "allowed";
   const why = !g.allow
     ? g.reason ?? ""
     : g.blocked
       ? `strom: ${g.host} is left alone until ${clock(g.blocked.until)}${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}; nothing goes to it before then, through your web tools either. Go on with other work.`
       : g.why === "terms"
         ? `its archive is closed to automated tools; its terms page only, at most a few times a day`
+        : work
+          ? `the person let your browser work there for this task as they would themselves: search, open a page or a sheet, save the image it shows — one step after another at a person's pace, at least ${Math.max(browserPace(ctx.env).minIntervalMs, knownPaceMs(g.host)) / 1000} s apart; strom media save ${session?.task ?? "T…"} saves an image, no web fetch and no script of your own`
         : one
           ? `the person let your browser save the images this task needs there, each on its own page: this page once, at a person's pace — at least ${Math.max(browserPace(ctx.env).minIntervalMs, knownPaceMs(g.host)) / 1000} s apart; strom media save ${session?.task ?? "T…"} saves what it shows, nothing else of the archive is opened`
         : browser
@@ -194,7 +199,7 @@ function checkUrl(ctx: Context, url: string, browser = false) {
     text: lines(
       `${u.href}: ${answer}`,
       a ? `  archive ${a.host}: ${a.level}${a.from.length ? ` (${a.from.join(", ")})` : ""}${a.permission ? ` · the person's permission: ${a.permission}` : a.auto ? ` · strom's default way (nobody decided): ${a.auto.way}` : ""}${a.refused ? " · refused strom's client" : ""}${a.browserOnly ? " · only through a person's browser" : ""}` : undefined,
-      g.robots ? `  robots.txt: ${g.robots.line} (${g.robots.path})` : undefined,
+      g.robots ? `  ${g.robots.list ? "strom's list of archives" : "robots.txt"}: ${g.robots.line} (${g.robots.path})` : undefined,
       `  ${why}`,
       // its own search, as strom's list gives it: fetched as given, never guessed
       ...(g.allow && search.length ? ["  its search (fetch as given; {q} the words, a space %20, ( %28, ) %29, [ %5B, ] %5D, : %3A, \" %22):", ...search.map((x) => `    ${x.what}: ${x.url}`)] : []),

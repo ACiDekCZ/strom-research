@@ -83,7 +83,7 @@ test("a signature: which archives may be signed for only to the person's own bro
   assert.equal(program.body.rev, person.body.rev);
   const status = await request("GET", `${url}/status`);
   assert.doesNotMatch(status.text, /signable|"sign"/u);
-  assert.deepEqual(status.body.features.filter((f: string) => f.startsWith("archives.")), ["archives.app", "archives.device"]);
+  assert.deepEqual(status.body.features.filter((f: string) => f.startsWith("archives.")), ["archives.app", "archives.device", "archives.sign.scope"]);
   assert.doesNotMatch((await request("GET", `${url}/status/archives`)).text, /sign/u);
   const kept = path.join(w.cwd, ".strom", "live-status.json");
   for (let i = 0; i < 40 && !fs.existsSync(kept); i++) await new Promise((r) => setTimeout(r, 100));

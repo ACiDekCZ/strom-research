@@ -164,6 +164,10 @@ const ALLOWED: Case[] = [
   ["POST", "settings/run", { confirm: "ask" }],
   // the second reader of the scans turned off, nothing else of it (spec 193)
   ["POST", "settings/second-reader", { mode: "off" }],
+  ["POST", "settings/read-together", { on: false }],
+  // the tasks to look at again, all the agent decided of them
+  ["GET", "review"],
+  ["GET", "review/decided"],
   // a result of a task handed over taken in (spec 201 V4)
   ["GET", "handover/jobs/j1"],
   ["GET", `handover/files/${SHA}`],
@@ -180,6 +184,8 @@ const ALLOWED: Case[] = [
 ];
 
 const DENIED: [...Case, string][] = [
+  ["GET", "review/run", undefined, "review"],
+  ["GET", "review/decided/T0001", undefined, "review"],
   // a task handed over to somebody, or by somebody (spec 201 §5): what would go, what returns, putting a file aside plainly
   // (the phone's comes in blocks), the acts said plainly, the agent chosen to decide
   ["GET", "handover/preview", undefined, "handover.preview"],
@@ -263,6 +269,9 @@ const DENIED: [...Case, string][] = [
   ["POST", "settings/second-reader", { mode: "off", for: "all" }, "settings.second-reader"],
   ["POST", "settings/second-reader", { mode: "off", verify: "always" }, "settings.second-reader"],
   ["POST", "settings/second-reader", {}, "settings.second-reader"],
+  ["POST", "settings/read-together", { on: true }, "settings.read-together"],
+  ["POST", "settings/read-together", { on: false, more: 1 }, "settings.read-together"],
+  ["POST", "settings/read-together", {}, "settings.read-together"],
   ["GET", "readers/x", undefined, "readers"],
   ["POST", "readers", {}, "readers"],
   ["POST", "settings/other", { confirm: "ask" }, "settings"],

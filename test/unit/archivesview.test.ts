@@ -11,7 +11,8 @@ import path from "node:path";
 import { fixedClock } from "../fixed-clock.ts";
 import { archivesAnswer, archivesSum, archivesView, milder, type ViewItem } from "../../src/core/archivesview.ts";
 import { create } from "../../src/core/records.ts";
-import { signBasis } from "../../src/core/signed.ts";
+import { readAsset } from "../../src/core/assets.ts";
+import { signBasis, type Signed } from "../../src/core/signed.ts";
 import { archivesFile, grantWay, knownTerms, noteShut, type ArchiveRecord } from "../../src/core/terms.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { shippedTerms, type KnownTerms } from "../../src/core/knownterms.ts";
@@ -68,9 +69,9 @@ function place(t: TestContext, o: { list?: Partial<KnownTerms>[]; browser?: Brow
   };
   const records = (): Record<string, ArchiveRecord> => (fs.existsSync(archivesFile(env)) ? JSON.parse(fs.readFileSync(archivesFile(env), "utf8")).archives : {});
   const write = (archives: Record<string, unknown>) => fs.writeFileSync(archivesFile(env), JSON.stringify({ version: 1, archives }));
-  const sign = (host: string) => {
+  const sign = (host: string, more: Partial<Signed> = {}) => {
     const b = signBasis(knownTerms(env), host, [path.join(shared, "net")])!;
-    const signed = { at: "2026-11-10T10:00:00.000Z", ...b.basis };
+    const signed = { at: "2026-11-10T10:00:00.000Z", ...b.basis, ...more };
     write(Object.fromEntries(b.hosts.map((h) => [h, { signed }])));
   };
   return { dir, env, tree, shared, view, item, records, write, sign };
@@ -165,8 +166,12 @@ test("a signature: signed, stopped, ended — one of them, never with a decision
   p.sign("manual.example");
   const s = p.item("rucni");
   assert.equal(short(s), "signed | strom | manual | manual");
-  assert.deepEqual(s.signed, { at: "2026-11-10T10:00:00.000Z", quoteAtSign: quote, sourceAtSign: "https://www.lhota.example/pravidla", checkedAtSign: "2026-11-04" });
-  assert.equal(s.signable, undefined);
+  assert.deepEqual(s.signed, { at: "2026-11-10T10:00:00.000Z", quoteAtSign: quote, sourceAtSign: "https://www.lhota.example/pravidla", checkedAtSign: "2026-11-04", covers: ["images"] });
+  // a signature of before covers the images alone: what is asked today is more, and may be asked
+  assert.equal(s.signable, true);
+  p.sign("manual.example", { covers: ["search", "pages", "images"] });
+  assert.deepEqual(p.item("rucni").signed!.covers, ["search", "pages", "images"]);
+  assert.equal(p.item("rucni").signable, undefined);
   for (const [name, state] of [
     ["paused", { paused: { at: "2026-11-12T10:00:00.000Z", answer: "403 Forbidden", signedAt: "2026-11-10T10:00:00.000Z" } }],
     ["lapsed", { lapsed: { at: "2026-11-12T10:00:00.000Z", signedAt: "2026-11-10T10:00:00.000Z", quote: "Staré znění.", source: "robots.txt" } }],
@@ -177,7 +182,7 @@ test("a signature: signed, stopped, ended — one of them, never with a decision
     assert.equal(i.signable, true, name);
     assert.deepEqual(["signed", "paused", "lapsed", "refused"].filter((k) => k in i), [name]);
   }
-  assert.deepEqual(p.item("rucni").lapsed, { at: "2026-11-12T10:00:00.000Z", signedAt: "2026-11-10T10:00:00.000Z", quoteAtSign: "Staré znění.", sourceAtSign: "robots.txt" });
+  assert.deepEqual(p.item("rucni").lapsed, { at: "2026-11-12T10:00:00.000Z", signedAt: "2026-11-10T10:00:00.000Z", quoteAtSign: "Staré znění.", sourceAtSign: "robots.txt", covers: ["images"] });
   // damaged, or found out only now: a time all the same, and the print does not move with the clock
   p.write({ "manual.example": { paused: true } });
   assert.ok(Date.parse(p.item("rucni").paused!.at));
@@ -275,4 +280,84 @@ test("strom's own list: every row whole, as the app takes it", (t) => {
 test("milder and stricter: ask stands just before by hand", () => {
   assert.ok(milder("manual", "slow") && milder("ask", "browser") && milder("slow", "direct") && milder("manual", "ask"));
   assert.ok(!milder("ask", "manual") && !milder("slow", "browser") && !milder("slow", "slow"));
+});
+
+test("B096: what holds an archive whose terms are not known stricter than any such one is said on its row, and whether the person may take it back; the person's and the agent's stay without that", (t) => {
+  const p = place(t);
+  assert.equal(p.item("unknown.example").kept, undefined);
+  const at = "2026-11-13T10:00:00.000Z";
+  p.write({ "unknown.example": { floor: "manual", floorBy: "strom", floorAt: at } });
+  const i = p.item("unknown.example");
+  assert.deepEqual([i.route, i.by, i.reason.kind], ["manual", "strom", "unknown"]);
+  assert.deepEqual(i.kept, { host: "unknown.example", level: "manual", normally: "restricted", unknown: true, by: "strom", at, holds: [], back: true });
+  const rev = p.view().rev;
+  for (const by of ["person", "agent"]) {
+    p.write({ "unknown.example": { floor: "manual", floorBy: by, floorAt: at } });
+    const k = p.item("unknown.example");
+    assert.deepEqual([k.route, k.kept?.by, k.kept?.back], ["manual", by, undefined], by);
+  }
+  assert.notEqual(p.view().rev, rev, "another rev: the app reads it again");
+  // a downloader that is no more here read it so: said, not to be taken back
+  p.write({ "unknown.example": { floor: "manual", floorBy: "strom", floorAt: at, floorConnector: "lhota" } });
+  const gone = p.item("unknown.example").kept;
+  assert.deepEqual([gone?.level, gone?.connector, gone?.back], ["manual", "lhota", undefined]);
+  // no automated access at all stays so
+  p.write({ "unknown.example": { floor: "forbidden", floorBy: "strom", floorAt: at } });
+  assert.deepEqual([p.item("unknown.example").kept?.level, p.item("unknown.example").kept?.back], ["forbidden", undefined]);
+  // an archive whose own terms say by hand has nothing to explain
+  p.write({ "manual.example": { floor: "manual", floorBy: "strom", floorAt: at } });
+  assert.equal(p.item("rucni").kept, undefined);
+});
+
+test("B096: a book of an archive by hand on a site whose terms are not known: by hand while it is so, the book named, nothing kept — the person may take the site back to the usual, and once they did nothing holds it", (t) => {
+  const p = place(t);
+  const repo = create(p.tree, "repository", { name: "Ústřední archiv Lhota", url: "https://ustredni.example/", automation: "manual" } as never, (id) => `+${id}`);
+  const set = create(p.tree, "recordset", { title: "Lhota N 1784–1820", repository: repo.id, url: "https://unknown.example/apu/7", kinds: ["baptism"], places: [], access: "online-free", calibration: [] } as never, (id) => `+${id}`);
+  const i = p.item("unknown.example");
+  assert.equal(i.route, "manual");
+  assert.deepEqual(i.kept, { host: "unknown.example", level: "manual", normally: "restricted", unknown: true, holds: [{ by: "tree", repository: repo.id, name: "Ústřední archiv Lhota", recordset: set.id, site: "unknown.example" }], back: true });
+  // kept by an older strom too: the same, with whose it is and since when
+  const at = "2026-11-13T10:00:00.000Z";
+  p.write({ "unknown.example": { floor: "manual", floorBy: "strom", floorAt: at } });
+  assert.deepEqual(p.item("unknown.example").kept, { ...i.kept, by: "strom", at });
+  // a level somebody set there is not strom's to ask about
+  for (const by of ["person", "agent"]) {
+    p.write({ "unknown.example": { floor: "manual", floorBy: by, floorAt: at } });
+    assert.deepEqual([p.item("unknown.example").route, p.item("unknown.example").kept?.back], ["manual", undefined], by);
+  }
+  // the person's choice: the row as any whose terms are not known, nothing to explain
+  p.write({ "unknown.example": { floor: "restricted", floorBy: "person", floorAt: at } });
+  const free = p.item("unknown.example");
+  assert.equal(free.kept, undefined);
+  assert.notEqual(free.route, "manual");
+  // its archive lets no automated access in: said, never to take back
+  p.write({});
+  p.tree.withTreeLock(() => p.tree.put({ ...(p.tree.get(repo.id) as object), automation: "forbidden" } as never, { op: "repo.edit", targets: [repo.id], summary: "forbidden" }));
+  assert.deepEqual([p.item("unknown.example").route, p.item("unknown.example").kept?.back], ["none", undefined]);
+});
+
+test("B096: a downloader still as strom connector new made it is said to be unfinished; one written, in another language or unreadable never", (t) => {
+  const p = place(t);
+  const dir = path.join(p.shared, "plugins", "connectors", "lhota");
+  fs.mkdirSync(dir, { recursive: true });
+  const manifest = { interface: 1, title: "Neznámá Lhota – katalog", version: "0.1.0", run: ["node", "connector.ts"], hosts: ["unknown.example"], can: ["find", "list", "fetch"], policy: { automation: "unknown" } };
+  const json = (m: object) => fs.writeFileSync(path.join(dir, "connector.json"), JSON.stringify(m));
+  const template = readAsset("plugins", "connectors", "template.ts")!.replaceAll("__TITLE__", "Neznámá Lhota").replaceAll("__URL__", "https://unknown.example");
+  const code = (text: string) => fs.writeFileSync(path.join(dir, "connector.ts"), text);
+  json(manifest);
+  code(template);
+  const said = { connector: "lhota", title: "Neznámá Lhota – katalog" };
+  assert.deepEqual(p.item("unknown.example").unfinished, said);
+  code(template.replaceAll("\n", "\r\n"));
+  assert.deepEqual(p.item("unknown.example").unfinished, said, "saved with Windows line ends");
+  // the search alone written: still nothing to download with
+  code(template.replace(/log\(`find[^\n]*/u, 'book({ id: "1", title: "Lhota" });'));
+  assert.deepEqual(p.item("unknown.example").unfinished, said);
+  // the download written, the TODO's words left there
+  code(template.replace(/const url = `[^\n]*/u, "const url = `https://unknown.example/iiif/${req.book}/${n}/full.jpg`;"));
+  assert.equal(p.item("unknown.example").unfinished, undefined);
+  fs.rmSync(path.join(dir, "connector.ts"));
+  assert.equal(p.item("unknown.example").unfinished, undefined);
+  json({ ...manifest, run: ["python3", "main.py"] });
+  assert.equal(p.item("unknown.example").unfinished, undefined);
 });

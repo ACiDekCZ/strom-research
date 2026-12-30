@@ -25,7 +25,7 @@
 //   older than STROM_READS_TAGS, AGE, CAUS, ADDR and _FREL/_MREL are also said
 //   in notes.
 
-import { GedWriter, clipChars, lineValue } from "./lines.ts";
+import { GedWriter, linesText, clipChars, lineValue } from "./lines.ts";
 import { labels, RELA, type LabelKey } from "./labels.ts";
 import { noteWhole } from "../core/model.ts";
 import type { ChildRelation, Citation, Conflict, Event, Family, Hypothesis, HypothesisVariant, Input, Media, Name, Participant, Person, Place, RecordSet, Repository, Search, Source, Story, Task, ValueOrigin } from "../core/model.ts";
@@ -361,7 +361,6 @@ export const SURNAME_REJECTIONS_MARK = "Strom surname-variant rejections";
 
 export interface ExportResult {
   text: string;
-  lines: string[];
   stats: { persons: number; families: number; sources: number; repositories: number; events: number; skipped: number };
 }
 
@@ -454,6 +453,15 @@ const FACT_PART_TAGS: Record<"date" | "place" | "value", string> = { date: "DATE
 const NAME_PART_TAGS: Record<"given" | "surname", string> = { given: "GIVN", surname: "SURN" };
 
 export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult {
+  const { lines, stats } = exportLines(tree, opts);
+  return { text: linesText(lines), stats };
+}
+
+/**
+ * The same, line by line (none holds a line break): the tree for the Strom app with its images is a text of hundreds of
+ * megabytes, checked and written so without one text made of it (commands/output.ts writeTreeGed).
+ */
+export function exportLines(tree: Tree, opts: ExportOptions = {}): { lines: string[]; stats: ExportResult["stats"] } {
   const lang = tree.config.lang;
   const L = labels(lang);
   const w = new GedWriter();
@@ -1072,7 +1080,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   w.record("@U1@", "SUBM");
   w.line(1, "NAME", "Strom Research");
   w.line(0, "TRLR");
-  return { text: w.toString(), lines: w.lines, stats };
+  return { lines: w.lines, stats };
 
   // ── the research's place records something points to (and their parents, which they point to) ──
   function placeRecordsOut(): void {

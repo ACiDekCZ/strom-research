@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fixedClock } from "../fixed-clock.ts";
-import { askNow, askSaid, cancelAsk, declineAsk, mayAsk, openAsk, readAsk, REQ, revokeSigned, signFile, SIGN_ANSWER_MS, SIGN_OPEN_MS, SIGN_SAID_MS, SIGN_STATES, startAsk, writeSigned } from "../../src/core/archivesign.ts";
+import { askNow, askSaid, cancelAsk, declineAsk, FOLLOW_MS, mayAsk, openAsk, readAsk, REQ, requeuedAsk, revokeSigned, signFile, SIGN_ANSWER_MS, SIGN_OPEN_MS, SIGN_SAID_MS, SIGN_STATES, startAsk, writeSigned } from "../../src/core/archivesign.ts";
 import { hostState, REFUSED_FOREVER } from "../../src/core/net.ts";
 import { signBasis, termsPrint, archiveEntries } from "../../src/core/signed.ts";
 import { archiveLevel, KeptChanged, keptOf, knownTerms, loadArchives, updateArchives, type ArchiveRecord } from "../../src/core/terms.ts";
@@ -68,6 +68,7 @@ test("asked, shown, signed: the signature at every host with the request's words
       assert.deepEqual({ quote: s.quote, source: s.source, checked: s.checked, tree: s.tree, req: s.req, terms: s.terms }, { quote, source: "https://archiv.lhota.example/pravidla", checked: "2026-11-04", tree: "t1", req: a.req, terms: a.terms });
     }
     assert.ok(p.level().signed, "it holds");
+    requeuedAsk(p.env, a.req, 0);
     const at = Date.parse(askSaid(p.env)!.at);
     assert.equal(askSaid(p.env, at + SIGN_SAID_MS - 1)?.state, "signed");
     assert.equal(askSaid(p.env, at + SIGN_SAID_MS), undefined, "an hour later no more");
@@ -194,13 +195,33 @@ test("ended between the two writes: the signature says it was signed", () =>
     const waiting = fs.readFileSync(signFile(p.env), "utf8");
     p.yes(a.req);
     fs.writeFileSync(signFile(p.env), waiting);
-    assert.equal(askSaid(p.env)!.state, "signed");
+    // the tasks are not gone through yet: shown still, at most a minute (spec 211)
+    assert.deepEqual([askSaid(p.env)!.state, askSaid(p.env)!.opened], ["waiting", true]);
+    assert.equal(askSaid(p.env, Date.parse(a.asked) + FOLLOW_MS + 1000)!.state, "signed");
     assert.equal(askSaid(p.env, Date.parse(a.asked) + SIGN_ANSWER_MS)!.state, "signed", "never a timeout");
     assert.equal(cancelAsk(p.env, "lhota", a.req), "signed");
     // taken back then: it was signed, not left waiting
     assert.equal(revokeSigned(p.env, HOSTS, "lhota"), true);
-    assert.equal(askSaid(p.env)!.state, "signed");
+    assert.equal(askSaid(p.env, Date.parse(a.asked) + FOLLOW_MS + 1000)!.state, "signed");
     none(p);
+  }));
+
+test("signed is said once the tasks were gone through, with how many the agent takes; a request that ended otherwise never has it", () =>
+  withPlace((p) => {
+    const a = p.start();
+    openAsk(p.env, a.req);
+    requeuedAsk(p.env, a.req, 3);
+    assert.equal(askSaid(p.env)!.requeued, undefined, "not signed yet");
+    p.yes(a.req);
+    assert.equal(askSaid(p.env)!.state, "waiting");
+    requeuedAsk(p.env, "another", 9);
+    assert.equal(askSaid(p.env)!.state, "waiting");
+    requeuedAsk(p.env, a.req, 0);
+    assert.deepEqual([askSaid(p.env)!.state, askSaid(p.env)!.requeued], ["signed", 0]);
+    const b = p.start();
+    declineAsk(p.env, b.req);
+    requeuedAsk(p.env, b.req, 3);
+    assert.deepEqual([askSaid(p.env)!.state, askSaid(p.env)!.requeued], ["declined", undefined]);
   }));
 
 test("a new signature starts again what stopped or ended: paused, lapsed, strom's client refused — never a wait the host asked for", () =>

@@ -55,7 +55,7 @@ test("asked, the archive's words whole, what is let and who answers for it; yes 
   const r = await open(req, ["a", ""]);
   assert.equal(r.code, 0, r.out + r.err);
   const said = r.out;
-  for (const part of ["podpis u archivu", `Archiv Ruční Lhota (${HAND})`, `„${QUOTE}“`, "https://www.lhotka.example/podminky, ověřeno 4. 11. 2026", "jeden nejvýš za 5 s, nejvýš 120 za hodinu, po 20 snímcích pauza", "na odpovědnost toho, kdo podepisuje", "Jen pro Archiv Ruční Lhota, do odvolání", "pravidla webu ho zavírají všem", "Podepsat? [a/N]"]) assert.ok(said.includes(part), `${part}\n${said}`);
+  for (const part of ["podpis u archivu", `Archiv Ruční Lhota (${HAND})`, `„${QUOTE}“`, "https://www.lhotka.example/podminky, ověřeno 4. 11. 2026", "hledat a filtrovat na webu, otevřít stránku nebo list, uložit právě otevřený snímek", "Mezi kroky aspoň 5 s, nejvýš 120 za hodinu, po 20 krocích pauza", "na odpovědnost toho, kdo podepisuje", "Jen pro Archiv Ruční Lhota, do odvolání", "pravidla webu ho zavírají všem", "Podepsat? [a/N]"]) assert.ok(said.includes(part), `${part}\n${said}`);
   assert.ok(said.indexOf(QUOTE) < said.indexOf("Dovolí se"), "the archive first");
   assert.match(said, /Podepsáno \d+\. \d+\.(?: \d+)? \d\d:\d\d\. Platí pro Archiv Ruční Lhota\./u);
   const s = signed(w);

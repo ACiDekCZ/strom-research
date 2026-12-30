@@ -394,6 +394,40 @@ export function validateRecord(value: unknown): Problem[] {
   return out;
 }
 
+/** The lists of sources of regions (spec 209): each region and each of its sources once, a source says what it is, or which shipped one it is of. */
+function checkRegions(h: Partial<House>, out: Problem[]): void {
+  if (!Array.isArray(h.regions)) return;
+  if (h.town !== true) out.push({ path: "regions", message: "only in a municipality's record" });
+  const seen = new Set<unknown>();
+  h.regions.forEach((r, i) => {
+    if (!isObj(r)) return;
+    for (const v of [r.id, r.key]) {
+      if (seen.has(v)) out.push({ path: `regions[${i}]`, message: `"${String(v)}" is in the record twice` });
+      seen.add(v);
+    }
+    const ids = new Set<unknown>();
+    (Array.isArray(r.sources) ? r.sources : []).forEach((s, j) => {
+      if (!isObj(s)) return;
+      const at = `regions[${i}].sources[${j}]`;
+      if (ids.has(s.id)) out.push({ path: `${at}.id`, message: `"${String(s.id)}" is in the list twice` });
+      ids.add(s.id);
+      if (s.none !== undefined && s.none !== true) out.push({ path: `${at}.none`, message: "must be true or left out" });
+      if (!str(s.of) && !str(s.kind)) out.push({ path: `${at}.kind`, message: "is required" });
+      if (!str(s.of) && s.none !== true && !str(s.what)) out.push({ path: `${at}.what`, message: "is required" });
+    });
+    const gaps = new Set<unknown>();
+    (Array.isArray(r.gaps) ? r.gaps : []).forEach((g, j) => {
+      if (!isObj(g)) return;
+      const at = `regions[${i}].gaps[${j}]`;
+      if (gaps.has(g.id)) out.push({ path: `${at}.id`, message: `"${String(g.id)}" is in the list twice` });
+      gaps.add(g.id);
+      if (!str(g.place) && typeof g.from !== "number") out.push({ path: at, message: "needs a municipality (place) or years (from)" });
+      if (g.to !== undefined && typeof g.from !== "number") out.push({ path: `${at}.to`, message: "needs from" });
+      if (typeof g.from === "number" && typeof g.to === "number" && g.from > g.to) out.push({ path: `${at}.to`, message: "is before from" });
+    });
+  });
+}
+
 /** A house's items: each ID once in the house, the flags of their own kind, what is sensitive one of its timeline. */
 function checkHouse(h: Partial<House>, out: Problem[]): void {
   const seen = new Set<string>();
@@ -411,6 +445,7 @@ function checkHouse(h: Partial<House>, out: Problem[]): void {
       if ("found" in (item as object) && typeof (item as { found?: unknown }).found !== "boolean") out.push({ path: `${key}[${i}].found`, message: "must be true or false" });
     });
   }
+  checkRegions(h, out);
   if (h.byUser !== undefined && h.byUser !== true) out.push({ path: "byUser", message: "must be true or left out" });
   // the story of a house (spec 145 T4): a person's, its facts the house's items (n…, e…, h…, r…) and the tree's E…
   checkStory(h.story, out, HOUSE_STORY_FACT);

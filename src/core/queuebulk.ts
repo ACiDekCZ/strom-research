@@ -160,6 +160,8 @@ export function stateChanged(t: Task, state: Task["state"], fields: Partial<Task
   // handed over once and changed by an older strom since (core/handover.ts): no longer
   delete next.handed;
   if (state !== "dropped" || !fields.droppedBy) delete next.droppedBy;
+  // done or given up: nothing of it waits for the person again (core/signedwait.ts)
+  if (state === "done" || state === "dropped" || !next.taken) delete next.taken;
   if (state !== "parked") {
     delete next.parkedUntil;
     delete next.parkedReason;
@@ -175,6 +177,8 @@ export function stateChanged(t: Task, state: Task["state"], fields: Partial<Task
     delete next.wait;
     delete next.sent;
   } else {
+    // (what it took over from the person is the person's again: nothing more to give back)
+    if (next.taken?.was) next.taken = { at: next.taken.at, url: next.taken.url, signedAt: next.taken.signedAt };
     // set waiting (again): what it waits for now, nothing of an earlier wait — a request sent went with it
     if (!fields.awaits) delete next.awaits;
     if (!fields.awaitsCheck) delete next.awaitsCheck;

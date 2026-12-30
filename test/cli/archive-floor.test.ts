@@ -13,7 +13,7 @@ import path from "node:path";
 import { World, fakeConnector, hasGit, pluginDir, readJsonFile } from "../helpers.ts";
 import { humanClock } from "../../src/cli/human.ts";
 import { testHooks } from "../../src/core/net.ts";
-import { archiveLevel, archivesFile, grantWay, updateArchives } from "../../src/core/terms.ts";
+import { archiveLevel, archivesFile, grantWay, setFloor, updateArchives } from "../../src/core/terms.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { waitingFor } from "../../src/core/waiting.ts";
 import { floorWhat, holdText } from "../../src/core/floor.ts";
@@ -95,7 +95,7 @@ test("the reporter's state said: strom doctor warns, strom run says it once, str
   const w = await reporter();
   try {
     const doc = await w.run(["doctor"]);
-    assert.match(doc.out, /! +archivy držené přísněji než jejich podmínky +Moravský zemský archiv \(Acta Publica\) \(www\.mza\.cz\): strom drží „snímky jen ručně“ od 13\. 11\. – tak to tehdy uvedl záznam archivu ve výzkumu nebo stahovač\. Podmínky archivu podle seznamu stromu \(ověřeno 14\. 11\.\): archiv pouští automatické nástroje jen přes prohlížeč člověka/);
+    assert.match(doc.out, /! +archivy držené přísněji +Moravský zemský archiv \(Acta Publica\) \(www\.mza\.cz\): strom drží „snímky jen ručně“ od 13\. 11\. – tak to tehdy uvedl záznam archivu ve výzkumu nebo stahovač\. Podmínky archivu podle seznamu stromu \(ověřeno 14\. 11\.\): archiv pouští automatické nástroje jen přes prohlížeč člověka/);
     assert.match(doc.out, /→ Rozhoduje jen člověk: Co čeká, nebo strom allow archive www\.mza\.cz --level restricted \(podle podmínek\) · --keep/);
     const json = (await w.run(["doctor", "--json"])).json.checks.find((c: { name: string }) => c.name === "floor");
     assert.equal(json.status, "warn");
@@ -183,7 +183,7 @@ test("\"keep\": the person's level then — not asked again, still by hand; said
   }
 });
 
-test("no question: a host strom's list does not know, a floor of the person's or an agent's, a list that says unknown, a host only a test's extra list knows", opts, async () => {
+test("no question: a floor of the person's or an agent's (of an archive whose terms are not known too), no automated access at all, one a downloader that is no more here read, a host only a test's extra list knows", opts, async () => {
   const w = await reporter();
   try {
     const extra = path.join(w.dir, "archives-extra.json");
@@ -191,14 +191,18 @@ test("no question: a host strom's list does not know, a floor of the person's or
     w.env.STROM_ARCHIVES_FILE = extra;
     floor(w, "www.mza.cz", { floor: "manual", floorBy: "person" });
     floor(w, "portal.nacr.cz", { floor: "manual", floorBy: "agent", floorAt: "2026-11-01T10:00:00.000Z" });
-    floor(w, "archive.example.org", { floor: "forbidden", floorBy: "strom", floorAt: "2026-11-01T10:00:00.000Z" });
-    floor(w, "digital.martin-opitz-bibliothek.de", { floor: "manual", floorBy: "strom", floorAt: "2026-11-01T10:00:00.000Z" });
+    floor(w, "archive.example.org", { floor: "forbidden", floorBy: "strom", floorAt: "2026-11-01T10:00:00.000Z", floorConnector: "lhota" });
+    floor(w, "zakaz.example.org", { floor: "forbidden", floorBy: "strom", floorAt: "2026-11-01T10:00:00.000Z" });
+    floor(w, "digital.martin-opitz-bibliothek.de", { floor: "manual", floorBy: "person", floorAt: "2026-11-01T10:00:00.000Z" });
     floor(w, "extra.example.org", { floor: "manual", floorBy: "strom", floorAt: "2026-11-01T10:00:00.000Z" });
     assert.deepEqual(items(w), []);
+    // (what a downloader read that is no more here: no mistake to warn of; the listing says it, with no way to lift it)
     assert.doesNotMatch((await w.run(["doctor"])).out, /archivy držené přísněji/);
+    assert.match((await w.ok(["allow", "archive"])).out, /archive\.example\.org: strom keeps forbidden since 2026-11-01 \(connector lhota's reading\)[^\n]*lhota is no more here/);
+    assert.match((await w.ok(["allow", "archive"])).out, /zakaz\.example\.org: strom keeps forbidden [^\n]*no automated access: it stays so$/m);
     // the listing says the person's and the agent's floors of listed archives as they are
     const floors = (await w.ok(["allow", "archive", "--json"])).json.floors as { host: string; by: string; ask: boolean }[];
-    assert.deepEqual(floors.map((f) => [f.host, f.by, f.ask]), [["portal.nacr.cz", "agent", false], ["www.mza.cz", "person", false]]);
+    assert.deepEqual(floors.map((f) => [f.host, f.by, f.ask]), [["archive.example.org", "strom", false], ["digital.martin-opitz-bibliothek.de", "person", false], ["portal.nacr.cz", "agent", false], ["www.mza.cz", "person", false], ["zakaz.example.org", "strom", false]]);
   } finally {
     w.cleanup();
   }
@@ -442,6 +446,12 @@ test("K051: a record set of the research's archive on a portal of strom's list d
     assert.equal((await check(w, "https://www.obec-lhota.example/matrika")).level, "manual");
     const other = await check(w, OTHER);
     assert.equal(other.level, "manual", JSON.stringify(other));
+    // it holds while the research has the book so, and is never kept as strom's own level of the site (B096); the
+    // archive's own site is kept as before
+    archiveLevel(w.env, { url: OTHER, tree: Tree.open(w.cwd, w.env) });
+    archiveLevel(w.env, { url: "https://www.obec-lhota.example/matrika", tree: Tree.open(w.cwd, w.env) });
+    assert.equal(rec(w, "matriky.portal.example.org").floor, undefined);
+    assert.equal(rec(w, "www.obec-lhota.example").floor, "manual");
     // the person lowers the unknown site (a downloader of it here): what still holds it named — the archive, its book and the site
     await fakeConnector(w, "portalb", "", { automation: "allowed" });
     const file = path.join(pluginDir(w, "portalb"), "connector.json");
@@ -499,4 +509,211 @@ test("K051: what holds a floor through a book of the research's archive is said 
   for (const lang of ["en", "de", "pl"]) assert.match(floorWhat(lang, n), /R0009 \(Úřad obce Lhota\).*B3.*www\.portal\.example\.org \(strom recordset show B3\)/u, lang);
   // the archive's own address: as before
   assert.equal(holdText({ by: "tree", repository: "R0001" }), "the research's archive R0001 (strom repo show R0001)");
+});
+
+test("B096: a downloader that knows no terms, a book of an archive by hand on its site: by hand while the book is under that archive, never kept; the book under its own archive, the site is as any whose terms are not known", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  try {
+    const BOOK_THERE = "https://katalog.example.org/apu/7";
+    await w.ok(["repo", "add", "Ústřední archiv Lhota", "--country", "CZ", "--url", "https://ustredni.example/", "--automation", "manual"]); // R0001
+    await w.ok(["repo", "add", "Archiv Lhota", "--country", "CZ", "--url", "https://katalog.example.org/", "--automation", "unknown"]); // R0002
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--repo", "R0001", "--url", BOOK_THERE]); // B0001
+    const c = { name: "katalog", manifest: { title: "Katalog", hosts: ["katalog.example.org"], policy: { automation: "unknown" as const } } };
+    const at = () => archiveLevel(w.env, { url: BOOK_THERE, connector: c, tree: Tree.open(w.cwd, w.env) });
+    assert.equal(at().level, "manual");
+    assert.equal(rec(w, "katalog.example.org").floor, "restricted", "what the downloader itself reads is kept: unknown as restricted");
+    await w.ok(["recordset", "edit", "B0001", "--repo", "R0002"]);
+    const a = at();
+    assert.deepEqual([a.level === "restricted" || a.level === "unknown", a.permission], [true, undefined], JSON.stringify(a));
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("B096: an archive whose terms are not known that an older strom kept by hand: What waits says what holds and why and asks; back in the menu it is as any such archive, no permission given with it; a level of the person's stays", opts, async () => {
+  const w = await reporter();
+  const HOST = "katalog.example.org";
+  const URL = `https://${HOST}/apu/7`;
+  try {
+    await w.run(["allow", "archive", "www.mza.cz", "--keep"], { tty: true });
+    floor(w, HOST, { floor: "manual", floorBy: "strom", floorAt: "2026-11-13T10:00:00.000Z" });
+    floor(w, "aron.soapraha.cz", { floor: "manual", floorBy: "strom", floorAt: "2026-11-13T10:00:00.000Z" }); // on the list, its terms not known
+    const at = (url: string) => {
+      const connector = { name: "katalog", manifest: { title: "Katalog", hosts: [HOST, "jina.example.org"], policy: { automation: "unknown" as const } } };
+      const a = archiveLevel(w.env, { url, ...(url.includes("example") ? { connector } : {}), tree: Tree.open(w.cwd, w.env), readOnly: true });
+      return { level: a.level === "unknown" ? "restricted" : a.level, permission: a.permission, auto: a.auto };
+    };
+    const never = at("https://jina.example.org/apu/7");
+    assert.equal(at(URL).level, "manual");
+    assert.deepEqual(items(w).map((i) => i.id), ["floor:aron.soapraha.cz", `floor:${HOST}`]);
+    const item = waitingFor(Tree.open(w.cwd, w.env), { shared: shared(w), stories: false }).find((x) => x.item.id === `floor:${HOST}`)!.item as Record<string, unknown>;
+    assert.equal(item.what, `${HOST} (${HOST}): strom drží „snímky jen ručně“, i když podmínky archivu nejsou známé`);
+    assert.equal(item.on, "od 13. 11. – tak to tehdy uvedl záznam archivu ve výzkumu nebo stahovač · podmínky archivu nejsou známé");
+    assert.deepEqual(item.floor, { level: "manual", list: "restricted", unknown: true });
+    const listing = (await w.ok(["allow", "archive"])).out;
+    assert.match(listing, /katalog\.example\.org: strom keeps manual since 2026-11-13[^\n]*its terms are not known to strom[^\n]*--level restricted \(as any archive whose terms are not known\) or --keep/);
+    // an agent never answers it
+    const before = fs.readFileSync(archivesFile(w.env), "utf8");
+    assert.equal((await w.run(["allow", "archive", HOST, "--level", "restricted"], { env: AGENT })).code, 4);
+    // the app's link opens it in the person's terminal; 0 changes nothing
+    const id = Tree.open(w.cwd, w.env).config.id;
+    const link = (answers: string[]) => w.run(["link", "open", `strom-research://archive?tree=${id}&host=${HOST}`], { tty: true, answers });
+    const zero = await link(["0", ""]);
+    assert.match(zero.out, /Podmínky archivu strom nezná; u takového archivu jsou jinak snímky jen se svolením\./);
+    assert.match(zero.out, /\[1\] {2}Ponechat „snímky jen ručně“[^\n]*\n {2}\[2\] {2}Jako každý archiv, jehož podmínky nejsou známé: podmínky nejsou známé – snímky jen se svolením/);
+    assert.equal(fs.readFileSync(archivesFile(w.env), "utf8"), before);
+    const back = await link(["2", ""]);
+    assert.match(back.out, /✓ katalog\.example\.org: jako každý archiv, jehož podmínky nejsou známé/);
+    assert.deepEqual([rec(w, HOST).floor, rec(w, HOST).floorBy], ["restricted", "person"]);
+    assert.deepEqual(at(URL), never, "as an archive strom never kept stricter: no permission came with it");
+    assert.deepEqual(items(w).map((i) => i.id), ["floor:aron.soapraha.cz"], "asked no more");
+    // kept: the person's level, not asked again
+    assert.equal((await w.run(["allow", "archive", "aron.soapraha.cz", "--keep"], { tty: true })).code, 0);
+    assert.deepEqual([rec(w, "aron.soapraha.cz").floor, rec(w, "aron.soapraha.cz").floorBy], ["manual", "person"]);
+    assert.deepEqual(items(w), []);
+    assert.equal(at("https://aron.soapraha.cz/").level, "manual");
+  } finally {
+    w.cleanup();
+  }
+});
+
+/**
+ * The state of the person who found it (B096): two books of an archive by hand (its own site elsewhere) on a site whose
+ * terms are not known, and a site of the same kind with no such book. `kept`: the settings as strom 1.47.0 wrote them
+ * once ("by hand" kept as strom's own level); else nothing kept.
+ */
+const HELD = "katalog.example.org";
+const CHOSEN = { floor: "restricted", floorBy: "person", floorAt: "2026-11-19T10:00:00.000Z" };
+async function heldByBook(kept: boolean, automation = "manual"): Promise<World> {
+  const w = new World();
+  await w.ready(`held-${automation}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["repo", "add", "Ústřední archiv Lhota", "--country", "CZ", "--url", "https://ustredni.example/", "--automation", automation]); // R1
+    for (const [title, url] of [["Lhota N 1784–1820", `https://${HELD}/apu/7`], ["Lhota O 1784–1830", `https://${HELD}/apu/8`], ["Lhota Z 1784–1835", "https://jiny.example.net/kniha/1"]] as const)
+      await w.ok(["recordset", "add", title, "--repo", "R1", "--kinds", "baptism", "--places", "Lhota", "--years", "1784-1820", "--access", "online-free", "--url", url]); // B1–B3
+    await w.ok(["task", "add", "Křest Jan", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
+  });
+  if (kept) floor(w, HELD, { floor: "manual", floorBy: "strom", floorAt: "2026-11-13T10:00:00.000Z" });
+  return w;
+}
+const levelAt = (w: World, host: string, env = w.env) => archiveLevel(env, { url: `https://${host}/apu/7`, tree: Tree.open(w.cwd, w.env), readOnly: true }).level;
+const usual = (level: string) => level === "unknown" || level === "restricted";
+
+for (const kept of [true, false])
+  test(`B096: by hand only through a book of an archive by hand, terms not known, ${kept ? "kept by strom 1.47.0 too" : "nothing kept"}: it holds until the person decides, and the way back is offered — with the book that holds it, never by moving it; an agent cannot take it`, opts, async () => {
+    const w = await heldByBook(kept);
+    try {
+      // nobody decided: by hand, as before (K051)
+      assert.equal(levelAt(w, HELD), "manual");
+      assert.equal((await check(w, `https://${HELD}/apu/7`)).level, "manual");
+      const image = await check(w, `https://${HELD}/scans/7.jpg`);
+      assert.deepEqual([image.allow, image.level], [false, "manual"], image.reason);
+      assert.equal(await navigate(w, `https://${HELD}/scans/7.jpg`, "u1"), "deny");
+      // What waits, doctor, the listing, the app's link: the same question of each such site
+      assert.deepEqual(items(w).map((i) => i.id), ["floor:jiny.example.net", `floor:${HELD}`]);
+      const doctor = (await w.run(["doctor"])).out;
+      const line = doctor.split("\n").find((l) => l.includes(HELD) && l.includes("Podmínky archivu strom nezná")) ?? "";
+      assert.match(line, /záznam archivu ve výzkumu R0001 \(Ústřední archiv Lhota\) přes jeho knihu B0001 na katalog\.example\.org/u, doctor);
+      assert.match(line, /Volba platí jen pro katalog\.example\.org; kniha, její archiv i jeho další weby zůstávají, jak jsou\./u);
+      assert.match(line, /strom allow archive katalog\.example\.org --level restricted/);
+      assert.match((await w.ok(["allow", "archive"])).out, /katalog\.example\.org: [^\n]*held by the research's archive R0001 [^\n]*the person decides \(What waits\): strom allow archive katalog\.example\.org --level restricted/);
+      const id = Tree.open(w.cwd, w.env).config.id;
+      const before = fs.existsSync(archivesFile(w.env)) ? fs.readFileSync(archivesFile(w.env), "utf8") : "";
+      const zero = (await w.run(["link", "open", `strom-research://archive?tree=${id}&host=${HELD}`], { tty: true, answers: ["0", ""] })).out;
+      assert.match(zero, /R0001 \(Ústřední archiv Lhota\) přes jeho knihu B0001/u);
+      assert.match(zero, /Volba platí jen pro katalog\.example\.org/);
+      assert.match(zero, /\[2\] {2}Jako každý archiv, jehož podmínky nejsou známé/);
+      assert.doesNotMatch(zero + line, /přesun|převés|přeřad|recordset edit|repo edit/iu, "the book stays where it is");
+      // an agent: asked of the person, nothing written
+      const agent = await w.run(["allow", "archive", HELD, "--level", "restricted"], { env: AGENT });
+      assert.equal(agent.code, 4, agent.out + agent.err);
+      assert.equal(fs.existsSync(archivesFile(w.env)) ? fs.readFileSync(archivesFile(w.env), "utf8") : "", before);
+    } finally {
+      w.cleanup();
+    }
+  });
+
+test("B096: the person's choice comes before the book's archive on that site alone, wherever the level is decided; it is taken back as it was given", opts, async () => {
+  const w = await heldByBook(true);
+  try {
+    const free = "bez-knihy.example.com";
+    const brief0 = (await w.ok(["brief", "T1"])).out;
+    assert.doesNotMatch(brief0, /not for this book's site/);
+    floor(w, HELD, CHOSEN);
+    // the level, the check before a page, the hook of the agent's browser: as at any site whose terms are not known
+    assert.ok(usual(levelAt(w, HELD)), levelAt(w, HELD));
+    assert.notEqual((await check(w, `https://${HELD}/apu/7`)).level, "manual");
+    const image = await check(w, `https://${HELD}/scans/7.jpg`);
+    floor(w, free, { ...CHOSEN, floorBy: "strom" }); // an archive whose terms are not known, as strom keeps any
+    const plainly = await check(w, `https://${free}/scans/7.jpg`);
+    assert.deepEqual([image.allow, usual(image.level!)], [plainly.allow, usual(plainly.level!)], "as such an archive with no book of another's");
+    assert.equal(await navigate(w, `https://${HELD}/scans/7.jpg`, "u1"), await navigate(w, `https://${free}/scans/7.jpg`, "u2"));
+    const plain = archiveLevel(w.env, { url: `https://${HELD}/apu/7`, tree: Tree.open(w.cwd, w.env), readOnly: true });
+    assert.deepEqual([plain.permission, plain.repository], [undefined, undefined], "no permission came with it, no archive of the research holds it");
+    // the agent's brief goes by it: the book is not by hand for its archive's sake
+    const brief = (await w.ok(["brief", "T1"])).out;
+    assert.match(brief, /automated download: manual \(not for this book's site: the person took it as any archive whose terms are not known\)/);
+    // that site alone: the archive's own and the other with its book hold, and the other still asks
+    assert.equal(levelAt(w, "ustredni.example"), "manual");
+    assert.equal(levelAt(w, "jiny.example.net"), "manual");
+    assert.equal(levelAt(w, `jiny.${HELD}`), "manual", "another host of the site: not decided");
+    assert.deepEqual(items(w).map((i) => i.id), ["floor:jiny.example.net"]);
+    assert.doesNotMatch((await w.run(["doctor"])).out, /katalog\.example\.org/);
+    // an agent's word, or strom's, is never the person's
+    for (const by of ["agent", "strom"]) {
+      floor(w, HELD, { ...CHOSEN, floorBy: by });
+      assert.equal(levelAt(w, HELD), "manual", by);
+    }
+    floor(w, HELD, CHOSEN);
+    assert.ok(setFloor(w.env, [HELD], "restricted", "agent"));
+    assert.equal(rec(w, HELD).floorBy, "person", "an agent saying the same leaves it the person's");
+    // taken back: by hand again, the person's level, nothing asked
+    floor(w, HELD, { floor: "manual", floorBy: "person" });
+    assert.equal(levelAt(w, HELD), "manual");
+    assert.deepEqual(items(w).map((i) => i.id), ["floor:jiny.example.net"]);
+    // the settings without it: as before anybody chose
+    const s = store(w);
+    delete s.archives[HELD];
+    fs.writeFileSync(archivesFile(w.env), JSON.stringify(s));
+    assert.equal(levelAt(w, HELD), "manual");
+    assert.deepEqual(items(w).map((i) => i.id), ["floor:jiny.example.net", `floor:${HELD}`]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("B096: an archive that forbids automated access, the archive's own site, a site whose terms are known and a downloader's own reading hold against such a choice, and no way back is offered there", opts, async () => {
+  const shut = await heldByBook(true, "forbidden");
+  try {
+    assert.deepEqual(items(shut), []);
+    floor(shut, HELD, CHOSEN);
+    assert.equal(levelAt(shut, HELD), "forbidden", "its archive lets no automated access in");
+    assert.deepEqual(items(shut), []);
+  } finally {
+    shut.cleanup();
+  }
+  const w = await heldByBook(true);
+  try {
+    // the archive's own site: its level is the person's there, on the archive
+    floor(w, "ustredni.example", CHOSEN);
+    assert.equal(levelAt(w, "ustredni.example"), "manual");
+    // two archives' books there: the one that forbids holds
+    await w.ok(["repo", "add", "Úřad Lhota", "--country", "CZ", "--url", "https://urad-lhota.example/", "--automation", "forbidden"]); // R2
+    await w.ok(["recordset", "add", "Lhota N 1821–1840", "--repo", "R2", "--url", `https://${HELD}/apu/9`]); // B4
+    assert.deepEqual(items(w).map((i) => i.id), ["floor:jiny.example.net"], "nothing to take back while it does");
+    floor(w, HELD, CHOSEN);
+    assert.equal(levelAt(w, HELD), "forbidden");
+    // a downloader that read "by hand" in the terms: the terms, not the book
+    await fakeConnector(w, "jiny", "", { automation: "manual" });
+    const file = path.join(pluginDir(w, "jiny"), "connector.json");
+    fs.writeFileSync(file, JSON.stringify({ ...readJsonFile(file), hosts: ["jiny.example.net"] }));
+    assert.deepEqual(items(w), []);
+    floor(w, "jiny.example.net", CHOSEN);
+    const connector = { name: "jiny", manifest: { title: "Jiný", hosts: ["jiny.example.net"], policy: { automation: "manual" as const } } };
+    assert.equal(archiveLevel(w.env, { url: "https://jiny.example.net/kniha/1", connector, tree: Tree.open(w.cwd, w.env), readOnly: true }).level, "manual");
+  } finally {
+    w.cleanup();
+  }
 });

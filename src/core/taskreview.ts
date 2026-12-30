@@ -870,7 +870,7 @@ export function undoReview(tree: Tree, undo: string, by: string, givenIn?: "app"
   return { tasks: out.map((t) => t.id), rev: reviewRev(tree) };
 }
 
-/** At most so many of the agent's decisions the list gives (the latest). */
+/** At most so many of the agent's decisions GET /review and /status.review.decided speak of (the latest; all: GET /review/decided). */
 export const DECIDED_MAX = 100;
 
 /** A decision of the agent's as the bridge and strom task list --review --json give it (ReviewDecidedItem). */
@@ -894,13 +894,12 @@ function undoable(tree: Tree, t: Task): boolean {
   return unchanged(t, d) && (!other || decisionsOn(other).noted.every((x) => x.undo !== d.undo || unchanged(other, x)));
 }
 
-/** What the agent decided (each task's last decision, the agent's), the latest first, at most DECIDED_MAX. */
-export function decidedByAgent(tree: Tree): Task[] {
+/** What the agent decided (each task's last decision, the agent's), the latest first: all of it (core/decidedlist.ts). */
+export function allDecidedByAgent(tree: Tree): Task[] {
   return tree
     .list<Task>("task")
     .filter((t) => !t.retracted && t.reviewDone?.by === "agent" && t.reviewDone.did !== "noted")
-    .sort((a, b) => b.reviewDone!.at.localeCompare(a.reviewDone!.at) || idOrder(a.id, b.id))
-    .slice(0, DECIDED_MAX);
+    .sort((a, b) => b.reviewDone!.at.localeCompare(a.reviewDone!.at) || idOrder(a.id, b.id));
 }
 
 export function decidedItem(tree: Tree, t: Task, kind?: string): ReviewDecidedItem {
@@ -910,12 +909,24 @@ export function decidedItem(tree: Tree, t: Task, kind?: string): ReviewDecidedIt
   return { ...item, state: t.state, did: d.did, why: d.why ?? "", at: d.at, ...(d.into ? { into: d.into } : {}), ...(was ? { was } : {}), ...(d.run ? { run: d.run } : {}), ...(undoable(tree, t) ? { undo: d.undo } : {}) };
 }
 
-/** The list's fingerprint (what was decided, and which of it can still be undone), how many, how many with an undo. */
-export function decidedStatus(tree: Tree, tasks: Task[]): { rev: string; count: number; undoable: number } {
+/** The whole list's fingerprint: what was decided, not whether it can still be undone (that costs a look at each task). */
+export function decidedListRev(all: Task[]): string {
+  const h = crypto.createHash("sha256");
+  for (const t of all) h.update(`${t.id}\u0000${t.reviewDone!.undo}\u0001`);
+  return h.digest("hex").slice(0, 16);
+}
+
+/**
+ * The latest DECIDED_MAX of all the agent decided: their fingerprint (what was decided, and which of it can still be
+ * undone), how many, how many with an undo — as an app before task.review.decided reads them; and of the whole list how
+ * many (total) and its fingerprint (listRev, as GET /review/decided rev).
+ */
+export function decidedStatus(tree: Tree, all: Task[]): { rev: string; count: number; undoable: number; total: number; listRev: string } {
+  const tasks = all.slice(0, DECIDED_MAX);
   const h = crypto.createHash("sha256");
   const can = new Map(tasks.map((t) => [t.id, undoable(tree, t)]));
   for (const t of tasks) h.update(`${t.id}\u0000${t.reviewDone!.undo}\u0000${can.get(t.id)}\u0001`);
-  return { rev: h.digest("hex").slice(0, 16), count: tasks.length, undoable: tasks.filter((t) => can.get(t.id)).length };
+  return { rev: h.digest("hex").slice(0, 16), count: tasks.length, undoable: tasks.filter((t) => can.get(t.id)).length, total: all.length, listRev: decidedListRev(all) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1162,5 +1173,5 @@ export function reviewEstimate(tasks: number): { minutes: [number, number]; task
 export function reviewStatus(tree: Tree): { rev: string; count: number; human: number; proposed: number; decides: "agent" | "person"; person: number; decided: ReturnType<typeof decidedStatus>; run?: ReviewRunInfo } {
   const tasks = markedTasks(tree);
   const run = reviewRunInfo(tree);
-  return { rev: reviewRev(tree, tasks), ...reviewCounts(tasks), decides: agentDecides(tree) ? "agent" : "person", person: forPerson(tree, tasks).length, decided: decidedStatus(tree, decidedByAgent(tree)), ...(run ? { run } : {}) };
+  return { rev: reviewRev(tree, tasks), ...reviewCounts(tasks), decides: agentDecides(tree) ? "agent" : "person", person: forPerson(tree, tasks).length, decided: decidedStatus(tree, allDecidedByAgent(tree)), ...(run ? { run } : {}) };
 }

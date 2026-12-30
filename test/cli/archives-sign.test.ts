@@ -9,7 +9,7 @@ import path from "node:path";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
 import { archivesWorld, device, item, request } from "../archives-app.ts";
-import { declineAsk, openAsk, readAsk, signFile, SIGN_ANSWER_MS, SIGN_OPEN_MS, writeSigned } from "../../src/core/archivesign.ts";
+import { declineAsk, openAsk, readAsk, requeuedAsk, signFile, SIGN_ANSWER_MS, SIGN_OPEN_MS, writeSigned } from "../../src/core/archivesign.ts";
 import { keptOf, loadArchives } from "../../src/core/terms.ts";
 import { Tree } from "../../src/core/tree.ts";
 
@@ -71,7 +71,10 @@ test("asked from the app: 202, the request alone kept; /status says each state i
   assert.equal(openAsk(w.env, ask.req), "waiting");
   assert.equal((await said()).opened, true);
   assert.equal(yes(ask.req), "signed");
-  assert.equal((await said()).state, "signed");
+  // its tasks are not gone through yet (spec 211): the window still open, then signed with how many the agent takes
+  assert.deepEqual([(await said()).state, (await said()).opened], ["waiting", true]);
+  requeuedAsk(w.env, ask.req, 2);
+  assert.deepEqual([(await said()).state, (await said()).requeued], ["signed", 2]);
   const signed = item(await list(), HAND);
   assert.equal(signed.route, "signed");
   assert.equal(signed.signable, undefined);
@@ -84,7 +87,7 @@ test("asked from the app: 202, the request alone kept; /status says each state i
   // taken back: at once, the row and the list's print as the next GET has them; nothing signed: the same again
   const back = await revoke();
   assert.equal(back.status, 200, back.text);
-  assert.deepEqual(Object.keys(back.body).sort(), ["item", "rev"]);
+  assert.deepEqual([Object.keys(back.body).sort(), back.body.returned], [["item", "returned", "rev"], 0]);
   assert.deepEqual([back.body.item.route, back.body.item.signable, kept(w).signed], ["manual", true, undefined]);
   const now = await list();
   assert.deepEqual([now.rev, item(now, HAND)], [back.body.rev, back.body.item]);
@@ -196,7 +199,7 @@ test("nothing around it: no word of it in live.log, in what waits, in the queue,
   await start("nikde.example");
   const now = await status();
   for (const k of ["waiting", "queue", "books", "browser", "features"]) assert.deepEqual(now[k], before[k], k);
-  assert.deepEqual(now.features.filter((f: string) => /^archives\.|signable/u.test(f)), ["archives.app", "archives.device"], "no feature says it");
+  assert.deepEqual(now.features.filter((f: string) => /^archives\.|signable/u.test(f)), ["archives.app", "archives.device", "archives.sign.scope"], "what a signature covers, never that there may be one");
   await revoke();
   const words = /archives (?:ask|revoke|sign)|archives\.sign|podpis|podeps|\bsign(?:ed|ature)?\b|\/archives\//iu;
   assert.doesNotMatch(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), words);

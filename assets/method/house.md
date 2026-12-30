@@ -3,20 +3,42 @@
 
 The brief gives what the research knows already, for free: the people of the
 tree in each house with their facts and years (never looked up again), the
-municipality's skeleton, what was gone through (never again), what is only by
-hand, and **the list of sources to go through** for its country. Write each
+municipality's skeleton, what was gone through (never again, unless the
+scope of the task says so), what is only by hand, and **the list of sources
+to go through** for its country, each by its ID in brackets. Write each
 finding as it comes, with its source (`--source`, `--locator`, or `--url`) and
 its certainty: `high` (the record says it), `medium` (a careful reading or a
 good secondary source), `guess` (a supposition — said so). Never raised past
 what the source gives. Reading an image: `strom guide reading`.
 
 **No noise.** The list is yours, never the house's. Into the house goes only
-what said something (a finding of its own, with its source), **one line** of
-what was gone through, and a step by hand only where it belongs to the house
-(its link and what to do). A source that cannot say anything of this house is
-skipped without a word. No new tasks or questions from the list.
+what said something (a finding of its own, with its source), what was gone
+through, and a step by hand only where it belongs to the house (its link and
+what to do). A source that cannot say anything of this house is skipped
+without a word. No new tasks or questions from the list.
 
-    house add passed A0001 --checklist --what "<gone through: the address register, the field names, the orthophoto 1950s, the topography (nothing of no. 9)>"
+**One source read, one line of its own**, never a list of them: a printed one
+(a topography, a chronicle, a book, a full-text search) as a record book, with
+how much of it was read — `whole`, `targeted` (the years or the pages; of a
+search the pages of its hits), `part`. What was only looked up (a point, a
+map, a list) and said nothing: together in the one `--checklist` line at the
+end.
+
+    house add passed A0001 --of <its ID> --what "<the topography, its volume>" --url https://example.org/topography --found no --range targeted --pages "<112–114, the municipality>"
+    house add passed A0001 --of <its ID> --what "<the chronicle>" --found no --unavailable
+    house add passed A0001 --checklist --of "<their IDs, by commas>" --left "<the IDs not gone through>" --what "<gone through: the address register, the field names, the orthophoto 1950s>"
+
+The IDs say which source of the list it was (`--of`), which did not open
+(`--unavailable`) and which was left (`--left`): a house asked for again goes
+through those alone. A record book is on no list: no ID.
+
+How much was read is always said; nothing found is so of that alone — never
+"the house did not stand" or "nobody lived there". A finding that contradicts
+such a line (p…) is written to the house; nothing is read again
+for it, no task, no question: only the person chooses that.
+
+    house add passed A0001 --what "<the baptisms>" --source S0001 --found no --range targeted --years 1790-1810
+    house add unknown A0001 --against p3 --source S0002 --years 1793 --text "<what the land register says>"
 
 The task closes only once the list was gone through (strom counts the
 searches and the pages of the session): never close it early, and never chase
@@ -104,6 +126,16 @@ Pictures only under a free licence, each with its licence and what it shows
     house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/point
     house add number A0001 --number 9 --until 1850 --proposed --text "<the same family under no. 9 and no. 16>" --source S0001
 
+   **Renumbered, or moved?** Several families change their number within a few
+   years and the neighbours keep their order: a renumbering; one family alone
+   rather moved. Old → new is proposed only on two independent matches with
+   the same shift, both named. A low number is no proof of age (a number may
+   be given again), the first baptism with it no year of building; a number in
+   a parcel of a sketch is its owner's, not of a house there. Parts of a
+   municipality may number each by itself; a series of its own (cottages,
+   temporary buildings) is told apart. A year or a rule of numbering is
+   written only with a source that says it.
+
    A street's renaming or the renumbering of its houses, found at one house,
    goes into the municipality's skeleton (`house add street --town L0001
    --name "<today>" --was "<earlier>" | --renumbered "<old → new>"`): every
@@ -126,8 +158,13 @@ Pictures only under a free licence, each with its licence and what it shows
 2. **The list of the brief**, each source that can speak of this house: the
    address register, the field names at its point, the water courses, the
    orthophoto of today and old aerial photos, what the skeleton's topography
-   says of its number, local websites. **A special house** (a mill, an inn, a
-   smithy, a parish, a school): the other buildings of the same kind in the
+   says of its number, local websites. **A register's date of completion** may
+   be a stand-in (31 December, one year at many houses, as 1919 or 1945): no
+   event of the timeline, not even a guess of a rebuilding — an `unknown`
+   that says so. A house that is gone: the relief of the terrain may show its
+   traces (walls, a mill race, a dam, a way) — a guide where to look, never by
+   itself a proof of its place. **A special house** (a mill, an inn, a smithy,
+   a parish, a school): the other buildings of the same kind in the
    municipality, its water course, where its holder came from.
 3. **Its timeline, its holders and its residents** — from the censuses by
    number where an allowed archive has them, the registers by number, the land
@@ -186,6 +223,13 @@ Pictures only under a free licence, each with its licence and what it shows
    What was gone through before (the brief) is not gone through again; a house
    asked for again only adds what is missing. What is left by hand or in a
    reading room is a list for the person, never a new task.
+
+   **A task with a scope** (the brief: *The scope of this task*) is the
+   person's word before all of this: only the sources it lists, or every one
+   again, the house alone or its people too. What is written of the house
+   stays — nothing is replaced, a finding is added beside it, one that
+   contradicts it is an `unknown` that says both. Each source of the task is
+   said by its ID, or the task does not close.
 <!-- end -->
 <!-- for house-look -->
 ## The look of a house (after its research)
@@ -247,6 +291,21 @@ What more of it can only be found by hand: `house add unknown A0001 --look
 --text "…"` and `house add manual A0001 …` (the indication sketch: the
 cadastral area, the sheet, the parcel, its link). Nothing else of the house.
 <!-- end -->
+<!-- for house-research house-look -->
+**An old aerial photo or the relief is looked at**, one view at the house's
+point (its neighbours in it), where the list names its layer; strom says its
+file, look at it. Not looked at: said so, never among what was gone through.
+
+    house add look-map A0001 --layer <id>
+
+**An aerial photo**: a shadow or a roof shows a building, never a bright patch.
+A change between two is compared with the neighbours; without one more year it
+is "possibly". Its year is the photo's: "by <year> at the latest", "not before
+<year>", never a year of building. **A sketch of the Austrian stable cadastre**:
+masonry pink, farm buildings yellow (elsewhere: wooden), churches and public
+ones dark red (https://commons.wikimedia.org/wiki/File:Legend_for_Franciscan_Cadastral_Maps_1824.jpg);
+sheets differ — no clear colour: "uncertain".
+<!-- end -->
 <!-- for house-town house-research house-look -->
 ## Sources, and what never goes out
 
@@ -260,6 +319,12 @@ cadastral area, the sheet, the parcel, its link). Nothing else of the house.
   of people who died more than a hundred years ago.** Today's holders and
   residents are never looked for nor written; an event of the 20th century
   that is sensitive (a confiscation, an expulsion) with `--sensitive`.
+- **Who may be living is not written**: a holder or a resident whose time in
+  the house reaches the last hundred years only with a documented death — a
+  person of the tree with one (`--person`), or `--died <year>` by the source
+  given. strom refuses any other; they are left out then, in an event, a note
+  or without their years too. One whose source gives no year and has no date
+  is written with `--undated`, when nobody of the last hundred years is meant.
 - Then look at it whole (`strom house show A0001`, the skeleton:
   `strom house show --town L0001`) and close the task.
 <!-- end -->
@@ -281,6 +346,100 @@ Each hypothesis of the brief closes with what was found:
 family's time links them), `refuted`: a record says they are not related —
 the person decides it (strom proposes to abandon it). The certainty is the
 hypothesis's after the check; the sources are the records read.
+<!-- end -->
+<!-- for house-region -->
+# Method: the sources of the history of houses in a region
+
+Where the region keeps what the history of its houses stands on. Once: the
+list holds for every municipality and house of the region, each of them a task
+of its own afterwards. Nothing of one house or one municipality here.
+
+Of each kind, what the region has (the public web, in the language of the
+region; the catalogue of its archive, its library, its survey office):
+
+- `address` — the register of addresses: where a house stands by its number,
+- `topography` — topographies, gazetteers, histories of its municipalities,
+- `cadastre` — the cadastre and the old maps, the oldest that shows houses,
+- `land-registers` — who keeps the land registers, the books before them,
+  what of them is online,
+- `field-names` — field names, place names,
+- `aerial` — aerial photographs, the oldest,
+- `pictures` — free pictures: postcards, photographs, vedute,
+- `numbering` — when houses were numbered there and renumbered, by what rule.
+
+**Open it, then write it.** A source goes in once its page was opened and
+shows what it says it has: what it holds, its address, its years. What only a
+person can go through (a login, a refusal, a print, a reading room): `--by
+hand`, said as such, never as opened (at an address its site's own setting
+decides who goes there, whatever is written). A service that finds nothing is not one
+that does not work: `--by hand` or `--gone` only after a try with an address
+that surely exists, written exactly, with its diacritics, in two
+municipalities. Nothing of a kind found after a real search: `--none`, with
+where it was looked for — never a guess that there is something. `--what` is
+short: about 250 characters, no log of what was tried.
+
+    house sources add --region cz-bohemia --kind topography --what "<the topography: villages with their houses and owners>" --url https://example.org/topography --years 1785-1791
+    house sources add --region cz-bohemia --kind land-registers --what "<the archive that keeps them, how to ask>" --by hand
+    house sources add --region cz-bohemia --kind aerial --none --what "<the geoportal, the map library>"
+
+**The list strom ships**, where the brief has one, is where it starts: open
+each source the agent goes through, say what holds of it, then add what is
+missing. Only this research's own list changes.
+
+    house sources mark schaller --region cz-bohemia --ok
+    house sources mark schaller --region cz-bohemia --gone "<answers no more: the day, what it says>"
+    house sources add --region cz-bohemia --of schaller --url https://example.org/new-address
+
+What the person wrote or left out stays as it is. A list permits nothing: a
+new site is one whose terms are not known, the careful rules hold for it, and
+a refusal (403, a robot check) ends the work there. Few and good: at most
+three of a kind, the ones that help most houses.
+
+The task closes once each kind is said — with what there is, or with `--none`.
+<!-- end -->
+<!-- for house-region-refresh -->
+# Method: a part of a region's list of sources, renewed
+
+The region has its list, made before; the brief's section says what of it to
+look for again. Only that: no other source gone through, nothing of one house.
+Until the task closes, and after it, the rest of the list holds as it is.
+
+- A source strom ships that changed: open it, then `--ok`, or what is right.
+- A source with no answer any more: where it is now (its owner's site, the
+  catalogue of the library or the archive); not found, another source of its
+  kind, or `--none` with where it was looked for.
+- A municipality or years not covered: a source that covers them.
+
+**Open it, then write it**, with what it holds, its address, its years; what
+only a person can go through `--by hand`.
+
+    house sources mark schaller --region cz-bohemia --ok
+    house sources add --region cz-bohemia --of schaller --url https://example.org/new-address
+    house sources add --region cz-bohemia --kind topography --what "<what it holds>" --url https://example.org/topography --years 1650-1700
+
+What the person wrote or left out stays as it is. A list permits nothing: a
+new site is one whose terms are not known, and a refusal (403, 429, a robot
+check) ends the work there — it is no source gone. Nothing found is a result:
+said in the close, the same is not looked for again by itself.
+<!-- end -->
+<!-- for house-reread -->
+# Method: a source of a house read again
+
+The person chose to have a source read again where nothing was found and a
+finding elsewhere says otherwise (the brief's section says which). Read that
+source alone, in the years given alone, once — every entry of them with the
+house's numbers or its people in mind; nothing outside them, however near.
+
+- What it says of the house goes to the house with its source, as anything
+  found (`strom house add event|holder|resident|number`).
+- What was gone through before and the contradiction stay as written: the
+  result goes beside them, and only the person settles it.
+- Not all the years read: `--years` says which; nothing found holds for them
+  alone. No new task and no question, whatever the core says: what else seems
+  worth reading goes into the text, the person decides.
+
+    house reread result A0001 --item u3 --found yes --text "<what the entry says>" --source S0001 --locator "fol. 12"
+    house reread result A0001 --item u3 --found no --years 1790-1800 --text "<read whole, no entry of the house>"
 <!-- end -->
 <!-- for house-takeover -->
 # Method: taking over the research of a house

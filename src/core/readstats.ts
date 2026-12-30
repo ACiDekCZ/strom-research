@@ -39,7 +39,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { countedWeb, isAgentWeb, metricsDir, WEB_SOFT } from "./metrics.ts";
 import { readJsonIfExists, writeFileAtomic } from "./json.ts";
-import { BATCH, learnedReaderMinutes, parseReport, type ReaderTime } from "./reader.ts";
+import { BATCH, learnedReaderMinutes, type ReaderTime } from "./reader.ts";
+import { takenOf } from "./filekept.ts";
+import { marksOf, reportMarks, type ReportMarks } from "./reportmarks.ts";
 import { eachFileLine, eachGzipLine, type LineOptions } from "./lines.ts";
 import { listConnectors } from "./connector.ts";
 import { isArchive } from "./mode.ts";
@@ -368,17 +370,17 @@ function addInto<T extends object>(into: T, from: T): T {
 /**
  * The time limit of the next reader of so many views with this agent and model (`key`): the formula's, more where the
  * readers of the same key before it in this research needed more (learnedReaderMinutes) — "learned" then. An archive or
- * a research with no readers yet: the formula.
+ * a research with no readers yet: the formula. `also`: the questions of other tasks it is asked beside its own.
  */
-export function readerLimit(root: string, key: string, views: number): { minutes: number; from: "default" | "learned" } {
+export function readerLimit(root: string, key: string, views: number, also = 0): { minutes: number; from: "default" | "learned" } {
   const earlier: ReaderTime[] = [];
   const aliases = loadAliases(root);
   for (const r of readJournal(path.join(metricsDir(root), "readers.jsonl"))) {
     if (typeof r.key !== "string" || keyOf(r.key, str(r.reported), aliases, str(r.at)) !== key) continue;
     // one its service left silent says nothing of the time a reading takes (an older one stopped at its limit so)
-    earlier.push({ outcome: stalledReader(root, r) ? "stalled" : str(r.outcome), views: num(r.views), ms: num(r.wallMs) ?? num(r.ms), minutes: num(r.minutes) });
+    earlier.push({ outcome: stalledReader(root, r) ? "stalled" : str(r.outcome), views: num(r.views), also: num(r.also), ms: num(r.wallMs) ?? num(r.ms), minutes: num(r.minutes) });
   }
-  const l = learnedReaderMinutes(views, earlier);
+  const l = learnedReaderMinutes(views, earlier, also);
   return { minutes: l.minutes, from: l.learned ? "learned" : "default" };
 }
 
@@ -386,18 +388,27 @@ export function readerLimit(root: string, key: string, views: number): { minutes
 export function readJournal(file: string): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
   try {
-    eachFileLine(file, (line) => {
-      try {
-        const v = JSON.parse(line) as unknown;
-        if (v && typeof v === "object" && !Array.isArray(v)) out.push(v as Record<string, unknown>);
-      } catch {
-        // a line cut short or written over: left out
-      }
-    });
+    eachFileLine(file, (line) => takeRecord(line, out));
   } catch {
     // no journal (or not readable): what was read stands
   }
   return out;
+}
+
+/** The records of a short journal read whole already. */
+function journalOf(text: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  for (const line of text.split("\n")) if (line) takeRecord(line, out);
+  return out;
+}
+
+function takeRecord(line: string, out: Record<string, unknown>[]): void {
+  try {
+    const v = JSON.parse(line) as unknown;
+    if (v && typeof v === "object" && !Array.isArray(v)) out.push(v as Record<string, unknown>);
+  } catch {
+    // a line cut short or written over: left out
+  }
 }
 
 /** How much of the end of a plain log is looked at for its last event (stalledLog). */
@@ -539,41 +550,54 @@ export interface SeriesSample {
   cw?: number;
 }
 
+/** What the usage series of a unit says of its context (applySeries). */
+interface SeriesSaid {
+  clears: number;
+  peakCtx?: number;
+  streams?: { clears: number; ctx?: number }[];
+  first?: { t: number; ctx: number };
+}
+
+/** What is taken out of a session's or a reader's use (metrics/usage/<its name>.jsonl), read once (core/filekept.ts). */
 interface Usage {
   key?: string;
   reported?: string;
   /** The agent's own id of the session (Claude Code's: its transcript). */
   agentSession?: string;
-  samples: SeriesSample[];
+  series?: SeriesSaid;
+  /** The tokens of each stream, where its samples said some. */
+  tokens?: [string, Tokens][];
 }
 
-function readUsage(dir: string): Map<string, Usage> {
+/** By the name of its session or reader (another way of taking it, clearsOf, streamClears, streamTokens: another name of the cache). */
+function readUsage(root: string, write: boolean): Map<string, Usage> {
   const out = new Map<string, Usage>();
-  let files: string[] = [];
-  try {
-    files = fs.readdirSync(dir).filter((f) => f.endsWith(".jsonl"));
-  } catch {
-    return out;
-  }
-  for (const f of files) {
-    const u: Usage = { samples: [] };
-    for (const r of readJournal(path.join(dir, f))) {
-      if (r.start) {
-        u.key ??= str(r.key);
-        continue;
-      }
-      if (r.agentSession) {
-        if (!r.sub) {
-          u.reported ??= str(r.model);
-          u.agentSession ??= str(r.agentSession);
-        }
-        continue;
-      }
-      u.samples.push({ t: time(r.at), sub: str(r.sub) ?? "", ...(r.total ? { total: true } : {}), ...said(r) });
-    }
-    out.set(f.slice(0, -".jsonl".length), u);
-  }
+  for (const [f, u] of takenOf(root, "usage-1", path.join(metricsDir(root), "usage"), ".jsonl", usageOf, write)) out.set(f.slice(0, -".jsonl".length), u);
   return out;
+}
+
+function usageOf(text: string): Usage {
+  const u: Usage = {};
+  const samples: SeriesSample[] = [];
+  for (const r of journalOf(text)) {
+    if (r.start) {
+      u.key ??= str(r.key);
+      continue;
+    }
+    if (r.agentSession) {
+      if (!r.sub) {
+        u.reported ??= str(r.model);
+        u.agentSession ??= str(r.agentSession);
+      }
+      continue;
+    }
+    samples.push({ t: time(r.at), sub: str(r.sub) ?? "", ...(r.total ? { total: true } : {}), ...said(r) });
+  }
+  const series = seriesOf(samples);
+  if (series) u.series = series;
+  const tokens = streamTokens(samples);
+  if (tokens) u.tokens = [...tokens];
+  return u;
 }
 
 /** What a sample of use says: the context, the tokens, the model — each only when said. */
@@ -699,7 +723,7 @@ const scanOf = (m: Media | undefined, id: string) => (m?.recordset && m.image !=
  * unpacked tree or an older strom does not have): a source standing on the image or cutting its entry out of it, a
  * reader's report in notes/readings giving a result for it.
  */
-export function researchReadScans(tree: Tree, media: Map<string, Media>): Set<string> {
+export function researchReadScans(tree: Tree, media: Map<string, Media>, marks: Map<string, ReportMarks> = reportMarks(tree.root, !tree.dryRun)): Set<string> {
   const out = new Set<string>();
   const add = (id: string) => out.add(scanOf(media.get(id), id));
   for (const s of tree.list<Source>("source")) {
@@ -707,26 +731,12 @@ export function researchReadScans(tree: Tree, media: Map<string, Media>): Set<st
     for (const id of s.media ?? []) add(id);
     for (const c of s.clips ?? []) if (c.media) add(c.media);
   }
-  const dir = path.join(tree.root, "notes", "readings");
-  let files: string[] = [];
-  try {
-    files = fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
-  } catch {
-    return out;
-  }
-  for (const f of files) {
+  for (const [f, said] of marks) {
     if (NOT_SCAN_READING.test(f)) continue;
-    let text: string;
-    try {
-      text = fs.readFileSync(path.join(dir, f), "utf8");
-    } catch {
-      continue;
-    }
-    const head = /^# Reading ([Bb]\d+)-/m.exec(text)?.[1]?.toUpperCase();
-    for (const r of parseReport(text)) {
-      if (!RESULT_LINE.test(r.text)) continue;
+    for (const r of said.marks) {
+      if (!r.result) continue;
       if (r.media) add(r.media);
-      else if (head && r.number !== undefined) out.add(`${head}:${r.number}`);
+      else if (said.book && r.number !== undefined) out.add(`${said.book}:${r.number}`);
     }
   }
   return out;
@@ -844,7 +854,8 @@ export function computeUnits(tree: Tree, o: ComputeOptions): Unit[] {
   const root = tree.root;
   const media = new Map(tree.list<Media>("media").map((m) => [m.id, m]));
   const sessions = new Map(tree.list<Session>("session").map((s) => [s.id, s]));
-  const usage = readUsage(path.join(metricsDir(root), "usage"));
+  const usage = readUsage(root, !tree.dryRun);
+  const marks = reportMarks(root, !tree.dryRun);
   const views = readViews(root, media);
   const units = new Map<string, Unit>();
   const clearAt = new Map<string, number | undefined>();
@@ -906,11 +917,11 @@ export function computeUnits(tree: Tree, o: ComputeOptions): Unit[] {
       reports.add(report.split(path.sep).join("/"));
       // only a reading of scans counts its images (a check of clips, transcripts, a calibration read no scan for it)
       const kind = str(r.kind);
-      if (!kind || kind === "read") readReport(u, path.join(root, report), media);
+      if (!kind || kind === "read") readReport(u, report, saidIn(root, marks, report), media);
     }
     const files = new Set(Array.isArray(r.viewFiles) ? r.viewFiles.map(String) : []);
     readerUnits.push({ u, by, t, from: t - (num(r.ms) ?? 0) - 15 * 60_000, ids: new Set(Array.isArray(r.imageIds) ? r.imageIds.map(String) : []), files, taken: new Set() });
-    if (use) clearAt.set(u.id, applySeries(u, use));
+    if (use) clearAt.set(u.id, applySeries(u, use.series));
   }
 
   // the views: a reader's to its reader, the rest to the session (or the agent's day) that made them
@@ -955,7 +966,7 @@ export function computeUnits(tree: Tree, o: ComputeOptions): Unit[] {
   for (const u of units.values()) {
     if (u.kind !== "session") continue;
     const use = usage.get(u.id);
-    if (use) clearAt.set(u.id, applySeries(u, use));
+    if (use) clearAt.set(u.id, applySeries(u, use.series));
   }
 
   // views after the first context clear, and how many of them were made before (opened again) — an estimate of M3
@@ -971,7 +982,7 @@ export function computeUnits(tree: Tree, o: ComputeOptions): Unit[] {
   const seen = new Map<string, number[]>();
   for (const v of views) (seen.get(v.scan) ?? seen.set(v.scan, []).get(v.scan)!).push(v.t);
   // read for the research whatever the views' record says: a source stands on it, a reader's report read it
-  const readInResearch = researchReadScans(tree, media);
+  const readInResearch = researchReadScans(tree, media, marks);
   // the views' record kept since the session that made its first line (or that line itself); an image fetched before
   // it, or with no record at all (a copy of the tree, one unpacked, an older strom), is no sign of "never read"
   const viewsFrom = viewsKeptFrom(views, sessions);
@@ -1100,6 +1111,7 @@ export function computeUnits(tree: Tree, o: ComputeOptions): Unit[] {
       sessions,
       usage,
       reports,
+      marks,
       media,
       now,
       shared: o.shared,
@@ -1133,7 +1145,7 @@ export function computeUnits(tree: Tree, o: ComputeOptions): Unit[] {
     const px = Object.values(u.books).reduce((n, b) => n + b.px, 0);
     const use = usage.get(u.id);
     const log = logInfo.get(u.id);
-    let streams = (use ? streamTokens(use.samples) : undefined) ?? log?.streams;
+    let streams = (use?.tokens ? new Map(use.tokens) : undefined) ?? log?.streams;
     const delegated = (log?.delegated ?? 0) > 0;
     const subs = streams ? [...streams.keys()].filter(Boolean).length : 0;
     const newTok = (m.inputTokens ?? 0) + (m.cacheWriteTokens ?? 0);
@@ -1151,57 +1163,72 @@ export function computeUnits(tree: Tree, o: ComputeOptions): Unit[] {
   return [...units.values()];
 }
 
-/** The usage series of a unit: its clears and the context at the first, each subagent's apart; when that was. */
-function applySeries(u: Unit, use: { samples: SeriesSample[] }): number | undefined {
-  const series = use.samples.filter((s) => !s.total && hasContext(s));
+/** What a usage series says: its clears and the context at the first, each subagent's apart; when that was. */
+function seriesOf(samples: SeriesSample[]): SeriesSaid | undefined {
+  const series = samples.filter((s) => !s.total && hasContext(s));
   if (series.length < 2) return undefined;
   const c = clearsOf(series);
-  u.series = true;
-  u.clears = c.clears;
   // the main agent's own context at its highest (M12): its stream, never a subagent's
   const own = series.filter((x) => !x.sub).map((x) => x.ctx!);
-  if (own.length) u.peakCtx = Math.max(...own);
   const streams = streamClears(series);
-  if (streams.length) u.streams = streams.map(({ clears, ctx }) => ({ clears, ...(ctx !== undefined ? { ctx } : {}) }));
-  if (!c.first) return undefined;
-  u.firstClearCtx = c.first.ctx;
-  return c.first.t;
+  return {
+    clears: c.clears,
+    ...(own.length ? { peakCtx: Math.max(...own) } : {}),
+    ...(streams.length ? { streams: streams.map(({ clears, ctx }) => ({ clears, ...(ctx !== undefined ? { ctx } : {}) })) } : {}),
+    ...(c.first ? { first: c.first } : {}),
+  };
 }
 
-/** A line of a report's block that says its result. */
-const RESULT_LINE = /^\s*(?:[-*]\s+)?\**result\**\s*:/imu;
+/** The usage series of a unit written into it; when its context was cleared first. */
+function applySeries(u: Unit, said: SeriesSaid | undefined): number | undefined {
+  if (!said) return undefined;
+  u.series = true;
+  u.clears = said.clears;
+  if (said.peakCtx !== undefined) u.peakCtx = said.peakCtx;
+  if (said.streams) u.streams = said.streams.map((x) => ({ ...x }));
+  if (!said.first) return undefined;
+  u.firstClearCtx = said.first.ctx;
+  return said.first.t;
+}
 
 /**
  * A reader's report of scans: each image whose block says its result is one reading; unsure (M5) when the reader could
  * not read it (unclear); what it marked illegible counted apart. A block without a result line is no reading. With
  * `scansOnly` (a report nobody recorded): only a reading of scans ("# Reading B…" or "-B…-", "-M…-" in its name).
  */
-function readReport(u: Unit, file: string, media: Map<string, Media>, scansOnly = false): number {
-  let text: string;
-  try {
-    text = fs.readFileSync(file, "utf8");
-  } catch {
-    return 0;
-  }
-  if (scansOnly && !(/^# Reading /m.test(text) && (/^# Reading [BbMm]\d+/m.test(text) || /-[BM]\d+(?![\p{L}\p{N}])/u.test(path.basename(file))))) return 0;
-  const head = /^# Reading ([Bb]\d+)-/m.exec(text)?.[1]?.toUpperCase();
+function readReport(u: Unit, file: string, said: ReportMarks | undefined, media: Map<string, Media>, scansOnly = false): number {
+  if (!said) return 0;
+  if (scansOnly && !(said.scans === "scans" || (said.scans && /-[BM]\d+(?![\p{L}\p{N}])/u.test(path.basename(file))))) return 0;
   let n = 0;
-  for (const f of parseReport(text)) {
-    if (!RESULT_LINE.test(f.text)) continue;
+  for (const f of said.marks) {
+    if (!f.result) continue;
     const m = f.media ? media.get(f.media) : undefined;
-    const b = bookOf(u, m?.recordset ?? head ?? "-");
+    const b = bookOf(u, m?.recordset ?? said.book ?? "-");
     b.read++;
     n++;
     if (f.result === "unclear") b.unsure++;
-    if (f.illegible?.length) b.marked = (b.marked ?? 0) + 1;
+    if (f.illegible) b.marked = (b.marked ?? 0) + 1;
   }
   return n;
+}
+
+/** What a report says in short: one of notes/readings as kept, one elsewhere read now. */
+function saidIn(root: string, marks: Map<string, ReportMarks>, rel: string): ReportMarks | undefined {
+  const at = path.posix.normalize(rel.split(path.sep).join("/"));
+  if (path.posix.dirname(at) === "notes/readings" && marks.has(path.posix.basename(at))) return marks.get(path.posix.basename(at));
+  try {
+    return marksOf(fs.readFileSync(path.join(root, rel), "utf8"));
+  } catch {
+    return undefined;
+  }
 }
 
 interface BackfillCtx {
   sessions: Map<string, Session>;
   usage: Map<string, Usage>;
   reports: Set<string>;
+  /** What the reports of notes/readings say in short. */
+  marks: Map<string, ReportMarks>;
   media: Map<string, Media>;
   now: number;
   shared: string | undefined;
@@ -1269,7 +1296,7 @@ function backfill(tree: Tree, units: Map<string, Unit>, c: BackfillCtx): void {
     let used = false;
     if (needSeries && got.samples.length >= 2) {
       // the log's order, not its times: the clears are known, the views after them not
-      applySeries(u, { samples: got.samples });
+      applySeries(u, seriesOf(got.samples));
       used = true;
     }
     if (needFetch && got.fetches.length) {
@@ -1338,7 +1365,7 @@ function backfill(tree: Tree, units: Map<string, Unit>, c: BackfillCtx): void {
     const reported = s?.metrics?.model;
     const u: Unit = { id: `backfill:${rel}`, kind: "reader", at: new Date(mtime).toISOString(), key: s ? recordKey(s.agent, s.model, reported) : UNKNOWN_KEY, guessed: true, backfill: true, ...(s ? { session: s.id } : {}), ...(reported ? { reported } : {}), books: {}, hosts: {} };
     // its readings only: the scans are those its views show (counted with the session that made them)
-    if (!readReport(u, full, c.media, true)) continue;
+    if (!readReport(u, full, c.marks.get(f), c.media, true)) continue;
     units.set(u.id, u);
   }
 }

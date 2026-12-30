@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { World, hasGit } from "../helpers.ts";
+import { houseBrief } from "../../src/core/houseauto.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { confirmHouse, findHouse, forHouse, houseRows, houseSummary, houseWork } from "../../src/core/houses.ts";
 import type { House, Input, Task } from "../../src/core/model.ts";
@@ -466,4 +467,66 @@ test("strom house list --help names the summary of --json: located and look too,
   } finally {
     w.cleanup();
   }
+});
+
+test("how much of a source was read (spec 208 K2.1, K2.2): said with what was gone through, nothing found holds for what was read alone; none said, none supposed", opts, async () => {
+  const w = new World();
+  await village(w);
+  const s = (await w.ok(["source", "add", "Matrika Lhota 1784–1820", "--kind", "baptism", "--json"])).json.source.id as string;
+  const add = async (...args: string[]) => (await w.ok(["house", "add", "passed", "A0001", ...args], AGENT)).out;
+  await w.ok(["house", "add", "unknown", "Lhota", "9", "--text", "Kdo dům stavěl?"], AGENT);
+  const old = await add("--what", "Matrika Lhota", "--source", s, "--found", "no");
+  assert.match(old, /how much of it was read is not said/u);
+  await add("--what", "Matrika Lhota".normalize("NFD"), "--source", s, "--found", "no", "--range", "targeted", "--years", "1790-1810", "--pages", "12 - 40");
+  await add("--what", "Gruntovní kniha", "--range", "whole", "--found", "no");
+  await add("--what", "Метрика Лхотка", "--range", "part", "--pages", "f. 3–9", "--found", "yes");
+  await add("--what", "Kronika obce", "--range", "part");
+  await add("--what", "ž".repeat(1000), "--range", "whole", "--found", "no");
+  const p = houses(w)[0]!.passed;
+  assert.deepEqual(p.slice(0, 5).map((x) => x.what), [
+    "Matrika Lhota",
+    "Matrika Lhota – čteno cíleně: roky 1790–1810, s. 12–40; nedoloženo v přečteném rozsahu",
+    "Gruntovní kniha – přečteno celé; nedoloženo v přečteném rozsahu",
+    "Метрика Лхотка – přečtena jen část: f. 3–9",
+    "Kronika obce – přečtena jen část",
+  ]);
+  assert.deepEqual(p.map((x) => x.range), [undefined, { extent: "targeted", years: "1790–1810", pages: "12–40" }, { extent: "whole" }, { extent: "part", pages: "f. 3–9" }, { extent: "part" }, { extent: "whole" }]);
+  assert.equal(p[5]!.what.length, 1000);
+  assert.match(p[5]!.what, /ž… – přečteno celé; nedoloženo v přečteném rozsahu$/u);
+  const show = (await w.ok(["house", "show", "A0001"])).out;
+  assert.match(show, /p2 Matrika Lhota – čteno cíleně: roky 1790–1810, s\. 12–40; nedoloženo v přečteném rozsahu/u);
+  assert.doesNotMatch(show, /nestál|nežil|rozsahu · /u);
+  // the brief of a later task: said with its range, never again; what said nothing by its ID (for --against)
+  assert.match(houseBrief(open(w), { origin: "house:A0001" } as Task)!, /gone through already \(never again\): \[p1 nothing found\] Matrika Lhota; \[p2 nothing found\] Matrika Lhota – čteno cíleně/u);
+  for (const bad of [["--range", "targeted"], ["--years", "1790"], ["--range", "all"]]) assert.notEqual((await w.run(["house", "add", "passed", "A0001", "--what", "x", ...bad], AGENT)).code, 0, bad.join(" "));
+  valid(w);
+});
+
+test("a finding that contradicts what said nothing (spec 208 K2.3): written to the house whole; no reading, no task, no question, nothing in the file for the app", opts, async () => {
+  const w = new World();
+  await village(w);
+  const s = (await w.ok(["source", "add", "Pozemková kniha Lhota", "--kind", "land", "--json"], AGENT).catch(() => w.ok(["source", "add", "Pozemková kniha Lhota", "--kind", "other", "--json"], AGENT))).json.source.id as string;
+  await w.ok(["house", "add", "passed", "Lhota", "9", "--what", "Matrika Lhota", "--found", "no", "--range", "targeted", "--years", "1790-1810"], AGENT);
+  await w.ok(["house", "add", "passed", "A0001", "--what", "Kronika", "--found", "yes"], AGENT);
+  await w.ok(["house", "add", "passed", "A0001", "--what", `Urbář ${"ů".repeat(990)}`, "--found", "no", "--range", "part", "--pages", "12-40"], AGENT);
+  await w.ok(["export", "gedcom"]);
+  const ged = () => fs.readFileSync(path.join(w.cwd, "output", "tree-strom.ged"), "utf8").replace(/^(1 DATE|2 TIME|1 _STROM_HEAD|1 _STROM_ASOF) .*$/gmu, "");
+  const before = ged();
+  const tasks = () => JSON.stringify(open(w).list("task"));
+  const had = tasks();
+  const out = (await w.ok(["house", "add", "unknown", "A0001", "--against", "p1", "--source", s, "--text", "Kniha má Lhotáky v domě už roku 1795"], AGENT)).out;
+  assert.match(out, /contradicts p1; nothing is read again unless the person chooses so/u);
+  const u = houses(w)[0]!.unknown[0]!;
+  assert.equal(u.text, "Kniha má Lhotáky v domě už roku 1795 – rozpor s tím, co se prošlo bez nálezu: „Matrika Lhota – čteno cíleně: roky 1790–1810; nedoloženo v přečteném rozsahu“. Mohlo jít o přehlédnutí; znovu se čte jen na pokyn člověka.");
+  assert.deepEqual([u.against, u.source, u.question], ["p1", s, undefined]);
+  assert.equal(tasks(), had, "no task, no question");
+  // long texts: what was read stays whole
+  await w.ok(["house", "add", "unknown", "A0001", "--against", "p3", "--text", "ď".repeat(1000)], AGENT);
+  const long = houses(w)[0]!.unknown[1]!.text;
+  assert.ok(long.length <= 1000, String(long.length));
+  assert.match(long, /– přečtena jen část: s\. 12–40; nedoloženo v přečteném rozsahu“\. Mohlo jít o přehlédnutí/u);
+  await w.ok(["export", "gedcom"]);
+  assert.equal(ged(), before);
+  for (const bad of [["--against", "p2"], ["--against", "p9"], ["--against", "p1", "--look"], ["--source", s]]) assert.notEqual((await w.run(["house", "add", "unknown", "A0001", "--text", "x", ...bad], AGENT)).code, 0, bad.join(" "));
+  valid(w);
 });

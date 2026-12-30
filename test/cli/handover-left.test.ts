@@ -13,6 +13,7 @@ import type { Hypothesis, Task } from "../../src/core/model.ts";
 import { Settings } from "../../src/core/config.ts";
 import { appShowsHandover } from "../../src/core/stromapp.ts";
 import { Tree } from "../../src/core/tree.ts";
+import { programsPath } from "../helpers.ts";
 import type { Parts } from "./task-open.helpers.ts";
 import { done, newAsk, putAside, type App, type Said } from "./handover-app.helpers.ts";
 import { handedApp, here, resultZip, richOwn } from "./handover-result.helpers.ts";
@@ -132,7 +133,7 @@ test("an older app: the hypothesis as any other, the rest a line with the termin
     assert.deepEqual(["3.42.0", "3.42.0-beta.10", "3.42.0-beta.9", undefined].map((v) => appShowsHandover(beta, v)), [true, true, false, false]);
 
     // the research waiting for its agent: the person decides there too
-    const nobody = { ...a.w.env, PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter) };
+    const nobody = { ...a.w.env, PATH: programsPath() };
     assert.deepEqual(left(a, "3.42.0", nobody).map((x) => x.kind), ["same", "result-left"]);
     await a.w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
     assert.deepEqual(left(a), []);

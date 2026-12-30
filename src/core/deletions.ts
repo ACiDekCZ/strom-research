@@ -9,13 +9,18 @@
 // waits, says nothing. Not told by what a send keeps, so left out: the details of a fact, who it names, a file's and a
 // source's fields. Only a research: an archive mirrors the app.
 //
+// And what nobody noted (B095): added in the app and taken back there while the research was busy, an older strom wrote the
+// first send and took the last one for another window's (e0450c50) — it stayed in the research. Looked for once in the
+// sends that strom took (lookForLeft), before any of them is tidied away, and kept beside them (LEFT_FILE). Listed only
+// while it is as that send wrote it: given by a record, changed or asked about since, it is the research's.
+//
 // The answers, and what each wrote, are in DELETIONS_FILE (sealed as the rest of quality/, travels with the research):
 // decided once, never asked again; --undo puts the last answer back, and its things wait again.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { noteWhole, type Conflict, type ConflictGone, type Family, type Person } from "./model.ts";
+import { noteWhole, type Conflict, type ConflictGone, type Event, type Family, type Hypothesis, type Person } from "./model.ts";
 import * as git from "./git.ts";
 import { isArchive } from "./mode.ts";
 import { now, type Tree } from "./tree.ts";
@@ -25,6 +30,7 @@ import { retractPerson } from "./actions.ts";
 import { UsageError } from "./errors.ts";
 import { writeFileAtomic } from "./json.ts";
 import {
+  acrossUnwritten,
   APP_KEEPS,
   backedDeletion,
   appHolds,
@@ -36,9 +42,12 @@ import {
   factKey,
   keptOnce,
   kindOf,
+  LEFT_FILE,
+  notLookedThrough,
   readGedcom,
   receivedAll,
   sameGone,
+  sentCopy,
   snapshotAt,
   stillSaid,
   storyText,
@@ -54,6 +63,7 @@ import {
   type SFact,
   type SFamily,
   type Snapshot,
+  type SyncInput,
 } from "./sync.ts";
 import { foldText } from "./text.ts";
 import { ui } from "../cli/ui.ts";
@@ -113,6 +123,8 @@ interface Said {
   head?: string;
   /** Found by what the app was given (restOf): it had it. */
   given?: true;
+  /** Found in the sends of an older strom (lookForLeft): how the research has it, untouched since the app sent it. */
+  as?: string;
 }
 
 // a send decided never changes: what it said is read once in a process
@@ -490,6 +502,197 @@ function described(tree: Tree, s: Said, nothing: Snapshot): Found | undefined {
   };
 }
 
+interface LeftFile {
+  v: 1;
+  /** The sends looked through (R…). */
+  looked: string[];
+  found: (Said & { head: string; as: string })[];
+}
+
+function leftFile(root: string): LeftFile {
+  try {
+    const f = JSON.parse(fs.readFileSync(path.join(root, LEFT_FILE), "utf8")) as Partial<LeftFile>;
+    if (f.v === 1) return { v: 1, looked: Array.isArray(f.looked) ? f.looked : [], found: Array.isArray(f.found) ? f.found : [] };
+  } catch {
+    // none looked through yet
+  }
+  return { v: 1, looked: [], found: [] };
+}
+
+/** What cannot be kept (a folder strom only reads) is looked for once in a process. */
+const lefts = ofFolder(new Map<string, LeftFile>());
+
+/**
+ * What the sends an older strom took left in the research though the app had taken it back (above): each of them looked
+ * through once, by itself with the first look at what waits after an update — what it found stays known when the sends
+ * are tidied away. An archive's too: nothing is asked there, it is only found while it can be.
+ */
+export function lookForLeft(tree: Tree, all: readonly Received[] = receivedAll(tree.root)): LeftFile {
+  const fresh = notLookedThrough(tree.root, all);
+  if (!fresh.length) return leftFile(tree.root);
+  const k = `${tree.root}|${fresh.map((r) => r.intake).join()}`;
+  const had = lefts.get(k);
+  // (looked for by a dry run: kept now)
+  if (had) return keepLeft(tree, had);
+  const byIntake = new Map(all.map((r) => [r.intake, r]));
+  const found: LeftFile["found"] = [];
+  for (const r of [...fresh].reverse())
+    try {
+      found.push(...leftBy(tree, r, byIntake));
+    } catch {
+      // unreadable: nothing sure of it
+    }
+  const kept = leftFile(tree.root);
+  const there = new Set(all.map((r) => r.intake));
+  const known = new Set(kept.found.map((s) => keyOf(s.gone)));
+  const now: LeftFile = {
+    v: 1,
+    looked: [...kept.looked.filter((x) => there.has(x)), ...fresh.map((r) => r.intake)],
+    found: [...kept.found, ...found.filter((s) => !known.has(keyOf(s.gone)) && known.add(keyOf(s.gone)))],
+  };
+  return keepLeft(tree, keep(lefts, k, now));
+}
+
+function keepLeft(tree: Tree, f: LeftFile): LeftFile {
+  if (!tree.dryRun)
+    try {
+      writeFileAtomic(path.join(tree.root, LEFT_FILE), JSON.stringify(f));
+    } catch {
+      // a read-only folder: known in this process only
+    }
+  return f;
+}
+
+/** What one send of an older strom lacks of what the sends before it brought, still in the research as they wrote it. */
+function leftBy(tree: Tree, r: Received, all: Map<string, Received>): LeftFile["found"] {
+  const across = acrossUnwritten(tree, r, all);
+  if (!across) return [];
+  const { was, now, head, sends } = across;
+  const wrote = new Map<string, { gone: Gone; nth: number }>();
+  const facts = new Map<string, Event[]>();
+  sends.forEach(({ commit, input }, nth) => {
+    for (const a of tree.get<SyncInput>(input)?.sync?.applied ?? []) {
+      const gone = broughtBy(a);
+      if (!gone) continue;
+      wrote.set(keyOf(gone), { gone, nth });
+      if (gone.what !== "fact") continue;
+      const owner = tree.factOwners(gone.ref)[0];
+      const e = owner ? recordAt<Both>(tree, commit, owner)?.events.find((x) => x.id === gone.ref) : undefined;
+      if (owner && e) facts.set(owner, [...(facts.get(owner) ?? []), e]);
+    }
+  });
+  if (!wrote.size) return [];
+  // the facts the app sent new have no number in its file: the research's, by what they say (else the only one of the kind)
+  for (const [owner, events] of facts) {
+    const theirs = (was.persons.get(owner) ?? was.families.find((f) => f.xref === owner))?.facts.filter((f) => !f.id && !f.eid) ?? [];
+    const open = events.filter((e) => {
+      const f = theirs.find((x) => !x.id && factKey(x) === factKey({ ...e, confirmed: "" } as SFact));
+      if (f) f.id = e.id;
+      return !f;
+    });
+    for (const e of open) {
+      const alike = theirs.filter((x) => !x.id && kindOf(x.kind) === kindOf(e.kind));
+      if (alike.length === 1 && open.filter((x) => kindOf(x.kind) === kindOf(e.kind)).length === 1) alike[0]!.id = e.id;
+    }
+  }
+  const out: LeftFile["found"] = [];
+  for (const gone of goneBetween(tree, r, was, now).gone) {
+    const by = wrote.get(keyOf(gone));
+    const as = by && untouched(tree, gone, sends.slice(by.nth).map((x) => x.commit));
+    if (as) out.push({ gone, at: r.at, head, given: true, as });
+  }
+  if (!out.length) return out;
+  // sent again since of the same state of the research, and there again: put back in the app
+  for (const x of all.values()) {
+    // (of the same moment: which came first is not told, so it counts)
+    if (x.intake === r.intake || x.at < r.at || x.tree !== r.tree || (x.state !== "written" && x.state !== "nothing")) continue;
+    const later = sentCopy(tree, x);
+    if (!later || later.head !== head) continue;
+    const lacks = new Set(goneBetween(tree, x, was, later).gone.map(keyOf));
+    out.splice(0, out.length, ...out.filter((s) => lacks.has(keyOf(s.gone))));
+  }
+  return out;
+}
+
+/** What a step of a sync brought new, as the thing it would be deleted as; none: it changed something there was. */
+function broughtBy(a: Applied): Gone | undefined {
+  const before = typeof a.before === "string" ? a.before : undefined;
+  switch (a.do) {
+    case "person.add":
+      return { what: "person", ref: a.id };
+    case "event.add":
+      return a.before === undefined ? { what: "fact", ref: a.id } : undefined;
+    case "child.add":
+      return before ? { what: "child", ref: a.id, person: before } : undefined;
+    case "partner.add":
+      return before ? { what: "partner", ref: a.id, person: before } : undefined;
+    case "name.add":
+      return before ? { what: "name", ref: a.id, text: before.replace("|", " ") } : undefined;
+    case "note.add":
+      return before && !a.id.startsWith("S") ? { what: "note", ref: a.id, at: before } : undefined;
+    case "event.note":
+      return before && (JSON.parse(before) as { note?: string | null }).note === null ? { what: "note", ref: a.id } : undefined;
+    case "story.edit":
+      return before && (JSON.parse(before) as { story?: unknown }).story === null ? { what: "story", ref: a.id } : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * How the research has it, when nobody but the app touched it: as the send that brought it left it, up to now — between
+ * two sends of the app the same (`commits`: that send and those after it). Undefined: somebody did, or it is gone.
+ */
+function untouched(tree: Tree, g: Gone, commits: string[]): string | undefined {
+  const is = lookOf(tree, g);
+  for (const [i, c] of commits.entries()) {
+    const after = lookOf(tree, g, c);
+    const next = commits[i + 1];
+    if (!after || after !== (next ? lookOf(tree, g, `${next}^`) : is)) return undefined;
+  }
+  return is;
+}
+
+/** A thing of the research in a word: what it says and what it stands on (now, or at a commit); none: not there. */
+function lookOf(tree: Tree, g: Gone, rev?: string): string | undefined {
+  const c = g as ConflictGone;
+  const owner = g.ref.startsWith("E") ? tree.factOwners(g.ref)[0] : g.ref;
+  const rec = owner ? (rev ? recordAt<Both>(tree, rev, owner) : (tree.get<Person | Family>(owner) as Both | undefined)) : undefined;
+  if (!rec || rec.retracted) return undefined;
+  const fact = ({ origin: _o, share: _s, roleAt: _r, ...e }: Event) => e;
+  let said: unknown;
+  if (g.what === "person") {
+    // with the couples and the parents they are in: someone given a family by the research is its own
+    const families = rev
+      ? git.showFiles(tree.root, rev, familiesOf(tree, g.ref).map((f) => `data/families/${f.id}.json`))
+      : new Map(familiesOf(tree, g.ref).map((f) => [f.id, JSON.stringify(f)]));
+    const ties = [...families.values()].filter((t): t is string => !!t).map((t) => JSON.parse(t) as Family).map((f) => [f.id, f.retracted ? [] : [f.partners.includes(g.ref), f.children.find((x) => x.person === g.ref) ?? null]]);
+    said = [rec.names, (rec as { sex?: string }).sex, rec.events.map(fact), rec.notes, rec.story, ties.sort((a, b) => String(a[0]).localeCompare(String(b[0])))];
+  } else if (g.ref.startsWith("E")) {
+    const e = rec.events.find((x) => x.id === g.ref && !x.retracted);
+    said = e && (g.what === "note" ? e.note : fact(e));
+  } else if (g.what === "child") said = rec.children.find((x) => x.person === c.person);
+  else if (g.what === "partner") said = rec.partners.includes(c.person!) ? c.person : undefined;
+  else if (g.what === "name") said = rec.names.find((n) => plainName(`${n.given} ${n.surname}`) === plainName(c.text ?? ""));
+  else if (g.what === "note") said = rec.notes.find((n) => n.at === c.at);
+  else said = rec.story;
+  return said === undefined ? undefined : crypto.createHash("sha256").update(JSON.stringify(said)).digest("hex").slice(0, 16);
+}
+
+const familiesOf = (tree: Tree, id: string) => tree.list<Family>("family").filter((f) => f.partners.includes(id) || f.children.some((x) => x.person === id));
+
+/** What is found left (lookForLeft) and nobody touched since: neither changed nor given by a record, no question or hypothesis of it. */
+function stillLeft(tree: Tree, s: Said): boolean {
+  const g = s.gone;
+  if (lookOf(tree, g) !== s.as || backedDeletion(tree, g.what === "person" ? { person: g.ref } : {}, g.what === "person" ? undefined : (g as ConflictGone))) return false;
+  const ids = [g.ref, ...((g as ConflictGone).person ? [(g as ConflictGone).person!] : [])];
+  return ![...tree.list<Conflict>("conflict"), ...tree.list<Hypothesis>("hypothesis")].some((x) => {
+    if (x.retracted) return false;
+    const text = JSON.stringify(x);
+    return ids.every((id) => text.includes(`"${id}"`));
+  });
+}
+
 /** What waits, and how many changes more the sends of it did not write that nothing tells any more what they were. */
 function found(tree: Tree): Found[] {
   return noted(tree).list;
@@ -497,10 +700,11 @@ function found(tree: Tree): Found[] {
 
 function noted(tree: Tree): { list: Found[]; more: number } {
   const none = { list: [], more: 0 };
-  if (isArchive(tree)) return none;
   const all = receivedAll(tree.root);
+  const left = lookForLeft(tree, all).found;
+  if (isArchive(tree)) return none;
   const sends = all.filter((r) => (r.state === "written" || r.state === "nothing") && !!r.notWritten?.length).reverse();
-  if (!sends.length) return none;
+  if (!sends.length && !left.length) return none;
   const answered = new Set(readFile(tree).runs.flatMap((r) => [...r.taken, ...r.kept]));
   const first = new Map<string, Said>();
   for (const r of sends)
@@ -508,12 +712,15 @@ function noted(tree: Tree): { list: Found[]; more: number } {
       const k = keyOf(s.gone);
       if (!answered.has(k) && !first.has(k)) first.set(k, s);
     }
-  if (!first.size) return none;
+  // (after what was noted: a later send may have noted the same of a copy that never had it, which asks nothing)
+  const those = [...first.values(), ...left.filter((s) => !answered.has(keyOf(s.gone)) && stillLeft(tree, s))];
+  if (!those.length) return none;
   const asked = tree.list<Conflict>("conflict").filter((x) => !x.retracted && (x.gone || x.fact === "PERSON"));
   const nothing = NOTHING();
   const out: Found[] = [];
-  for (const s of first.values()) {
+  for (const s of those) {
     const g = s.gone;
+    if (s.as && out.some((d) => d.key === keyOf(g))) continue;
     if (asked.some((x) => (g.what === "person" ? x.fact === "PERSON" && x.subject[0] === g.ref && x.claims.some((c) => c.value === "removed") : sameGone(x.gone, g as ConflictGone)))) continue;
     const one = described(tree, s, nothing);
     if (!one) continue;
@@ -530,6 +737,7 @@ function noted(tree: Tree): { list: Found[]; more: number } {
     });
     if (!back) out.push(one);
   }
+  if (left.length) out.sort((a, b) => a.sentAt.localeCompare(b.sentAt));
   const from = new Set(out.map((d) => d.sentAt));
   const more = sends
     .filter((r) => from.has(r.at) && untold(r))

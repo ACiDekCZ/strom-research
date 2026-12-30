@@ -275,6 +275,12 @@ export const WEB_PER_HOST = 30;
  * soft threshold of the session — the range a task needs goes image after image (Milan, 29 November 2026).
  */
 export const WEB_IMAGE = "image";
+/**
+ * The why of a step on a page the agent's browser shows (a click, a key, a form) at an archive the person's consent
+ * opens to its task (core/chromehook.ts): counted in the archive's hour at a person's pace as a page is, never against the
+ * session's thresholds.
+ */
+export const WEB_STEP = "step";
 
 /** One use of an agent's own web tool, as its stream says it. */
 export interface AgentWeb {
@@ -658,7 +664,7 @@ export function webRequestsOf(root: string, who: { session?: string; agentSessio
   for (const r of countedWeb(mine)) {
     if (r.via === "search") search++;
     // an image's page strom gave the agent's browser to save (strom media save): the archive's hour alone counts it
-    else if (r.why === WEB_IMAGE) continue;
+    else if (r.why === WEB_IMAGE || r.why === WEB_STEP) continue;
     else if (r.host) {
       hosts.set(r.host, (hosts.get(r.host) ?? 0) + 1);
       const site = r.domain ?? webDomain(r.host);

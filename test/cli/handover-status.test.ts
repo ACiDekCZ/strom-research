@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fixedClock } from "../fixed-clock.ts";
-import { World, hasGit } from "../helpers.ts";
+import { World, hasGit, programsPath } from "../helpers.ts";
 import { now, offered, results } from "./task-accept.helpers.ts";
 import { get } from "./sync.helpers.ts";
 import { HANDED_LONG_DAYS, canHandAgain, handBackAgain, handTask, handedSaid, leftByResult, snoozeHanded, takeBack, isHanded } from "../../src/core/handover.ts";
@@ -45,7 +45,7 @@ test("/status says what the app needs to hand over, in the research alone: not i
     // the feature with it: what this strom does alone (no decide nor device yet)
     const features = (env = w.env) => (status(w.cwd, env) as Said).features.filter((f) => f.startsWith("task.handover"));
     assert.deepEqual(features(), ["task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device"]);
-    const without = { ...w.env, PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter) };
+    const without = { ...w.env, PATH: programsPath() };
     assert.deepEqual(features(without), ["task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device"], "no agent on this computer: the person's as anywhere");
     assert.ok("handover" in status(w.cwd, without));
     await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });

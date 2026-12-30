@@ -235,6 +235,8 @@ question and writes only its report.
     may turn it off. The choice is in the settings on the computer, not in the research folder;
   - terminal: `strom agents second [off|smart|always] --with <agent>`, `--model`, `--effort`, `--verify mode|always`,
     `--for-tree`, `--clear-tree`. The app: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
+- **A research newer than 1.47.0:** one reading can also ask the questions of other tasks ([R8.3.8](#R8.3.8)); off by
+  default.
 
 <!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
@@ -320,7 +322,7 @@ A reader writes its report as it goes, after each image, not at the end. For eac
 - **Enforced by the code:** a reader has 5 minutes and 1 minute for each view, at least 6 and at most 15 minutes. When
   readers of the same agent and model needed more, strom extends the limit: by the last 10 readers that finished or
   hit the limit (×1.5 after one that finished, ×2 after one that was stopped), never above 15 minutes. `--minutes`
-  sets the limit by hand.
+  sets the limit by hand. A reading with the questions of other tasks has a longer limit ([R8.3.8](#R8.3.8)).
 - **A service outage:** a reader whose model service is silent for 150 s after a retry is resumed once where it left
   off, with the time remaining. If it stays silent, it ends at once; its images are read again later. Such an outage
   does not make batches smaller.
@@ -389,6 +391,49 @@ A reader writes its report as it goes, after each image, not at the end. For eac
 
 <!-- zdroj: research:94e3711c strom help readings, readings again -->
 <!-- zdroj: research:src/commands/read.ts:641-689 · src/commands/readings.ts:467-478 · assets/method/reading.md:57-67 · src/core/reader.ts:1-3 -->
+
+<a id="R8.3.8"></a>
+### R8.3.8 More questions in one reading
+
+Several tasks often wait for one book, and each reads it apart. With **More questions in one reading** on, the agent
+reading a book also asks the questions of other waiting tasks about the same book and years. It is off until a person
+turns it on.
+
+- **What changes when it is on** (enforced by the code):
+  - before the agent starts reading a book, strom shows it at most **4** more tasks about the same book and years, in
+    the order of the queue. The agent writes their questions, or reads for its own task only;
+  - it does not show tasks handed over, put aside, waiting for a person, verification tasks, those at work in another
+    session, nor those the images have been read for already;
+  - each task gets a search result of its own, only for the images where the reader answered its question. An image
+    without an answer is not read for that task, not “nothing found”;
+  - the task is not closed by it and the order of the queue does not change. When its turn comes, the agent sees in the
+    brief what has been read for it already, does not read it again for the same question, and checks the find on the
+    image. Until then the find is not a source.
+- **Example:** the agent looks for the children of Josef Horák in a book of baptisms 1820–1824. A task to find the
+  baptism of Anna Vlková around 1822 waits for the same book. The reader goes through the images once and both tasks
+  have their result.
+- **What it brings:** the other tasks have a result sooner, and the reader now and then finds something more.
+- **What it costs:** a reading with four more questions costs about a sixth more and takes longer (in the trial, 127 s a
+  batch instead of 90 s). In total this saves little or nothing. The reader's time limit ([R8.3.4](#R8.3.4)) is a tenth
+  longer with each further question.
+- **When it is not used:** a blind reading and the second reader, reading a crop, reading until found
+  ([R8.3.5](#R8.3.5)), **Read a document** ([R8.8](#R8.8)) and reading the agent does with its own subagents without
+  `strom read`. Those always have one question.
+- **What it was tried with:** one trial on 60 images from two books, only with the agent Claude, the model Opus 5.6,
+  thoroughness medium. The main question found the same as when read apart, the further questions 45 of 47 earlier finds
+  (the reader wrote down the other two but did not mark them as an answer). It has not been tried with another agent,
+  model or thoroughness; the setting says so, but it can be turned on.
+- **Controls:** only a person turns it on, on the computer with the research; the agent cannot. It can be turned off at
+  any time, from a paired phone too.
+  - app: **Research → Other actions → Research for this tree…**, under the group **Second reader of images**; it holds
+    for this tree;
+  - terminal: the settings menu, **Second reader of the scans**, **More questions in one reading**, or `strom config set
+    read.together on --for-tree` (`off` turns it off; without `--for-tree` for every research on the computer);
+  - the agent adds a question with `--also "T0012: <question>"` and reads for its own task only with `--alone`. `strom
+    readings` shows the answers.
+- **Since:** a research newer than 1.47.0; the setting in an app newer than 3.42.0
+
+<!-- zdroj: research:6502c8ee, 9f1e4245, 1840322b src/core/together.ts (TOGETHER_MAX 4, TOGETHER_TRIED, togetherTasks, recordAlso, alongSaid), src/commands/read.ts (--also, --alone, alone()), src/core/reader.ts (alsoPrompt, READER_ALSO_SHARE 0,1), src/commands/setup.ts togetherDecision, src/core/device-allow.ts settings.read-together, src/cli/menu-settings.ts togetherStep · app:55ce9149 strings togetherTitle, togetherDesc, togetherUntried · dirigent:spec/212 P2, zkouska-3-vic-otazek.md -->
 
 <a id="R8.4"></a>
 ## R8.4 Self-tuning of reading

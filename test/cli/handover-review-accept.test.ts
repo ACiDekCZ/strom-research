@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { hasGit, until } from "../helpers.ts";
+import { agentGone, hasGit, until } from "../helpers.ts";
 import { status } from "../../src/core/live.ts";
 import type { Conflict } from "../../src/core/model.ts";
 import { newAsk, type App, type Said } from "./handover-app.helpers.ts";
@@ -126,7 +126,7 @@ test("of several tasks in one file: one look, said on each of them, one yes", op
   assert.deepEqual([proposal, typeof by, typeof at], [{ choice: "proposed", reason: "V křestním zápisu je mlynář." }, "string", "string"]);
   assert.equal(x.tree().get<Conflict>(c.id)!.state, "open");
   assert.match((await a.w.ok(["conflict", "show", c.id])).out, /V křestním zápisu je mlynář/u);
-  fs.rmSync(path.join(a.w.dir, "agents", "claude"));
+  agentGone(path.join(a.w.dir, "agents"), "claude");
   assert.deepEqual(conflicts().find((w) => w.id === c.id)!.proposal, c.proposal);
   const config = path.join(a.root, "strom.json");
   fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, "utf8")), mode: "archive" }));

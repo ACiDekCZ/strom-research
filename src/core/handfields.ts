@@ -108,7 +108,7 @@ const MEDIA_LINK = { type: "+", ref: "D!", event: "+", order: "+", at: "+", inpu
 const ITEM = { id: "+", origin: "+", at: "V" } as const satisfies Fields<HouseItem>;
 const HOUSE_SOURCE = { source: "D", page: "W", url: "U" } as const satisfies Fields<HouseSource>;
 /** Who held or lived in a house: of a living one only that somebody did. */
-const DWELLER = { ...ITEM, name: "T", person: "D", link: "V", unlinked: "V", from: "T", to: "T", certainty: "+", sources: HOUSE_SOURCE } as const;
+const DWELLER = { ...ITEM, name: "T", person: "D", link: "V", unlinked: "V", from: "T", to: "T", died: "T", certainty: "+", sources: HOUSE_SOURCE } as const;
 
 /** The rule of every field of every record. */
 export const FIELDS = {
@@ -149,10 +149,11 @@ export const FIELDS = {
   } satisfies Fields<Place>,
   search: {
     ...BASE, question: "T", recordsets: "+", scope: { years: "T", surnames: "T", places: "T", pages: "T" }, method: "+", result: "+", findings: "T",
-    task: "R:cut", by: "R:searcher", notes: NOTE,
+    // (the reading and its letter: of this research alone)
+    task: "R:cut", by: "R:searcher", together: "-", notes: NOTE,
   } satisfies Fields<Search>,
   task: {
-    ...BASE, level: "+", priority: "+", subject: "+", houses: "+", kinds: "+", regions: "+", extend: "+",
+    ...BASE, level: "+", priority: "+", subject: "+", houses: "+", kinds: "+", regions: "+", extend: "+", scope: { kind: "+", sources: "+", people: "+" }, reread: "-", refresh: "-",
     lookDo: "+", lookFind: "+", lookLocate: "+", lookPoint: { lat: "+", lon: "+" }, lookAddress: { at: "+", found: "+", failed: "+" },
     files: { input: "+", asked: "T", at: "+", by: "R:by" },
     what: "T", where: "T", why: "T", doneWhen: "T", result: "T", notes: NOTE,
@@ -162,7 +163,7 @@ export const FIELDS = {
     research: "R:cut", state: "R:open", origin: "R:origin",
     // what it waits for, its place in the queue, what was settled on it: the research's that hands it over
     parkedUntil: "-", parkedReason: "-", parkedFor: "-", heldBy: "-", heldFrom: "-", waitingOn: "-", awaits: "-", awaitsCheck: "-",
-    awaitsPermission: "-", awaitsBrowser: "-", wait: "-", sent: "-", splitFrom: "-", auditFix: "-", auditKept: "-", wholeFix: "-", produced: "-",
+    awaitsPermission: "-", awaitsBrowser: "-", wait: "-", taken: "-", sent: "-", splitFrom: "-", auditFix: "-", auditKept: "-", wholeFix: "-", produced: "-",
     helps: "-", queueAt: "-", droppedBy: "-", asked: "-", retried: "-", proposal: "-", shorterNote: "-", handed: "-", handovers: "-", undone: "-",
     review: "-", reviewKept: "-", reviewDone: "-", reviewNoted: "-", reviewDropped: "-", listAdded: "-",
   } satisfies Fields<Task>,
@@ -206,13 +207,18 @@ export const FIELDS = {
     timeline: { ...ITEM, date: "T", kind: "+", text: "T", certainty: "+", sources: HOUSE_SOURCE, material: "+" },
     holders: { ...DWELLER, how: "+" },
     residents: { ...DWELLER, role: "+" },
-    unknown: { ...ITEM, text: "T", question: "T", about: "+" },
+    unknown: { ...ITEM, text: "T", question: "T", about: "+", against: "+", source: "D", years: { from: "+", to: "+" }, reads: { at: "+", from: "+", to: "+", found: "+", text: "T", task: "R:cut", source: "D", page: "W" }, settled: { at: "+", by: "+" } },
     maps: { ...ITEM, kind: "+", url: "U", manual: "+", sheet: "T", label: "T", layer: "T" },
-    passed: { ...ITEM, what: "T", source: "D", url: "U", found: "+", checklist: "+" },
+    passed: { ...ITEM, what: "T", source: "D", url: "U", found: "+", checklist: "+", range: { extent: "+", years: "T", pages: "T" }, of: "+", left: "+", unavailable: "+", task: "-" },
     manual: { ...ITEM, what: "T", url: "U", why: "T" },
     archiveOnly: { ...ITEM, archive: "T", fond: "T", signature: "T", what: "T", url: "U" },
     fieldNames: { ...ITEM, name: "T", kind: "+", lat: "+", lon: "+", house: "+", url: "U", source: "D" },
     streets: { ...ITEM, name: "T", was: "T", from: "T", renumbered: "T", text: "T", url: "U", source: "D" },
+    regions: {
+      ...ITEM, key: "+", name: "T", country: "+", names: "T", was: "+", done: "+", base: "+", used: "+",
+      gaps: "-",
+      sources: { ...ITEM, kind: "+", what: "T", url: "U", years: "T", by: "+", opened: "+", of: "+", none: "+", found: "+", gone: "+", failed: "+", added: "+", ids: "+", why: "T", off: { at: "+", by: "+", why: "T" } },
+    },
     nameBy: "V", look: "V", lookCheck: "V", pictureSearch: "V", locationSearch: "V", pictures: "V", sensitive: "V", byUser: "V", same: "V",
     notSameAs: "V", hideLocation: "V", reveal: "V", window: "V", done: "V",
   } satisfies Fields<House>,

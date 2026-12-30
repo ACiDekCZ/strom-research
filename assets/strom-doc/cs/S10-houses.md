@@ -16,7 +16,9 @@ stránce domu, v knize a ve stránkách rodu. Kapitola popisuje aplikaci Strom 3
 | lidé domu mimo strom, kteří mohou být rodina | **· možná rodina ›**, **Najít rodinu mimo strom** ([S10.3.8](#S10.3.8)) | `strom house family find` ([S10.6.6](#S10.6.6)) |
 | držitel nebo obyvatel, který už ve stromu je | **Je to osoba ze stromu…**, **Zrušit propojení** ([S10.3.10](#S10.3.10)) | `strom house family link --same`, `--unlink` ([S10.6.7](#S10.6.7)) |
 | historie domu za dobou rodiny | **Dál do minulosti**, **Dál do budoucnosti** ([S10.3.9](#S10.3.9)) | `strom house extend` ([S10.6.5](#S10.6.5)) |
+| pramen, který dům nejspíš přehlédl | **Přečíst znovu…**, **Vyřešeno** v **Co nevíme** ([S10.3.11](#S10.3.11)) | `strom house reread` |
 | domy samy | **Výzkum u stromu › Historie domů** ([S10.5.1](#S10.5.1)) | **Nastavení › Historie domů v tomto výzkumu** |
+| odkud se čerpá historie domů, podle území | **Výzkum u stromu › Prameny k domům** ([S10.5.2](#S10.5.2)) | `strom house sources`, `strom house sources find` |
 | vlastní rešerše domu | **Převzít rešerši ze souboru…** ([S10.8](#S10.8)) | `strom house import` |
 | rozhovor o domě | **Probrat s agentem** ([S10.9](#S10.9)) | `strom chat --house` |
 | vyprávění o domě | ⋯ **Napsat vyprávění o domě** ([S10.14](#S10.14)) | `strom house story` |
@@ -222,6 +224,8 @@ výzkum umí; první čtyři dělá agent výzkumu (značka AI), úkoly jdou př
   **Prozkoumat**, výzkum domů dohledá historii, polohu a podobu), **Napsat vyprávění o domech (N)**, **Dohledat
   portréty (N)**; s **I domy pod prahem** a „Velká práce“ od 20 sezení jako nad zobrazenými domy
   ([S10.2.5](#S10.2.5)).
+- **Aplikace novější než 3.42.0:** místo **Prozkoumat domy obce (N)…** je **Prozkoumat neprozkoumané (N)…**
+  ([S10.2.5](#S10.2.5)).
 - **Platí od:** aplikace 3.39.0, výzkum 1.44.0; aplikace 3.40.0: jen domy pohledu, počty, nové názvy
 
 <!-- zdroj: app:2cf8bb41 src/ui/houses-ui.ts houseTownMenuItems (HOUSE_MANY_ORDER, houseManyFeature, housesReadOnly, isBrowse; AI značka researchBridgeActionLabel), askTownHousesMany (preview: true → showConfirm s body/alive/cost/queueTop, list skippedLead, checkbox top jen request, pak bez preview; none → toast), src/house-bridge.ts requestHousesMany (house.locate, house.requestMany, house.storyMany; po částech nad 100) · app:8e2e606d houseManyNoneText (reasonSentence) · strings.ts houses.many.* (locate, request, story, title, body, alive, cost, queueTop, top, topHint, go, skippedLead, reason, reasonSentence, none, toast) · research:618edd3f, cf8a5f9c src/commands/house.ts bulkHouses (locate|request|story, --town nebo domy, HOUSE_BULK_MAX = HOUSE_FIND_MAX 100, top = kind ≠ request || --next, previewHouses, --yes) · CHANGELOG.cs.md 3.39.0 „Dohledání portrétu domu a domy obce najednou“, research CHANGELOG 1.44.0 „Where the house stands“ · dirigent:spec/145 T18 -->
@@ -342,9 +346,20 @@ v **⋯** u názvu obce ([S10.2.2](#S10.2.2)).
   - v jednom požadavku nejvýš 100 domů, víc aplikace pošle po částech ([S10.2.2](#S10.2.2)).
 - **Ovládání:** aplikace: **Akce › Strom › Domy…** › **⋯** v liště nebo u názvu obce. Terminál: `strom house request
   <dům…>` nebo `--town <obec>` (`--next` na vršek fronty), `strom house locate`, `strom house story`.
+- **Aplikace novější než 3.42.0:** výzkum víc domů se v liště i u obce jmenuje **Prozkoumat neprozkoumané (N)…** (dřív
+  **Prozkoumat zobrazené domy (N)…** a **Prozkoumat domy obce (N)…**) a v liště okna **Domy** je i jako viditelné
+  tlačítko se značkou AI.
+  - N jsou domy pohledu a čipů bez prozkoumané historie a bez jejího úkolu ve frontě. Dům, kde čeká jen úkol polohy,
+    podoby nebo převzetí rešerše, se počítá;
+  - když nad prahem není co zkoumat, N jsou domy pod prahem a dialog začne se zaškrtnutými **I domy pod prahem**;
+  - prozkoumané domy akce vynechá; znovu jdou jen po jednom (**Znovu prozkoumat…**, [S10.4](#S10.4));
+  - když není co zkoumat, tlačítko chybí, stejně jako u stromu jen pro čtení a v režimu prohlížení. Když výzkum
+    neběží, je šedé, bez počtu a s důvodem.
 - **Platí od:** aplikace 3.40.0 (s výzkumem 1.44.0 a novějším)
 
 <!-- zdroj: app:4e8114e7, 08cf7e99, 5a91be2b src/houses-view.ts housesActionScope (inView + čipy, ne hledání), housesByThreshold (main nad prahem, jinak pod prahem; extra), src/ui/houses-ui.ts openHousesBarMenu (barMore, shown.request/locate/find/story, note/noteSearch), townNote, askTownHousesMany (oba náhledy najednou, HOUSES_BIG_TASKS 20, top nezaškrtnutý při heavy, below + belowHint, onCheck, unknownAfter, previewFailed/Busy/Refused), houseOffItem (šedé s důvodem), reference domů z řádků seznamu · strings.ts houses.many.* (barMore, requestN, locateN, storyN, townNote, shown.*, verb, body, big, below, belowHint, top, topHint, topBigHint, previewFailed, previewBusy, previewRefused, unknownAfter, alive, cost) · CHANGELOG.cs.md 3.40.0 · ověření test/vysledek-1220-145-t31-domy.md, test/vysledek-1220-145-t31-hromadne.md · dirigent:spec/145 T31 rozhodnutí 5 -->
+
+<!-- zdroj: app:003bfc49, b5b3aca3 src/strings.ts houses.unresearched, src/ui (tlačítko v liště, N = houseHistoryDone ne a bez úkolu historie, pod prahem předem zaškrtnuté) · dirigent:spec/208 -->
 
 <a id="S10.3"></a>
 ## S10.3 Stránka domu
@@ -376,7 +391,15 @@ Stránka domu má tvar stránky osoby: **‹ Domy**, **Uložit HTML**, ⋯ a zav
   otevře poznámku k domu ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Ovládání:** aplikace: **Stránka domu ›** v okně **Domy**, v bublině domu na mapě a u odkazu na dům ve stránce
   osoby ([S10.11](#S10.11)).
+- **Aplikace novější než 3.42.0 s výzkumem novějším než 1.47.0:** rozpor v **Co nevíme** má **Přečíst znovu…**
+  a **Vyřešeno** ([S10.3.11](#S10.3.11)); u „prošlo se“ stojí i rozsah čtení ([S10.6](#S10.6)).
+- **Ještě neprošlé prameny** (aplikace novější než 3.42.0 s výzkumem novějším než 1.47.0): u prozkoumaného domu končí
+  **Co se prošlo** seznamem **Ještě neprošlé prameny území <název>**. Jsou v něm i prameny, které prochází ručně
+  člověk, s důvodem; co se v nich najde, jde k domu přiložit. Pod seznamem je **Znovu prozkoumat…** ([S10.4](#S10.4)).
+  Na připojeném zařízení seznam není.
 - **Platí od:** aplikace 3.33.0; aplikace 3.40.0: držitelé a obyvatelé podle let
+
+<!-- zdroj: app:2e7b08de..aa4b1675 src/house-page.ts unpassedHtml, src/ui/house-page-ui.ts, strings unpassedTitle · dirigent:spec/210 -->
 
 <!-- zdroj 3.40.0: app:e4345dcd src/house-privacy.ts houseHoldersChronological (od, do, pořadí výzkumu; bez od na konci), src/house-page.ts holdersOf, residentsOf, src/book-houses.ts · app:bc3c7cb8 src/house-page.ts holdersTable (lastTo = nejvyšší dosavadní do; bez do aspoň od) · CHANGELOG.cs.md 3.40.0 „Kdo dům držel a kdo v něm žil“ -->
 <!-- zdroj: app:src/house-page.ts buildHousePage (houses.page.sec.* kicker, sum, numbers, timeline, people, look, map, unknown, passed, archiveOnly, sources; treeResidents, page.queued, page.treeOnly, page.noResearch, origin.*, notOwner) · src/ui/house-page-ui.ts toggleHousePageMenu · strings.ts houses.st.done, houses.page.* · commity 53d23b9f, 6cbffa3b, 169c35b0 · nález N4: pořadí proti spec 030 K3.1 (V kostce, Podoba, Mapa, Co se prošlo navíc) -->
@@ -412,9 +435,14 @@ Oddíl **Mapa** ukáže dům (přiblížení 17), nebo obec, když poloha domu n
 - **Ovládání:** aplikace: stránka domu → **Mapa** → **Vrstva mapy**, **Potvrdit polohu**, **Posunout bod**, **Skrýt
   polohu ve výstupech** ([S10.3.4](#S10.3.4)); terminál
   `strom house confirm <dům> location`.
+- **Reliéf terénu** (výzkum novější než 1.47.0): poslední volba ve **Vrstva mapy** u domu v Česku se známou polohou.
+  Je to stínovaný model terénu ČÚZK (DMR 5G, CC BY 4.0). Ve výstupech HTML platí jako letecké snímky 50. let; kniha má
+  jen dnešní mapu.
 - **Platí od:** aplikace 3.33.0, výzkum 1.38.0
 
 <!-- zdroj: app:src/house-map.ts (zoom 17/14, min 12, max 18), src/ui/house-map-ui.ts (page.map.layers today, ortho, aerial, onlyToday; posManual, posConfirmed, posHigh, posSure, posUnsure, noPos; confirmPos, move, saveHousePoint s house.confirm; Otevřít jinde) · commity 90c54cc6, 307c3a8f, bc1833b9 · research:assets/maplayers.json cz-ortho, cz-ortho-1950 · src/core/houses.ts confirmHouse location (jistota high, původ user), house add location odmítnuto po potvrzení -->
+
+<!-- zdroj: research:1e9a0fa8, 6eccbba9 assets/maplayers.json cz-relief · app:9e6f14cb src/strings.ts layers.relief · dirigent:spec/208 -->
 
 <a id="S10.3.2"></a>
 ### S10.3.2 Uložená stránka domu a ochrana lidí
@@ -793,6 +821,40 @@ obcí a roky, je pouze v nabídce.
 
 <!-- zdroj: app:626f5407 src/house-page.ts linkedMarkHtml (ne ve výstupu), linkedRowDetailHtml (dt.link, linkBy, linkMatch, linkRecord), houseRowDetailHtml (family-same), src/ui/house-same-ui.ts showHouseSameDialog (candidates, nikdo předem, PersonPicker jen personResearchRef), linkHouseRowSame, unlinkHouseRow (i links[řádek] stromu; osoba, bydliště a prameny zůstanou), src/ui/house-page-ui.ts familyLinked, src/ui/houses-ui.ts familyLinks · strings.ts houses.same.*, houses.page.act.same, unlink, linked, linkBy, linkWhy · research:176cc69d src/core/housepeople.ts CANDIDATES_MAX 5, sameLink (house.row.linked), unlinkItem; feature house.residentSame · dirigent:spec/145 T36 -->
 
+
+<a id="S10.3.11"></a>
+### S10.3.11 Rozpor s tím, co se prošlo, a opětovné čtení
+
+Když nález ukazuje, že v pramenu prošlém bez nálezu dům být měl, zapíše agent rozpor do **Co nevíme**: „… – rozpor
+s tím, co se prošlo bez nálezu: „…“. Mohlo jít o přehlédnutí; znovu se čte jen na pokyn člověka.“ Úkol, otázka ani
+čtení z toho samy nevzniknou.
+
+- **Přečíst znovu…** u rozporu otevře dialog:
+  - **Pramen**: ten, v němž se nic nenašlo;
+  - **Roky od** a **do**: předvyplněné, potřeba jsou oba, celé, první nejvýš jako druhý;
+  - odhad: 15 minut, dokud výzkum nemá změřeno;
+  - „Znovu se přečte jen tento pramen a jen zadané roky. Historie domu se nezmění; co se najde, zapíše se pod rozpor.“;
+  - tlačítko **Přečíst znovu**, se značkou AI a bez terminálu.
+- **Jeden úkol:** jde na vršek fronty a agent v něm čte jen daný pramen a roky; další úkol z něj nezaloží. Stejné
+  čtení podruhé nevznikne: „Toto čtení už je ve frontě výzkumu.“
+- **Stav** pod rozporem: „pramen se přečte znovu: ve frontě výzkumu“, „pramen se čte znovu“, „opětovné čtení čeká na
+  odpověď“, „opětovné čtení je odložené“.
+- **Výsledek** pod rozporem: „přečteno znovu <den>“, roky, **nalezeno** nebo **nenalezeno**, text a u nálezu pramen.
+  Původní „prošlo se“ i rozpor zůstanou, jak byly.
+- **Vyřešeno** zapíše jen člověk, hned a bez dialogu: „vyřešeno <den>“. **Vzít vyřešení zpět** rozpor znovu otevře.
+- **Hranice:**
+  - se starším výzkumem nebo aplikací je rozpor jen text;
+  - **Přečíst znovu…** jen tam, kde je agent výzkumu povolený; na jiném zařízení podle svolení k domům;
+  - ne v Archivu Stromu a u kostry obce;
+  - uložená stránka domu, kniha a Dárek mají jen text rozporu.
+- **Ovládání:** aplikace: stránka domu → **Co nevíme** → **Přečíst znovu…**, **Vyřešeno**. Terminál: `strom house
+  reread <dům> --item u… --from <rok> --to <rok>` (`--in-turn` v pořadí fronty místo vršku), `--settled yes|no`.
+- **Platí od:** aplikace novější než 3.42.0, výzkum novější než 1.47.0
+- **Hlídá kód:** jeden úkol, jeho pramen a roky, zavření až s výsledkem, spuštění a **Vyřešeno** jen člověkem.
+
+<!-- zdroj: app:03b0e1dd, f825f1c2 src/strings.ts houses reread, rereadState, settle, unsettle · research:cdc73f52, 2fc51ef3, eb089ff6 src/core/housereread.ts, src/commands/house.ts, assets/method/house.md (house-reread) · dirigent:spec/208 -->
+
+
 <a id="S10.4"></a>
 ## S10.4 Prozkoumat dům
 
@@ -832,7 +894,7 @@ historii, polohu a podobu ([S10.6](#S10.6)).
   ([S4.5.1](S4-research-from-the-app.md#S4.5.1)). **Prozkoumat hned** jde vždy přes most.
 - **Ve frontě:** úkol domu je vyžádaný a nikdy se neodkládá. Kostra obce ([S10.5](#S10.5)), když ji obec ještě nemá,
   jde před dům. Dům čeká na kostru své obce i po posunutí na vršek. Živý úkol se jen posune a přidají se k němu
-  sousedé. Hotový dům se hledá znovu jen v nových pramenech.
+  sousedé. Hotový dům se hledá znovu jen v nových pramenech, s novějším výzkumem podle rozsahu (níže).
 - **Hranice:**
   - jen dům, kde žil někdo ze stromu; obec musí být místem výzkumu, nebo ji výzkum přidá s domem
     ([S10.4.2](#S10.4.2)); sousední domy jen z téže obce;
@@ -843,11 +905,29 @@ historii, polohu a podobu ([S10.6](#S10.6)).
   - odmítnutí (výzkum zaneprázdněný, zamčený, plný disk, bez spojení) řekne důvod a nic nezmění.
 - **Ovládání:** aplikace: hlavní akce v rozbaleném domě a ⋯ u domu v okně **Domy**, na stránce domu, v bublině na
   mapě, v okně **Místa** (**Historie domu <číslo>**); terminál: [S10.4.1](#S10.4.1).
+- **Kdy je dům prozkoumaný** (aplikace novější než 3.42.0 s výzkumem novějším než 1.47.0): jen s dohledanou historií.
+  Poloha nebo podoba nestačí, a to ani pro čip **Prozkoumané**, počty, Dárek a knihu. Prozkoumaný dům, kterému se
+  dohledává poloha nebo podoba, zůstane **hotovo** (bez dne) a vedle má „ve frontě: poloha domu“, „hledá se poloha
+  domu“ nebo „ve frontě: podoba domu“; **Znovu prozkoumat…** zůstává.
+- **Rozsah zkoumání** (aplikace novější než 3.42.0 s výzkumem novějším než 1.47.0, ne na připojeném zařízení):
+  - bez volby se neprozkoumaný dům projde ve všech pramenech, dům i obyvatelé; prozkoumaný jen v neprošlých (nové,
+    přečtené zčásti, neotevřené) a jen dům. Druhý řádek akce je „jen neprošlé prameny“, nebo „prošlo se vše“; pak úkol
+    bez volby rozsahu nevznikne;
+  - **Změnit rozsah…** nabídne prameny: **Jen neprošlé prameny**, **Vybrané prameny**, **Všechno znovu**; a co se
+    hledá: **Jen dům** (stavba, poloha, mapy, kroniky, pozemkové knihy, držitelé), nebo **Dům i obyvatelé** (navíc
+    matriky a sčítání). **Vrátit výchozí rozsah** volbu zruší;
+  - **Všechno znovu** nic nemaže: zjištění, poloha, podoba, vyprávění a zápisy člověka zůstávají, nové se doplní a
+    rozpor se zapíše jako rozpor;
+  - prameny, které prochází ručně člověk, vybrat nejde; okno řekne jejich počet.
 - **Platí od:** aplikace 3.33.0, výzkum 1.38.0; aplikace 3.40.0: názvy akcí, **Prozkoumat dům…** u každého domu
   stromu, stavy **výzkum ho zatím nezná** a **poloha nenalezena**; výzkum 1.45.0: **Na vršek fronty** jako volba
   a pořadí ve frontě
 
+<!-- zdroj: app:088d4657, aa4b1675 src/ui/house-request-ui.ts, src/ui/house-scope-view.ts, src/house-bridge.ts (house.request.scope; ne na připojeném zařízení) · research:67ba89a8, 17f3d86f · dirigent:spec/210 -->
+
 <!-- zdroj: app:fdff31f0, 406c7e7a src/ui/house-request-ui.ts houseActionOf (none/held → research, queued → next jen on, done → again, takeover nic), houseActionMark (next nebo on: AI; off: AI + terminál), renderHouseRequest (title/titleAgain, what/againWhat, below, neighbours, attach, top jen on && house.request.top, M.top/topHint), toastNext/toastQueue · src/ui/house-state-ui.ts (st.unknown po načtení seznamu, locate-none) · strings.ts houses.req.* (research, next, again, note.*, title, titleAgain, what, below, modeQueue, modeTerminal, go, goAgain, toastQueue, toastNext), houses.st.unknown, locateNone · research:d1cadd2e src/core/live.ts POST /houses/request top (house.request.top), GET /houses queuePos (house.queuePos), src/core/houseauto.ts askHouse (top !== false → queueAt next) · dřívější zdroj: src/core/houseauto.ts houseEstimate (HOUSE_MEASURED_MIN 3, HOUSE_MINUTES 30, TOWN_MINUTES 20), src/core/live.ts houseRequestWrite (403 house.link, 404 house.unknown, 409 house.archive, 503 research.busy) · CHANGELOG.cs.md aplikace 3.40.0, výzkum 1.45.0 „Domy“ · dirigent:spec/145 T31 -->
+
+<!-- zdroj: app:b5b3aca3 houseHistoryDone, houseResultDone, houseStateShown, strings.ts queuedLocation, runningLocation, queuedLook · dirigent:spec/208 -->
 
 <a id="S10.4.1"></a>
 ### S10.4.1 Vyžádání v terminálu a z odkazu
@@ -875,7 +955,13 @@ výzkumu.“
   dělá na **Prozkoumat i s obcí**.
 - **Ovládání:** terminál: `strom house request A0001`, `strom house request "Lhota 16" --with "Lhota 17"`,
   `strom house request A0001 --in-turn --yes`, `strom house request "lhota|16" --add-town --yes`.
+- **Rozsah** (výzkum novější než 1.47.0, [S10.4](#S10.4)), jen u jednoho domu: `--scope new` (nové prameny), `rest`
+  (nedokončené), `unpassed` (obojí) nebo `all` (všechno znovu); `--source <id>,<id>` vybrané prameny; `--house-only`
+  jen dům, `--with-people` dům i obyvatelé. Bez volby se u prozkoumaného domu projdou nové prameny, a když žádné
+  nejsou, nedokončené. Prameny domu s ID a stavem ukáže `strom house sources A0001`.
 - **Platí od:** výzkum 1.38.0; `--in-turn` a `--add-town` výzkum 1.45.0
+
+<!-- zdroj: research:67ba89a8, 17f3d86f src/commands/house.ts request --scope, --source, --house-only, --with-people · dirigent:spec/210 -->
 
 <!-- zdroj: research:src/commands/house.ts request (hidden, L232; ui.house.ask, ui.house.minutes, ui.house.usd, ui.house.asked, ui.house.again, ui.house.kept, --yes) · src/cli/menu-links.ts 436–482 (ui.link.asks, ui.link.what.house.search, ui.link.house.none/with/town, ui.link.noconfirm, ui.link.house.done, ui.link.house.now → strom run --task) · src/core/links.ts 525–546 · src/commands/links.ts 164–176 · commit 226f86e1 (K6.3a) · nález: house request skrytý v helpu · research:d1cadd2e src/commands/house.ts request --in-turn, --add-town (jen jeden dům, house.body), src/cli/menu-links.ts houseSearch addTown -->
 
@@ -917,7 +1003,8 @@ Se zapnutou **Historií domů** zakládá výzkum úkoly domů sám. Výchozí j
   společným příjmením, nejvýš 3 domy.
 - **Kostra obce:** jednou na obec, před jejími domy: panství a velkostatek, farnost, katastrální území, staré názvy,
   kde jsou pozemkové knihy a sčítací archy. Domy obce na ni čekají.
-- **Řetěz:** kostra obce → dům → podoba domu ([S10.7](#S10.7)).
+- **Řetěz:** kostra obce → dům → podoba domu ([S10.7](#S10.7)). Od výzkumu novějšího než 1.47.0 stojí před kostrou
+  jednou prameny území ([S10.5.2](#S10.5.2)).
 - **Pořadí ve frontě:** úkoly domů vzniklé samy až po výzkumu rodiny; `strom queue` to řekne. Vyžádané domy jdou na
   vršek ([S10.4](#S10.4)).
 - **Hranice:**
@@ -963,6 +1050,77 @@ Se zapnutou **Historií domů** zakládá výzkum úkoly domů sám. Výchozí j
 
 <!-- zdroj: research:src/core/config.ts houses (housesSwitch, nenastaveno off), houses.look (housesLook, nenastaveno on) · src/commands/setup.ts housesDecision 1679–1697 (requireHuman, okno systému, STROM_FOR_APP; vypnout kdokoli), ui.consent.houses(.tree) · src/cli/menu-settings.ts housesLabel/housesStep 253–297 (ui.settings.houses*, --for-tree) · src/core/live.ts housesWrite POST /houses (409 house.archive) · src/core/houses.ts houseHeld (jen vzniklé samy, af7194c5) · src/commands/tasks.ts 979–1045 (held: houses off) · src/core/waiting.ts 458–460 · app:src/ui/research-tree-settings-ui.ts renderResearchHousesRow (house.auto, researchHousesShown: ne archiv, ne čekající na agenta), src/ui/houses-auto-view.ts · strings.ts houses.auto.* · commity app 3ea32837, research 80bd90e2, 3c9e4853, 9242429a · nález: vypnutí odkládá jen úkoly vzniklé samy (spec 030 K6.1) -->
 
+<a id="S10.5.2"></a>
+### S10.5.2 Prameny k domům podle území
+
+Odkud se dá čerpat historie domů, zjistí výzkum sám, jednou pro každé území; seznam pak platí pro všechny jeho obce a
+domy. Funguje pro každou zemi. Prameny dodané se Stromem jsou jen výchozí vodítko: úkol je ověří, opraví a doplní.
+
+- **Území** je oblast se společnými prameny (Čechy, Morava, Sasko, Halič), ne dnešní kraj. Výzkum ho určí ze záznamu
+  obce (stát, kraj, okres, názvy, archiv matrik), pak z mapy míst výzkumu, naposled z bodu. Když okres
+  obce ležel ve dvou zemích, rozhodne mezi nimi mapa míst, pak bod; do dvou území patří obec jen tam, kde to nerozhodne
+  ani jedno.
+- **Totéž území pod více názvy:** jeho seznamy se spojí samy a žádný pramen se neztratí. Co není jisté, zůstane zvlášť;
+  ukáže to `strom house sources` s příkazem ke spojení.
+- **Obec bez určeného místa** do žádného území nepatří a na žádný úkol nečeká. Platí pro ni obecný seznam, u nejisté
+  prameny všech možných území, a agent má její místo nejdřív určit. Do území se pak zařadí sama.
+- **Úkol „Prameny pro historii domů“** s názvem území vznikne se zapnutou Historií domů, jednou pro každé území, kde se domy
+  zkoumají nebo už zkoumaly, i po aktualizaci výzkumu. Bez běhu výzkumu nic nezačne.
+- **Co zjišťuje:** registr adres, topografie a místopisy, katastr a staré mapy, pozemkové knihy a jejich archiv, pomístní
+  jména, letecké snímky, volné obrázky, pravidla číslování domů. Úkol jde zavřít, až je ke každému druhu zapsaný pramen,
+  nebo že nic není.
+- **Kdo čeká:** kostry obcí a domy území, které ještě nemá seznam. Domy jiných území a výzkum rodiny nečekají. Úkoly
+  území jdou po jednom, nejdřív území s nejvíc domy. Když pokus skončí bez výsledku, domy pokračují s dosavadními
+  prameny.
+- **Kdy se seznam sám obnoví** (se zapnutou Historií domů), jen v dotčené části:
+  - nová verze výzkumu dodává pro území jiné prameny;
+  - pramen neodpovídal ve dvou dnech aspoň **7 dní** od sebe; jeden výpadek ani odmítnutí webu se nepočítá;
+  - výzkum narazil na obec nebo dobu, kterou seznam nepokrývá.
+- **Kdy ne:** kvůli stáří; ze stejného důvodu dřív než za **30 dní**; dokud má území živý úkol; z důvodu, jehož úkol
+  člověk zahodil. Při obnově platí dosavadní seznam a domy nečekají.
+- **Hotové domy a obce** se kvůli novému seznamu samy znovu neotevřou. Nové prameny přijdou na řadu, až se dům znovu
+  zadá.
+- **V aplikaci:** řádek **Prameny k domům** pod Historií domů ukazuje stav území: „zjištěno“ s datem, „zjištěno …,
+  doplňuje se“, „zatím výchozí“, „ve frontě“, „zjišťuje se“, případně „pokus se nedokončil“; od čtyř území jen počty.
+  **Území a prameny…** (se starším výzkumem **Zjistit prameny…**) otevře okno s výběrem území; předvybraná jsou ta bez
+  seznamu. Zjištěné území jde zjistit znovu, to ve frontě ne. **Zařadit do fronty** dá úkoly na začátek fronty, kde
+  počkají na další běh výzkumu: hned se nic nespustí.
+- **V terminálu:** `strom house sources` ukáže území a jejich stav, `--region <území>` celý seznam. `strom house sources
+  find --region <území>` dá úkol na začátek fronty; předem řekne odhad a zeptá se (Enter = ne).
+- **Hranice:**
+  - na žádost člověka jde úkol zařadit i s vypnutou Historií domů (prameny se jen připraví, domy se zkoumat nezačnou)
+    a bez čekání 30 dní; druhý úkol pro totéž území nevznikne;
+  - odhad je 20 minut práce agenta na území, dokud výzkum nemá vlastní měření;
+  - co v seznamu zapsal nebo vyřadil člověk, agent nepřepíše;
+  - seznam nic nepovoluje: nový web má neznámé podmínky a platí pro něj opatrná pravidla ([R9](R9-archives.md)),
+    souhlas dává jen člověk;
+  - řádek v aplikaci není na telefonu ani jiném připojeném zařízení, v Archivu Stromu, u výzkumu, který čeká na agenta,
+    u staršího výzkumu a u stromu bez domu s obcí; když výzkum neběží, je tlačítko neaktivní.
+- **Ovládání:** aplikace: **Výzkum → Další → Výzkum u tohoto stromu… → Prameny → Prameny k domům**; terminál:
+  `strom house sources`, `strom house sources find --region <území>`.
+- **Seznam pramenů území v aplikaci:** v okně **Prameny k domům** ho otevře počet pramenů u území. Prameny jsou podle
+  druhu, u každého roky, kdo ho projde a původ (dodaný, zjištěný výzkumem, přidaný člověkem); dole **Vyřazené a
+  neplatné**.
+  - **Přidat pramen…**: druh, co obsahuje, adresa, roky a kdo ho projde (**Výzkum** / **Ručně člověk**); pro výzkum je
+    adresa povinná;
+  - vlastní pramen jde **Upravit…** a **Smazat…**, u ostatních jen **Opravit adresu a roky…**; každý jde **Vyřadit…**
+    a **Vrátit**;
+  - změna platí pro všechny domy území a použije ji až další zkoumání; nic se nespustí a historie domů se nemění;
+  - filtr podle stavu má stavy jako okno **Archivy** ([R9.2.1](R9-archives.md#R9.2.1)) a **Vyřazené**;
+  - když výzkum neběží, jde seznam jen číst; na připojeném zařízení není.
+- **Kdo pramen projde**, určuje nastavení jeho webu, stejně jako u archivů ([R9.2](R9-archives.md#R9.2)); u vlastního
+  pramene má přednost volba člověka, zakázaný web ale nepovolí. U ručního pramene stojí důvod „ručně: …“: podmínky
+  webu, nastavení webu, volba člověka, pramen mimo web, přihlášení, placený přístup, ověření, že jde o člověka,
+  panorama ulice, web agenta odmítl, nebo agent nemá připojený prohlížeč.
+- **Úpravy v terminálu:** `strom house sources add`, `edit`, `mark --off`, `mark --on` a `remove` (jen vlastní).
+- **Platí od:** výzkum novější než 1.47.0, aplikace novější než 3.42.0
+- **Hlídá kód:** určení území, jeden úkol na území, čekání, důvody a lhůty obnovy, slovo člověka v seznamu. **Jen
+  metodika:** do seznamu jde jen pramen, který agent otevřel; co může projít jen člověk, označí k ručnímu projití.
+
+<!-- zdroj: app:97129a3d, 8619b33b, eb60e0e1 src/ui/house-regions-ui.ts, strings houses.regions · research:42116b83, b25d2083 src/commands/house.ts sources add/edit/mark/remove · dirigent:spec/210 -->
+
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo, sameRegions · src/core/regionsources.ts listsApart · research:10c035ac src/core/houseregions.ts raiseRegions, refreshDue (REFRESH_DAYS 30), askRegions, regionEstimate (REGION_MINUTES 20) · src/core/regionsources.ts REGION_KIND_SAID, markRegionSource (FAILED_DAYS 7), addRegionGap · src/core/sourceregion.ts placeRegions · src/core/houses.ts houseChain, regionsTried · src/core/queue.ts houseOrder · src/commands/house.ts house sources, find · assets/method/house.md house-region, house-region-refresh · assets/housesources.json · app:d07eb0e0 src/ui/house-regions-ui.ts, src/ui/houses-regions-view.ts, strings houses.regions · dirigent:spec/209 -->
+
 <a id="S10.6"></a>
 ## S10.6 Jak agent zkoumá dům
 
@@ -984,8 +1142,9 @@ s pramenem a jedna řádka „prošlo se“ se seznamem.
    nevěsta z domu), zapíše agent jako možnou rodinu ([S10.6.6](#S10.6.6)).
 4. **Krátká podoba** vždy ([S10.7](#S10.7)); mapová vrstva jménem.
 5. **Konec:** co nevíme, co je jen v badatelně, co je k ručnímu projití, a kontrola podoby. Ruční kroky a badatelna
-   jsou seznam pro člověka, nikdy nový úkol. Znovu vyžádaný dům doplní jen chybějící. Slepé uličky (kdy dům vznikl,
-   staré číslo před přečíslováním, doba před prvním číslováním) jen v úkolu, který historii rozšiřuje do minulosti.
+   jsou seznam pro člověka, nikdy nový úkol. Znovu vyžádaný dům doplní jen chybějící, v rozsahu svého úkolu
+   ([S10.4](#S10.4)). Slepé uličky (kdy dům vznikl, staré číslo před přečíslováním, doba před prvním číslováním) jen v
+   úkolu, který historii rozšiřuje do minulosti.
 
 - **Hotový úkol:** agent úkol domu nebo kostry zavře, jen když je zapsané: řádka „prošlo se“ se seznamem; u domu
   krátká podoba, nebo že se o podobě nic neví; s Podobou domů kontrola podoby; žádný nepřečtený převzatý údaj
@@ -996,10 +1155,20 @@ s pramenem a jedna řádka „prošlo se“ se seznamem.
 - **Hranice:**
   - kontrolu hotového úkolu má úkol domu a kostry, ne úkol podoby; běží, jen když úkol zavírá agent;
   - ze seznamu nevznikají nové úkoly ani otázky.
+- **Rozsah čtení** (výzkum novější než 1.47.0): u „prošlo se“ agent zapíše, kolik přečetl: „přečteno celé“, „čteno
+  cíleně: roky …, s. …“ nebo „přečtena jen část“. Bez nálezu stojí „nedoloženo v přečteném rozsahu“ a platí to jen
+  pro přečtené roky a strany. Starší zápisy zůstanou bez rozsahu.
+- **Rozpor** (výzkum novější než 1.47.0): nález, který odporuje tomu, co se prošlo bez nálezu, jde do **Co nevíme**
+  jako rozpor; pramen se znovu čte jen na pokyn člověka ([S10.3.11](#S10.3.11)).
+- **Přečíslování a stěhování** (výzkum novější než 1.47.0, jen metodika): víc rodin, které během pár let změní číslo
+  a sousedé drží pořadí, znamená přečíslování, jedna rodina spíš stěhování. Staré číslo se k novému přiřadí až po dvou
+  nezávislých shodách se stejným posunem. Nízké číslo stáří domu nedokládá.
 - **Platí od:** výzkum 1.38.0
 - **Hlídá kód:** kontrola hotového úkolu, návrh přečíslování jen jako návrh. **Jen metodika:** kroky 1–5.
 
 <!-- zdroj: research:assets/method/house.md (house-research, house-town) · src/core/houseauto.ts houseBrief, houseDoneLacks (HOUSE_CHECK_MIN 3, claude a grok) · src/commands/tasks.ts 425–431 (house.checklist, isAgent) · src/core/model.ts HOUSE_CERTAINTIES, RESIDENT_ROLES · cs.json ui.house.certainty.*, ui.house.origin.*, house.research.done · commity 8561e5b1, 202c0927, 8a2d4dd6 · dirigent:spec/145 T5 · nález: počet hledání jen u claude a grok, úkol podoby bez kontroly -->
+
+<!-- zdroj: research:1ec2d6aa src/commands/house.ts (--range, --years, --pages), src/core/phrases.ts house.range.* · cdc73f52 house.against · 6b6e0afc assets/method/house.md (přečíslování a stěhování, jen metodika) · dirigent:spec/208 -->
 
 <a id="S10.6.1"></a>
 ### S10.6.1 Prameny domu a co nejde ven
@@ -1007,32 +1176,56 @@ s pramenem a jedna řádka „prošlo se“ se seznamem.
 Seznam pramenů je podle země, podle bodu obce: obecná část a část pro oblast. Jen veřejné prameny a archivy
 povolené ve výzkumu ([R9](R9-archives.md)).
 
-- **Česko:** obec – topografie Schaller (1785–1791) a Sommer (1833–1849), pomístní jména ČÚZK, web, kronika
-  a Wikipedie obce, volné obrázky (Wikimedia Commons, volná díla v Krameriovi, Europeana); ručně Památkový
-  katalog, mapy stabilního katastru, pozemkové knihy online. Dům – adresní registr RÚIAN, pomístní jméno u bodu,
-  vodní toky, ortofoto dnes a z 50. let, topografie z kostry, místní weby; ručně indikační skica, památky,
-  pozemkové knihy. Mlýny ručně vodnimlyny.cz.
+- **Česko:** obec – topografie Schaller (1785–1791) a Sommer (1833–1849), pomístní jména ČÚZK, web, kronika a
+  Wikipedie obce, volné obrázky (Wikimedia Commons, volná díla v Krameriovi, Europeana), Památkový katalog, mapy
+  stabilního katastru, pozemkové knihy online. Dům – adresní registr RÚIAN, pomístní jméno u bodu, vodní toky,
+  ortofoto dnes a z 50. let, topografie z kostry, místní weby, indikační skica, památky, pozemkové knihy. Mlýny:
+  vodnimlyny.cz.
 - **Rakousko:** Františkův katastr (1817–1861), Tyrolsko, Hofnamen Horních Rakous. **Bavorsko:** Häuserbuch,
   Urkataster 1812 a obnova 1861/62.
 - **Mapové vrstvy:** Ortofoto ČR (dnes) a Letecké snímky ČR (50. léta); nabídnou se, když vrstva pokrývá místo
   domu, a jen z hostů povolených ve výzkumu.
 - **Co nejde ven:** jen obec, číslo domu, souřadnice a jména lidí zemřelých před víc než 100 lety. Nic se
-  nepřihlašuje, nekupuje, neobjednává ani neodesílá. Web, jehož podmínky zakazují AI, jen jako odkaz k ručnímu
-  projití. Stahují se jen díla s volnou licencí, jinak odkaz.
+  nepřihlašuje, nekupuje, neobjednává ani neodesílá. Web, který má podle svého nastavení projít člověk (např. jeho
+  podmínky zakazují AI), jen jako odkaz k ručnímu projití. Stahují se jen díla s volnou licencí, jinak odkaz.
 - **Dnešní lidé:** dnešní držitelé a obyvatelé se nehledají ani nezapisují. Citlivá událost 20. století
   (konfiskace, odsun) se zapíše jako citlivá ([S10.3.2](#S10.3.2)).
 - **Hranice:**
-  - výzkum odmítne držitele nebo obyvatele bez konce, který začíná v posledních 100 letech, pokud to není osoba
-    stromu;
+  - držitele nebo obyvatele z posledních 100 let agent zapíše jen s doloženým úmrtím (ve stromu s pramenem, nebo z
+    pramene samotného), bez jakéhokoli roku jen s výslovným údajem, že doba není známa; do výzkumu 1.47.0 se odmítal
+    jen záznam bez konce, který začíná v posledních 100 letech, pokud to není osoba stromu;
   - pamětník jménem jen se souhlasem;
   - obrázek u podoby domu a obrázek obce jen s volnou licencí (CC0, CC BY, CC BY-SA, volné dílo, GFDL, Free Art
     License, OGL; ne NC, ND, „všechna práva vyhrazena“).
 - **Ovládání:** terminál: `strom house sources <dům>`, `--town <obec>`, `--look`.
+- **Topografie podle země** (výzkum novější než 1.47.0): výzkum určí zemi obce z jejího záznamu (stát, kraj, okres,
+  názvy, archiv matrik); když záznam nic neříká nebo okres ležel ve dvou zemích, rozhodne mapa míst výzkumu, pak bod.
+  U nejisté dá prameny všech možných zemí a u každého zemi uvede.
+  - **Čechy:** Schaller (1785–1791), Sommer (1833–1849), Sedláčkův Místopisný slovník (1908);
+  - **Morava:** Wolný, Die Markgrafschaft Mähren (1835–1842); Vlastivěda moravská, Místopis (jen veřejné svazky
+    1897–1926, asi 17 soudních okresů);
+  - **Slezsko:** Kneifl (1804–1806); Ens, Das Oppaland (1835–1837, jen Opavsko); Wolný jen u moravských enkláv;
+  - ze skenů jen pro nekomerční užití (Wolný, Kneifl, Ens) jdou do domu jen fakta se svazkem a stranou, nikdy obraz
+    strany;
+  - hotová kostra obce se sama neotevře. Chybějící prameny země projde agent jednou, v úkolu domu, který vyžádal
+    člověk.
+- **Seznam území** (výzkum novější než 1.47.0): obec i dům dostanou seznam svého území, jakmile ho výzkum zjistí
+  ([S10.5.2](#S10.5.2)); do té doby platí dodané prameny, jinde obecná část. Dodané jsou nově i pro Sasko a Malopolsko.
+- **Reliéf terénu** (výzkum novější než 1.47.0): vrstva pro celé Česko ([S10.3.1](#S10.3.1)). U zaniklého domu je pro
+  agenta vodítkem (zdi, náhon, hráz, cesta); sama polohu nedokládá.
+- **Kdo pramen projde** (výzkum novější než 1.47.0), určuje nastavení webu ([S10.5.2](#S10.5.2)). Staré mapy archivu
+  ÚAZK (stabilní katastr, indikační skica) projde agent sám ve svém prohlížeči, list po listu lidským tempem, a uloží
+  přiblížený výřez místa domu s citací. Ručně zůstává jeho digitální badatelna a vše, co chce přihlášení, platbu nebo
+  ověření člověka, a panorama ulice.
 - **Platí od:** výzkum 1.38.0
 - **Hlídá kód:** dnešní držitelé a obyvatelé (jen ta část v Hranicích), pamětník, licence obrázků. **Jen
   metodika:** co jde ven, podmínky webů, citlivé události, ostatní ochrana dnešních lidí.
 
+<!-- zdroj: research:10dd8b16, 1ad31f4c, 9537cf51, a2fabdf4 assets/housesources.json, assets/method/house.md, src/commands/house.ts · dirigent:spec/210, 211 -->
+
 <!-- zdroj: research:src/core/housesources.ts, assets/housesources.json (cz, at, by; town, house, special, look) · assets/maplayers.json (cz-ortho, cz-ortho-1950, CC BY 4.0) · assets/method/house.md (Prameny, never out) · src/commands/house.ts notToday 416–419 (HOUSE_RECENT 100, --person), material --witness --witness-consent 809–830, notFree 344 · src/core/houses.ts freeLicence 875 · commity 3c9e4853, c96eb4e8, 648b7f1b · nálezy: ochrana dnešních lidí hlídaná jen částečně (spec 030 K1.4a, K6.7), licence materiálu nehlídá kód (K8.5), robots.txt přes strom net web --check neověřeno -->
+
+<!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo · b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
 
 <a id="S10.6.2"></a>
 ### S10.6.2 Převzaté údaje s pramenem na webu
@@ -1261,8 +1454,8 @@ víc automaticky nejde – <proč>“. Pak řekne, jestli je o podobě co dohled
 obce**, na kterém dům nejspíš je, **pramen v ruce**, který stavení popisuje, nebo **víc automaticky nejde**.
 
 - **Úkol podoby** („Podoba domu <dům>“) následuje po úkolu domu jen tam, kde je co dohledat, a jen s Podobou domů
-  zapnutou ([S10.5.1](#S10.5.1)). Agent v něm čte jen materiál, obrázek, pramen v ruce a starý letecký snímek
-  u bodu domu; co jde jen ručně (např. indikační skica), zapíše k ručnímu projití.
+  zapnutou ([S10.5.1](#S10.5.1)). Agent v něm čte jen materiál, obrázek, pramen v ruce a starý letecký snímek u bodu
+  domu; co jde jen ručně (např. panorama ulice), zapíše k ručnímu projití.
 - **Obrázky obce** a **pomístní jména** zapisuje kostra obce jednou pro všechny domy obce; obrázky jen s volnou
   licencí, s licencí a autorem.
 - **V aplikaci:** oddíl **Podoba domu** na stránce domu: popis s jistotou a původem, obrázky domu s licencí,
@@ -1582,7 +1775,9 @@ domu a seznam pramenů; zapisuje jen to, co zjistí, s pramenem, a navazující 
 |---|---|
 | `strom house list [--town <obec>]` | domy stromu, se záznamem i jen z faktů: dům, obec, číslo, jméno, lidé, roky, stav |
 | `strom house show <dům>` / `--town <obec>` | celý dům / kostra obce |
+| `strom house sources` | území domů výzkumu a stav jejich pramenů; `--region <území>` celý seznam území (výzkum novější než 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house sources <dům>` | seznam pramenů úkolu ([S10.6.1](#S10.6.1)) |
+| `strom house sources find --region <území>` | zjistit prameny území, i znovu, na slovo člověka (výzkum novější než 1.47.0, [S10.5.2](#S10.5.2)) |
 | `strom house add <obec> <číslo> [--name]` | nový dům, i bez lidí stromu |
 | `strom house add <druh> <dům> …` | zápis do domu: událost, držitel, obyvatel, číslo (`--proposed`), poloha (i `--none`: neurčena, [S10.6.3](#S10.6.3)), prošlo se, k ručnímu projití, nevíme, jen v badatelně, podoba, kontrola podoby, obrázek, obrázek domu (`look-picture`), pohled z mapy (`look-map`), pomístní jméno, mapa, shrnutí, materiál, jméno |
 | `strom house add street --town <obec>` | přejmenování ulice nebo přečíslování jejích domů v kostře obce (od výzkumu 1.44.0, [S10.6.3](#S10.6.3)) |
@@ -1596,6 +1791,8 @@ domu a seznam pramenů; zapisuje jen to, co zjistí, s pramenem, a navazující 
 | `strom house extend <dům…> --dir past\|future\|both` | historie domu o jednoho držitele dál, na slovo člověka (od výzkumu 1.45.0, [S10.6.5](#S10.6.5)); agent zapíše konec okna `strom house add window-end` |
 | `strom house family add\|result` | agent: možná rodina podle záznamu, výsledek dovýzkumu (od výzkumu 1.45.0, [S10.6.6](#S10.6.6)) |
 | `strom house family link\|check\|find` | člověk: propojit řádek s osobou stromu (`--same` je to ona, `--unlink` zrušit, [S10.6.7](#S10.6.7)), dovýzkum hypotézy, najít rodinu v prozkoumaných domech (od výzkumu 1.45.0, [S10.6.6](#S10.6.6)) |
+| `strom house reread <dům> --item u…` | člověk: přečíst znovu pramen rozporu v zadaných letech, `--settled yes\|no` vyřešeno; agent: `strom house reread result` (výzkum novější než 1.47.0, [S10.3.11](#S10.3.11)) |
+| `strom house add passed\|unknown <dům> …` | agent: rozsah čtení (`--range whole\|targeted\|part`, `--years`, `--pages`) a rozpor s prošlým (`--against`) (výzkum novější než 1.47.0, [S10.6](#S10.6)) |
 | `strom fixes show\|run\|undo house-people` | dřív zapsaní lidé domů, kteří už ve stromu jsou (od výzkumu 1.45.0, [S10.6.7](#S10.6.7)) |
 | `strom fixes house-numbers` | domy zapsané dvojím způsobem |
 

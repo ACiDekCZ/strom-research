@@ -2715,6 +2715,27 @@ export function receivedOf(root: string, file: string): Received | undefined {
   return receivedAll(root).find((r) => r.file === path.basename(file));
 }
 
+/** What the sends an older strom took were looked through for, once (core/deletions.ts lookForLeft): beside them, as they are of this folder alone. */
+export const LEFT_FILE = path.join(SYNC_INBOX, "left.json");
+
+/**
+ * The sends an older strom took (no `stands`) not looked through yet for what was taken back in the app and stayed in the
+ * research (core/deletions.ts lookForLeft): until they are, nothing of the inbox is tidied away — neither a record nor a
+ * file, a send is told only by the ones before it.
+ */
+export function notLookedThrough(root: string, all: readonly Received[] = receivedAll(root)): Received[] {
+  const old = all.filter((r) => !r.stands && TAKEN.has(r.state));
+  if (!old.length) return [];
+  let looked: ReadonlySet<string> = new Set();
+  try {
+    const kept = JSON.parse(fs.readFileSync(path.join(root, LEFT_FILE), "utf8")) as { looked?: string[] };
+    if (Array.isArray(kept.looked)) looked = new Set(kept.looked);
+  } catch {
+    // none looked through yet
+  }
+  return old.filter((r) => !looked.has(r.intake));
+}
+
 /** How many sends of the app are kept once decided or refused (`.strom/sync/kept/`). */
 const KEPT_SENDS = 30;
 
@@ -2746,7 +2767,8 @@ function keepSent(root: string, from: string, prefix = ""): string | undefined {
     const all = fs.readdirSync(dir).map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
     // (however many came after it and were never written: the last one of each tree of the app the research took stays,
     // the next send is counted against it — `writtenBefore`)
-    const stays = all.length > KEPT_SENDS ? lastTaken(root) : new Set<string>();
+    if (all.length <= KEPT_SENDS || notLookedThrough(root).length) return `kept/${name}`;
+    const stays = lastTaken(root);
     for (const old of all.slice(KEPT_SENDS)) if (!stays.has(`kept/${old.f}`)) fs.rmSync(path.join(dir, old.f), { force: true });
     return `kept/${name}`;
   } catch {
@@ -3071,9 +3093,12 @@ function replaceOlder(root: string, appTree: string | undefined, keep: string | 
 
 /** The app may send every few minutes: what was decided is kept a while, and only so many. */
 function forgetDecided(root: string): void {
-  const decided = receivedAll(root).filter((r) => r.state !== "pending");
+  const all = receivedAll(root);
+  const decided = all.filter((r) => r.state !== "pending");
+  const over = (r: Received, i: number) => i >= RECEIVED_KEEP || Date.parse(r.decided ?? r.at) < Date.now() - RECEIVED_KEEP_MS;
+  if (!decided.some(over) || notLookedThrough(root, all).length) return;
   for (const [i, r] of decided.entries())
-    if (i >= RECEIVED_KEEP || Date.parse(r.decided ?? r.at) < Date.now() - RECEIVED_KEEP_MS) fs.rmSync(receivedFile(root, r.intake), { force: true });
+    if (over(r, i)) fs.rmSync(receivedFile(root, r.intake), { force: true });
 }
 
 /**
@@ -5860,7 +5885,7 @@ function planned(
       const e = eventById(tree, o.id, owner.person ?? owner.family);
       if (!e || e.retracted) return;
       const action = recordBacked(tree, e) ? over(sawFact(owner.person ?? owner.family, o)) : "correct";
-      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined)) return;
+      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined, action === "user")) return;
       push({ kind: "fact.changed", action, ...owner, fact: f, was: o, cased: [...parts] });
     };
     /**
@@ -5938,7 +5963,7 @@ function planned(
         if (changed.length) {
           const added = changed.every((d) => !od[d]);
           const action = added ? "add" : !was ? "pick" : recordBacked(tree, eventById(tree, o.id, owner.person ?? owner.family)) ? (mirror || (bd && changed.every((d) => exact(od[d]) === exact(bd[d])) && sawFact(owner.person ?? owner.family, o)) ? "user" : "conflict") : "correct";
-          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined)) push({ kind: "fact.detail", action, ...owner, fact: f, was: o });
+          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined, action === "user")) push({ kind: "fact.detail", action, ...owner, fact: f, was: o });
         }
         continue;
       }
@@ -5972,7 +5997,7 @@ function planned(
           const seen = sawFact(owner.person ?? owner.family, { ...less, ...given });
           const other = (factKey(given!) !== factKey(less) && !(seen && off.every((k) => exact(given![k]) === exact(less[k])))) || !!writtenBeside(less, f);
           const action = other ? "conflict" : recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) && !back ? over(seen && off.every((k) => takenOffSure(f, k, less[k]!))) : "correct";
-          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? less.id : undefined)) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off, ...(back ? { added: back } : {}) }), noteToo(f, less, action);
+          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? less.id : undefined, action === "user")) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off, ...(back ? { added: back } : {}) }), noteToo(f, less, action);
         }
         continue;
       }
@@ -6066,7 +6091,7 @@ function planned(
       // the user's edit in place of the record's fact takes the people the file names with it
       if (action !== "user") partsDiff(f, mine);
       // asked already: the conflict of this very edit is open
-      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? mine.id : undefined)) continue;
+      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? mine.id : undefined, action === "user")) continue;
       push({ kind: "fact.changed", action, ...owner, fact: f, was: mine, ...(back ? { added: back } : {}) });
       noteToo(f, mine, action);
       if (action !== "conflict") for (const s of joinedCites(f, mine)) push({ kind: "fact.uncite", action: "user", ...owner, fact: f, was: mine, sourceId: s });
@@ -7581,12 +7606,24 @@ function takenIn(tree: Tree, r: Received): { input?: SyncInput } | undefined {
   return r.input && !input?.sync ? undefined : input ? { input } : {};
 }
 
+/** The HEAD of a send's file, whole (the first record after it is there); the file is mostly images, its rest is not read. */
+function headText(file: string): string {
+  const fd = fs.openSync(file, "r");
+  try {
+    const buf = Buffer.alloc(262_144);
+    const text = buf.toString("utf8", 0, fs.readSync(fd, buf, 0, buf.length, 0));
+    return /[\r\n]0 @/u.test(text) ? text : fs.readFileSync(file, "utf8");
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /** The copy a send stands on, as it says it; of one an older strom took, from its file (waiting, or kept). */
 function standsOf(root: string, r: Received): { since?: string; base?: string } | undefined {
   if (r.stands) return r.stands;
   for (const f of [r.file, r.keptAs])
     try {
-      if (f) return sendMarks(fs.readFileSync(path.join(root, SYNC_INBOX, f), "utf8")).stands;
+      if (f) return sendMarks(headText(path.join(root, SYNC_INBOX, f))).stands;
     } catch {
       // the other place
     }
@@ -7600,7 +7637,8 @@ function standsOf(root: string, r: Received): { since?: string; base?: string } 
  * sent, taken off and sent again while the research was busy stayed in it — taken for another window's). What such a send
  * changed is in the ones after it, all of it against the last one written. `held`: what its window's data hold — by its
  * _STROM_BASE where it says one. "none": none of them written, up to the state the app loaded; undefined: not known
- * (its record gone, another tree's).
+ * (its record gone, another tree's). One the research wrote whose answer never reached the app is named by none of them:
+ * `unanswered`.
  */
 function writtenBefore(tree: Tree, all: Map<string, Received>, intake: string, appTree: string | undefined, held: boolean): string | undefined {
   const seen = new Set<string>();
@@ -7611,10 +7649,86 @@ function writtenBefore(tree: Tree, all: Map<string, Received>, intake: string, a
     if (!r || seen.has(on) || (appTree && r.tree && r.tree !== appTree)) return undefined;
     if (takenIn(tree, r)) return on;
     seen.add(on);
+    const lost = unanswered(tree, all, r);
+    if (lost) return lost;
     const stands = standsOf(tree.root, r);
     if (!stands) return undefined;
     on = (held ? stands.base : undefined) ?? stands.since;
   }
+}
+
+/**
+ * A send the research wrote though its answer never reached the app (28 Dec 2026: an occupation added, sent, the
+ * connection lost; sent again, then taken off — it stayed): the app sent the same once more (`r`, never written itself),
+ * standing on what it stood on before, and names that one alone. Only where it is sure that `r` is that very copy, edited
+ * further or not: of the same tree and device, standing on the same send, with all the first one brought in it and
+ * nothing the first one took off. Else undefined, and what it wrote stays.
+ */
+function unanswered(tree: Tree, all: Map<string, Received>, r: Received): string | undefined {
+  const on = standsOf(tree.root, r);
+  if (!on || !r.tree) return undefined;
+  const before = [...all.values()]
+    .filter((w) => {
+      if (w.intake === r.intake || w.tree !== r.tree || w.client?.id !== r.client?.id || Date.parse(w.at) > Date.parse(r.at)) return false;
+      const its = w.state === "written" || w.state === "pending" ? standsOf(tree.root, w) : undefined;
+      return !!its && its.since === on.since && its.base === on.base && !!takenIn(tree, w)?.input;
+    })
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  for (const w of before) {
+    const first = sentCopy(tree, w);
+    let again: Snapshot | undefined;
+    try {
+      again = first && copyOfSend(tree, r, takenIn(tree, w)?.input);
+    } catch {
+      // a file nobody can read any more: nothing sure
+    }
+    if (!first || !again || first.head !== again.head) continue;
+    const from = (first.since ? sinceBase(tree, first) : undefined) ?? (first.head ? snapshotAt(tree, first.head) : undefined);
+    if (!from) continue;
+    const [had, has, says] = [saidIn(from), saidIn(first), saidIn(again)];
+    const [brought, took] = [[...has].filter((k) => !had.has(k)), [...had].filter((k) => !has.has(k))];
+    if (brought.length + took.length && brought.every((k) => says.has(k)) && !took.some((k) => says.has(k))) return w.intake;
+  }
+  return undefined;
+}
+
+/** A send the research took as it came, its people and sources under the research's IDs, while its file is kept. */
+export function sentCopy(tree: Tree, r: Received): Snapshot | undefined {
+  return sinceBase(tree, { ...readGedcom("0 HEAD\n0 TRLR\n"), ...(r.tree ? { appTree: r.tree } : {}), since: r.intake });
+}
+
+/** A send an older strom took across sends never written (`acrossUnwritten`). */
+export interface AcrossUnwritten {
+  /** What the window that sent it had sent and the research written before, and what it sent now: both under the research's IDs. */
+  was: Snapshot;
+  now: Snapshot;
+  /** The state of the research the app had loaded (_STROM_HEAD). */
+  head: string;
+  /** The sends written since that state up to `was`, the oldest first, each with its commit. */
+  sends: { commit: string; input: string }[];
+}
+
+/**
+ * A send a strom before 1.47 took (it says no `stands`) though the one it names before it was never written: that strom
+ * had nothing to count it against, and what the user had taken back in the app meanwhile stayed in the research (e0450c50).
+ * Undefined where nothing is sure: the send before was written, a record or a file of the chain is gone, the window does
+ * not say what its data hold (_STROM_BASE) and is not on the device of the send before, the state the app had loaded is
+ * not in the history, only a part of the tree was sent or many people were missing in it (asked already).
+ */
+export function acrossUnwritten(tree: Tree, r: Received, all: Map<string, Received>): AcrossUnwritten | undefined {
+  if (r.stands || !r.tree || r.missing || (r.state !== "written" && r.state !== "nothing")) return undefined;
+  const on = standsOf(tree.root, r);
+  const before = on?.since ? all.get(on.since) : undefined;
+  if (!on?.since || !before || takenIn(tree, before)) return undefined;
+  const last = writtenBefore(tree, all, on.since, r.tree, false);
+  const held = on.base ? writtenBefore(tree, all, on.base, r.tree, true) : last;
+  const from = last && held ? all.get(held) : undefined;
+  if (!from || (!on.base && (!r.client || from.client?.id !== r.client.id))) return undefined;
+  const now = sentCopy(tree, r);
+  const was = now?.head ? sentCopy(tree, from) : undefined;
+  if (!now?.head || !was || now.persons.size < was.persons.size / 2) return undefined;
+  const sends = sendsWritten(tree, now.head, (x) => x.tree === r.tree && Date.parse(x.at) <= Date.parse(from.at), RECEIVED_KEEP);
+  return sends?.length ? { was, now, head: now.head, sends } : undefined;
 }
 
 /** A copy of the app that stands on sends the research never took: on the last one before them it did (`writtenBefore`). */
@@ -7651,30 +7765,37 @@ function sinceBase(tree: Tree, incoming: Snapshot): Snapshot | undefined {
   const taken = r && takenIn(tree, r);
   if (!r || !taken) return undefined;
   if (incoming.appTree && r.tree && r.tree !== incoming.appTree) return undefined;
-  const file = path.join(tree.root, SYNC_INBOX, r.keptAs ?? r.file);
-  const { input } = taken;
-  if (!fs.existsSync(file)) return undefined;
   try {
-    // the people and sources it brought, as the research named them: what the app's copy now calls them
-    const named = new Map<string, string>();
-    for (const a of input?.sync?.applied ?? []) if ((a.do === "person.add" || a.do === "source.add") && typeof a.before === "string" && a.before.startsWith("x:")) named.set(`@${a.before.slice(2)}@`, a.id);
-    // without the files it carried (a send of the app is mostly its images: 100 MB of 108): the copy stands on its
-    // people, families, places and sources — a send's files are planned against the research and the media base
-    // (planMedia, mediaBase), never against this copy, and nothing else of a snapshot reads a FILE
-    let text = texts?.sends.get(r.intake);
-    if (text === undefined) {
-      text = withoutImages(fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n")).replace(/^0 (@[^@\s]+@) (INDI|SOUR)[^\n]*$/gm, (line, xref: string, tag: string) => {
-        const id = named.get(xref);
-        return !id ? line : tag === "INDI" ? `${line}\n1 REFN ${id}\n2 TYPE ${REFN_TYPE}` : `${line}\n1 REFN ${id}`;
-      });
-      texts?.sends.set(r.intake, text);
-    }
-    const copy = standsOnWritten(tree, inPlace(tree, emptiedOff(tree, notesHome(tree, readGedcom(text, "en", { media: false })))));
+    const read = copyOfSend(tree, r, taken.input);
+    if (!read) return undefined;
+    const copy = standsOnWritten(tree, read);
     if (hasWords(tree, copy)) wordsFound(tree, copy, (copy.since !== incoming.since && sinceBase(tree, copy)) || (copy.head ? snapshotAt(tree, copy.head) : undefined));
     return copy;
   } catch {
     return undefined;
   }
+}
+
+/** The file of a send as it is kept, the people and sources `input` brought from it under the IDs the research gave them; none kept: undefined. */
+function copyOfSend(tree: Tree, r: Received, input: SyncInput | undefined): Snapshot | undefined {
+  const file = path.join(tree.root, SYNC_INBOX, r.keptAs ?? r.file);
+  if (!fs.existsSync(file)) return undefined;
+  // the people and sources it brought, as the research named them: what the app's copy now calls them
+  const named = new Map<string, string>();
+  for (const a of input?.sync?.applied ?? []) if ((a.do === "person.add" || a.do === "source.add") && typeof a.before === "string" && a.before.startsWith("x:")) named.set(`@${a.before.slice(2)}@`, a.id);
+  // without the files it carried (a send of the app is mostly its images: 100 MB of 108): the copy stands on its
+  // people, families, places and sources — a send's files are planned against the research and the media base
+  // (planMedia, mediaBase), never against this copy, and nothing else of a snapshot reads a FILE
+  const key = input ? `${r.intake} ${input.id}` : r.intake;
+  let text = texts?.sends.get(key);
+  if (text === undefined) {
+    text = withoutImages(fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n")).replace(/^0 (@[^@\s]+@) (INDI|SOUR)[^\n]*$/gm, (line, xref: string, tag: string) => {
+      const id = named.get(xref);
+      return !id ? line : tag === "INDI" ? `${line}\n1 REFN ${id}\n2 TYPE ${REFN_TYPE}` : `${line}\n1 REFN ${id}`;
+    });
+    texts?.sends.set(key, text);
+  }
+  return inPlace(tree, emptiedOff(tree, notesHome(tree, readGedcom(text, "en", { media: false }))));
 }
 
 /**
@@ -8410,6 +8531,14 @@ function citedIn(rec: unknown): Set<string> {
 
 /** A source's title for a comparison: spaces as one, NFC — its case and accents count (a title corrected so is renamed). */
 const sourceTitle = (s: string | undefined) => (s ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+/** Whether a source's title of the app is kept beside the research's: in one of its notes, or across the parts of a long one ("(1/3) …"). */
+const titleBeside = (notes: Note[], title: string): boolean => {
+  if (notes.some((n) => sourceTitle(n.text).includes(title))) return true;
+  // (the parts were cut at a space or within a long word: compared without spaces)
+  const bare = (x: string) => sourceTitle(x).replace(/\s+/g, "");
+  const parts = notes.filter((n) => /^\(\d+\/\d+\) /.test(n.text)).map((n) => bare(n.text.replace(/^\(\d+\/\d+\) /, "")));
+  return parts.join("").includes(bare(title));
+};
 
 const withAuthor = (author: string | undefined): { author?: string } => (author ? { author } : {});
 
@@ -8749,7 +8878,7 @@ function planSources(tree: Tree, incoming: Snapshot, ours: Snapshot, base: Snaps
       const title = sourceTitle(inc.title);
       if (title && [b.title, o?.title, mine.title].every((x) => sourceTitle(x) !== title)) {
         const since = sourceTitle(mine.title) !== sourceTitle(b.title);
-        const beside = since && mine.notes.some((n) => sourceTitle(n.text).includes(title));
+        const beside = since && titleBeside(mine.notes, title);
         if (!beside) push({ kind: "source.title", action: !since ? "correct" : edits === "user" ? "user" : "add", source: key, sourceId: mine.id, text: inc.title, wasTitle: mine.title });
       }
     }
@@ -8928,11 +9057,13 @@ function addsTo(ours: SFact, file: SFact): boolean {
  * An open conflict whose claims hold this value for the person or family already — of a fact of this kind: a birth left
  * with no day and no place says nothing ("") as every question of a deletion does, and none of those is about it (1222 A5).
  * `event`: the fact of the research it is of — the same word of another fact of theirs asked about is no answer to it (1223 G1).
+ * `written`: the person's change is written, not asked about: an agent's proposal of that very value is no question of it
+ * (28 Dec 2026: the value proposed typed in the app was taken as nothing new and lost).
  */
-function openConflict(tree: Tree, owner: string | undefined, f: SFact, event?: string): boolean {
+function openConflict(tree: Tree, owner: string | undefined, f: SFact, event?: string, written?: boolean): boolean {
   const value = claimValue(f);
   const another = (x: Conflict) => !!event && !!x.edit?.event && x.edit.event !== event;
-  return !!owner && tree.list<Conflict>("conflict").some((x) => x.state === "open" && !x.gone && !another(x) && x.subject.includes(owner) && (value && !x.fact ? true : kindOf(x.fact ?? "") === kindOf(f.kind)) && x.claims.some((c) => c.value === value));
+  return !!owner && tree.list<Conflict>("conflict").some((x) => x.state === "open" && !x.gone && !(written && x.proposal) && !another(x) && x.subject.includes(owner) && (value && !x.fact ? true : kindOf(x.fact ?? "") === kindOf(f.kind)) && x.claims.some((c) => c.value === value));
 }
 
 function openClaim(tree: Tree, owner: string | undefined, value: string): boolean {
@@ -11573,8 +11704,8 @@ export function applySync(
           const title = c.text?.replace(/\s+/g, " ").trim();
           if (!s || !title) break;
           if (c.action === "add") {
-            const n = addNote(tree, s.id, `${phrase(tree.lang, "sync.title.note", { source: source.id })} ${title}`);
-            applied.push({ do: "note.add", id: s.id, before: n.at });
+            // (whole: a title longer than one note is kept as several, never refused for its length)
+            for (const part of noteParts(`${phrase(tree.lang, "sync.title.note", { source: source.id })} ${title}`)) applied.push({ do: "note.add", id: s.id, before: addNote(tree, s.id, part).at });
             break;
           }
           const before = JSON.stringify({ transcript: s.transcript ?? null, locator: s.locator ?? null, app: s.app ?? null, title: s.title });

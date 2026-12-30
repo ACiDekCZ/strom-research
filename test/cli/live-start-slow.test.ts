@@ -57,3 +57,27 @@ test("strom live start gives up on a bridge whose process ended at once after th
     w.cleanup();
   }
 });
+
+test("a bridge still starting when strom live start gives up waiting is said to be starting, never not started; asked again, that one is waited for and given, no second one beside it", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  try {
+    w.env.STROM_LIVE_START_MS = "300";
+    w.env.STROM_LIVE_START_MAX_MS = "1500";
+    slowed(w, { sleep: 5000 });
+    const early = await w.run(["live", "start", "--json"]);
+    assert.equal(early.code, 1, early.out + early.err);
+    assert.equal((early.json as { code?: string } | undefined)?.code, "live.starting", early.out + early.err);
+    const said = await w.run(["live", "start"]);
+    assert.match(said.out + said.err, /most se ještě spouští[\s\S]*za minutu strom live start/);
+    delete w.env.STROM_LIVE_START_MAX_MS;
+    const r = await w.run(["live", "start", "--json"]);
+    assert.equal(r.code, 0, r.out + r.err);
+    const live = JSON.parse(fs.readFileSync(path.join(w.cwd, ".strom", "live.json"), "utf8")) as { pid: number };
+    assert.equal((r.json as { pid: number }).pid, live.pid);
+  } finally {
+    delete w.env.NODE_OPTIONS;
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});

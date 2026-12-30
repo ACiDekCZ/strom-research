@@ -99,12 +99,19 @@ Die Stufe sagt, was strom automatisch tun darf; die ausführliche Tabelle der St
   Menschen überlässt, speichert der Mensch.
 - **Bedienung:** Terminal: `strom net web --check <Adresse>` (was strom mit einer Adresse tun würde), Menü der Archive,
   `strom allow archive` (nur der Mensch). App: Wartet auf Bearbeitung.
+- **Forschung neuer als 1.47.0:** eine strengere Stufe, die nur von einem unter einem anderen Archiv eingetragenen Buch
+  stammt, gilt nur, solange das Buch so eingetragen ist. Ein Archiv mit unbekannten Bedingungen, das strom strenger hält,
+  kann ein Mensch zur üblichen Behandlung zurückführen: in der App ([R9.2.1](#R9.2.1)), bei den wartenden Einträgen der
+  Forschung oder mit `strom allow archive <Website> --level restricted`. Die Wahl des Menschen geht bei dieser einen
+  Website dem Buch vor, nicht aber einem Verbot, einer Ablehnung, der robots.txt und bekannten Bedingungen des Archivs.
 - **Gilt seit:** Forschung 1.14.0. Weitere Archive Tschechiens, Deutschlands und Polens und der Bildserver seit
   1.27.0. Ein Portal aus der Liste nach seinen eigenen Bedingungen, nicht nach dem Buch eines anderen Archivs, seit
   1.37.0.
 
 <!-- zdroj: 1.37.0: research:91631d2e, 66a521fa src/core/terms.ts listStates, treeLevel (kniha jen tam, kde seznam podmínky webu neuvádí; vlastní portál archivu s podmínkami na webu archivu drží), src/core/floor.ts FloorHold tree recordset, holdText, floorWhat · cs.json ui.archive.floor.hold.treeSet · CHANGELOG.cs.md 1.37.0 -->
 <!-- zdroj: research:src/core/terms.ts:566-680 archiveLevel (robots "Disallow: /" → browserOnly, restricted; robotsYield: openByTerms + robotsNamesAi false), :789-803 allows (browserOnly + manual → nothing) · assets/archives.json (level, browserOnly, pace, disallow, imagesFrom, quote, quoteFrom, checked; metrikai.lt, lagis, gov, online-ofb restricted + browserOnly; ebadatelna.soapraha.cz manual) · src/core/knownterms.ts imagesFrom · test/unit/known-terms.test.ts (imagesFrom closed whole ⇒ manual) · src/core/browserhelp.ts browserHelps (disallow "/") · CHANGELOG.cs.md 1.26.0, 1.27.0 (c3ee4422) -->
+
+<!-- zdroj: research:d29f959c, e2f16673, 8ccee614 src/core/terms.ts (kniha pod jiným archivem jen dokud platí; volba člověka před knihou pro jeden web) -->
 
 <a id="R9.1.1"></a>
 ### R9.1.1 Eine Website, die die Forschung nicht kennt
@@ -115,6 +122,8 @@ Die Stufe sagt, was strom automatisch tun darf; die ausführliche Tabelle der St
 - Die Seiten einer solchen Website darf der Agent abrufen, in den Grenzen von [R9.3](#R9.3). Bilder nicht: Bilder
   eines Archivs, das nicht erlaubt ist, gehen nie über einen Webabruf.
 - **Bedienung:** Terminal: `strom net web --check <Adresse>`.
+- **Forschung neuer als 1.47.0:** hält strom eine solche Website strenger, kann ein Mensch sie zur üblichen Behandlung
+  zurückführen ([R9.1](#R9.1)).
 - **Gilt seit:** Forschung 1.14.0
 
 <!-- zdroj: research:src/core/terms.ts:566-680 archiveLevel (unknown → restricted) · src/core/webgate.ts webGate (images of a non-allowed archive) -->
@@ -211,14 +220,31 @@ alle Forschungen auf dem Computer.
   - nach einer Änderung kehren die Aufgaben, die auf das Archiv gewartet haben, in die Warteschlange zurück, wenn ihnen
     der neue Weg hilft;
   - läuft die Forschung nicht, zeigt das Fenster den letzten bekannten Stand, und ändern lässt sich nichts;
-  - der Stand **Über den Browser auf eigene Verantwortung** bedeutet, dass ein Mensch in der Forschung unterschrieben hat,
-    dass der Browser des Agenten die Bilder dieses Archivs holt, obwohl das Archiv es nicht will, und dass er die
-    Verantwortung selbst trägt; **Widerrufen** im Detail des Archivs hebt das sofort auf.
+  - der Stand **Über den Browser auf eigene Verantwortung** bedeutet, dass ein Mensch in der Forschung unterschrieben
+    hat, dass bei diesem Archiv der Browser des Agenten arbeitet, obwohl das Archiv es nicht will, und dass er die
+    Verantwortung selbst trägt. Eine Unterschrift in einer Forschung neuer als 1.47.0 gilt für das Suchen, das Öffnen
+    von Seiten und die Bilder, eine frühere nur für die Bilder. **Widerrufen** im Detail des Archivs hebt das sofort
+    auf; Aufgaben, die durch die Unterschrift vom Menschen zum Agenten kamen und nicht fertig sind, kehren unter
+    derselben Nummer zum Menschen zurück.
 - **Bedienung:** App: **Forschung für diesen Stammbaum → Archive → Archive…**; auf dem Telefon der Bildschirm **Forschung
   → Archive**.
+- **App neuer als 3.42.0 mit Forschung neuer als 1.47.0:**
+  - bei einem strenger gehaltenen Archiv sagt das Detail, wer es so hält (Strom, ein Mensch, der Agent oder der
+    Archiveintrag der Forschung), seit wann und warum;
+  - wo es geht ([R9.1](#R9.1)), bietet es **Zur üblichen Behandlung zurückkehren** an; entschieden wird im Fenster der
+    Forschung am Computer, ein anderes Gerät weist nur darauf hin. Bei einer von einem Menschen gesetzten Stufe wird es
+    nicht angeboten;
+  - ein Archiv, dessen Downloader nicht fertig ist, hat „Noch kein Herunterladen“ und keine Wahl des Weges.
+- **Der Filter nach Stand** (App neuer als 3.42.0) im Fenster **Archive**: **Alle**, **Agent allein**, **Über den
+  Browser**, **Unterschrieben**, **Von Hand**, **Wartet auf Entscheidung**, **Nicht erlaubt**, mit Anzahlen; nur
+  Stände, die vorkommen. Er gilt zusammen mit der Suche.
 - **Gilt seit:** App neuer als 3.41.0, Forschung neuer als 1.46.0
 
+<!-- zdroj: research:aa7b5630 src/core/signed.ts coversWork, src/core/signedwait.ts · app:2e7b08de strings archives · dirigent:spec/211 -->
+
 <!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
+
+<!-- zdroj: app:ffb16b4e, 38e78260, f061ca53 src/strings.ts archives (nowStrom, holdBook, back, routeUnfinished, unfinished) · research:d29f959c, 8ccee614 -->
 
 <a id="R9.3"></a>
 ## R9.3 Webabruf durch den Agenten

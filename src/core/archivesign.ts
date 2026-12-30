@@ -1,6 +1,6 @@
 // The request to sign for an archive (spec 206 V4): the Strom app asks, the person answers in the research's own window.
 //
-//   archive-sign.json  { req, key, host, tree, terms, state, asked, at, opened? } — one for this computer, beside
+//   archive-sign.json  { req, key, host, tree, terms, state, asked, at, opened?, requeued? } — one for this computer, beside
 //                      archives.json and written under its lock
 //
 // A request is no consent: it opens nothing, and nobody is asked by it — the window the person opens from the app asks,
@@ -23,7 +23,7 @@ import { readJsonIfExists, writeJson } from "./json.ts";
 import { REQ } from "./links.ts";
 import { clearBlock, readHostState, REFUSED_FOREVER } from "./net.ts";
 import { configDir, type Env } from "./paths.ts";
-import { signBasis } from "./signed.ts";
+import { SIGN_COVERS, signBasis } from "./signed.ts";
 import { dropPending, KeptChanged, keptOf, knownTerms, loadArchives, withArchives, type ArchivesStore } from "./terms.ts";
 import { agentInAncestry, ancestryUnread, settingsTrust } from "./trust.ts";
 import { isAgent } from "./which.ts";
@@ -45,6 +45,8 @@ export interface SignAsk {
   /** When it came to its state. */
   at: string;
   opened?: string;
+  /** Signed: how many tasks that waited for a person there went to the agent (core/signedwait.ts) — none yet: they follow just now. */
+  requeued?: number;
 }
 
 /** How long a request waits for an answer, how long for a window to show it, and how long its end is said. */
@@ -73,6 +75,7 @@ export function readAsk(env: Env): SignAsk | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
   if (!text(v.req) || !REQ.test(v.req) || !text(v.key) || !text(v.host) || !text(v.tree) || !text(v.terms) || !day(v.asked) || !day(v.at)) return undefined;
   if (!SIGN_STATES.includes(v.state as SignStep) || (v.opened !== undefined && !day(v.opened))) return undefined;
+  if (v.requeued !== undefined && !(Number.isInteger(v.requeued) && v.requeued >= 0)) return undefined;
   return v as SignAsk;
 }
 
@@ -98,11 +101,18 @@ export function askNow(env: Env, now: number = Date.now()): SignAsk | undefined 
   return a && (a.state === "waiting" ? askAt(a, loadArchives(env).archives, now) : a);
 }
 
-/** What /status says of it (never to a device): until an hour after it ended. */
-export function askSaid(env: Env, now: number = Date.now()): { req: string; key: string; state: SignStep; at: string; opened?: true } | undefined {
+/** How long a signature waits for its tasks to follow before the app hears of it all the same. */
+export const FOLLOW_MS = 60_000;
+
+/**
+ * What /status says of it (never to a device): until an hour after it ended. Signed is said once the tasks followed
+ * (`requeued`: how many went to the agent) — until then, a minute at most, the window is still at it.
+ */
+export function askSaid(env: Env, now: number = Date.now()): { req: string; key: string; state: SignStep; at: string; opened?: true; requeued?: number } | undefined {
   const a = askNow(env, now);
   if (!a || (a.state !== "waiting" && Math.abs(now - Date.parse(a.at)) >= SIGN_SAID_MS)) return undefined;
-  return { req: a.req, key: a.key, state: a.state, at: a.at, ...(a.opened ? { opened: true as const } : {}) };
+  if (a.state === "signed" && a.requeued === undefined && Math.abs(now - Date.parse(a.at)) < FOLLOW_MS) return { req: a.req, key: a.key, state: "waiting", at: a.opened ?? a.asked, opened: true };
+  return { req: a.req, key: a.key, state: a.state, at: a.at, ...(a.opened ? { opened: true as const } : {}), ...(a.state === "signed" && a.requeued !== undefined ? { requeued: a.requeued } : {}) };
 }
 
 /** Undefined: the settings cannot be written here. */
@@ -141,6 +151,15 @@ export const cancelAsk = (env: Env, key: string, req: string, now: number = Date
 
 /** A window shows its question. */
 export const openAsk = (env: Env, req: string, now: number = Date.now()): Written<SignStep> => step(env, req, now, (a) => (a.opened ? undefined : { opened: iso(now) }));
+
+/** The tasks of a signature followed it: how many went to the agent, for the app that asked. */
+export function requeuedAsk(env: Env, req: string, requeued: number, now: number = Date.now()): void {
+  withArchives(env, (s) => {
+    const kept = readAsk(env);
+    const a = kept?.req === req ? askAt(kept, s.archives, now) : undefined;
+    if (a?.state === "signed") writeJson(signFile(env), { ...a, requeued });
+  });
+}
 
 /** The person said no, closed the window, or there is nothing to sign any more. */
 export const declineAsk = (env: Env, req: string, now: number = Date.now()): Written<SignStep> => step(env, req, now, () => ({ state: "declined", at: iso(now) }));
@@ -182,7 +201,7 @@ export function writeSigned(env: Env, o: { req: string; seen: string; hosts: str
       delete r.lapsed;
       delete r.refused;
       delete r.left;
-      r.signed = { at, ...b.basis, tree: a.tree, req: a.req };
+      r.signed = { at, ...b.basis, covers: [...SIGN_COVERS], tree: a.tree, req: a.req };
       dropPending(s, `permission:${h}`);
     }
     // (a refusal of strom's client the limiter still kept would stop it at the first look: the person signed knowing of it)

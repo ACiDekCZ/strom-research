@@ -9,6 +9,7 @@ import { gedcomName, markedValue, primaryName, shownName } from "./people.ts";
 import { eventName, humanDate } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import type { Op, Tree } from "./tree.ts";
+import type { SyncInput } from "./sync.ts";
 
 export type FactWords = Partial<Record<"date" | "place" | "value", string | undefined>>;
 
@@ -47,6 +48,33 @@ export function proposalEvent(tree: Tree, c: Conflict): { owner: Person | Family
     return undefined;
   };
   return find(c.subject.map((s) => tree.get<Person | Family>(s))) ?? (tree.factOwners(id).length === 1 ? find(tree.factOwners(id).map((o) => tree.get<Person | Family>(o))) : undefined);
+}
+
+/**
+ * The fact that took the place of one the person changed in the Strom app: a record's fact is withdrawn with its value
+ * and theirs added beside it (core/sync.ts), the input saying in the place of which (28 Dec 2026: an agent's proposal of
+ * the fact withdrawn went on offering the value before). One of the same owner that holds still; none: undefined.
+ */
+function replacedBy(tree: Tree, owner: Person | Family, event: Event): Event | undefined {
+  const inputs = tree.list<SyncInput>("input").filter((i) => i.sync && !i.sync.undone);
+  const seen = new Set<string>();
+  for (let e: Event | undefined = event; e; ) {
+    if (!e.retracted) return e === event ? undefined : e;
+    if (seen.has(e.id)) return undefined;
+    seen.add(e.id);
+    const was: string = e.id;
+    const next = new Set(inputs.flatMap((i) => i.sync!.applied.filter((a) => a.do === "event.add" && a.before === was).map((a) => a.id)));
+    e = owner.events.findLast((x) => next.has(x.id));
+  }
+  return undefined;
+}
+
+/** The fact a proposal is about as it holds now: itself, else the one the person's edit put in its place (`replaced`). */
+export function proposalFact(tree: Tree, c: Conflict): { owner: Person | Family; event: Event; replaced?: true } | undefined {
+  const found = proposalEvent(tree, c);
+  if (!found?.event.retracted || found.owner.retracted) return found;
+  const event = replacedBy(tree, found.owner, found.event);
+  return event ? { owner: found.owner, event, replaced: true } : found;
 }
 
 /** What a proposal would change, in words ("birth", "name", "sex", "name shown"). */
@@ -113,7 +141,7 @@ export function proposalNow(tree: Tree, c: Conflict, lang: string): ProposalNow 
     const none = ui(lang, "ui.conflict.primary.none");
     return { ...out(markedValue(p), marked ? plainName(shownName(p)) : none, owners.includes("user") ? "user" : owners.includes("import") ? "import" : "research"), was: seen ? was : none };
   }
-  const found = proposalEvent(tree, c);
+  const found = proposalFact(tree, c);
   if (!found || found.event.retracted || found.owner.retracted) return undefined;
   const e = found.event;
   const parts = pr.retract ? (["date", "place", "value"] as const).filter((k) => !!e[k]) : (["date", "place", "value"] as const).filter((k) => (e[k] ?? "") !== (c.edit?.[k] ?? ""));
@@ -128,7 +156,9 @@ export function proposalNow(tree: Tree, c: Conflict, lang: string): ProposalNow 
         })
         .join(", ")
     : "—";
-  return { ...out(factValue(e), factWords(lang, e), owners.includes("user") ? "user" : owners.includes("import") ? "import" : "research"), was: sawWords };
+  const x = { ...out(factValue(e), factWords(lang, e), owners.includes("user") ? "user" : owners.includes("import") ? "import" : "research"), was: sawWords };
+  // (another fact than the one the proposal changes, whatever it says)
+  return found.replaced ? { ...x, stale: true } : x;
 }
 
 /**

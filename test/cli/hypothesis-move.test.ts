@@ -11,6 +11,7 @@ import http from "node:http";
 import path from "node:path";
 import { World, hasGit, until } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
+import { update } from "../../src/core/records.ts";
 import type { Family, Hypothesis, Task } from "../../src/core/model.ts";
 import { Settings } from "../../src/core/config.ts";
 import { HYPOTHESIS_BAPTISM_ORIGIN } from "../../src/core/hypolinks.ts";
@@ -350,6 +351,45 @@ test("the Strom app here: the move in What waits (an older app: other with the c
     await until("the bridge stopped", async () => !(await request("GET", `${url}/status`).then(() => true, () => false)), { ms: 10_000 });
   } finally {
     await w.run(["live", "stop"]).catch(() => undefined);
+    w.cleanup();
+  }
+});
+
+test("a variant that names only the father is recorded by the child's family with its mother: no move into the father's family without her, by nobody; a birth child of others is still offered", opts, async () => {
+  const w = await world();
+  try {
+    // three hypotheses that name the father alone, before he has a family without a partner (F3, with P6)
+    for (const n of [2, 3, 4]) {
+      await w.ok(["hypothesis", "add", `Je Tomáš syn Václava? (${n})`, "--about", "P1", "--variant", "A: syn Václava", "--variant", "B: jiný"]);
+      await w.ok(["hypothesis", "link", `H${n}`, "A", "--child", "P1", "--parents", "P2"]);
+      await w.ok(["hypothesis", "argue", `H${n}`, "A", "--for", "křest S0001 jmenuje Václava"]);
+    }
+    await w.ok(["person", "add", "Matěj /Lhoták/", "--sex", "M"]); // P6
+    await w.ok(["family", "add", "--partner", "P2"]); // F3
+    await w.ok(["family", "child", "F3", "P6"]);
+    const decide = (id: string, env = {}) => w.ok(["hypothesis", "decide", id, "--variant", "A", "--decision", "křest S0001", "--json"], env);
+    const offers = () => waitingFor(tree(w), { moves: "move" }).filter((x) => x.item.id.startsWith("W-M-")).length;
+    // its birth parents are others: the move into the father's family is offered as before
+    await decide("H2");
+    assert.equal(offers(), 1);
+    // the child put into the family of the father and the mother meanwhile: the offer goes by itself
+    const t = tree(w);
+    t.withTreeLock(() => {
+      update<Family>(t, "F0002", "family", (f) => ({ ...f, children: [] }), { op: "family.edit", summary: "F0002 child P0001 taken out" });
+      t.commit("family.edit");
+    });
+    await w.ok(["family", "child", "F1", "P1"]);
+    assert.equal(offers(), 0, "the offer that stood is gone");
+    const has = await decide("H3");
+    assert.equal(offers(), 0);
+    assert.equal((has.json as { notWritten?: unknown }).notWritten, undefined, has.out);
+    const no = await w.run(["hypothesis", "move", "H3", "--person", "P1", "--to", "F3", "--from", "F1", "--yes", "--json"]);
+    assert.ok((no.out + no.err).includes("move.none"), no.out + no.err);
+    // an agent the person lets decide moves nothing either
+    const agent = await decide("H4", { env: { CLAUDECODE: "1" } });
+    assert.equal((agent.json as { moved?: unknown }).moved, undefined);
+    assert.deepEqual([children(w, "F0001"), children(w, "F0003")], [["P0001"], ["P0006"]], "the child keeps its mother");
+  } finally {
     w.cleanup();
   }
 });

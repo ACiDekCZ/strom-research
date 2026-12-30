@@ -15,6 +15,7 @@ import { actsAsArchive } from "./state.ts";
 import { forPhone } from "./phone-watch.ts";
 import { displayName, lifespan } from "./people.ts";
 import { humanTask } from "../cli/human.ts";
+import type { ByHandSaid } from "./waiting.ts";
 import type { RunView } from "./liveruns.ts";
 import type { Asking } from "./deviceagent.ts";
 import type { Hypothesis, Person, Research, Session, Task } from "./model.ts";
@@ -101,6 +102,8 @@ export interface GlanceWaiting {
    * where /status knows (n — "Try again through the agent · n images"; spec 094 D17).
    */
   retry?: { can: boolean; until?: string; says: string; n?: number };
+  /** Why it is by hand, and its archive (its key in GET archives) — as an item of waiting has it (feature archives.sign.scope). */
+  byHand?: ByHandSaid;
   /** A hypothesis: its variants and what an agent proposes (the device decides it: device/hypothesis/<H…>). */
   hypothesis?: { variants: { label: string; claim: string }[]; proposal?: { variant?: string; abandon?: true; decision: string }; pick?: true };
   do: GlanceDo[];
@@ -268,6 +271,7 @@ export function glanceOf(tree: Tree, from: GlanceFrom): Glance {
     const person = named(w.person);
     const line = str(w.research);
     const retry = obj(w.retry);
+    const hand = obj(w.byHand) as ByHandSaid | undefined;
     const on = said(tree, w.on);
     const hyp = w.kind === "hypothesis" && typeof w.id === "string" ? tree.get<Hypothesis>(w.id) : undefined;
     const proposal = hyp?.type === "hypothesis" ? hyp.proposal : undefined;
@@ -285,6 +289,7 @@ export function glanceOf(tree: Tree, from: GlanceFrom): Glance {
       ...(line ? { line } : {}),
       ...(str(w.branch) ? { branch: str(w.branch)! } : {}),
       ...(retry && typeof retry.can === "boolean" ? { retry: { can: retry.can, ...(str(retry.until) ? { until: str(retry.until)! } : {}), says: forPhone(str(retry.says) ?? ""), ...(Number.isInteger(retry.images) && (retry.images as number) > 0 ? { n: retry.images as number } : {}) } } : {}),
+      ...(hand?.why ? { byHand: { why: hand.why, ...(str(hand.archive) ? { archive: hand.archive! } : {}) } } : {}),
       ...(hyp?.type === "hypothesis"
         ? {
             hypothesis: {

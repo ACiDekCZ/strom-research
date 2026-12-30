@@ -11,8 +11,9 @@ import { idOrder } from "./idorder.ts";
 import { loadState, READ_ID } from "./document.ts";
 import { metricsDir } from "./metrics.ts";
 import type { Media, Region, Source } from "./model.ts";
-import { parseReport, type Finding } from "./reader.ts";
+import { alsoOfHead, parseReport, type AlsoAsked, type Finding } from "./reader.ts";
 import { readJournal } from "./readstats.ts";
+import { reportMarks } from "./reportmarks.ts";
 import type { Tree } from "./tree.ts";
 
 export interface Block extends Finding {
@@ -30,6 +31,8 @@ export interface Reading {
   context?: string | undefined;
   /** A blind reading (strom read --blind: "Blind: yes" in its head) — a check of what the researcher read. */
   blind?: boolean;
+  /** The questions of other tasks it was asked beside its own (spec 212: "Also A: T0012 · …" in its head). */
+  also?: AlsoAsked[];
   /** The earlier reading it reads again (strom fixes run: "Again: <stem>" in its head) — never offered by a fix itself. */
   again?: string;
   /** The head of each report, by its name: what strom wrote of the reading (Strom:, Agent:, Model:, Image: lines). */
@@ -47,13 +50,21 @@ function headLine(head: string, key: string): string | undefined {
 /** Reports of the readers of strom clips and transcripts (readers.ts: <day>-clips-…, <day>-transcripts-…). */
 const OTHER_READERS = /^\d{4}-\d{2}-\d{2}-(?:clips|transcripts)(?:-run\d+)?-/u;
 
-/** The reports strom read wrote ("# Reading …"), by reading — the newest first. Those of strom clips and transcripts are not readings. */
-export function loadReadings(tree: Tree): Reading[] {
+/** The name every report of one strom read shares. */
+const stemOf = (name: string): string => /^(.*)-\d+$/.exec(name)?.[1] ?? name;
+
+/**
+ * The reports strom read wrote ("# Reading …"), by reading — the newest first. Those of strom clips and transcripts are
+ * not readings. `of`: only the readings (each whole) that say something of one of these images (imageKey) — told by the
+ * marks of the reports (core/reportmarks.ts), so that a few images of a long research do not cost all its reports read.
+ */
+export function loadReadings(tree: Tree, of?: ReadonlySet<string>): Reading[] {
   const dir = path.join(tree.root, "notes", "readings");
-  if (!fs.existsSync(dir)) return [];
+  if (!fs.existsSync(dir) || of?.size === 0) return [];
   const media = new Map(tree.list<Media>("media").map((m) => [m.id, m]));
   const byStem = new Map<string, Reading>();
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort()) {
+  const wanted = of && stemsOf(tree, media, of);
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".md") && (!wanted || wanted.has(stemOf(f.slice(0, -3))))).sort()) {
     const full = path.join(dir, file);
     let text: string;
     try {
@@ -66,10 +77,14 @@ export function loadReadings(tree: Tree): Reading[] {
     // image blocks under the name strom read gave it is a reading all the same — those of strom clips and transcripts
     // are not
     if (!text.startsWith("# Reading") && (OTHER_READERS.test(name) || !parseReport(text).length)) continue;
-    const stem = /^(.*)-\d+$/.exec(name)?.[1] ?? name;
+    const stem = stemOf(name);
     const head = text.split(/^##\s/m)[0] ?? "";
     const book = /^# Reading ([Bb]\d+)-/.exec(head)?.[1]?.toUpperCase();
     const r = byStem.get(stem) ?? { stem, question: headLine(head, "Question"), context: headLine(head, "Context"), ...(/^yes$/i.test(headLine(head, "Blind") ?? "") ? { blind: true } : {}), ...(headLine(head, "Again") ? { again: headLine(head, "Again")! } : {}), heads: new Map<string, string>(), reports: [], blocks: [], mtime: 0 };
+    if (!r.also) {
+      const also = alsoOfHead(head);
+      if (also.length) r.also = also;
+    }
     r.reports.push(name);
     r.heads.set(name, head);
     r.mtime = Math.max(r.mtime, fs.statSync(full).mtimeMs);
@@ -86,6 +101,22 @@ export function loadReadings(tree: Tree): Reading[] {
   }
   // newest first: the day in the name, then when it was written
   return all.sort((a, b) => b.stem.slice(0, 10).localeCompare(a.stem.slice(0, 10)) || b.mtime - a.mtime || b.stem.localeCompare(a.stem));
+}
+
+/** The readings (their stems) with a block of one of these images. */
+function stemsOf(tree: Tree, media: Map<string, Media>, of: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  for (const [file, said] of reportMarks(tree.root, !tree.dryRun)) {
+    const book = said.headBook === undefined ? said.book : (said.headBook ?? undefined);
+    for (const f of said.marks) {
+      const m = f.media ? media.get(f.media) : undefined;
+      const key = keyOf(m?.recordset ?? book, f.number ?? m?.image, f.media);
+      if (key === undefined || !of.has(key)) continue;
+      out.add(stemOf(file.slice(0, -3)));
+      break;
+    }
+  }
+  return out;
 }
 
 /** The head lines of a report strom wrote of each image read (readHead in read.ts). */

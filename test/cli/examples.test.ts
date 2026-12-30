@@ -63,6 +63,8 @@ async function seeded(): Promise<World> {
     await w.ok(["house", "add", "L0001", "12"]); // A0001: house show|add …
     // e1 of A0001, the research's own, taken over on S0002 unread (house add event --replaces e1)
     await w.ok(["house", "add", "event", "A0001", "--kind", "fire", "--date", "1905-11", "--text", "převzato ze staršího výzkumu", "--certainty", "guess", "--source", "S0002"], { env: { CLAUDECODE: "1" } });
+    // gone through with nothing found, p1–p3 (house add unknown --against p3)
+    for (const what of ["matriky", "pozemková kniha", "sčítání"]) await w.ok(["house", "add", "passed", "A0001", "--what", what, "--found", "no"], { env: { CLAUDECODE: "1" } });
     // its look, written (house add look-picture: a picture of the house goes with its look)
     await w.ok(["house", "add", "look", "A0001", "--text", "přízemní stavení štítem do návsi", "--certainty", "guess"], { env: { CLAUDECODE: "1" } });
     await w.ok(["event", "add", "P0003", "RESI", "--date", "1897", "--place", "Lhota", "--house", "16"]); // the house "lhota|16" of the facts
@@ -339,10 +341,16 @@ test("every example in the help runs", opts, async () => {
       // the family of a house (house family add|result, spec 145 T34): this world's A0001 has no holders or residents
       // and no hypothesis of a house — its answer says so (run whole in test/cli/house-family.test.ts)
       const noFamily = (def.path.join(" ") === "house family add" && /no r3 among the holders and residents of A0001/.test(r.err + r.out)) || (def.path.join(" ") === "house family result" && /no hypothesis of a house H0001/.test(r.err + r.out));
+      // what a reading of a house's source found (house reread result, spec 208): in this world none is asked for — its
+      // answer says so (run whole in test/cli/house-reread.test.ts)
+      const noReread = def.path.join(" ") === "house reread result" && /A0001 u3 is not being read again/.test(r.err + r.out);
+      // what a region's list does not cover (house sources gap, spec 209): this world has no list made — its answer says
+      // so (run whole in test/cli/house-regions-refresh.test.ts)
+      const noList = def.path.join(" ") === "house sources gap" && /cz-bohemia has no list made yet/.test(r.err + r.out);
       // the readings read again by the second reader (readings again, spec 193): this world has none on — its answer says so
       // (run whole in test/cli/readings-again.test.ts)
       const noSecond = def.path.join(" ") === "readings again" && /the second reader is off/.test(r.err + r.out);
-      if (r.code !== 0 && !noSecond && !notReturned && !notInstruction && !noAnswer && !noDeletion && !noMissing && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      if (r.code !== 0 && !noList && !noReread && !noSecond && !notReturned && !notInstruction && !noAnswer && !noDeletion && !noMissing && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

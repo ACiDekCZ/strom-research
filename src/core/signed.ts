@@ -2,12 +2,14 @@
 // (its terms, its robots.txt, its own reply) may have one, with the words it refuses with read beside it. It is kept in
 // the person's settings (archives.json) at every host of the archive:
 //
-//   signed   { at, quote, source, checked?, terms, tree?, robots?, req? } — holds, as long as the terms are those signed
+//   signed   { at, quote, source, checked?, terms, covers?, tree?, robots?, req? } — holds, as long as the terms are those signed
 //   paused   { at, answer, signedAt? } — the archive refused at work: over at once, only a new signature starts again
 //   lapsed   { at, signedAt, quote, source } — what the archive says is no more what was signed
 //
-// What it opens is narrow (core/terms.ts allows, core/webgate.ts): the images of the task's book through the agent's
-// browser, one page at a time at a person's pace — never the catalogue, strom's own way there, a connector, a web fetch.
+// What it opens is what the person read when signing (`covers`, spec 211): what a person would do there in a browser for
+// the task at work — search and filter, open a page or a sheet, save the image just open — through the agent's browser
+// alone, one step at a time at a person's pace (core/terms.ts allows, core/webgate.ts). Never strom's own way there, a
+// connector, a web fetch. One of before (no `covers`, or one strom cannot read): the images of the task's book alone.
 // The level and the way of the archive stay as they are: an older strom beside this one, which knows nothing of a
 // signature, keeps the archive by hand.
 //
@@ -31,8 +33,14 @@ export interface SignedRobots {
   all?: boolean;
 }
 
+/** What a signature lets the agent's browser do: search and filter, open pages and sheets, save the image just open. */
+export const SIGN_COVERS = ["search", "pages", "images"] as const;
+export type SignCovers = (typeof SIGN_COVERS)[number];
+
 export interface Signed {
   at: string;
+  /** What the person was told it covers — none: signed before spec 211, the images alone (coversOf). */
+  covers?: SignCovers[];
   /** The words it was signed against, where they are from ("robots.txt", the address of the page; a letter: empty) and the day they were checked. */
   quote: string;
   source: string;
@@ -51,6 +59,8 @@ export interface Paused {
   /** What the archive answered, short ("403 Forbidden") — never what the page says. */
   answer: string;
   signedAt?: string;
+  /** What the one stopped covered. */
+  covers?: SignCovers[];
 }
 
 export interface Lapsed {
@@ -59,6 +69,7 @@ export interface Lapsed {
   signedAt?: string;
   quote?: string;
   source?: string;
+  covers?: SignCovers[];
 }
 
 /** The longest answer kept of a refusal. */
@@ -77,6 +88,15 @@ export function signedOf(r: ArchiveRecord | undefined, now = Date.now()): Signed
   if (typeof v.terms !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(v.terms)) return undefined;
   return v as Signed;
 }
+
+/** What a signature covers, in one order — the images always; one that says nothing strom can read, those alone. */
+export function coversOf(s: { covers?: unknown } | undefined): SignCovers[] {
+  const said = s && Array.isArray(s.covers) ? s.covers : [];
+  return SIGN_COVERS.filter((c) => c === "images" || said.includes(c));
+}
+
+/** Whether a signature covers all a person would do there in a browser — not the images alone. */
+export const coversWork = (s: { covers?: unknown } | undefined): boolean => !!s && coversOf(s).length === SIGN_COVERS.length;
 
 /** A pause or a lapse: there at all is enough (what restricts counts though it is damaged). */
 const marked = <T extends { at: string }>(v: unknown): T | undefined =>
@@ -135,7 +155,7 @@ function liveRobots(entries: readonly KnownTerms[], nets: readonly string[], jus
 }
 
 /** What a signature given now would stand on: the words, their print, the robots.txt read — undefined where there is nothing to sign. */
-export function signBasis(known: readonly KnownTerms[], host: string, nets: readonly string[] = []): { hosts: string[]; basis: Omit<Signed, "at" | "tree" | "req"> } | undefined {
+export function signBasis(known: readonly KnownTerms[], host: string, nets: readonly string[] = []): { hosts: string[]; basis: Omit<Signed, "at" | "tree" | "req" | "covers"> } | undefined {
   const entries = archiveEntries(known, host);
   if (!signable(entries)) return undefined;
   const q = refusalQuote(entries.find((k) => within(host, k.host)) ?? entries[0]!)!;
@@ -204,12 +224,14 @@ export function signState(o: {
   const first = each[0];
   if (!first || each.some((s) => !s)) return { hosts };
   const print = termsPrint(entries);
-  if (each.some((s) => s!.terms !== print) || stricterThanSigned(entries, first, o.nets, o.robots)) return { hosts, lapsed: { at: "", signedAt: first.at, quote: first.quote, source: first.source }, over: first };
+  if (each.some((s) => s!.terms !== print) || stricterThanSigned(entries, first, o.nets, o.robots)) return { hosts, lapsed: { at: "", signedAt: first.at, quote: first.quote, source: first.source, covers: coversOf(first) }, over: first };
   if (!signable(entries)) return { hosts };
   // a word said after it that keeps the archive by hand (stricter is anybody's): it stands, it opens nothing
   const later = (at: string | undefined) => !at || !Number.isFinite(Date.parse(at)) || Date.parse(at) > Date.parse(first.at);
   if (recs.some((r) => (r.way === "manual" && later(r.at)) || ((r.floor === "manual" || r.floor === "forbidden") && r.floorBy !== "strom" && later(r.floorAt)))) return { hosts };
-  return { hosts, signed: first };
+  // the hosts of one archive are signed together: were they not alike, what all of them cover
+  const covers = SIGN_COVERS.filter((c) => each.every((s) => coversOf(s).includes(c)));
+  return { hosts, signed: covers.length === coversOf(first).length ? first : { ...first, covers } };
 }
 
 /** An answer as it is kept: one line, short, no control characters. */

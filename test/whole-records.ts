@@ -68,7 +68,7 @@ export const wholeRecords = (): AnyRecord[] =>
       },
       ...notes,
     },
-    { ...base("Q0001", "search"), question: "Křest", task: "T0901", recordsets: ["B0901"], scope: {}, method: "page-by-page", result: "negative", findings: ["S0901"], by: "main", ...notes },
+    { ...base("Q0001", "search"), question: "Křest", task: "T0901", recordsets: ["B0901"], scope: {}, method: "page-by-page", result: "negative", findings: ["S0901"], by: "main", together: { reading: "1850-01-01-B0901-1-2", letter: "A" }, ...notes },
     { ...base("T0001", "task"), level: "link", priority: 3, what: "Křest", where: ["B0901"], why: "chybí", doneWhen: "nalezen", subject: ["P0001"], state: "open", origin: "user", listWork: "describe", model: "m", ...notes },
     {
       ...base("X0001", "conflict"), title: "Dvě data", subject: ["P0001"], fact: "BIRT", claims: [{ source: "S0901", value: "1850", sent: { input: "I0901" } }, { value: "1851" }], state: "open",
@@ -111,7 +111,7 @@ export const wholeRecords = (): AnyRecord[] =>
       look: { text: "Přízemní.", certainty: "high", images: [{ url: "https://example.org/f", license: "CC0", credit: "k", file: "I0901", sha: "s", mime: "image/jpeg", at: AT, kind: "photo" }], origin: "research" },
       lookCheck: { next: "none", text: "Nic dalšího.", task: "T0901", at: AT, origin: "research" }, pictureSearch: { at: AT, found: true, text: "nic", task: "T0901" },
       locationSearch: { at: AT, found: true, text: "nic", task: "T0901", basis: "b", steps: "s" }, window: { from: 1800, to: 1900, at: AT, task: "T0901" },
-      maps: [], passed: [{ ...item("p1"), what: "Pozemková kniha", source: "S0901" }], manual: [], unknown: [{ ...item("u1"), text: "Kdo stavěl?", question: "T0901" }], archiveOnly: [],
+      maps: [], passed: [{ ...item("p1"), what: "Pozemková kniha", source: "S0901", found: false, range: { extent: "targeted", years: "1790–1810", pages: "f. 3–9" } }], manual: [], unknown: [{ ...item("u1"), text: "Kdo stavěl?", question: "T0901" }, { ...item("u2"), text: "Kniha říká jinak.", against: "p1", source: "S0901", years: { from: 1793, to: 1795 }, reads: [{ at: "2027-01-05", from: 1793, to: 1794, found: true, text: "Matěj v domě 9.", task: "T0901", source: "S0901", page: "f. 7" }], settled: { at: "2027-01-06", by: "user" } }], archiveOnly: [],
       pictures: [{ ...item("i1"), url: "https://example.org/o", license: "CC0", credit: "k", shows: "Dům" }], sensitive: ["e1"], byUser: true, same: ["A0901"], notSameAs: ["A0902"], hideLocation: true, reveal: ["e1"], done: AT,
       story: { ...story, facts: ["e1"], draft: { ...telling, facts: ["e1"] } }, ...notes,
     },

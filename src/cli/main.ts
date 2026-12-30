@@ -5,8 +5,9 @@ import { queueVerify, settleVerify } from "../core/verify.ts";
 import { settleNameStatus } from "../core/namestatusfix.ts";
 import { settleEventWords } from "../core/eventwords.ts";
 import fs from "node:fs";
-import { takeOverConnectors } from "../core/terms.ts";
+import { signEnded, takeOverConnectors } from "../core/terms.ts";
 import { wakeSettled } from "../core/archivewait.ts";
+import { followSigned, followSignedAll } from "../core/signedwait.ts";
 import { theirsNamed } from "../core/theirs.ts";
 import { agentInAncestry, ancestryUnread, notePersonFolder } from "../core/trust.ts";
 import { netTrust } from "../core/net.ts";
@@ -237,6 +238,17 @@ export async function main(argv: string[], io: IO, env: Env, cwd: string): Promi
   try {
     return await mainOf(argv, io, env, cwd);
   } finally {
+    // an archive stopped what the person let the agent do there: its tasks are the person's by hand again, in every
+    // research here — with no lock held any more (core/signedwait.ts)
+    if (signEnded()) {
+      try {
+        const ctx = Context.fromOptions({ env, cwd, io, json: false, values: {} });
+        const here = ctx.locateTree();
+        followSignedAll(env, [...(here ? [here] : []), ...ctx.knownTrees().map((k) => k.root)], ctx.settings.shared()?.value, "back");
+      } catch {
+        // the next start of an agent's work does it
+      }
+    }
     if (timing) stopTiming();
   }
 }
@@ -336,6 +348,8 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // every option is read — the agents' rules match only what follows the command's name (strom --json seal adopt
     // passed Codex's), so they are a second layer and strom the first
     refuseInJudge(env, def.path, parsed.positionals);
+    // before the research is opened by anything below: opened without it, a dry run would write
+    if (def.writes && v["dry-run"]) ctx.dryRun = true;
     if (def.refusesFirst) def.refusesFirst(ctx, { args: parsed.positionals, opts: v });
     // a help conversation (strom ask) reads only: strom refuses the rest itself, whatever the agent's permissions
     refuseInHelp(env, def.path, { writes: def.writes === true, dryRun: v["dry-run"] === true, options: Object.keys(v).filter((k) => v[k] !== undefined && v[k] !== false), hook: hookCall });
@@ -492,6 +506,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           settleWaiting(Tree.open(k.root, env));
           // …and the tasks that waited for a decision about an archive's images this version asks nobody for
           wakeSettled(Tree.open(k.root, env), ctx.settings.shared()?.value);
+          followSigned(Tree.open(k.root, env), ctx.settings.shared()?.value);
         } catch {
           // another computer's seal, a tree at work: its next bridge or switch settles it
         }
@@ -632,7 +647,6 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     const shows = severalRecords(def, args) ? match(["show"])?.def : undefined;
     if (!shows) checkArgs(def, args, parsed.fix, own, parsed.values);
 
-    if (def.writes && v["dry-run"]) ctx.dryRun = true;
     const work = async (): Promise<Result> => {
       // Never write on top of data that was changed outside strom.
       // (a command that locks only while it writes looks under the lock too: another strom may be in the middle of a write)

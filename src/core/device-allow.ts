@@ -125,14 +125,14 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
     case "offline":
       return n === 2;
     case "houses":
-      // the houses of the research, one house whole (spec 157 K1.1)
-      return n === 1 || n === 2;
+      // the houses of the research, one house whole (spec 157 K1.1); a region's list of sources is the computer's (spec 210)
+      return n === 1 || (n === 2 && sub !== "sources");
     case "health":
       // the tree check's reports, one of them, the built-in part (spec 091: read only)
       return n <= 2;
     case "review":
-      // the tasks to look at again after a change of the tree (spec 194 V2: read only)
-      return n === 1;
+      // the tasks to look at again after a change of the tree (spec 194 V2: read only), all the agent decided of them
+      return n === 1 || (n === 2 && sub === "decided");
     case "tasks":
       // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only);
       // the person's answer whole, to edit it (waiting.answer.whole, 1219)
@@ -246,8 +246,11 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // 157 K1.2, K1.3), its pictures asked to be taken in or looked for (spec 145 T14, T15 V4, as its story), a snapshot of
       // its street panorama by hand (T15), where houses stand and several houses at once (T18, as its story); the history of
       // the houses by itself on or off (POST houses) is a setting: the computer's; its history looked for further (T35,
-      // as its history asked for); its family found and checked, a resident linked to a person of the tree (T34)
-      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "family" || sub === "resident")) return undefined;
+      // as its history asked for); a contradiction read again (spec 208); its family found and checked, a resident linked to a person of the tree (T34);
+      // the sources of regions looked for (POST houses/regions, spec 209), their lists (POST houses/sources, spec 210) as a
+      // setting: the computer's; which sources of a house are gone through too — a house asked for without it is anyone's
+      if (n === 2 && sub === "request" && (body?.scope !== undefined || body?.what !== undefined)) return deny("houses.scope");
+      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "reread" || sub === "family" || sub === "resident")) return undefined;
       return deny(n === 1 ? "houses.auto" : "houses");
     case "runs":
       // a run asked to stop, or to finish now (spec 157 K3.3: {finish: true})
@@ -262,6 +265,8 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       if (n === 2 && (sub === "sort" || sub === "run")) return only(body?.confirm === "ask" && Object.keys(body).length === 1, `settings.${sub}`);
       // the second reader of the scans (spec 193): only turned off, what holds here ({"mode": "off"} and nothing else)
       if (n === 2 && sub === "second-reader") return only(body?.mode === "off" && Object.keys(body).length === 1, "settings.second-reader");
+      // more questions in one reading (spec 212): only turned off ({"on": false} and nothing else)
+      if (n === 2 && sub === "read-together") return only(body?.on === false && Object.keys(body).length === 1, "settings.read-together");
       // the default agent, model and effort (spec 181): the person's on the computer, as every setting
       // pictures for private use (spec 145 T15 V4, V7): the person's on the computer, as every setting
       // frames proposed when photos are sorted (spec 188 §9): the person's on the computer, as the intake's

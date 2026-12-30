@@ -12,11 +12,13 @@ import {
   HOUSE_HOLDER_HOWS,
   HOUSE_LOCATION_HOWS,
   HOUSE_LOOK_NEXT,
+  HOUSE_READ_EXTENTS,
   HOUSE_MAP_KINDS,
   HOUSE_NAME_BYS,
   HOUSE_NUMBER_CERTAINTIES,
   HOUSE_ORIGINS,
   HOUSE_RESIDENT_ROLES,
+  REGION_SOURCE_KINDS,
   INPUT_KINDS,
   JURISDICTIONS,
   PLACE_BY,
@@ -57,6 +59,8 @@ const TASK_SUBJECT: RecordType[] = [...ANY_SUBJECT, "conflict", "hypothesis"];
 /** A claim's sources in a house: a source of the research with its page, or an address. */
 const HOUSE_SOURCES: Spec = { t: "array", of: { source: R("source"), page: S({ max: 200 }), url: S({ max: 2000 }) } };
 /** What every item of a house has: its short ID, who wrote it, when. */
+/** One reading again of what a finding contradicts (HouseUnknown.reads). */
+const HOUSE_REREAD = { at: S({ req: true, max: 40 }), from: { t: "number", req: true, min: 1, max: 9999, int: true }, to: { t: "number", req: true, min: 1, max: 9999, int: true }, found: { t: "any", req: true }, text: S({ req: true, max: 1000 }), task: R("task"), source: R("source"), page: S({ max: 200 }) } as const;
 const HOUSE_ITEM = { id: S({ req: true, max: 12 }), origin: S({ req: true, enum: HOUSE_ORIGINS }), at: S({ max: 40 }) };
 /** A date of a house as the record gives it: a year, a year and a month, a day ("1781", "1868-05"). */
 const HOUSE_DATE = S({ max: 40 });
@@ -104,9 +108,9 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
       },
     },
     maps: { t: "array", req: true, of: { ...HOUSE_ITEM, kind: S({ req: true, enum: HOUSE_MAP_KINDS }), url: S({ max: 2000 }), manual: { t: "any" }, sheet: S({ max: 200 }), label: S({ max: 300 }) } },
-    passed: { t: "array", req: true, of: { ...HOUSE_ITEM, what: S({ req: true, max: 1000 }), source: R("source"), url: S({ max: 2000 }), found: { t: "any" }, checklist: { t: "any" } } },
+    passed: { t: "array", req: true, of: { ...HOUSE_ITEM, what: S({ req: true, max: 1000 }), source: R("source"), url: S({ max: 2000 }), found: { t: "any" }, checklist: { t: "any" }, range: { t: "object", of: { extent: S({ req: true, enum: HOUSE_READ_EXTENTS }), years: S({ max: 100 }), pages: S({ max: 200 }) } }, of: { t: "strings" }, left: { t: "strings" }, unavailable: { t: "any" }, task: R("task") } },
     manual: { t: "array", req: true, of: { ...HOUSE_ITEM, what: S({ req: true, max: 1000 }), url: S({ max: 2000 }), why: S({ max: 500 }) } },
-    unknown: { t: "array", req: true, of: { ...HOUSE_ITEM, text: S({ req: true, max: 1000 }), question: R("task"), about: S({ enum: ["look"] }) } },
+    unknown: { t: "array", req: true, of: { ...HOUSE_ITEM, text: S({ req: true, max: 1000 }), question: R("task"), about: S({ enum: ["look"] }), against: S({ max: 12 }), source: R("source"), years: { t: "object", of: { from: { t: "number", req: true, min: 1, max: 9999, int: true }, to: { t: "number", req: true, min: 1, max: 9999, int: true } } }, reads: { t: "array", of: HOUSE_REREAD }, settled: { t: "object", of: { at: S({ req: true, max: 40 }), by: { t: "string", req: true, enum: ["user"] } } } } },
     lookCheck: { t: "object", of: { next: S({ req: true, enum: HOUSE_LOOK_NEXT }), text: S({ req: true, max: 1000 }), task: R("task"), at: S({ req: true, max: 40 }), origin: S({ req: true, enum: HOUSE_ORIGINS }) } },
     pictureSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task") } },
     window: { t: "object", of: { from: { t: "number", req: true, min: 0, max: 9999, int: true }, to: { t: "number", req: true, min: 0, max: 9999, int: true }, past: S({ enum: ["none"] }), future: S({ enum: ["none"] }), at: S({ req: true, max: 40 }), task: R("task") } },
@@ -119,6 +123,42 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     streets: {
       t: "array",
       of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), was: S({ max: 200 }), from: S({ max: 40 }), renumbered: S({ max: 1000 }), text: S({ max: 1000 }), url: S({ max: 2000 }), source: R("source") },
+    },
+    // the lists of sources of regions founded for this municipality (spec 209)
+    regions: {
+      t: "array",
+      of: {
+        ...HOUSE_ITEM,
+        key: S({ req: true, max: 100 }),
+        name: S({ req: true, max: 80 }),
+        country: S({ max: 2 }),
+        names: { t: "strings" },
+        was: { t: "strings" },
+        done: S({ max: 40 }),
+        base: { t: "strings" },
+        gaps: { t: "array", of: { ...HOUSE_ITEM, place: R("place"), from: { t: "number", min: 1, max: 9999, int: true }, to: { t: "number", min: 1, max: 9999, int: true }, why: S({ max: 500 }), seen: S({ max: 40 }) } },
+        sources: {
+          t: "array",
+          req: true,
+          of: {
+            ...HOUSE_ITEM,
+            kind: S({ enum: REGION_SOURCE_KINDS }),
+            what: S({ max: 1000 }),
+            url: S({ max: 2000 }),
+            years: S({ max: 100 }),
+            by: S({ enum: ["agent", "hand"] }),
+            opened: S({ max: 40 }),
+            of: S({ max: 60 }),
+            none: { t: "any" },
+            gone: S({ max: 40 }),
+            failed: { t: "strings" },
+            added: S({ max: 40 }),
+            ids: { t: "strings" },
+            why: S({ max: 500 }),
+            off: { t: "object", of: { at: S({ req: true, max: 40 }), by: S({ req: true, enum: HOUSE_ORIGINS }), why: S({ max: 500 }) } },
+          },
+        },
+      },
     },
     archiveOnly: { t: "array", req: true, of: { ...HOUSE_ITEM, archive: S({ req: true, max: 300 }), fond: S({ max: 300 }), signature: S({ max: 200 }), what: S({ max: 1000 }), url: S({ max: 2000 }) } },
     town: { t: "any" },
@@ -254,7 +294,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     awaits: { t: "object", of: { recordset: R("recordset", true), images: S({ req: true, max: 200 }), folder: S({ req: true, max: 200 }), again: S({ max: 200 }) } },
     awaitsCheck: { t: "object", of: { url: S({ req: true, max: 2000 }), ask: S({ req: true }) } },
     awaitsPermission: { t: "object", of: { hosts: { t: "strings", req: true, min: 1 }, since: S({ req: true }), title: S({ max: 300 }) } },
-    wait: { t: "object", of: { kind: S({ enum: WAIT_KINDS }), to: S({ max: 300 }), note: S({ max: 500 }), url: S({ max: 2000 }), book: R("recordset"), takeBack: { t: "strings" }, human: { t: "any" } } },
+    wait: { t: "object", of: { kind: S({ enum: WAIT_KINDS }), to: S({ max: 300 }), note: S({ max: 500 }), url: S({ max: 2000 }), book: R("recordset"), takeBack: { t: "strings" }, human: { t: "any" }, byHand: S({ max: 40 }) } },
+    taken: { t: "object", of: { at: S({ req: true }), url: S({ req: true, max: 2000 }), signedAt: S({ req: true }), was: { t: "any" } } },
     sent: { t: "object", of: { at: S({ req: true }), by: S({ req: true }) } },
     splitFrom: R("task"),
     auditFix: { t: "object", of: { at: S({ req: true }), by: S({ req: true }), givenIn: S({ enum: ["app"] }), before: { t: "any" }, made: { t: "strings", req: true }, after: { t: "any" } } },
@@ -275,6 +316,9 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     lookLocate: { t: "any" },
     lookAddress: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "number", min: 0, max: 1000 }, failed: { t: "any" } } },
     extend: S({ enum: ["past", "future", "both"] }),
+    scope: { t: "object", of: { kind: S({ req: true, enum: ["new", "rest", "chosen", "all"] }), sources: { t: "strings" }, people: { t: "any" } } },
+    reread: { t: "object", of: { unknown: S({ req: true, max: 12 }), from: { t: "number", req: true, min: 1, max: 9999, int: true }, to: { t: "number", req: true, min: 1, max: 9999, int: true } } },
+    refresh: { t: "object", of: { shipped: { t: "strings" }, gone: { t: "strings" }, gaps: { t: "strings" } } },
     retried: { t: "object", of: { at: S({ req: true }), by: S({ req: true, max: 100 }), givenIn: S({ enum: ["app"] }), times: { t: "strings" } } },
     kinds: { t: "strings" },
     proposal: { t: "object", of: { source: R("source", true), text: S({ req: true }), by: S({ req: true, max: 100 }), at: S({ req: true }), why: S({ max: 1000 }), reading: S({ max: 64 }) } },

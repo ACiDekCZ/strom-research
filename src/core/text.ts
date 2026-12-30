@@ -209,3 +209,11 @@ export function decodeText(buf: Uint8Array): string {
   if (b.length >= 4 && b[0] === 0 && ascii(b[1]) && b[2] === 0 && ascii(b[3])) return be(0);
   return b.toString("utf8").replace(/^﻿/, "");
 }
+
+/**
+ * Text folded for a search in a list (the queue, the agent's decisions): foldText (case, the marks of any accent, ß, ł,
+ * đ, ø, æ, œ) — any mark left, and the dotless ı, too.
+ */
+export function searchFold(s: string): string {
+  return foldText(s).replace(/\p{M}/gu, "").replace(/ı/gu, "i");
+}

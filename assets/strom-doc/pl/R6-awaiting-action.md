@@ -51,6 +51,14 @@ tylko w nim. Lista jest za każdym razem obliczana z badania, nic się do niej n
 
 <!-- zdroj: research:94e3711c src/core/missing.ts (MISSING_LIMIT 10, zároveň > 1/10), src/core/sync.ts people.missing, src/core/waiting.ts missingAskedItems, src/commands/sync.ts sync missing, src/cli/menu-waiting.ts decideMissing · app:78bdac63 src/ui/waiting-missing-ui.ts, strings.ts missingAsk -->
 
+- **Badanie nowsze niż 1.47.0:** do pozycji **Usunięte w aplikacji, w badaniu pozostaje** trafia raz także to,
+  co dodano w aplikacji i cofnięto, zanim
+  badanie do 1.46.0 zdążyło to zapisać: dana, osoba, dziecko rodziców, kolejne imię lub nazwisko, notatka. Tego, co
+  dokumentuje źródło, co człowiek już rozstrzygnął i co jest niepewne, badanie nie proponuje. Po **Zachowaj** nie pyta
+  ponownie.
+
+<!-- zdroj: research:b76a3f3a src/core/sync.ts (přidané a zrušené v aplikaci, než to výzkum do 1.46.0 zapsal; jednou) -->
+
 <a id="R6.1.1"></a>
 ### R6.1.1 Liczba i co jest tylko w terminalu
 
@@ -302,6 +310,11 @@ transkrypcje**, zob. [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decyzje 
   Strom tej grupy nie ma.
 - **Obsługa:** terminal: **Co czeka** → pozycja, `strom hypothesis decide H… --proposed | --keep-open`. Te same wybory
   są w przeglądzie osoby: **Rozszerz badanie** → **Przegląd osoby** → **Hipotezy o osobie (n)**.
+- **Aplikacja nowsza niż 3.42.0 z badaniem nowszym niż 1.47.0:** **Rozstrzygnął agent** pokazuje rzeczywistą liczbę
+  i wszystkie rozstrzygnięcia, po 20 aż do najstarszego; także najstarsze można cofnąć.
+  - wyszukiwanie obejmuje wszystkie: treść (także poprzednią), powód, imiona i nazwiska osób, numer zadania i osoby;
+  - **Co zrobił agent** zawęża listę: **Zachowane**, **Treść zmieniona**, **Porzucone**, **Scalone**, **Przywrócone**;
+  - gdy badanie nie działa, starsze rozstrzygnięcia pokażą się, gdy zacznie działać.
 - **Obowiązuje od:** badanie 1.28.0
 - **Od badania 1.29.0:** także otwarte hipotezy bez propozycji (**Rozstrzygnąć**, **Zostawić otwartą**), **Zmienić
   rozstrzygnięcie** i wybór **Kto rozstrzyga hipotezy**.
@@ -309,6 +322,8 @@ transkrypcje**, zob. [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decyzje 
   powodem, także kilka naraz ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3), [R5.6.4](R5-conflicts.md#R5.6.4)).
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
+
+<!-- zdroj: app:9bb579fc, 77536d53, b5a331ed src/strings.ts reconsider.decided (filter, po 20, hledání) · research:da917b8b, 271617c8 -->
 
 <a id="R6.3.5"></a>
 ### R6.3.5 Czy to pochodzi z drzewa genealogicznego?
@@ -405,6 +420,9 @@ wiadomością.
   aplikacji 3.38.0 po kilka naraz i z miejscem i etapem, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · terminal:
   w **Co czeka** litera sekcji,
   `?` przełącza na **Czeka na odpowiedź**.
+- **Dlaczego ręcznie** (aplikacja nowsza niż 3.42.0 z badaniem nowszym niż 1.47.0): przy zadaniu, które wykonuje
+  człowiek, stoi w **Do załatwienia** powód „Ręcznie: …”, np. logowanie, płatny dostęp lub warunki strony
+  ([S10.5.2](S10-houses.md#S10.5.2)).
 - **Obowiązuje od:** badanie 1.14.0
 - **Od badania 1.35.0:** badanie przy pozycji wysyła także jej księgę. Aplikacja 3.30.0 umie pogrupować pozycje według
   księgi ([S4.4.4](S4-research-from-the-app.md#S4.4.4)); w **Co czeka** jest przegląd ksiąg z największą liczbą
@@ -422,6 +440,8 @@ wiadomością.
   pomagają, stoją w **Co czeka** dopiero za pracą na liniach, z powodem jak w kolejce
   ([R2.3](R2-lines-and-queue.md#R2.3)). Liczą się osobno („5 + 2”). Aplikacja:
   [S4.4](S4-research-from-the-app.md#S4.4).
+
+<!-- zdroj: research:aa7b5630 src/core/signedwait.ts BY_HAND · app:2e7b08de strings „Ručně: …“ · dirigent:spec/211 -->
 
 <!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->

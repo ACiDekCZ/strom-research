@@ -8,6 +8,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -94,8 +95,8 @@ async function researched(w: World) {
     ["holder", h9, "--name", "Bodlák Lhoták", "--since", "1820", "--until", "1858", "--how", "purchase"], // h2
     ["resident", h9, "--name", "Lhotáková Marie".normalize("NFD"), "--role", "servant", "--since", "1862", "--until", "1868"], // r1
     ["resident", h9, "--name", "Иван Лхотак", "--role", "lodger", "--since", "1880", "--until", "1890"], // r2
-    ["resident", h9, "--name", "Hostivít Lhoták", "--role", "tenant", "--since", "1927", "--until", "1929"], // r3
-    ["resident", h9, "--name", "Lhoták Beze Roku", "--role", "other"], // r4
+    ["resident", h9, "--name", "Hostivít Lhoták", "--role", "tenant", "--since", "1927", "--until", "1929", "--died", "1929", "--url", "https://example.org/matrika"], // r3
+    ["resident", h9, "--name", "Lhoták Beze Roku", "--role", "other", "--undated"], // r4
     ["resident", h9, "--name", "Vrbová Žofie", "--role", "servant", "--since", "1862", "--until", "1870"], // r5
     ["resident", h9, "--name", "Kvído Novotný", "--role", "lodger", "--since", "1870", "--until", "1880"], // r6
   ];
@@ -243,6 +244,12 @@ test("the family of a house: found by surname at its research's close, the agent
     const r1x = byItem(w, "r1");
     assert.deepEqual([r1x.state, r1x.proposal?.abandon, r1x.proposal?.variant], ["open", true, "B"]);
     assert.deepEqual(validateRecord(r1x), []);
+    // …taken as proposed: none holds (its B only speaks for it, no variant is chosen)
+    await w.ok(["hypothesis", "decide", r1x.id, "--proposed"]);
+    const r1y = byItem(w, "r1");
+    assert.deepEqual([r1y.state, r1y.chosen, r1y.decidedBy, r1y.decision, r1y.proposal], ["abandoned", undefined, "user", "služka z jiné vsi, rodiče jinde", undefined]);
+    assert.deepEqual(validateRecord(r1y), []);
+    assert.match(execFileSync("git", ["log", "-1", "--format=%B"], { cwd: w.cwd, encoding: "utf8" }), /abandoned as proposed/u);
     // nothing new in the tree
     assert.equal(open(w).list<Person>("person").length, people);
 

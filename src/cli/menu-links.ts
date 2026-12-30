@@ -25,7 +25,8 @@ import { choosePace } from "../commands/setup.ts";
 import type { AppClient, Conflict, Family, House, Hypothesis, HypothesisVariant, HypothesisWrote, Person, Research, Session, Source, Task, VariantLink } from "../core/model.ts";
 import { DevicePreview } from "../core/deviceagent.ts";
 import { findHouse, forHouse, houseRows, housesOfTask, houseWork, townOfTask, type HouseRow } from "../core/houses.ts";
-import { houseAskEstimate, townOfFactsName } from "../core/houseauto.ts";
+import { houseAskEstimate, scopeAsked, scopeSaid, townOfFactsName } from "../core/houseauto.ts";
+import { scopeShare } from "../core/housescope.ts";
 import { costPartial, monthSpend, sessionCost } from "../core/session.ts";
 import { adoptAskedSince, adoptFailedSince, adoptedAt, adoptionNeverCame, awaitAdoption, nothingSince, removedByItsDecision, SYNC_INBOX, keptLines, clientLabel, undoSync, withoutImages, type SyncInput, type UndoKept } from "../core/sync.ts";
 import { moveToTrash } from "../core/trash.ts";
@@ -34,7 +35,7 @@ import { appBrowsers, browserKind, kindReaches, type BrowserKind } from "../core
 import { appWindow } from "../core/appbrowser.ts";
 import { moveTree, type Move } from "./move.ts";
 import { changeLines } from "../core/changelog.ts";
-import { startLive } from "../core/live.ts";
+import { bridgeNotStarted, startLive } from "../core/live.ts";
 import { adoptAppUrl, appTreeNameFromInstall, defaultAppUrl, stromAppUrl } from "../core/stromapp.ts";
 import { stromReadsTags } from "../gedcom/export.ts";
 import { appMarkFromInstall, LINK_WORK_DEFAULT, LINK_WORK_MAX, type LINK_WORK_DOS } from "../core/links.ts";
@@ -60,7 +61,7 @@ import { PROFILES } from "../agents/profiles.ts";
 import { checkRunChoice, runChoices } from "../core/runchoice.ts";
 import { isAgent } from "../core/which.ts";
 import { foldText, safeFolderName } from "../core/text.ts";
-import { StromError } from "../core/errors.ts";
+import { StromError, UsageError } from "../core/errors.ts";
 import { forgetTree } from "../commands/trees.ts";
 import { archiveQuestions } from "../core/archiveasks.ts";
 import { questionHosts } from "../core/terms.ts";
@@ -492,7 +493,7 @@ function townNameFree(tree: Tree, row: HouseRow): boolean {
  * wanted — the skeleton first. The person's run.confirm no: the estimate one line (its price too), queued and started at
  * once (spec 030 K6.3a).
  */
-export async function houseSearch(ctx: Context, run: Run, lang: string, root: string, ref: string, withRefs: string[] = [], addTown = false): Promise<boolean> {
+export async function houseSearch(ctx: Context, run: Run, lang: string, root: string, ref: string, withRefs: string[] = [], addTown = false, of: { scope?: "unpassed" | "all"; sources?: string; what?: "house" | "people" } = {}): Promise<boolean> {
   const t = translator(lang);
   const tree = Tree.open(root, ctx.env);
   const rows = houseRows(tree, { on: true });
@@ -512,9 +513,21 @@ export async function houseSearch(ctx: Context, run: Run, lang: string, root: st
   // T31 Z2) and no place of that name is written already (which one is meant is the person's to say in the tree)
   const townMade = !row.place.id && addTown && townNameFree(tree, row);
   if (!row.place.id && !townMade) return stop(ctx, t("ui.link.house.town", { house }));
+  // which of its sources (spec 210 K5.5); every source of it gone through: nothing is asked for (K5.4)
+  const group = [row, ...more.filter((r): r is HouseRow => !!r)];
+  let all: ReturnType<typeof scopeAsked>;
+  try {
+    all = scopeAsked(tree, group, { ...(of.scope ? { kind: of.scope } : {}), ...(of.sources ? { sources: of.sources.split(",") } : {}), ...(of.what ? { people: of.what === "people" } : {}) });
+  } catch (e) {
+    // chosen in the app before the list changed
+    if (e instanceof UsageError && e.code?.startsWith("house.sources.")) return stop(ctx, t("ui.link.house.sources"));
+    throw e;
+  }
+  if (all?.none) return stop(ctx, lines(t("ui.house.complete", { house }), all.unknown ? t("ui.house.unsaid", { n: all.unknown }) : undefined, `strom house request ${row.id ?? `"${row.key}"`} --scope all`));
   // its session is strom run's: the agent's CLI not here said before the estimate and the question
   if (!(await agentCliHere(ctx, run, lang, tree))) return false;
-  const est = houseAskEstimate(tree, row.place.id ?? "", 1 + more.length);
+  const est = houseAskEstimate(tree, row.place.id ?? "", 1 + more.length, scopeShare(tree, group, all?.scope));
+  const which = all?.scope ? scopeSaid(lang, all.scope) : undefined;
   // a price in money stays the terminal's question; the yes of a device that opened it (no price): queued and started
   // now, both questions answered (spec 094 K3.15)
   const priced = est.usd !== undefined;
@@ -530,11 +543,13 @@ export async function houseSearch(ctx: Context, run: Run, lang: string, root: st
   const said = what.trim().replace(/[.:]$/u, "");
   if (yes) out(ctx, deviceYesLine(ctx.deviceYes!, lang, said, tree.config.name));
   else if (unasked) {
+    if (which) out(ctx, which);
     out(ctx, [minutes, usd].filter(Boolean).join(" "));
     out(ctx, t("ui.link.noconfirm", { what: said, name: tree.config.name }));
-  } else if (!(await asks(ctx, lang, root, what, lines(minutes, usd), false))) return false;
+  } else if (!(await asks(ctx, lang, root, what, lines(which, minutes, usd), false))) return false;
+  const ofArgs = [...(of.scope ? ["--scope", of.scope] : []), ...(of.sources ? ["--source", of.sources] : []), ...(of.what ? [of.what === "people" ? "--with-people" : "--house-only"] : [])];
   const ids = [row, ...more].map((r) => r!.id ?? r!.key);
-  if ((await run(["house", "request", ids[0]!, ...ids.slice(1).flatMap((x) => ["--with", x]), ...(townMade ? ["--add-town"] : []), "--yes"], true)) !== 0) return false;
+  if ((await run(["house", "request", ids[0]!, ...ids.slice(1).flatMap((x) => ["--with", x]), ...(townMade ? ["--add-town"] : []), ...ofArgs, "--yes"], true)) !== 0) return false;
   // its tasks now: the municipality's skeleton (when alive) before the house
   const after = Tree.open(root, ctx.env);
   const now = findHouse(after, row.key);
@@ -1672,7 +1687,7 @@ export async function newFromApp(ctx: Context, runIn: RunIn, token: string, open
   const since = Date.now();
   awaitAdoption(root, token, move?.file, !made);
   const info = startLive(root, ctx.env, { current: true });
-  if (!info) throw new StromError("the bridge did not start", { hint: "strom live serve shows why" });
+  if (!info) throw bridgeNotStarted(root, ctx.env, since);
   const url = adoptAppUrl(info.url, ctx.settings);
   const waitMs = Number(ctx.env.STROM_ADOPT_WAIT_MS ?? 30 * 60_000);
   const minutes = Math.max(1, Math.round(waitMs / 60_000));

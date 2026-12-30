@@ -17,7 +17,7 @@ import { refusedWrite } from "./transcriptguard.ts";
 import { refusedHanded } from "./handover.ts";
 import { takesAway, type AddOnly } from "./addonly.ts";
 import { folderStamp, readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
-import { acquireLock, withLock } from "./lock.ts";
+import { acquireLock, sleepSync, withLock } from "./lock.ts";
 import { idOrder } from "./idorder.ts";
 
 /** How long a writer waits for the tree while another one works (a long intake, a batch). */
@@ -42,7 +42,7 @@ export const SEAL_FOREIGN = "seal.foreign";
 
 // between releases the candidate being made (a bridge run from the sources says what it is: the Strom app goes by it);
 // at a release the release's own (package.json)
-export const VERSION = "1.47.0";
+export const VERSION = "1.48.0";
 
 /** .strom/cut-write.json: the files of a write under way, each with its content and the hash of what it was before (none: not there). */
 interface CutWrite {
@@ -432,17 +432,47 @@ export class Tree {
 
   async holdTreeLock<T>(fn: () => Promise<T>): Promise<T> {
     if (this.lockDepth > 0) return fn();
-    const release = acquireLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000 });
-    this.lockDepth = 1;
-    try {
+    const take = () => acquireLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000 });
+    const enter = () => {
+      this.lockDepth = 1;
       this.finishCut();
       this.fresh();
+    };
+    let release = take();
+    try {
+      enter();
+      this.stepAside = (ms) => {
+        this.lockDepth = 0;
+        this.flushCounters();
+        release();
+        release = () => {};
+        sleepSync(ms);
+        release = take();
+        enter();
+      };
       return await fn();
     } finally {
+      this.stepAside = undefined;
       this.lockDepth = 0;
       this.flushCounters();
       release();
     }
+  }
+
+  /** Lets the lock a whole command holds go for a moment (holdTreeLock). */
+  private stepAside: ((ms: number) => void) | undefined;
+
+  /**
+   * Let another strom at the tree for a moment, the lock of a whole command given up meanwhile and taken again, what is
+   * read after it read afresh: a command that locks only while it writes has its commit to make yet, and nobody can
+   * while this one holds the tree. Only for a command that wrote nothing so far. Whether it could (never under a lock
+   * held for one step of the work).
+   */
+  giveWay(ms: number): boolean {
+    if (this.lockDepth > 1 || (this.lockDepth === 1 && !this.stepAside) || this.uncommitted().length) return false;
+    if (this.lockDepth === 0) sleepSync(ms);
+    else this.stepAside!(ms);
+    return true;
   }
 
   /** What a write done whole or not at all (putMany `whole`) is about to put into its files, until each is there. */

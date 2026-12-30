@@ -178,6 +178,8 @@ const DEVICE = [
   "POST conflict/apply {}",
   // the tasks to look at again after a change of the tree, kept, dropped, taken as proposed, undone (spec 194 V2, V8)
   "GET review",
+  // all the agent decided, a page at a time (B097)
+  "GET review/decided",
   "POST review {\"do\":\"keep\"}",
   "POST review {\"do\":\"drop\"}",
   "POST review {\"do\":\"proposal\"}",
@@ -192,6 +194,24 @@ const DEVICE = [
   "POST archives/route {\"route\":\"browser\"}",
   "POST archives/common {}",
   "POST archives/revoke {}",
+  // who read the images of a source; the second reader of the scans turned off (spec 193); a result of a task handed
+  // over looked at and taken in from the phone (spec 201 V4): a file put aside, what taking it in would do, the
+  // agent's look at it, a person to decide the results
+  "GET readers",
+  "POST settings/second-reader {\"mode\":\"off\"}",
+  // more questions in one reading turned off (spec 212)
+  "POST settings/read-together {\"on\":false}",
+  "GET handover/jobs/<job>",
+  "GET handover/files/<sha>",
+  "GET handover/files/<sha>/plan",
+  "GET handover/files/<sha>/plan/new",
+  "GET handover/files/<sha>/scan/<scan>",
+  "GET handover/files/<sha>/review",
+  "GET handover/results/<result>",
+  "POST handover/jobs/<job>/cancel {}",
+  "POST handover/files/<sha>/review {}",
+  "POST handover/files/<sha>/review/stop {}",
+  "POST handover/decide {\"decide\":\"human\"}",
 ];
 // only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
 const COMPUTER = [
@@ -281,6 +301,24 @@ const COMPUTER = [
   // the app's request the person answers in the research's window (spec 206 V4)
   "POST archives/sign {\"do\":\"start\"}",
   "POST archives/sign {\"do\":\"cancel\"}",
+  // the second reader of the scans turned on or changed (spec 193); a list after the person's request (spec 190); what is
+  // gone from the app's tree or missing in a file sent, decided whole (W-D, W-N-I…)
+  // what would go to somebody or return, its texts, a file put aside by the computer's app, the agent to decide (spec 201)
+  "POST settings/second-reader {\"mode\":\"smart\"}",
+  // …and more questions in one reading (spec 212): each reading then costs more
+  "POST settings/read-together {\"on\":true}",
+  "POST lists/task {}",
+  "POST waiting/W-D {\"do\":\"keep\"}",
+  "POST waiting/W-D {\"do\":\"take\"}",
+  "POST waiting/W-D {\"do\":\"undo\"}",
+  "POST waiting/W-N-<input> {\"do\":\"keep\"}",
+  "POST waiting/W-N-<input> {\"do\":\"each\"}",
+  "GET handover/preview",
+  "GET handover/texts",
+  "GET handover/return/preview",
+  "PUT handover/files/<sha> {}",
+  "POST handover/texts-read {}",
+  "POST handover/decide {\"decide\":\"agent\"}",
 ];
 // the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
 const GATEWAY = [
@@ -311,6 +349,17 @@ const GATEWAY = [
   // the app paired here: a check of a site answered, whether it is paired (spec 175 K1.2, K4)
   "POST device/check/<task> {\"check\":\"works\"}",
   "POST device/me {}",
+  // what the person does with a hand-over from the phone (spec 201 V4)
+  "POST device/handover/hand {}",
+  "POST device/handover/again {}",
+  "POST device/handover/open {}",
+  "POST device/handover/return {}",
+  "POST device/handover/reveal {}",
+  "POST device/handover/accept {}",
+  "POST device/handover/undo {}",
+  "POST device/handover/take-back {}",
+  "POST device/handover/hand-again {}",
+  "POST device/handover/snooze {}",
 ];
 
 // what this strom takes that the app does not call yet at that commit (spec 156 K3.3): a device's too
@@ -318,9 +367,8 @@ const TO_COME: [string, string, unknown][] = [
   // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
   ["POST", "browser/fix", { key: "permit:archive.example.org" }],
   ["POST", "browser/fix", { do: "show" }],
-  // who read the images of a source; the second reader of the scans turned off (spec 193)
-  ["GET", "readers", undefined],
-  ["POST", "settings/second-reader", { mode: "off" }],
+  // a contradiction of a house read again (spec 208 K2.4): as its history looked for further
+  ["POST", "houses/reread", { house: "A0001", unknown: "u1", from: 1790, to: 1810 }],
 ];
 
 /** The computer's alone, with the action a device's refusal names: a suggestion of a new line closed or offered again (spec 183). */
@@ -333,6 +381,13 @@ const COMPUTER_ACTION: [string, string, unknown, string][] = [
   ["POST", "archives/route/x", {}, "archives"],
   ["POST", "archives/ask", {}, "archives"],
   ["GET", "archives/sign", undefined, "archives"],
+  // the sources of regions looked for: in the settings of the research alone (spec 209)
+  ["POST", "houses/regions", { regions: ["cz-bohemia"] }, "houses"],
+  // the list of a region's sources, read and changed (spec 210 K2.6); which sources of a house are gone through (K5)
+  ["GET", "houses/sources", undefined, "houses"],
+  ["POST", "houses/sources", { region: "cz-bohemia", op: "drop", id: "schaller", rev: "0123456789abcdef" }, "houses"],
+  ["POST", "houses/request", { house: "A0001", scope: { kind: "all" } }, "houses.scope"],
+  ["POST", "houses/request", { house: "A0001", what: "people" }, "houses.scope"],
   ["POST", "directions/suggest/S-A-P0007", { do: "close" }, "directions.suggest"],
   ["POST", "directions/suggest/S-B-P0012", { do: "reopen" }, "directions.suggest"],
   // frames proposed when photos are sorted: a setting (spec 188 §9); nothing else under a photo's frames

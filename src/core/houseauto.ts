@@ -5,9 +5,11 @@
 // A house the person asks for (strom house request, the Strom app's link house&do=search) comes on top whatever the
 // setting says. Off: the tasks raised by themselves are held (core/houses.ts houseHeld), nothing written.
 
+import { raiseRegions, regionLacks, regionsBridge, regionsSettled, regionTaskDone, settleHandedRegions } from "./houseregions.ts";
+import { joinSameRegions } from "./regionsources.ts";
 import { houseStoryFacts, houseStoryOf, raiseHouseStories } from "./housestory.ts";
 import { UsageError } from "./errors.ts";
-import type { House, Input, Person, Place, Search, Session, Task } from "./model.ts";
+import type { House, HouseScope, Input, Person, Place, Search, Session, Task } from "./model.ts";
 import {
   dropNoMoreLook,
   findHouse,
@@ -19,6 +21,7 @@ import {
   housesOfTask,
   housesStatus,
   houseWork,
+  regionOfTask,
   locateHandOf,
   locateNotFound,
   LOCATE_HAND_PREFIX,
@@ -36,7 +39,9 @@ import { locateAgain, streetLines } from "./housestreet.ts";
 import { compareHouses } from "./streets.ts";
 import { kinship } from "./kin.ts";
 import { webRequestsOf } from "./metrics.ts";
-import { sourceChecklist } from "./housesources.ts";
+import { lateSources, scopeChecklist, sourceChecklist } from "./housesources.ts";
+import { sessionsShort } from "./sessionshort.ts";
+import { houseSourceStates, planScope, scopeSources, type HouseScopeAsk, type HouseScopePlan, type HouseSourceState } from "./housescope.ts";
 import { layersFor } from "./maplayers.ts";
 import { familiesAsChild } from "./people.ts";
 import { create, update } from "./records.ts";
@@ -50,6 +55,7 @@ import { questionHosts } from "./terms.ts";
 import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 import { houseLocated } from "./housefind.ts";
+import { forReread, REREAD_MINUTES, unknownLine } from "./housereread.ts";
 import { FAMILY_CHECK_MINUTES, familyCheckTask, forFamilyCheck, writeFamilyFinds } from "./housefamily.ts";
 import { linkSure } from "./housepeople.ts";
 import { extendWay, historyDoneOf, houseWindowOf, liveHistoryOf, recordWindows, type ExtendDir } from "./housewindow.ts";
@@ -72,7 +78,7 @@ export const HOUSE_MEASURED_MIN = 3;
 /** The level of the tasks of houses: adding to what the tree knows. */
 export const HOUSE_LEVEL = "enrich" as const;
 
-const LIVE = new Set<Task["state"]>(["open", "doing", "parked", "waiting"]);
+export const LIVE = new Set<Task["state"]>(["open", "doing", "parked", "waiting"]);
 
 /** A house the research of houses takes by itself. */
 export interface AutoHouse {
@@ -129,8 +135,7 @@ export function houseAuto(tree: Tree, rows: HouseRow[] = houseRows(tree)): { hou
 /** What one session of a kind took here, measured (minutes and its price), the middle of them. */
 export function measured(tree: Tree, pick: (t: Task) => boolean): { minutes: number; usd: number } | undefined {
   const tasks = new Map(tree.list<Task>("task").map((t) => [t.id, t]));
-  const done = tree
-    .list<Session>("session")
+  const done = sessionsShort(tree)
     .filter((s) => s.state !== "open" && s.ended && !s.metrics?.costPartial && (s.metrics?.costUsd ?? 0) > 0 && !!s.task && tasks.has(s.task) && pick(tasks.get(s.task)!));
   if (done.length < HOUSE_MEASURED_MIN) return undefined;
   const mid = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)]!;
@@ -157,12 +162,13 @@ export function houseEstimate(
   perTown: { minutes: number; usd?: number };
   perPicture: { minutes: number; usd?: number; measured: boolean };
   perFamilyCheck: { minutes: number; usd?: number; measured: boolean };
+  perReread: { minutes: number; usd?: number; measured: boolean };
 } {
   const houses = auto.houses.filter((h) => h.state !== "done").length;
   const towns = auto.towns.filter((id) => !townRecord(tree, id)?.done).length;
-  const house = measured(tree, (t) => houseWork(t) === "house");
+  const { measured: known, ...perHouse } = houseSession(tree);
+  const house = known ? { usd: perHouse.usd! } : undefined;
   const town = measured(tree, (t) => houseWork(t) === "town");
-  const perHouse = house ? { minutes: house.minutes, usd: house.usd } : { minutes: HOUSE_MINUTES };
   const perTown = town ? { minutes: town.minutes, usd: town.usd } : { minutes: TOWN_MINUTES };
   const minutes = towns * perTown.minutes + houses * perHouse.minutes;
   const usd = (houses === 0 || house) && (towns === 0 || town) && (houses || towns) ? Math.round(((house?.usd ?? 0) * houses + (town?.usd ?? 0) * towns) * 100) / 100 : undefined;
@@ -172,7 +178,10 @@ export function houseEstimate(
   // a check of a house's family (spec 145 T34): what such sessions took here, else FAMILY_CHECK_MINUTES and no price
   const family = measured(tree, forFamilyCheck);
   const perFamilyCheck = family ? { minutes: family.minutes, usd: family.usd, measured: true } : { minutes: FAMILY_CHECK_MINUTES, measured: false };
-  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown, perPicture, perFamilyCheck };
+  // a contradiction read again (spec 208): likewise, else REREAD_MINUTES
+  const reread = measured(tree, forReread);
+  const perReread = reread ? { minutes: reread.minutes, usd: reread.usd, measured: true } : { minutes: REREAD_MINUTES, measured: false };
+  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown, perPicture, perFamilyCheck, perReread };
 }
 
 /**
@@ -180,7 +189,8 @@ export function houseEstimate(
  * tree's own value both ways); counts by state, held the tasks the setting off keeps aside; auto — the houses and
  * municipalities the research would take by itself (before the person turns it on) and estimate — what they and one
  * house take, both only once the tree's facts give a house; layers — the map layers whose box holds a municipality of
- * a house (none: left out). An archive (a research waiting for its agent too): on false, zeros, nothing more.
+ * a house (none: left out); regions — the regions the houses lie in and their lists of sources (core/houseregions.ts
+ * regionsBridge, feature house.regions). An archive (a research waiting for its agent too): on false, zeros, nothing more.
  */
 export function housesBridgeStatus(tree: Tree, settings: Settings, archive: boolean = actsAsArchive(tree)): Record<string, unknown> {
   const on = !archive && settings.houses(tree.config);
@@ -197,6 +207,8 @@ export function housesBridgeStatus(tree: Tree, settings: Settings, archive: bool
   }
   const layers = layersFor(tree, rows);
   if (layers) out.layers = layers;
+  // the regions of the houses and their lists of sources (spec 209 K5.1), the houses on or off
+  out.regions = regionsBridge(tree, rows);
   return out;
 }
 
@@ -206,14 +218,22 @@ export function townBegun(tree: Tree, place: string): boolean {
   return tree.list<Task>("task").some((t) => t.origin === townOrigin(place) && LIVE.has(t.state));
 }
 
+/** What one session of a house takes: as such sessions took here, else HOUSE_MINUTES and no price. */
+export function houseSession(tree: Tree): { minutes: number; usd?: number; measured: boolean } {
+  const m = measured(tree, (t) => houseWork(t) === "house");
+  return m ? { ...m, measured: true } : { minutes: HOUSE_MINUTES, measured: false };
+}
+
 /**
  * What houses asked for take (strom house request, the link house&do=search): each house by what such sessions took
  * here, its municipality's skeleton besides when it is neither done nor begun; the price of a house only once measured.
+ * share: how much of a whole session its scope takes (core/housescope.ts scopeShare).
  */
-export function houseAskEstimate(tree: Tree, place: string, houses: number): { minutes: number; usd?: number; measured: boolean } {
+export function houseAskEstimate(tree: Tree, place: string, houses: number, share = 1): { minutes: number; usd?: number; measured: boolean } {
   const est = houseEstimate(tree);
-  const minutes = est.perHouse.minutes * houses + (townBegun(tree, place) ? 0 : est.perTown.minutes);
-  return { minutes, ...(est.perHouse.usd !== undefined ? { usd: est.perHouse.usd } : {}), measured: est.measured };
+  const whole = est.perHouse.minutes * houses;
+  const minutes = (share === 1 ? whole : Math.round(whole * share)) + (townBegun(tree, place) ? 0 : est.perTown.minutes);
+  return { minutes, ...(est.perHouse.usd !== undefined ? { usd: share === 1 ? est.perHouse.usd : Math.round(est.perHouse.usd * share * 100) / 100 } : {}), measured: est.measured };
 }
 
 /** The surnames of people, folded (the neighbouring houses of one family share one). */
@@ -262,31 +282,76 @@ function createTownTask(tree: Tree, place: Place, asked?: string): Task {
   );
 }
 
-/** A house's task (with its neighbouring houses), made. */
-function createHouseTask(tree: Tree, records: House[], place: Place, asked?: string): Task {
+/** Why a task of a house's history is there, what of its sources it goes through said first (spec 210 K5.2). */
+/** What of its sources a house's task goes through, in the research language. */
+export const scopeSaid = (lang: string, scope: HouseScope): string =>
+  [phrase(lang, `house.scope.${scope.kind}`, { n: String(scope.sources?.length ?? 0) }), ...(scope.people ? [] : [phrase(lang, "house.scope.only")])].join(" ");
+const whyOf = (lang: string, scope?: HouseScope): string =>
+  [
+    ...(scope ? [scopeSaid(lang, scope)] : []),
+    phrase(lang, "house.research.why"),
+  ].join(" ").slice(0, 1000);
+
+/** What a house's task says of its houses, the first the task's own. */
+function taskOfHouses(tree: Tree, records: House[], place: Place): Pick<Task, "subject" | "what" | "doneWhen"> {
   const lang = tree.lang;
   const town = placeName(place);
   const [first, ...more] = records;
   const label = (h: House) => `${town} ${h.house}${h.name ? ` (${h.name})` : ""}`;
   const what = more.length ? phrase(lang, "house.research.what.more", { house: label(first!), more: more.map((h) => h.house).join(", ") }) : phrase(lang, "house.research.what", { house: label(first!) });
+  return { subject: records.map((h) => h.id), what: what.slice(0, 200), doneWhen: phrase(lang, "house.research.done", { id: records.map((h) => h.id).join(", ") }).slice(0, 500) };
+}
+
+/** A house's task (with its neighbouring houses), made. */
+function createHouseTask(tree: Tree, records: House[], place: Place, asked?: string, scope?: HouseScope): Task {
+  const [first, ...more] = records;
+  const { subject, what, doneWhen } = taskOfHouses(tree, records, place);
   return create<Task>(
     tree,
     "task",
     {
       level: HOUSE_LEVEL,
       priority: 1,
-      subject: records.map((h) => h.id),
+      subject,
       state: "open",
-      what: what.slice(0, 200),
-      where: [phrase(lang, "house.research.where", { town })],
-      why: phrase(lang, "house.research.why").slice(0, 1000),
-      doneWhen: phrase(lang, "house.research.done", { id: records.map((h) => h.id).join(", ") }).slice(0, 500),
+      what,
+      where: [phrase(tree.lang, "house.research.where", { town: placeName(place) })],
+      why: whyOf(tree.lang, scope),
+      doneWhen,
       origin: houseOrigin(first!.id),
+      ...(scope ? { scope } : {}),
       ...(more.length ? { houses: more.map((h) => h.id) } : {}),
       ...(asked ? { asked } : {}),
     },
     (id) => `+${id} task "history of the house ${first!.id}${more.length ? ` with ${more.map((h) => h.id).join(", ")}` : ""}" (houses)`,
   );
+}
+
+/**
+ * A task of more houses, some of them asked for with a scope of their own (spec 210 K5.4): the others stay as they were
+ * asked for. The task keeps its own house and whoever goes with it; those apart get a task of theirs. Given back: the
+ * task of the houses asked for now, undefined where it is yet to be made.
+ */
+function splitHouses(tree: Tree, t: Task, asked: House[], place: Place): Task | undefined {
+  const all = housesOfTask(t).map((r) => tree.get<House>(r)).filter((h): h is House => !!h);
+  const now = all.filter((h) => asked.some((a) => a.id === h.id));
+  const rest = all.filter((h) => !now.includes(h));
+  if (!rest.length || !now.length) return t;
+  const ours = now.includes(all[0]!);
+  const [stay, go] = ours ? [now, rest] : [rest, now];
+  const left = update<Task>(
+    tree,
+    t.id,
+    "task",
+    (x) => {
+      const { houses: _, ...one } = x;
+      return { ...one, ...taskOfHouses(tree, stay, place), ...(stay.length > 1 ? { houses: stay.slice(1).map((h) => h.id) } : {}) };
+    },
+    { op: "task.houses", summary: `${t.id} without ${go.map((h) => h.id).join(", ")}: a task of ${go.length > 1 ? "their" : "its"} own` },
+  );
+  if (!ours) return undefined;
+  createHouseTask(tree, rest, place, t.asked, t.scope);
+  return left;
 }
 
 /** A task of a house's history that only extends its window (spec 145 T35): one house, the way asked. */
@@ -830,7 +895,7 @@ export function raiseLocateHand(tree: Tree): string[] {
 /** The searches and pages a session needs at least for its list of sources to count as gone through (spec 145 T5). */
 export const HOUSE_CHECK_MIN = 3;
 /** The agents whose searches and pages strom sees (their hooks): where the list is measured. */
-const MEASURED_AGENTS = new Set(["claude", "grok"]);
+export const MEASURED_AGENTS = new Set(["claude", "grok"]);
 
 /**
  * What a house's research or a municipality's skeleton still lacks before an agent closes it done (spec 145 T5, T1):
@@ -858,12 +923,14 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
       return taken || (h?.lookCheck && h.lookCheck.at >= since) ? [] : [`${id}: a picture of it taken in (strom house candidates ${id}, then strom house add look-picture ${id} --url … --file … or strom house add look-map ${id}) or why none — strom house add look-check ${id} --next none --text "<why>"`];
     });
   }
-  if (work !== "house" && work !== "town") return [];
+  const region = regionOfTask(t);
+  if (work !== "house" && work !== "town" && region === undefined) return [];
+  if (region !== undefined && regionsSettled(tree, t)) return [];
   const sessions = tree.list<Session>("session").filter((s) => s.task === t.id && !s.from);
   const since = sessions.map((s) => s.started.slice(0, 10)).sort()[0] ?? "";
   const town = work === "town" ? townOfTask(t) : undefined;
-  const recs = work === "town" ? [town ? townRecord(tree, town) : undefined] : housesOfTask(t).map((id) => tree.get<House>(id));
-  const lacks: string[] = [];
+  const recs = region !== undefined ? [] : work === "town" ? [town ? townRecord(tree, town) : undefined] : housesOfTask(t).map((id) => tree.get<House>(id));
+  const lacks: string[] = region !== undefined ? regionLacks(tree, region) : [];
   const look = settings.housesLook(tree.config);
   for (const [i, h] of recs.entries()) {
     const id = h?.id ?? (work === "town" ? town ?? "?" : housesOfTask(t)[i] ?? "?");
@@ -871,8 +938,12 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
     if (!h?.passed.some((x) => x.checklist && (x.at ?? "") >= since)) lacks.push(`${id}: the one line of the list of sources gone through — strom house add passed ${ref} --checklist --what "<gone through: …>"`);
     if (work !== "house") continue;
     if (!h?.look && !h?.unknown.some((u) => u.about === "look")) lacks.push(`${id}: its short look — strom house add look ${id} --text "…" --certainty …, or nothing of it known: ${look ? `strom house add look-check ${id} --next none --text "<why>" (strom writes what is not known of it)` : `strom house add unknown ${id} --look --text "<why not known>"`}`);
-    if (look && !(h?.lookCheck && h.lookCheck.at.slice(0, 10) >= since)) lacks.push(`${id}: the look check — strom house add look-check ${id} --next material|picture|source|none --text "…"`);
+    // a part of the sources alone: the check there is holds
+    if (look && !(h?.lookCheck && (h.lookCheck.at.slice(0, 10) >= since || (t.scope && t.scope.kind !== "all")))) lacks.push(`${id}: the look check — strom house add look-check ${id} --next material|picture|source|none --text "…"`);
   }
+  // what the task goes through, each said how it went (spec 210 K5.2): what is left is known the next time
+  const least = work === "house" && t.scope ? scopeLacks(tree, t, recs) : undefined;
+  if (least?.missed.length) lacks.push(`${least.missed.join(", ")}: how each source of this task went — strom house add passed ${housesOfTask(t)[0]} --of <its ID> --what "…" --found yes|no --range whole|targeted|part, or --unavailable; only looked up: --checklist --of "<their IDs>" --left "<those not gone through>" --what "<gone through: …>"`);
   // a claim on a source with a web address nobody of the research read, not gone through (spec 145 T7)
   for (const c of unreadWebClaims(tree, recs)) lacks.push(`${c.house}: taken over unread — ${unreadClaimLine(c, work === "town" ? `--town ${town}` : c.house)}`);
   const measured = sessions.filter((s) => MEASURED_AGENTS.has(s.agent ?? ""));
@@ -883,9 +954,20 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
       n += w.search + [...w.hosts.values()].reduce((a, b) => a + b, 0);
     }
     n += tree.list<Search>("search").filter((x) => x.task === t.id).length;
-    if (n < HOUSE_CHECK_MIN) lacks.push(`the sources of the list themselves: ${n} searches and pages in this task's sessions — go through the brief's list, then close`);
+    if (n < Math.min(HOUSE_CHECK_MIN, least?.of ?? HOUSE_CHECK_MIN)) lacks.push(`the sources of the list themselves: ${n} searches and pages in this task's sessions — go through the brief's list, then close`);
   }
   return lacks;
+}
+
+/** The sources a task of a scope goes through (of) and those nothing written in it says how they went, at its houses or their municipality. */
+function scopeLacks(tree: Tree, t: Task, recs: (House | undefined)[]): { of: number; missed: string[] } {
+  const own = new Set(housesOfTask(t));
+  const rows = houseRows(tree, { on: true }).filter((r) => own.has(r.id ?? r.key));
+  const all = scopeSources(tree, rows, t.scope!);
+  const places = new Set(recs.map((h) => h?.place).filter((p): p is string => !!p));
+  const said = [...recs, ...[...places].map((p) => townRecord(tree, p))].flatMap((h) => h?.passed ?? []).filter((p) => p.task === t.id);
+  const named = new Set(said.flatMap((p) => [...(p.of ?? []), ...(p.left ?? [])]));
+  return { of: all.length, missed: all.map((s) => s.ref).filter((r) => !named.has(r)) };
 }
 
 /**
@@ -894,6 +976,7 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
  * houses that have none alive (spec 145 T1). Its ID, if one was made.
  */
 export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Settings(tree.env, {})): string | undefined {
+  regionTaskDone(tree, t);
   markTownDone(tree, t);
   if (t.lookFind && !tree.dryRun) tree.withTreeLock(() => recordPictureSearch(tree, t));
   // what its research went through in time (spec 145 T35): each house's window, only ever widened
@@ -948,9 +1031,15 @@ export function raiseHouseTasks(tree: Tree, settings: Settings = new Settings(tr
   // the houses not found before get their task by hand (spec 145 T31 Z3), whatever the setting houses says: it waits
   // for the person alone, no agent's work
   const hand = raiseLocateHand(tree);
+  // a region under two keys is one from now on (its lists and tasks), whatever the setting houses says
+  tree.withTreeLock(() => {
+    settleHandedRegions(tree);
+    joinSameRegions(tree);
+  });
   if (!settings.houses(tree.config)) return hand;
   // the story of each house researched (spec 145 T4), after its last step — with the stories on (core/housestory.ts)
-  return tree.withTreeLock(() => [...hand, ...raiseResearch(tree), ...raiseHouseStories(tree, settings)]);
+  // the sources of each region they lie in, once (spec 209): after the tasks of its municipalities, which wait behind it
+  return tree.withTreeLock(() => [...hand, ...raiseResearch(tree), ...raiseRegions(tree), ...raiseHouseStories(tree, settings)]);
 }
 
 function raiseResearch(tree: Tree): string[] {
@@ -991,14 +1080,18 @@ function raiseResearch(tree: Tree): string[] {
  * its agent. Its task (with at most HOUSE_GROUP_MAX − 1 more houses of the same municipality) on top of the queue —
  * one alive moved there, a done house asked again (what was gone through is not gone through again: the brief says
  * it) — and its municipality's skeleton when it has none, before it. Whatever the setting houses says. Inside the lock.
+ *
+ * `scope` (spec 210 K5.2–K5.5): what of its sources is gone through, an empty one by the state of the house (planScope);
+ * nothing to go through — house.complete, no task made. Without it (many houses at once, a material given, the Strom
+ * app until it says one): as before. A task alive takes what was asked in words, unless it is at work or only extends.
  */
 export function askHouse(
   tree: Tree,
   ref: string,
   withRefs: string[] = [],
   _settings?: Settings,
-  opts: { top?: boolean; at?: string; rows?: HouseRow[]; addTown?: boolean } = {},
-): { task: string; house: string; houses: string[]; town?: string; place?: string; state: HouseState; made: boolean; again: boolean } {
+  opts: { top?: boolean; at?: string; rows?: HouseRow[]; addTown?: boolean; scope?: HouseScopeAsk } = {},
+): { task: string; house: string; houses: string[]; town?: string; place?: string; state: HouseState; made: boolean; again: boolean; scope?: HouseScope; kept?: true } {
   if (actsAsArchive(tree)) throw new UsageError("an archive looks for nothing", { code: "house.archive" });
   if (withRefs.length > HOUSE_GROUP_MAX - 1) throw new UsageError(`at most ${HOUSE_GROUP_MAX - 1} more houses with it (--with)`, { code: "house.body" });
   return tree.withTreeLock(() => {
@@ -1024,26 +1117,65 @@ export function askHouse(
       if (r.place.id !== row.place.id) throw new UsageError(`${r.id ?? r.key} is in another municipality than ${row.id ?? row.key} — only houses of one municipality go together`, { code: "house.body" });
     }
     const group = [row, ...more.filter((r, i) => more.findIndex((x) => x.key === r.key) === i)];
+    const tasks = tree.list<Task>("task").filter(forHouse);
+    const live = tasks.find((t) => ofHouse(row)(t) && LIVE.has(t.state) && houseWork(t) === "house");
+    const plan = opts.scope ? scopeAsked(tree, group, opts.scope, live) : undefined;
+    if (plan?.none) throw new UsageError(plan.none === "new" ? `no source came for the house ${row.id ?? row.key} since its research` : `every source of the house ${row.id ?? row.key} was gone through`, { code: "house.complete", hint: `strom house sources ${row.id ?? `"${row.key}"`}, then strom house request with --source <its ID>, or --scope all` });
     const records = group.map((r) => recordOf(tree, r));
     const place = tree.get<Place>(records[0]!.place)!;
     const at = opts.at ?? new Date().toISOString();
     const top = opts.top !== false;
-    const tasks = tree.list<Task>("task").filter(forHouse);
     const town = townTask(tree, place, tasks, at);
-    const live = tasks.find((t) => ofHouse(row)(t) && LIVE.has(t.state) && houseWork(t) === "house");
     const again = !live && row.state === "done";
     let task: Task;
-    if (live) {
-      const add = records.slice(1).map((h) => h.id).filter((id) => !housesOfTask(live).includes(id));
-      task = toTop(tree, live, at, add, top);
+    // a task at work has its brief already, one that extends its window goes through what it was asked for
+    const kept = !!live && !!plan && (live.state === "doing" || !!live.extend);
+    // asked for otherwise than a task it shares with more houses: those keep what they were asked for
+    const its = live && plan && !kept && !sameScope(live.scope, plan.scope) ? splitHouses(tree, live, records, place) : live;
+    if (its) {
+      if (plan && !kept) setScope(tree, its, plan.scope);
+      const add = records.slice(1).map((h) => h.id).filter((id) => !housesOfTask(its).includes(id));
+      task = toTop(tree, its, at, add, top);
     } else {
-      task = createHouseTask(tree, records, place, at);
+      task = createHouseTask(tree, records, place, at, plan?.scope);
       if (top) task = toTop(tree, task, at);
     }
     // the municipality's skeleton before its house: "next" a moment later (the latest next goes first)
     if (town.task && top) toTop(tree, town.task, new Date(Date.parse(at) + 1).toISOString());
-    return { task: task.id, house: records[0]!.id, houses: records.map((h) => h.id), ...(town.task ? { town: town.task.id } : {}), ...(madePlace ? { place: madePlace } : {}), state: row.state, made: !live, again };
+    return { task: task.id, house: records[0]!.id, houses: records.map((h) => h.id), ...(town.task ? { town: town.task.id } : {}), ...(madePlace ? { place: madePlace } : {}), state: row.state, made: !its, again, ...(task.scope ? { scope: task.scope } : {}), ...(kept ? { kept: true as const } : {}) };
   });
+}
+
+/** The task of a house's history that waits or is at work. */
+export const liveHouseTask = (tree: Tree, row: { id?: string; key: string }): Task | undefined =>
+  tree.list<Task>("task").find((t) => forHouse(t) && ofHouse(row)(t) && LIVE.has(t.state) && houseWork(t) === "house");
+
+/** What of their sources houses asked for together go through (planScope); none said and a task of the first alive: it stays as it is. */
+export function scopeAsked(
+  tree: Tree,
+  group: HouseRow[],
+  ask: HouseScopeAsk,
+  live: Task | undefined = liveHouseTask(tree, group[0]!),
+): HouseScopePlan | undefined {
+  return ask.kind || ask.sources?.length || ask.people !== undefined || !live ? planScope(tree, group, ask) : undefined;
+}
+
+const sameScope = (a: HouseScope | undefined, b: HouseScope | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** What of its sources a task alive goes through, as the person asked now. */
+function setScope(tree: Tree, t: Task, scope: HouseScope | undefined): void {
+  if (sameScope(t.scope, scope)) return;
+  const ours = t.why === whyOf(tree.lang, t.scope);
+  update<Task>(
+    tree,
+    t.id,
+    "task",
+    (x) => {
+      const { scope: _, ...rest } = x;
+      return { ...rest, ...(scope ? { scope } : {}), ...(ours ? { why: whyOf(tree.lang, scope) } : {}) };
+    },
+    { op: "task.scope", summary: `${t.id} goes through ${scope ? `${scope.kind}${scope.sources ? `: ${scope.sources.join(", ")}` : ""}${scope.people ? "" : ", the house only"}` : "all its sources"}` },
+  );
 }
 
 /**
@@ -1167,10 +1299,14 @@ function findLines(h: House, t: Task, privatePictures: boolean, located: boolean
   ];
 }
 
+/** What was gone through, as a brief says it: what was gone through with nothing found by its ID, for a finding that contradicts it. */
+const passedLine = (list: House["passed"]): string => list.map((x) => `${x.found === false ? `[${x.id} nothing found] ` : ""}${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ");
+
 export function houseBrief(tree: Tree, t: Task): string | undefined {
   const story = houseStoryOf(t);
   if (story) return houseStoryBrief(tree, story);
   const work = houseWork(t);
+  const gone = `gone through ${t.scope ? (t.scope.kind === "all" ? "before (this time every source again, as if none was)" : "before (again only what this task lists)") : "already (never again)"}`;
   if (work === "town") {
     const place = tree.get<Place>(townOfTask(t) ?? "");
     if (!place) return undefined;
@@ -1210,9 +1346,9 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
       out.push(`  ${p} ${n ? `${n.given} ${n.surname}`.trim() : ""}: ${facts.join("; ")}`);
     }
     const h = row.record ? tree.get<House>(row.record.id) : undefined;
-    if (h?.passed.length) out.push(`  gone through already (never again): ${h.passed.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`);
+    if (h?.passed.length) out.push(`  ${gone}: ${passedLine(h.passed)}`);
     if (h?.manual.length) out.push(`  by hand only (the person's, never opened): ${h.manual.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`);
-    if (h?.unknown.length) out.push(`  not known: ${h.unknown.map((x) => x.text).join("; ")}`);
+    if (h?.unknown.length) out.push(`  not known: ${h.unknown.map(unknownLine).join("; ")}`);
     if (work === "house") out.push(...unreadLines(tree, [h]));
     // where it stands, before anything else of it (spec 145 T17): a task of its own, or a house's research's first step
     if (t.lookLocate && h) out.push(...locateLines(tree, h, false));
@@ -1244,15 +1380,42 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
   if (first?.place.id) {
     const place = tree.get<Place>(first.place.id);
     out.push(`### The municipality ${first.place.id} ${place ? placeName(place) : ""}${town?.done ? ` (skeleton done ${town.done})` : town ? "" : " (no skeleton yet)"}`);
-    out.push(...townLines(town));
+    out.push(...townLines(town, gone));
   }
   // a search for a picture of a house whose point is not known: nothing of the list at its point (1214 N3)
   const unplaced = !!t.lookFind && ids.some((id) => {
     const h = tree.get<House>(id);
     return !!h && !houseLocated(tree, h, t.lookPoint);
   });
+  if (work === "house" && t.scope) return [...out, ...scopeLines(tree, t.scope, rows.filter((r) => ids.includes(r.id ?? r.key)), first?.place.id)].join("\n");
   if (!t.lookLocate) out.push(...sourceChecklist(tree, first?.place.id, work, { unplaced }));
+  // sources added to the list after the municipality's skeleton was done: only at work the person asked for (spec 208 K1.4)
+  if (work === "house" && t.asked) out.push(...lateSources(tree, first?.place.id, town, new Set(first ? houseSourceStates(tree, first).filter((s) => s.part === "town" && s.state === "new" && s.by !== "hand" && s.ref.includes(":")).map((s) => s.ref) : [])));
   return out.join("\n");
+}
+
+/** How a source stands with a house, as the brief of a task that goes through it says it. */
+function standing(s: HouseSourceState): string | undefined {
+  const read = [s.years, s.pages && `pages ${s.pages}`].filter(Boolean).join(", ");
+  if (s.state === "new") return "new since the research";
+  if (s.state === "part") return `read in part${read ? `: ${read}` : ""} — the rest of it`;
+  if (s.state === "unavailable") return `did not open${s.at ? ` ${s.at}` : ""}`;
+  if (s.state === "left") return "left the last time";
+  return undefined;
+}
+
+/** What a task that goes through a part of its sources, or every one again, is told (spec 210 K5.2–K5.5). */
+function scopeLines(tree: Tree, scope: HouseScope, rows: HouseRow[], place: string | undefined): string[] {
+  const kind = { new: "only the sources that came since the research", rest: "only what was left, read in part or did not open", chosen: "only the sources the person chose", all: "every source again, whatever was gone through before" }[scope.kind];
+  const only = scope.kind === "all" ? undefined : new Map(scopeSources(tree, rows, scope).map((s) => [s.ref, standing(s)] as const));
+  return [
+    `## The scope of this task (the person's; it goes before the method): ${kind}`,
+    scope.people
+      ? "  The house and its people: its holders and residents, the parish registers and the censuses too."
+      : "  The house only: the building, its place, maps, chronicles, the land registers and its holders — no parish register, no census, no residents looked for (one a source of this task names is written).",
+    "  What is written of the house stays — its findings, point, look, story and whatever the person wrote: nothing is replaced or written over, only added. A finding that contradicts one there: strom house add unknown <A…> --text \"<which finding, what the source says instead>\"; one that contradicts what was gone through with nothing found: --against <p…> with its --source.",
+    ...scopeChecklist(tree, place, only),
+  ];
 }
 
 /** The time a task of a house's history goes through (spec 145 T35): the family's time there, or the way it extends it. */
@@ -1347,7 +1510,7 @@ function houseStoryBrief(tree: Tree, id: string): string | undefined {
     }
   }
   if (h.look) out.push(`its look: ${h.look.text} [${h.look.certainty}]`);
-  if (h.unknown.length) out.push(`not known: ${h.unknown.map((x) => x.text).join("; ")}`);
+  if (h.unknown.length) out.push(`not known: ${h.unknown.map(unknownLine).join("; ")}`);
   if (h.story) out.push(`its story so far (${h.story.draft ? "a new version waits for the user" : h.story.status}): strom story show ${h.id} — each fact and source of it stays, or goes with --drop`);
   out.push(`### The municipality ${h.place} ${place ? placeName(place) : ""}`, ...townLines(townRecord(tree, h.place)));
   return out.join("\n");
@@ -1366,11 +1529,11 @@ function unreadLines(tree: Tree, recs: (House | undefined)[], ref?: string): str
   ];
 }
 
-function townLines(rec: House | undefined): string[] {
+function townLines(rec: House | undefined, gone = "gone through already (never again)"): string[] {
   if (!rec) return ["  nothing of it written yet"];
   return [
     ...(rec.text ? [`  ${rec.text}`] : []),
-    ...(rec.passed.length ? [`  gone through already (never again): ${rec.passed.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`] : []),
+    ...(rec.passed.length ? [`  ${gone}: ${passedLine(rec.passed)}`] : []),
     ...(rec.manual.length ? [`  by hand only: ${rec.manual.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`] : []),
     ...(rec.archiveOnly.length ? [`  only in a reading room: ${rec.archiveOnly.map((x) => `${[x.archive, x.fond, x.signature].filter(Boolean).join(", ")}${x.what ? ` — ${x.what}` : ""}`).join("; ")}`] : []),
     ...(rec.maps.length ? [`  maps: ${rec.maps.map((m) => `${m.kind}${m.url ? ` <${m.url}>` : ""}`).join("; ")}`] : []),

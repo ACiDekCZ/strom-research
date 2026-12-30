@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { World, hasGit } from "../helpers.ts";
+import { World, hasGit, until } from "../helpers.ts";
 
 const opts = { skip: !hasGit || process.platform === "win32", timeout: 240_000 };
 const APP = "https://beta.stromapp.info";
@@ -141,8 +141,10 @@ for (const mode of ["research", "archive"] as const)
       assert.ok(page, `the queued file written — live.log: ${fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8").slice(-3000)}`);
       assert.deepEqual([page.persons, page.list.count], [["P0005"], PEOPLE]);
       assert.equal((JSON.parse(fs.readFileSync(path.join(w.cwd, ...page.list.file.split("/")), "utf8")) as { persons: string[] }).persons.length, PEOPLE);
-      const pageTask = ((await w.ok(["input", "show", page.id, "--json"])).json.tasks as string[])[0];
-      assert.ok(pageTask, "its intake task");
+      // its writer puts the input down first, its task after it (one commit): a file known already may have no task for a moment
+      const pageId = page.id;
+      let pageTask = "";
+      await until("the queued file's intake task", async () => !!(pageTask = ((await w.ok(["input", "show", pageId, "--json"])).json.tasks as string[])[0] ?? ""), { ms: 60_000, every: 200 });
       const pageBrief = (await w.ok(["brief", pageTask])).out;
       assert.ok(pageBrief.includes(`the IDs of all its people: ${path.join(w.cwd, ...page.list.file.split("/"))}`), pageBrief);
       assert.match(pageBrief, /the user sent it for these people and the list's/u);

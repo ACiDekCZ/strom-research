@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { hasGit } from "../helpers.ts";
+import { hasGit, programsPath } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { ask, done, newAsk, openedFrom, putAside, recipient, type App, type Said } from "./handover-app.helpers.ts";
 import { AT, type Raw } from "./task-cut.helpers.ts";
@@ -74,7 +74,7 @@ test("whom it is from, the work and its result, step by step; a part of its own 
 test("no agent on this computer: a task sent is opened and returned all the same; an archive says and does nothing of it", opts, async () => {
   const a = await recipient();
   const pack = fs.readFileSync(path.join(FORMAT_1, "person.zip"));
-  a.w.env.PATH = [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
+  a.w.env.PATH = programsPath();
   await a.w.ok(["live", "stop"]);
   const here = await a.at(a.root);
   try {

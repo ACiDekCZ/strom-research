@@ -186,6 +186,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R8.3.5 | R8-reading-scans.md | výzkum 1.15.0 | platí | Čtení do nálezu | Reading until found | Lesen bis zum Fund | Czytanie do znalezienia |
 | R8.3.6 | R8-reading-scans.md | výzkum 1.15.0 | platí | Čtení knihy, která se stahuje | Reading a book that is being downloaded | Lesen eines Buches, das gerade geladen wird | Czytanie księgi w trakcie pobierania |
 | R8.3.7 | R8-reading-scans.md | výzkum 1.0.0 | platí | Co se vrátí agentovi | What comes back to the agent | Was der Agent zurückbekommt | Co wraca do agenta |
+| R8.3.8 | R8-reading-scans.md | výzkum novější než 1.47.0 | platí | Víc otázek jedním čtením | More questions in one reading | Mehr Fragen in einem Durchgang | Więcej pytań w jednym odczycie |
 | R8.4 | R8-reading-scans.md | výzkum 1.14.0 | platí | Samoladění čtení | Self-tuning of reading | Selbstabstimmung des Lesens | Samodostrajanie odczytu |
 | R8.5 | R8-reading-scans.md | výzkum 1.0.0 | platí | Vlastní čtení hlavního agenta | The main agent's own reading | Eigenes Lesen des Hauptagenten | Własny odczyt głównego agenta |
 | R8.5.1 | R8-reading-scans.md | výzkum 1.4.1 | platí | Jméno a místo pro další hledání | A name and place for the next search | Name und Ort für die weitere Suche | Imię i miejsce do dalszego szukania |
@@ -863,11 +864,13 @@ nenapsáno) · `neplatí od <verze>`.
 | S10.3.8 | S10-houses.md | aplikace 3.40.0, výzkum 1.45.0 | platí | Možná rodina mimo strom | Maybe family outside the tree | Vielleicht verwandt außerhalb des Stammbaums | Może rodzina spoza drzewa |
 | S10.3.9 | S10-houses.md | aplikace 3.40.0, výzkum 1.45.0 | platí | Zkoumáno od–do: historie dál na vyžádání | Researched from–to: the history further on request | Untersucht von–bis: die Geschichte weiter auf Anfrage | Zbadano od–do: historia dalej na żądanie |
 | S10.3.10 | S10-houses.md | aplikace 3.40.0, výzkum 1.45.0 | platí | Řádek domu je osoba ze stromu | A row of the house is a person of the tree | Eine Zeile des Hauses ist eine Person des Stammbaums | Wiersz domu to osoba z drzewa |
+| S10.3.11 | S10-houses.md | aplikace novější než 3.42.0, výzkum novější než 1.47.0 | platí | Rozpor s tím, co se prošlo, a opětovné čtení | A contradiction with what was searched, and reading again | Widerspruch zum Durchgegangenen und erneutes Lesen | Sprzeczność z tym, co przejrzano, i ponowne czytanie |
 | S10.4 | S10-houses.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Prozkoumat dům | Researching a house | Ein Haus erforschen | Zbadać dom |
 | S10.4.1 | S10-houses.md | výzkum 1.38.0 | platí | Vyžádání v terminálu a z odkazu | Requesting in the terminal and from a link | Anfordern im Terminal und über einen Link | Zamówienie w terminalu i z linku |
 | S10.4.2 | S10-houses.md | aplikace 3.40.0 | platí | Dům, který výzkum nezná, a obec, kterou nemá | A house the research does not know, and a town it does not have | Ein Haus, das die Forschung nicht kennt, und ein Ort, den sie nicht hat | Dom nieznany badaniu i miejscowość, której nie ma |
 | S10.5 | S10-houses.md | výzkum 1.38.0 | platí | Historie domů: domy samy | House history: houses on their own | Hausgeschichte: Häuser von selbst | Historia domów: domy same |
 | S10.5.1 | S10-houses.md | výzkum 1.38.0, aplikace 3.33.0 | platí | Zapnout a vypnout Historii domů | Turning House history on and off | Hausgeschichte ein- und ausschalten | Włączanie i wyłączanie Historii domów |
+| S10.5.2 | S10-houses.md | výzkum novější než 1.47.0, aplikace novější než 3.42.0 | platí | Prameny k domům podle území | Sources for houses by region | Quellen zu Häusern nach Gebiet | Źródła do historii domów według krain |
 | S10.6 | S10-houses.md | výzkum 1.38.0 | platí | Jak agent zkoumá dům | How the agent researches a house | Wie der Agent ein Haus erforscht | Jak agent bada dom |
 | S10.6.1 | S10-houses.md | výzkum 1.38.0 | platí | Prameny domu a co nejde ven | A house's sources and what does not go out | Quellen eines Hauses und was nicht hinausgeht | Źródła domu i co nie wychodzi na zewnątrz |
 | S10.6.2 | S10-houses.md | výzkum 1.38.0 | platí | Převzaté údaje s pramenem na webu | Taken-over facts with a source on the web | Übernommene Angaben mit Quelle im Web | Przejęte dane ze źródłem w sieci |

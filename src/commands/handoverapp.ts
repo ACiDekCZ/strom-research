@@ -359,7 +359,7 @@ function writeFile(ctx: Context, tree: Tree, job: HandJob & { out: string }, pla
   });
   toSaving(ctx, tree, job);
   tree.reread();
-  return tree.withTreeLock(() => {
+  const bytes = tree.withTreeLock(() => {
     // what goes is what the research says now: anything else since it was read, and nothing goes
     p.same();
     if (fs.existsSync(job.out)) job.out = p.file();
@@ -377,9 +377,13 @@ function writeFile(ctx: Context, tree: Tree, job: HandJob & { out: string }, pla
       throw e;
     }
     keepFile(tree, p.id, job.out);
-    saveJob(tree, { ...job, state: "done", phase: "written", ended: Date.now(), bytes: fs.statSync(job.out).size });
-    return job.out;
+    return fs.statSync(job.out).size;
   });
+  // done only once the research is free: who reads it asks for the next preview at once (found in CI: refused as busy);
+  // ended by force before it is said, core/handjobs.ts settleJobs says it
+  standAt(ctx.env, "written");
+  saveJob(tree, { ...job, state: "done", phase: "written", ended: Date.now(), bytes });
+  return job.out;
 }
 
 /** From here it is done to its end: it is not called off any more. */

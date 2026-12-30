@@ -30,7 +30,7 @@ import { forStory } from "./stories.ts";
 import { isVerifyTask } from "./verifyfacts.ts";
 import { PLACES_IDENTIFY_ORIGIN } from "./placeid.ts";
 import { CENSUS_PROPOSE_ORIGIN, forCensus } from "./census.ts";
-import { forHouse } from "./houses.ts";
+import { forHouse, regionOfTask } from "./houses.ts";
 import { findingOfTask } from "./audit.ts";
 
 export const TASK_KINDS = ["verify", "records", "material", "places", "enrich", "request", "story", "history", "census", "house", "instruction", "list", "other"] as const;
@@ -46,7 +46,7 @@ export function taskKind(t: Pick<Task, "level" | "origin">): TaskKind {
   if (t.origin === CENSUS_PROPOSE_ORIGIN) return "other";
   if (forCensus(t)) return "census";
   // an accepted finding of the AI check of houses (L) is work on a house: under Houses, never Sources beyond the registers (1219)
-  if (forHouse(t) || findingOfTask(t)?.startsWith("L-")) return "house";
+  if (forHouse(t) || regionOfTask(t) !== undefined || findingOfTask(t)?.startsWith("L-")) return "house";
   if (forHistory(t)) return "history";
   if (forStory(t)) return "story";
   if (isVerifyTask(t)) return "verify";

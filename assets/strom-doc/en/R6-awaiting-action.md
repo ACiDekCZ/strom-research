@@ -50,6 +50,13 @@ The list is worked out from the research each time; nothing is written into it.
 
 <!-- zdroj: research:94e3711c src/core/missing.ts (MISSING_LIMIT 10, zároveň > 1/10), src/core/sync.ts people.missing, src/core/waiting.ts missingAskedItems, src/commands/sync.ts sync missing, src/cli/menu-waiting.ts decideMissing · app:78bdac63 src/ui/waiting-missing-ui.ts, strings.ts missingAsk -->
 
+- **Research newer than 1.47.0:** the item **Deleted in the app, still in the research** also gets, once, what was
+  added in the app and cancelled again before a research up to 1.46.0 managed to write it: a fact, a person, a child of parents, another name, a note. What a
+  source supports, what a person has decided already and what is uncertain is not offered. After **Keep** the research
+  does not ask again.
+
+<!-- zdroj: research:b76a3f3a src/core/sync.ts (přidané a zrušené v aplikaci, než to výzkum do 1.46.0 zapsal; jednou) -->
+
 <a id="R6.1.1"></a>
 ### R6.1.1 The count and what is only in the terminal
 
@@ -301,6 +308,12 @@ decide**, see [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decisions come 
 - **Controls:** terminal: **What waits** → the item, `strom hypothesis decide H… --proposed | --keep-open`. The same
   choices are in the person review: **Add to the research** → **Review one person** → **Hypotheses about the person
   (n)**.
+- **An app newer than 3.42.0 with research newer than 1.47.0:** **Decided by the agent** shows the real count and all
+  the decisions, 20 at a time down to the oldest; the oldest can be undone too.
+  - the search goes through all of them: the wording (the previous one too), the reason, names of people, the number of
+    the task and of the person;
+  - **What the agent did** narrows the list: **Kept**, **Reworded**, **Dropped**, **Merged**, **Restored**;
+  - when the research is not running, the older decisions appear once it runs.
 - **Since:** research 1.28.0
 - **From research 1.29.0:** also open hypotheses without a proposal (**Decide**, **Leave it open**), **Change the
   decision** and the choice **Who decides the hypotheses**.
@@ -308,6 +321,8 @@ decide**, see [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decisions come 
   reason, also several at once ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3), [R5.6.4](R5-conflicts.md#R5.6.4)).
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
+
+<!-- zdroj: app:9bb579fc, 77536d53, b5a331ed src/strings.ts reconsider.decided (filter, po 20, hledání) · research:da917b8b, 271617c8 -->
 
 <a id="R6.3.5"></a>
 ### R6.3.5 Did this come from a family tree?
@@ -407,6 +422,8 @@ message.
   at once and with place and phase, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · terminal: in **What waits**
   the section's letter,
   `?` switches to **Waiting for a reply**.
+- **Why by hand** (app newer than 3.42.0 with research newer than 1.47.0): a task a person does has the reason “By
+  hand: …” in **To do**, e.g. signing in, paid access or the website's terms ([S10.5.2](S10-houses.md#S10.5.2)).
 - **Since:** research 1.14.0
 - **From research 1.35.0:** the research sends with an item also its book. The app 3.30.0 can group the items by book
   ([S4.4.4](S4-research-from-the-app.md#S4.4.4)); **What waits** has an overview of the books with the most tasks
@@ -424,6 +441,8 @@ message.
   stand in **What waits** after the work on the lines, with the reason as in the queue
   ([R2.3](R2-lines-and-queue.md#R2.3)). They are counted apart (“5 + 2”). The app:
   [S4.4](S4-research-from-the-app.md#S4.4).
+
+<!-- zdroj: research:aa7b5630 src/core/signedwait.ts BY_HAND · app:2e7b08de strings „Ručně: …“ · dirigent:spec/211 -->
 
 <!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->

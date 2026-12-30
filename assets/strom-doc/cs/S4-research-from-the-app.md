@@ -1943,6 +1943,9 @@ samostatná práce, běhy linií, rozhovor i práce spuštěná z aplikace. Zapi
     skupina není;
   - kdo snímek četl a zda se čtení shodují, stojí u pramene pod přepisem („Četl …, nezávisle … · Čtení se shodují.“).
     Do exportů to nejde.
+- **Aplikace novější než 3.42.0 (výzkum novější než 1.47.0):** pod druhým čtenářem je přepínač **Víc otázek jedním
+  čtením**, výchozí vypnuto. Zapnout jde jen na počítači s výzkumem, vypnout i na telefonu. Co přinese a stojí:
+  [R8.3.8](R8-reading-scans.md#R8.3.8).
 
 <!-- zdroj: app:78bdac63 src/ui/second-reader-view.ts, src/second-reader-text.ts, strings.ts secondGroup, secondOff, secondSmart, secondAlways, secondVerify, secondWait, secondHeld, secondRaise, whoBoth, whoAgree · research:94e3711c feature druhého čtenáře -->
 <!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->

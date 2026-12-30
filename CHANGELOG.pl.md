@@ -5,6 +5,67 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.48.0
+
+*30.12.2026 · współpracuje z aplikacją Strom 3.43.0.*
+
+- **Domy: źródła każdej krainy badanie ustala samo:** przy włączonej *Historii domów* agent raz ustala, skąd można
+  czerpać historię domów w każdej krainie, w której bada się domy (Czechy, Morawy, Saksonia…): adresy, topografie,
+  kataster, księgi gruntowe, nazwy terenowe, zdjęcia lotnicze, ilustracje, numeracja domów. Lista obowiązuje dla
+  wszystkich miejscowości i domów krainy, a w razie potrzeby odnawia się tylko jej część, której to dotyczy, na przykład
+  gdy źródło przestaje odpowiadać. Czekają na nią tylko domy krainy, która nie ma jeszcze listy. `strom house sources`
+  pokazuje krainy i ich listy, `strom house sources find --region <kraina>` ustawia krainę na początku kolejki, także
+  przy wyłączonej *Historii domów*. Nowe źródła wyjściowe strom dostarcza dla Saksonii i Małopolski. Człowiek może dodać
+  własne źródło, poprawić adres albo pominąć źródło i wybrać, według których źródeł bada się dom: tylko tych jeszcze
+  nieprzejrzanych, tylko niektórych czy ponownie wszystkich (`strom house request A0001 --scope all`). To, czy agent sam
+  przegląda źródło, zależy od ustawień jego strony, tak jak przy archiwum. Zeskanowane mapy katastralne czeskiego
+  archiwum geodezyjnego (ÚAZK) otwiera więc teraz agent w przeglądarce, arkusz po arkuszu i powoli, i zapisuje z nich
+  miejsce domu z numerami parceli. Co człowiek zostawia sobie, pozostaje jego. Aplikacja Strom pokazuje krainy, ich
+  źródła i ten wybór od 3.43.0.
+- **Domy: ile ze źródła przeczytano i sprzeczność przeczytana ponownie:** dawne topografie, które agent przegląda dla
+  czeskiej gminy, zależą teraz od kraju historycznego: w Czechach Schaller i Sommer, na Morawach Wolný i Vlastivěda
+  moravská, na Śląsku Kneifl i Ens. Przy każdym przejrzanym źródle `strom house show` podaje, ile przeczytano: całość,
+  tylko niektóre lata lub strony, albo część. „Nie znaleziono” dotyczy tylko tego, co przeczytano; źródło, które się nie
+  otworzyło albo zostało przeczytane częściowo, pozostaje tak oznaczone na liście, a źródła, które doszły później,
+  pozostają nowe. Właściciela lub mieszkańca zapisuje się z latami albo z wyraźną informacją, że nie są znane. Metoda
+  lepiej odróżnia też przenumerowanie domów od przeprowadzki. Gdy znalezisko z innego miejsca przeczy źródłu, w którym
+  nic nie znaleziono, zostaje to zapisane przy domu i nic nie jest samo czytane ponownie. Człowiek może zlecić
+  jednorazowe przeczytanie tylko tego źródła i tylko podanych lat (`strom house reread`, jedna sesja agenta); wynik
+  zostaje zapisany obok sprzeczności, a wcześniejszy zapis zostaje. `--settled yes` oznacza sprzeczność jako
+  rozstrzygniętą, `--settled no` to cofa. Aplikacja Strom potrafi jedno i drugie od 3.43.0.
+- **Rzeźba terenu i zdjęcia z lat 50.:** mapa domu w Czechach ma w aplikacji Strom nową warstwę, rzeźbę terenu, na
+  której mogą być widoczne ślady nieistniejącego domu. Przy domu z własnym punktem na mapie agent może zapisać wycinek
+  rzeźby terenu albo zdjęć lotniczych z lat 50. w materiałach domu (`strom house add look-map A0001 --layer cz-relief`
+  albo `cz-ortho-1950`). To tylko wskazówka, sama nigdy nie jest dowodem, gdzie dom stał.
+- **Więcej pytań w jednym odczycie:** na jedną księgę często czeka kilka zadań, a każde czytało ją osobno. Z włączoną
+  opcją *Więcej pytań w jednym odczycie* agent, czytając księgę, zadaje także pytania z najwyżej czterech innych
+  czekających zadań dotyczących tej samej księgi i tych samych lat, a każde zadanie dostaje własny wynik. Skan bez
+  odpowiedzi jest dla tego zadania nieprzeczytany, a znalezisko sprawdza się na skanie, gdy przyjdzie kolej zadania.
+  Tych samych skanów nie trzeba dla nich czytać ponownie; odczyt z większą liczbą pytań trwa dłużej i kosztuje więcej.
+  Opcja jest wyłączona, dopóki nie włączy jej człowiek: w menu obok drugiego czytelnika, w aplikacji Strom od 3.43.0
+  albo poleceniem `strom config set read.together on`. Co daje i ile kosztuje: `strom doc R8.3.8`.
+- **Krótsze czekanie między zadaniami:** duże badanie przechodzi w `strom run` do następnego zadania znacznie wcześniej:
+  drzewo dla aplikacji Strom i porządkowanie powstają obok następnego zadania, a raporty czytelników nie są już czytane
+  od nowa po każdym zadaniu. Gdy pliku dla aplikacji nie udało się zapisać, na przykład przy pełnym dysku, mówi o tym
+  koniec przebiegu.
+- **Wszystko, co agent zdecydował o zadaniach, i co cofnięto w aplikacji:** aplikacja Strom (od 3.43.0) pokazuje strona
+  po stronie wszystkie decyzje agenta o zadaniach do ponownej oceny, nie tylko ostatnie sto. Można je przeszukiwać
+  według słów, osoby lub numeru zadania i zawężać według tego, jak agent zdecydował. `strom task list --review` podaje
+  ich rzeczywistą liczbę. To, co w aplikacji Strom dodano i cofnięto, zanim badanie to zapisało, mogło przy
+  wcześniejszej wersji zostać w badaniu. strom teraz raz tego szuka i w *Co czeka* pyta, czy to wycofać, czy zostawić
+  (`strom sync deleted`). Proponuje tylko to, co pewne, i nic, co potwierdza zapis; wycofane można przywrócić.
+- **Archiwa, których warunki nie są znane:** *Co czeka*, ustawienia archiwów i `strom doctor` mówią teraz, jak strom
+  traktuje takie archiwum, od kiedy i dlaczego, na przykład z powodu jednej księgi z badania. Wybór należy do człowieka.
+  Jeśli program pobierający dla archiwum nie jest dokończony, strom o tym mówi. Przy zadaniu, które w archiwum czeka na
+  człowieka, podany jest powód: logowanie, płatny dostęp, sprawdzenie, czy przy komputerze jest człowiek, warunki
+  archiwum albo własne ustawienie.
+- **Drobne poprawki:** wartość wpisana w aplikacji, zgodna z propozycją agenta, już nie ginie, a propozycja wyprzedzona
+  przez zmianę jest pokazywana z dzisiejszą wartością; można przyjąć także propozycję, że nie obowiązuje żaden wariant
+  hipotezy; długi tytuł źródła z aplikacji zostaje w całości; wynik przekazanego zadania czeka, aż strom zapisze
+  pozostałą pracę; pakiet badania jest sprawdzany przed rozpakowaniem; o mostku do aplikacji Strom, który na obciążonym
+  komputerze dopiero się uruchamia, strom mówi, że się uruchamia; plik wysłany ponownie z telefonu nie kończy się już
+  błędem połączenia; zamknięcie sesji nie kończy już zadania, które wciąż czeka na człowieka.
+
 ## 1.47.0
 
 *28.12.2026 · współpracuje z aplikacją Strom 3.42.0.*

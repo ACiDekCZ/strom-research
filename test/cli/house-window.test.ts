@@ -11,7 +11,7 @@ import http from "node:http";
 import { World, hasGit } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { houseRows, housesOfTask, houseWork, setHouse } from "../../src/core/houses.ts";
+import { archiveRow, houseRows, housesOfTask, houseWork, listRow, setHouse } from "../../src/core/houses.ts";
 import { deviceAllows } from "../../src/core/device-allow.ts";
 import { BRIDGE_FEATURES } from "../../src/core/live.ts";
 import { validateRecord } from "../../src/core/validate.ts";
@@ -184,7 +184,7 @@ test("the window of a house: written at its research's close, kept by the brief,
     // no. 33 (Cyrillic): a resident up to the last hundred years — nothing later looked for
     await w.ok(["house", "request", refOf(w, "33"), "--yes"]);
     const h33 = rowOf(w, "33").id!;
-    await research(w, h33, [["resident", h33, "--name", "Борис Лхотак", "--role", "farmer", "--since", "1890", "--until", "1950"]]);
+    await research(w, h33, [["resident", h33, "--name", "Борис Лхотак", "--role", "farmer", "--since", "1890", "--until", "1950", "--died", "1950", "--url", "https://example.org/matrika"]]);
     assert.deepEqual(await windowOf(w, h33), { from: 1890, to: 1950, past: "more", future: "none" });
     const later = await w.run(["house", "extend", h33, "--dir", "future", "--yes", "--json"]);
     assert.match(later.out + later.err, /house\.window\.none/u);
@@ -216,6 +216,20 @@ test("the history of houses extended in the app: POST /houses/extend one house o
       const detail = (await request(`${url}/houses/${encodeURIComponent(h9)}`)).body;
       assert.deepEqual(detail.window, { from: 1820, to: 1900, past: "more", future: "more" });
       assert.equal((await request(`${url}/houses/${encodeURIComponent(k21)}`)).body.window, undefined);
+
+      // spec 208 (feature house.researched): where it stands looked for after its research — its last task is of its place,
+      // its history stays said as gone through, in its row and whole; one never researched says nothing, an archive neither
+      assert.ok(status.features.includes("house.researched"));
+      const place = (await w.ok(["house", "locate", h9, "--many", "--yes", "--json"])).json.locate[0].task as string;
+      await w.ok(["session", "start", place], AGENT);
+      await w.ok(["house", "add", "location", h9, "--lat", "49.81252", "--lon", "15.43199", "--how", "today-number", "--certainty", "high"], AGENT);
+      await w.ok(["session", "close", "--done", "poloha nalezena", "--next", "nic"], AGENT);
+      const rows = (await request(`${url}/houses`)).body.houses as Record<string, any>[];
+      const nine = rows.find((h) => h.id === h9)!;
+      assert.deepEqual([nine.state, nine.lookTask, nine.researched], ["done", true, true]);
+      assert.equal((await request(`${url}/houses/${h9}`)).body.researched, true);
+      assert.ok(!("researched" in (await request(`${url}/houses/${encodeURIComponent(k21)}`)).body));
+      assert.ok(!("researched" in listRow(archiveRow(rowOf(w, "9")))));
 
       // the body: dir past|future|both, nothing else
       for (const body of [{ house: h9 }, { house: h9, dir: "up" }, { house: h9, dir: "past", top: "yes" }, { house: h9, dir: "past", more: 1 }]) {

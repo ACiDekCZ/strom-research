@@ -50,7 +50,7 @@ import { PROFILES } from "../agents/profiles.ts";
 import { placeQuestions } from "../core/placesview.ts";
 import { deletionLine, deletionsNoted, deletionsUntold } from "../core/deletions.ts";
 import { missingAsked, missingItems } from "../core/missing.ts";
-import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, offLines, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
+import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, offLines, waitingFor, waitingSplit, type ByHandSaid, type Waiting, type WaitSection } from "../core/waiting.ts";
 import { sendInput, sendPlan } from "../core/sendimport.ts";
 import { keepWaiting, keptWaiting, waitingStamp, type WaitCount } from "../core/waitkept.ts";
 import { viewModel } from "../core/viewsizes.ts";
@@ -535,6 +535,8 @@ async function thing(ctx: Context, run: Run, lang: string, root: string, w: Wait
     if (x.waitingOn) lines.push(`    ${t("ui.wait.d.on", { on: x.waitingOn })}`);
     if (typeof it.to === "string" && it.to !== it.group.name) lines.push(`    ${t("ui.wait.d.to", { to: it.to })}`);
     lines.push(`    ${t("ui.wait.d.place", { place: it.group.name })}`);
+    const hand = it.byHand as ByHandSaid | undefined;
+    if (hand) lines.push(`    ${t("ui.wait.d.byhand", { why: t(`ui.wait.byhand.${hand.why}`) })}`);
     lines.push(`    ${t("ui.wait.d.since", { day: humanDay(it.at, lang) })}${sent ? ` · ${sentWords(t, lang, sentAtOf(cur))}` : ""}`);
     if (x.awaits) lines.push(...imagesToSave(ctx, lang, tree, x), "", `    ${t("ui.wait.how1")}`, `    ${t("ui.wait.how2")}`);
     else lines.push(...imagesToSave(ctx, lang, tree, x));

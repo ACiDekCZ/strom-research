@@ -44,7 +44,7 @@ import path from "node:path";
 import { agentRequest, clock, clockUp, hostAllowed, type AgentSlot, type HostRefusal } from "./net.ts";
 import { LockedError } from "./errors.ts";
 import { noteSitePage, siteFreeAt, sitePagesHere } from "./machine.ts";
-import { metricsDir, PUBLIC_SECOND_LEVEL, recordWebRequest, webDomain, webHost, webHourOf, webRequestsOf, metricsOn, samePage, WEB_IMAGE, WEB_PER_HOST, WEB_SAID_NO, WEB_SOFT, type AgentWebRecord, type WebRequests } from "./metrics.ts";
+import { metricsDir, PUBLIC_SECOND_LEVEL, recordWebRequest, webDomain, webHost, webHourOf, webRequestsOf, metricsOn, samePage, WEB_IMAGE, WEB_STEP, WEB_PER_HOST, WEB_SAID_NO, WEB_SOFT, type AgentWebRecord, type WebRequests } from "./metrics.ts";
 import { listConnectors, suggestName } from "./connector.ts";
 import { deadlineOf, finishAsked } from "./clock.ts";
 import type { Session, Task } from "./model.ts";
@@ -57,7 +57,7 @@ import { isAgent } from "./which.ts";
 import { browserGate, otherWay, webGate, type WebGate } from "./webgate.ts";
 import { browserPace, humanPace } from "./terms.ts";
 import { archiveHeldText, takeSiteFor } from "./archiveholds.ts";
-import { APP_BROWSER_HOOK_MATCHER, APP_BROWSER_NAVIGATE_MATCHER, CHROME_HOOK_MATCHER, CHROME_JAVASCRIPT, CHROME_NAVIGATE, loadSaves } from "./browser.ts";
+import { APP_BROWSER_HOOK_MATCHER, APP_BROWSER_NAVIGATE_MATCHER, CHROME_HOOK_MATCHER, CHROME_TABS_AFTER, CHROME_JAVASCRIPT, CHROME_NAVIGATE, loadSaves } from "./browser.ts";
 import { searchText } from "./knownterms.ts";
 import { forHistory } from "./pastevents.ts";
 import type { Env } from "./paths.ts";
@@ -115,6 +115,8 @@ export interface WebEvent {
   error?: string;
   /** Claude in Chrome's navigate (core/chromehook.ts): the browser's route — counted with the web fetches of its site. */
   browser?: true;
+  /** A step on the page shown there (a click, a key, a form), not an address gone to: its address is the page's. */
+  step?: true;
 }
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
@@ -635,6 +637,7 @@ async function answerWeb(ev: WebEvent, o: { env: Env; cwd: string; now?: () => n
     // a person's pace through the browser (its hour used, a slower pace asked): refused, in a conversation too — never let go late
     if (late && ev.browser && gate?.human) return { take: false, value: { decision: "deny", reason: browserLateText(host, (o.now?.() ?? Date.now()) + (waitMs ?? 0), o.now?.() ?? Date.now()), record: { ...base, decision: "deny", why: "pace", n: mine } } };
     if (late) return beyond("pace", had, waitMs);
+    if (ev.step) return { take: true, value: { record: { ...base, decision: "allow", why: WEB_STEP, n: mine } } };
     if (image) return { take: true, value: { record: { ...base, decision: "allow", why: WEB_IMAGE, n: mine } } };
     if (before >= perHost) return beyond("many", had);
     // past the soft threshold: let through at the site's slower pace — the first of them in the session carries the advice (once)
@@ -648,7 +651,7 @@ async function answerWeb(ev: WebEvent, o: { env: Env; cwd: string; now?: () => n
     if (waitedMs > 0) a.record.paceMs = waitedMs;
     recordWebRequest(tree, o.env, a.record);
     // a page that goes out counts for every session of this computer too (under the site's lock where it was had)
-    if (a.record.decision === "allow" && a.record.why !== WEB_IMAGE) noteSitePage(stateDir, site, session?.id ?? ev.agentSession ?? "agent", o.now?.() ?? Date.now());
+    if (a.record.decision === "allow" && a.record.why !== WEB_IMAGE && a.record.why !== WEB_STEP) noteSitePage(stateDir, site, session?.id ?? ev.agentSession ?? "agent", o.now?.() ?? Date.now());
   };
   // after the call ran: one the person was asked about (the hook's last line of it: ask) went out — counted now, no pause
   // (it is gone already); anything else was counted before it or never goes
@@ -705,7 +708,7 @@ async function answerWeb(ev: WebEvent, o: { env: Env; cwd: string; now?: () => n
         key: site,
         gapMs: () => {
           locked = webRequestsOf(root, who);
-          return !image && count(locked) >= soft ? WEB_SOFT_GAP_MS : 0;
+          return !image && !ev.step && count(locked) >= soft ? WEB_SOFT_GAP_MS : 0;
         },
       },
       // the host's state broken: made again from this tree's journal of it
@@ -800,8 +803,9 @@ export function claudeWebHooks(root: string, platform: NodeJS.Platform = process
   const hooks = [{ type: "command", command, timeout: WEB_HOOK_TIMEOUT_S, ...(shell ? { shell } : {}) }];
   return {
     PreToolUse: [{ matcher: "WebFetch|WebSearch", hooks }, { matcher: CHROME_HOOK_MATCHER, hooks }, { matcher: APP_BROWSER_HOOK_MATCHER, hooks }],
-    // after its JavaScript tool too: what a save script of strom's answered, kept on its image's record (1130)
-    PostToolUse: [{ matcher: "WebFetch", hooks }, { matcher: CHROME_NAVIGATE, hooks }, { matcher: CHROME_JAVASCRIPT, hooks }, { matcher: APP_BROWSER_NAVIGATE_MATCHER, hooks }],
+    // after its JavaScript tool too: what a save script of strom's answered, kept on its image's record (1130); after a
+    // click: the tab it opened, the page it led to (spec 211)
+    PostToolUse: [{ matcher: "WebFetch", hooks }, { matcher: CHROME_NAVIGATE, hooks }, { matcher: CHROME_JAVASCRIPT, hooks }, { matcher: CHROME_TABS_AFTER, hooks }, { matcher: APP_BROWSER_NAVIGATE_MATCHER, hooks }],
     // after any tool of Claude in Chrome failed: a navigate counted, and a word on its tab (a tab outside the group, no answer in time)
     PostToolUseFailure: [{ matcher: "WebFetch", hooks }, { matcher: CHROME_HOOK_MATCHER, hooks }, { matcher: APP_BROWSER_NAVIGATE_MATCHER, hooks }],
     // its JavaScript tool refused by Claude Code (the auto mode's review): a call the hook changed — none changed in that

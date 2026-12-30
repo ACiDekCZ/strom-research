@@ -1,6 +1,6 @@
 // The question the Strom app asked for (strom-research://archive?…&do=sign&req=…, spec 206 V4): the person signs, in the
-// research's own window, that images of one archive which keeps them for a person's hand go through the browser at their
-// own risk. THE ONE PLACE A PERSON SIGNS — shown only for a request that waits, only to a person at their own terminal
+// research's own window, that the agent's browser does at one archive which keeps it for a person's hand what a task
+// needs there — searches, opens pages, saves the image open (core/signed.ts) — at their own risk. THE ONE PLACE A PERSON SIGNS — shown only for a request that waits, only to a person at their own terminal
 // (core/archivesign.ts mayAsk; never an agent, a script, --json, --yes, a device); to anybody else the window says what it
 // says of any archive with nothing to decide. What the archive says stands whole, word for word, before what is let;
 // Enter, Ctrl-C, the window closed: no. Nothing else in strom offers it, names it or leads to it (§9.2).
@@ -12,7 +12,7 @@ import { secondsIn } from "./format.ts";
 import { line, shown, type Span } from "./screen.ts";
 import { translator } from "./menu-parts.ts";
 import path from "node:path";
-import { askNow, declineAsk, mayAsk, openAsk, writeSigned, type SignAsk, type SignStep } from "../core/archivesign.ts";
+import { askNow, declineAsk, mayAsk, openAsk, requeuedAsk, writeSigned, type SignAsk, type SignStep } from "../core/archivesign.ts";
 import { archivesView, type ViewItem } from "../core/archivesview.ts";
 import { wokenLines } from "../core/archiveasks.ts";
 import type { SaidMore } from "../core/knownterms.ts";
@@ -21,7 +21,8 @@ import { signBasis } from "../core/signed.ts";
 import { KeptChanged, keptOf, knownTerms, loadArchives, netsOf } from "../core/terms.ts";
 import { stateOf } from "../core/state.ts";
 import { Tree } from "../core/tree.ts";
-import { syncTrees, wakeAfterDecision } from "../commands/archives.ts";
+import { syncTrees, treesHere, wakeAfterDecision } from "../commands/archives.ts";
+import { agentsNow, followSignedAll } from "../core/signedwait.ts";
 
 type T = ReturnType<typeof translator>;
 type Basis = NonNullable<ReturnType<typeof signBasis>>;
@@ -120,9 +121,18 @@ export async function signAsked(ctx: Context, lang: string, root: string, host: 
   say("");
   say(t("ui.sign.signed", { when: humanWhen(new Date((humanClock.now ?? Date.now)()).toISOString(), lang), title: on.item.name }));
   // the agents' permissions of every research here, the tasks that waited for its images
-  const woken = wakeAfterDecision(ctx, on.basis.hosts, "browser");
-  syncTrees(ctx);
-  for (const l of wokenLines(lang, woken, root)) say(l);
+  let n = 0;
+  try {
+    // what waited there for a person by hand is the agent's (core/signedwait.ts), then those that waited for the decision alone
+    const taken = followSignedAll(ctx.env, treesHere(ctx), ctx.settings.shared()?.value, "take").map((r) => ({ root: r.root, name: r.name, woken: r.ids, inbox: [], kept: [] }));
+    const woken = wakeAfterDecision(ctx, on.basis.hosts, "browser", (tree, t) => !!t.awaitsPermission && agentsNow(tree, t));
+    syncTrees(ctx);
+    n = [...taken, ...woken].reduce((sum, r) => sum + r.woken.length, 0);
+    for (const l of wokenLines(lang, [...taken, ...woken], root)) say(l);
+  } finally {
+    // the app hears "signed" only now, its tasks where they are
+    requeuedAsk(ctx.env, req, n);
+  }
   return true;
 }
 
@@ -189,7 +199,7 @@ function questionLines(ctx: Context, t: T, lang: string, item: ViewItem, b: Basi
     [t("ui.sign.archive"), [`${item.name} (${b.hosts.join(", ")})`]],
     [t("ui.sign.says"), [main, ...more].flatMap(words)],
     [t("ui.sign.no"), [...(wants.length ? wants : [t("ui.sign.no.terms")])]],
-    [t("ui.sign.lets"), [t("ui.sign.lets.about", pace)]],
+    [t("ui.sign.lets"), [t("ui.sign.lets.about", pace), t("ui.sign.lets.tasks")]],
     [t("ui.sign.risk"), [t("ui.sign.risk.about")]],
     [t("ui.sign.person"), [t("ui.sign.person.about"), t("ui.sign.person.files")]],
     [t("ui.sign.agent"), [t("ui.sign.agent.about")]],

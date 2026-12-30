@@ -25,14 +25,15 @@ import { detailsOf, appCropsGiven, appItemsHeld, appSendNewest, goneWords, appNo
 import { takeAppRecords } from "../core/apprecords.ts";
 import { labels, type LabelKey } from "../gedcom/labels.ts";
 import { mediaResolver } from "../core/appmedia.ts";
-import { startLive } from "../core/live.ts";
+import { bridgeNotStarted, startLive } from "../core/live.ts";
 import { appSendsChanges, sendAppUrl, stromAppUrl } from "../core/stromapp.ts";
 import { appWindow, openAppIn, replaceGone } from "../core/appbrowser.ts";
 import { isAgent } from "../core/which.ts";
-import { answerDeletions, deletionLine, deletionsNoted, deletionsUntold, undoDeletions } from "../core/deletions.ts";
+import { answerDeletions, deletionLine, deletionsNoted, deletionsUntold, lookForLeft, undoDeletions } from "../core/deletions.ts";
 import { answerMissing, missingAsked, missingItems, undoMissing } from "../core/missing.ts";
 import { answerOwn, applySendImport, backupBeforeSendImport, importAnswered, sendInput, sendPlan, undoSendImport, type SendPlan, type SendValue } from "../core/sendimport.ts";
 import { displayName } from "../core/people.ts";
+import { settleProposals } from "../core/proposalsettle.ts";
 import { idOrder } from "../core/idorder.ts";
 import type { WritePhase } from "../core/writeclock.ts";
 
@@ -419,8 +420,9 @@ async function fromApp(ctx: Context, tree: Tree, lang: string): Promise<{ file?:
   stromAppUrl(ctx.settings);
   // what the app sends the bridge writes at once (unless the user reviews each send): what came of it is said, not shown to write
   const atOnce = actsAsArchive(tree) || !ctx.settings.syncReview(tree.config);
+  const asked = Date.now();
   const info = startLive(root, ctx.env, { current: true });
-  if (!info) throw new StromError("the bridge did not start", { hint: "strom live serve shows why" });
+  if (!info) throw bridgeNotStarted(root, ctx.env, asked);
   const url = sendAppUrl(info.url, ctx.settings);
   const since = Date.now();
   const opened = openAppAt(ctx, url);
@@ -662,6 +664,9 @@ register(
       // here on is the send's) and how many changes it brings, once planned — the app hears it while it is written
       const tell = ctx.env.STROM_SYNC_TELL === "1" && opts.apply && !tree.dryRun ? (line: string) => ctx.io.stderr(`strom-sync: ${line}\n`) : undefined;
       const writes = !!opts.apply && !tree.dryRun;
+      // an archive has no list of what waits that would look through the sends of an older strom, and nothing of them is
+      // tidied away before that
+      if (writes && actsAsArchive(tree)) lookForLeft(tree);
       // (…but a send of it that left something out: tried again)
       const left = before && writes ? receivedAll(tree.root).some((r) => r.input === before.id && !!r.unwritten?.length) : false;
       if (before && !opts.again && !left) {
@@ -818,6 +823,8 @@ register(
         });
         if (missing?.was)
           update<SyncInput>(tree, missing.was, "input", (i) => ({ ...i, sync: { ...i.sync!, missing: { ...i.sync!.missing!, closed: made.id } } }), { op: "input.missing", summary: `${missing.was} its question of ${missing.people.length ? "the people missing" : "those missing"} now with ${made.id}` });
+        // a record's fact with the person's edit in its place: an agent's proposal of it whose value the edit says holds
+        settleProposals(tree, done.filter((a) => a.do === "event.add" && typeof a.before === "string" && a.before.startsWith("E")).flatMap((a) => tree.factOwners(a.id)));
         // a fact the sync brought with its original cited: queued to be verified against it (core/verify.ts)
         if (changes) queueVerify(tree);
         clock.add("apply", performance.now() - applyFrom);

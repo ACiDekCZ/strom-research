@@ -17,7 +17,7 @@ import { ui, type UIKey } from "../cli/ui.ts";
 import { CLAUDE_IN_CHROME_URL } from "./browser.ts";
 import { waysOf } from "./archivetrouble.ts";
 import { humanDate, humanDay } from "../cli/human.ts";
-import { floorNotes, floorSince, listWords } from "./floor.ts";
+import { floorItem, floorNotes, floorSince } from "./floor.ts";
 
 const ORDER: Record<PendingQuestion["kind"], number> = { permission: 0, takeover: 1, milder: 2 };
 
@@ -102,6 +102,11 @@ export function wokenLines(lang: string, results: Woken[], root: string | undefi
     if (r.kept.length) out.push(`  ${name}${ui(lang, "ui.archive.manual.tasks", { ids: r.kept.join(", ") })}`);
   }
   return out;
+}
+
+/** The tasks that wait for a person by hand again, their archive's signature taken back (core/signedwait.ts) — per research. */
+export function returnedLines(lang: string, moved: { root: string; name: string; ids: string[] }[], root: string | undefined): string[] {
+  return moved.map((r) => `  ${r.root === root ? "" : `${r.name}: `}${ui(lang, "ui.archives.returned", { ids: r.ids.join(", ") })}`);
 }
 
 /** The connector a question or an archive's host is about: the one named, else any that reaches the host. */
@@ -255,13 +260,13 @@ export function floorItems(tree: Tree, shared: string | undefined, qs: PendingQu
   return notes.map((n) => ({
     kind: "permission",
     id: `floor:${n.host}`,
-    what: ui(lang, "ui.archive.floor.item", { title: n.title, host: n.host, level: levelWords(lang, n.floor, false, ["floor"]), list: listWords(lang, n) }),
+    what: floorItem(lang, n),
     on: floorSince(lang, n),
     at: n.at ?? "",
     ...(n.at ? { since: n.at } : {}),
     host: n.host,
     title: n.title,
     tasks: tasksWaitingOn(tree, n.host).map((t) => t.id),
-    floor: { level: n.floor, list: n.list, ...(n.connector ? { connector: n.connector } : {}) },
+    floor: { level: n.floor, list: n.list, ...(n.unknown ? { unknown: true } : {}), ...(n.connector ? { connector: n.connector } : {}) },
   }));
 }

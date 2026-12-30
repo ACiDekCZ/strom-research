@@ -9,12 +9,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
+import { assetPath } from "../../src/core/assets.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { houseAuto, houseBrief, houseEstimate, HOUSE_AUTO_OPEN } from "../../src/core/houseauto.ts";
+import { houseAuto, houseBrief, houseEstimate, HOUSE_AUTO_OPEN, markTownDone } from "../../src/core/houseauto.ts";
 import { forHouse, freeLicence, housesHeldCount, housesOfTask as housesOfTaskIds, houseWork, townOfTask } from "../../src/core/houses.ts";
-import { regionsOf, sourcesFor } from "../../src/core/housesources.ts";
+import { houseSourceData, landsOf, lateSources, regionsOf, sourceChecklist, sourcesFor } from "../../src/core/housesources.ts";
 import type { House, Place, Task } from "../../src/core/model.ts";
 import { validateRecord } from "../../src/core/validate.ts";
 
@@ -245,7 +247,8 @@ test("house request: the person's alone, on top whatever the setting, its munici
     // done: looked for again, a new task
     await goneThrough(w, [asked.house]);
     await w.ok(["task", "done", asked.task, "--result", "dům prošel"], AGENT);
-    const again = (await w.ok(["house", "request", asked.house, "--yes", "--json"])).json;
+    assert.equal((await w.ok(["house", "request", asked.house, "--yes", "--json"])).json.reasonCode, "house.complete", "every source gone through (spec 210 K5.4)");
+    const again = (await w.ok(["house", "request", asked.house, "--scope", "all", "--yes", "--json"])).json;
     assert.equal(again.again, true);
     assert.notEqual(again.task, asked.task);
     // a municipality's skeleton done: its day kept, never raised again
@@ -461,7 +464,7 @@ test("the look of a house (spec 145 T1): its task only for material, a picture o
 
     // the house asked again: its look waits behind its research, and that one behind its skeleton — whatever is
     // moved to the top of the queue
-    const again = (await w.ok(["house", "request", lhota9, "--yes", "--json"])).json;
+    const again = (await w.ok(["house", "request", lhota9, "--scope", "all", "--yes", "--json"])).json;
     const order = async () => ((await w.ok(["task", "list", "--json"])).json.tasks as { id: string }[]).map((x) => x.id);
     const chain = (q: string[]) => [q.indexOf(town.id), q.indexOf(again.task), q.indexOf(look.id)];
     for (const top of [look.id, again.task]) {
@@ -601,7 +604,7 @@ test("the look of a house without noise (spec 145 T1, T5): no more automatically
     assert.doesNotMatch(given.out, /the house's research, raised/u);
 
     // the chain: the look put next waits behind its house's research, which waits behind its skeleton — said
-    const again = (await w.ok(["house", "request", lhota9, "--yes", "--json"])).json;
+    const again = (await w.ok(["house", "request", lhota9, "--scope", "all", "--yes", "--json"])).json;
     const toLook = await w.ok(["task", "order", look, "--next", "--json"], { tty: true });
     assert.deepEqual(toLook.json.after, [again.task]);
     assert.match((await w.ok(["task", "order", look, "--next"], { tty: true })).out, new RegExp(`${look} comes after ${again.task} all the same: its house's research first`, "u"));
@@ -630,11 +633,158 @@ test("the list of sources by country (spec 145 T5): a municipality's point in a 
   const cz = sourcesFor(place(49.61, 15.12), "house");
   assert.deepEqual(cz.map((g) => g.region), ["Czechia (Bohemia, Moravia, Silesia)"]);
   assert.ok(cz[0]!.items.some((x) => x.id === "ruian" && x.by === "agent"));
-  assert.ok(cz[0]!.items.some((x) => x.id === "sketch" && x.by === "hand"));
+  assert.ok(cz[0]!.items.some((x) => x.id === "registers" && x.by === "hand"));
+  // the scanned maps of the surveying archive: its site decides, the agent's browser goes there (spec 211)
+  assert.ok(cz[0]!.items.some((x) => x.id === "sketch" && x.by === "agent"));
   const town = sourcesFor(place(49.61, 15.12), "town")[0]!.items.map((x) => x.id);
   for (const id of ["schaller", "sommer", "geonames", "pictures", "monuments", "sheets"]) assert.ok(town.includes(id), id);
   // a special house: the general list and the region's besides
   assert.deepEqual(sourcesFor(place(49.61, 15.12), "special").map((g) => g.region ?? "general"), ["general", "Czechia (Bohemia, Moravia, Silesia)"]);
   // nowhere known: the general list alone
   assert.deepEqual(sourcesFor(place(40.0, -3.7), "house").map((g) => g.region), [undefined]);
+});
+
+test("the sources of a municipality by its land (spec 208 K1.1, K1.2): from what its record says, never its point; not sure — each, marked", () => {
+  const cz = houseSourceData().regions.find((r) => r.id === "cz")!;
+  const recs: Record<string, unknown> = {
+    R0001: { id: "R0001", type: "repository", name: "Státní oblastní archiv v Praze" },
+    R0002: { id: "R0002", type: "repository", name: "Moravský zemský archiv v Brně" },
+    S0001: { id: "S0001", type: "recordset", repository: "R0001" },
+    L0009: { id: "L0009", type: "place", names: [{ name: "Lhota" }], jurisdictions: [{ kind: "district", name: "Vyškov" }] },
+    L0008: { id: "L0008", type: "place", names: [{ name: "Praha" }] },
+  };
+  const tree = { get: (id: string) => recs[id] } as unknown as Tree;
+  const place = (o: object = {}, name = "Lhota") => ({ id: "L0001", type: "place", names: [{ name }], coords: { lat: 49.3, lon: 16.6 }, ...o }) as unknown as Place;
+  const j = (...l: [string, string, object?][]) => ({ jurisdictions: l.map(([kind, name, more]) => ({ kind, name, ...more })) });
+  const ids = (p: Place) => landsOf(tree, p, cz).map((l) => l.id);
+  for (const [p, want] of [
+    [place(j(["district", "Vyškov"])), "moravia"],
+    [place(j(["district", "okres Vyškov".normalize("NFD")])), "moravia"],
+    [place(j(["district", "Nový Jičín"])), "moravia,silesia"], // never Jičín in Bohemia
+    [place(j(["district", "Jičín"])), "bohemia"],
+    [place(j(["district", "soudní okres Blatná, hejtmanství Strakonice"])), "bohemia"],
+    [place(j(["district", "Karviná"])), "silesia"],
+    [place(j(["district", "Svitavy"])), "bohemia,moravia"],
+    [place(j(["district", "Svitavy"], ["state", "Morava"])), "moravia"],
+    [place(j(["district", "Hradischer Kreis"])), "moravia"],
+    [place({ parent: "L0009" }), "moravia"],
+    [place({}, "Lhota, okres Karviná"), "silesia"],
+    [place({}, "Javorník, okres Hodonín"), "moravia"], // the municipality's own name is no district
+    [place({}, "Čechy, okres Přerov"), "moravia"], // a village that bears a land's name
+    [place(j(["parish", "Čechy pod Kosířem"])), "bohemia,moravia,silesia"],
+    [place(j(["civil", "Benešov"])), "bohemia,moravia,silesia"], // a municipality, not the district
+    [place(j(["parish", "Lhota", { repository: "R0001" }])), "bohemia"],
+    [place(j(["parish", "Lhota", { recordsets: ["S0001"] }])), "bohemia"],
+    [place(j(["parish", "Lhota", { repository: "R0002" }])), "bohemia,moravia"], // it keeps some of Bohemia too
+    [place(j(["district", "Karviná"], ["county", "Plzeňský kraj"])), "bohemia,silesia"], // one of them wrong: not sure
+    [place(j(["state", "Česko"])), "bohemia,moravia,silesia"],
+    [place({}, "Лгота, 村"), "bohemia,moravia,silesia"],
+    // Prague by its name alone (1228): the city itself, its district or part — a district named goes before it, a name that only resembles it says nothing
+    [place({}, "Praha"), "bohemia"],
+    [place({}, "Smíchov, Praha"), "bohemia"],
+    [place({}, "Libeň, hlavní město Praha".normalize("NFD")), "bohemia"],
+    [place({}, "Praha-Libeň"), "bohemia"],
+    [place({}, "Praha 8 – Libeň"), "bohemia"],
+    [place({}, "Praha VIII"), "bohemia"],
+    [place({}, "Libeň (Prag)"), "bohemia"],
+    [place({ parent: "L0008" }, "Libeň"), "bohemia"],
+    [place({}, "Praha, okres Vyškov"), "moravia"],
+    [place(j(["district", "Hodonín"]), "Praha"), "moravia"],
+    [place({}, "Nová Praha"), "bohemia,moravia,silesia"],
+    [place({}, "Praha u Lhoty"), "bohemia,moravia,silesia"],
+    [place({}, "Praha v Lukách"), "bohemia,moravia,silesia"],
+    [place({}, "Pražská Lhota"), "bohemia,moravia,silesia"],
+    [place({}, "Lhota u Prahy"), "bohemia,moravia,silesia"],
+    [place(), "bohemia,moravia,silesia"],
+  ] as const)
+    assert.equal(ids(p).join(), want, JSON.stringify(p));
+
+  const town = (p: Place) => sourcesFor(p, "town", undefined, tree)[0]!.items.map((x) => x.id);
+  const of = (p: Place) => town(p).filter((x) => ["schaller", "sommer", "sedlacek", "wolny", "vlastiveda", "kneifl", "ens"].includes(x));
+  assert.deepEqual(of(place(j(["district", "Vyškov"]))), ["wolny", "vlastiveda"]);
+  assert.deepEqual(of(place(j(["district", "Karviná"]))), ["wolny", "kneifl", "ens"]);
+  assert.deepEqual(of(place(j(["district", "Kolín"]))), ["schaller", "sommer", "sedlacek"]);
+  assert.equal(of(place()).length, 7);
+  // the brief says it is not sure, each source with its land; a sure one says nothing of it
+  const list = (p: Place) => sourceChecklist({ get: (id: string) => (id === "L0001" ? p : recs[id]) } as unknown as Tree, "L0001", "town").join("\n");
+  assert.match(list(place(j(["district", "Svitavy"]))), /its land is not sure \(Bohemia or Moravia: on the border/u);
+  assert.match(list(place(j(["district", "Svitavy"]))), /- \[schaller\] Bohemia: [^\n]*Schaller[\s\S]*- \[wolny\] Moravia: Wolný/u);
+  assert.doesNotMatch(list(place(j(["district", "Svitavy"]))), /Kneifl/u);
+  assert.doesNotMatch(list(place(j(["district", "Vyškov"]))), /not sure|- Moravia: |Schaller|Sommer|Sedláček/u);
+  // what is of no land alone stays for each
+  for (const id of ["geonames", "chytil", "pictures", "monuments", "sheets", "registers"]) assert.ok(town(place(j(["district", "Vyškov"]))).includes(id), id);
+  assert.deepEqual(sourcesFor(place(j(["district", "Karviná"])), "house", undefined, tree)[0]!.items.map((x) => x.id).filter((x) => x.startsWith("topography")), ["topography-silesia"]);
+});
+
+test("the brief and the method (1228): each source read a line of its own with its range, a printed one too; the register's stand-in date no event; the old photo and the relief looked at in a view, else not gone through", () => {
+  const tree = { get: () => ({ id: "L0001", type: "place", names: [{ name: "Lhota" }], coords: { lat: 49.61, lon: 15.12 } }) } as unknown as Tree;
+  for (const [work, ref] of [["town", "--town <L…>"], ["house", "A…"]] as const) {
+    const list = sourceChecklist(tree, "L0001", work);
+    const read = list.find((l) => l.includes("one line of its own for each"))!;
+    assert.match(read, /a topography, a chronicle, a book, a full text/u);
+    assert.ok(read.includes(`strom house add passed ${ref} --of <its ID> --what`) && read.includes("--range whole|targeted|part") && read.includes("--pages"), read);
+    assert.ok(list.at(-1)!.includes(`strom house add passed ${ref} --checklist`) && !list.at(-1)!.includes("--range"));
+  }
+  const house = sourceChecklist(tree, "L0001", "house").join("\n");
+  assert.match(house, /RÚIAN[^\n]*31 December[^\n]*never an event nor a guess of a rebuilding \(often 1919, 1945\)/u);
+  assert.match(house, /look-map A… --layer cz-ortho-1950\|cz-relief/u);
+  assert.match(sourceChecklist(tree, "L0001", "look").join("\n"), /1950s[^\n]*look-map A… --layer cz-ortho-1950/u);
+  // nowhere known: the general register of addresses says it too
+  assert.match(sourceChecklist({ get: () => undefined } as unknown as Tree, undefined, "house").join("\n"), /31 December/u);
+  const page = fs.readFileSync(assetPath("method", "house.md"), "utf8").replace(/\s+/gu, " ");
+  assert.match(page, /--found no --range targeted --pages/u);
+  assert.doesNotMatch(page, /--checklist --what "[^"]*topography/u);
+  assert.match(page, /date of completion\*\* may be a stand-in[^:]*: no event of the timeline, not even a guess of a rebuilding — an `unknown`/u);
+  assert.match(page, /house add look-map A0001 --layer <id>/u);
+  assert.match(page, /Not looked at: said so, never among what was gone through/u);
+});
+
+test("every source told by its land has a public address, its volume and terms (spec 208 K1.3); the lands of the data hold together", () => {
+  for (const r of houseSourceData().regions) {
+    const lands = new Set((r.lands ?? []).map((l) => l.id));
+    for (const part of ["town", "house", "special", "look"] as const) for (const x of r[part] ?? []) for (const l of x.lands ?? []) assert.ok(lands.has(l), `${r.id} ${x.id} ${l}`);
+    for (const x of (r.town ?? []).filter((x) => x.marks)) assert.ok(x.where && (/https:\/\//u.test(x.where) || /\bbsb\d{8}\b/u.test(x.where)), x.id);
+    for (const x of (r.town ?? []).filter((x) => /\bbsb\d{8}\b/u.test(x.where ?? ""))) assert.match(x.what, /non-commercial use only: facts with the volume and page, never an image/u, x.id);
+  }
+});
+
+test("a skeleton done before its land's sources were on the list (spec 208 K1.4): nothing opened, raised or said; they are named only in a task of its house the person asked for", opts, async () => {
+  const w = new World();
+  try {
+    await village(w);
+    await w.ok(["place", "identify", "L0001", "--lat", "49.3", "--lon", "17.0", "--jurisdiction", "district:Vyškov".normalize("NFD"), "--why", "podle matriky"], AGENT);
+    await w.ok(["config", "set", "houses", "on", "--for-tree"], { tty: true });
+    const town = houseTasks(w).find((x) => townOfTask(x) === "L0001")!;
+    await w.ok(["house", "add", "passed", "--town", "L0001", "--checklist", "--what", "prošlo: Schaller, Sommer, pomístní jména"], AGENT);
+    markTownDone(open(w), town, "2026-10-02");
+    await w.ok(["task", "drop", town.id, "--reason", "hotovo"], { tty: true });
+    const rec = () => open(w).list<House>("house").find((h) => h.town && h.place === "L0001")!;
+    const before = JSON.stringify(rec());
+    const tasks = houseTasks(w).map((x) => `${x.id} ${x.state}`).join();
+    const waits = (await w.ok([], AGENT)).out;
+    assert.doesNotMatch(waits, /Woln/u);
+    const lhota9 = houseId(w, "L0001", "9");
+    const own = houseTasks(w).find((x) => x.origin === `house:${lhota9}`)!;
+    assert.equal(own.asked, undefined);
+    assert.doesNotMatch(houseBrief(open(w), own)!, /its skeleton does not name/u);
+    assert.equal(houseTasks(w).map((x) => `${x.id} ${x.state}`).join(), tasks);
+
+    // the person asks: the sources missing named in the house's own brief, no task of the municipality
+    await w.ok(["house", "request", lhota9, "--yes"], { tty: true });
+    const asked = houseTasks(w).find((x) => x.id === own.id)!;
+    assert.ok(asked.asked);
+    const brief = houseBrief(open(w), asked)!;
+    const late = brief.slice(brief.indexOf("## Sources of the municipality its skeleton does not name (L0001"));
+    assert.match(late, /Wolný's Die Markgrafschaft Mähren[\s\S]*Vlastivěda moravská/u);
+    assert.doesNotMatch(brief, /Schaller's|Sommer's|its land is not sure/u);
+    assert.ok(!houseTasks(w).some((x) => townOfTask(x) === "L0001" && x.state === "open"));
+    assert.equal(JSON.stringify(rec()), before);
+
+    // gone through and written into the skeleton: never named again
+    await w.ok(["house", "add", "passed", "--town", "L0001", "--what", "Wolný sv. 2: nic o domech; VLASTIVĚDA moravská: Vyškovský okres veřejný není".normalize("NFD")], AGENT);
+    assert.deepEqual(lateSources(open(w), "L0001", rec()), []);
+    assert.doesNotMatch(houseBrief(open(w), asked)!, /its skeleton does not name/u);
+  } finally {
+    w.cleanup();
+  }
 });

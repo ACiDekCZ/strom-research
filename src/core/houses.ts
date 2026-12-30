@@ -14,6 +14,8 @@
 // look of a house, after its research where its look check says there is more to find: spec 145 T1) — forHouse below.
 
 import { houseWindowView } from "./housewindow.ts";
+import { forReread, rereadOut } from "./housereread.ts";
+import { regionLists, regionsOfPlace, type RegionList } from "./regionsources.ts";
 import { familyByItem, familyOut, forFamilyCheck, houseHypotheses, openFamilyCounts } from "./housefamily.ts";
 import { itemsOfHouse, peopleIndex, personCandidates, type PersonItem } from "./housepeople.ts";
 import { HOUSE_STORY_PREFIX, houseStoryOf, houseStoryView } from "./housestory.ts";
@@ -37,6 +39,7 @@ import {
   type Input,
   type Person,
   type Place,
+  type Session,
   type Task,
 } from "./model.ts";
 import { appHouseKey, appPlaceKey, compareHouses, houseRowKey, splitStreet, stateFirst } from "./streets.ts";
@@ -61,6 +64,12 @@ export const HOUSE_IMPORT_PREFIX = "house:import:";
 export const HOUSE_TOWN_PREFIX = "house:town:";
 /** The look of a house (spec 145 T1), after its research: house:look:<A…>. */
 export const HOUSE_LOOK_PREFIX = "house:look:";
+
+/** The sources of a region's houses (spec 209), once for all its municipalities: house-region:<key> — a task of no house. */
+export const HOUSE_REGION_PREFIX = "house-region:";
+/** The key of the region a task looks the sources of up for, else undefined. */
+export const regionOfTask = (t: Pick<Task, "origin">): string | undefined => (typeof t.origin === "string" && t.origin.startsWith(HOUSE_REGION_PREFIX) ? t.origin.slice(HOUSE_REGION_PREFIX.length) : undefined);
+export const regionOrigin = (key: string): string => `${HOUSE_REGION_PREFIX}${key}`;
 
 /** A task of a house: of a house, of a municipality's houses, a takeover. */
 export function forHouse(t: Pick<Task, "origin">): boolean {
@@ -110,22 +119,29 @@ export const houseLookOrigin = (house: string): string => `${HOUSE_LOOK_PREFIX}$
  */
 export function houseAutoTask(t: Pick<Task, "origin" | "asked">): boolean {
   const work = houseWork(t);
-  // the check of a house's family (spec 145 T34) raised by itself after its research: held as well
-  return (work === "house" || work === "town" || work === "look" || forFamilyCheck(t)) && !t.asked;
+  // the check of a house's family (spec 145 T34) raised by itself after its research, a region's sources (spec 209): held as well
+  return (regionOfTask(t) !== undefined || work === "house" || work === "town" || work === "look" || forFamilyCheck(t)) && !t.asked;
 }
 
 /**
  * The chain of a house's tasks in its order (spec 145 T1): a house's research comes after its municipality's skeleton
  * alive, a house's look after its research alive — whatever was moved to the top of the queue. The tasks alive ahead of
  * a task (open or at work), none for any other.
+ *
+ * Before both, the sources of the region they lie in (spec 209 K1.1): once — tried without a result, they go on without
+ * it; not where the region is not known for sure, nor while the task is held, waits or is another device's; nor where
+ * its list is made (it holds while it is renewed, spec 209 K4). The regions one at a time: a region's task waits while
+ * another one is at work.
  */
 export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task[] {
-  let live: { towns: Map<string, Task[]>; houses: Map<string, Task[]>; locate: Map<string, Task[]> } | undefined;
+  let live: { regions: Map<string, Task>; towns: Map<string, Task[]>; houses: Map<string, Task[]>; locate: Map<string, Task[]> } | undefined;
   const add = (m: Map<string, Task[]>, k: string, t: Task) => m.set(k, [...(m.get(k) ?? []), t]);
   const ahead = () => {
     if (live) return live;
-    live = { towns: new Map(), houses: new Map(), locate: new Map() };
+    live = { regions: new Map(), towns: new Map(), houses: new Map(), locate: new Map() };
     for (const x of tree.list<Task>("task")) {
+      const region = regionOfTask(x);
+      if (region !== undefined && !x.retracted && ["open", "doing"].includes(effectiveState(x, day))) live.regions.set(region, x);
       if (!forHouse(x) || x.retracted || !["open", "doing"].includes(effectiveState(x, day))) continue;
       const work = houseWork(x);
       if (work === "town") add(live.towns, townOfTask(x)!, x);
@@ -134,8 +150,27 @@ export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task
     }
     return live;
   };
+  let tried: Set<string> | undefined;
+  let lists: RegionList[] | undefined;
+  const byPlace = new Map<string, Task[]>();
+  /** The tasks of the regions a municipality lies in, not tried yet. */
+  const regionsOf = (id: string | undefined): Task[] => {
+    const regions = ahead().regions;
+    if (!id || !regions.size) return [];
+    const had = byPlace.get(id);
+    if (had) return had;
+    tried ??= regionsTried(tree);
+    lists ??= regionLists(tree);
+    const at = regionsOfPlace(tree, tree.get<Place>(id), lists);
+    const keys = at.sure ? at.regions.map((r) => lists!.find((l) => l.key === r.key) ?? { key: r.key }).flatMap((l: Partial<RegionList>) => (l.done ? [] : [l.key!, ...(l.was ?? [])])) : [];
+    const out = keys.map((k) => regions.get(k)).filter((x): x is Task => !!x && !tried!.has(x.id) && !houseHeld(x, new Settings(tree.env, {}).houses(tree.config), day));
+    byPlace.set(id, out);
+    return out;
+  };
   return (t) => {
     const work = houseWork(t);
+    if (regionOfTask(t) !== undefined) return t.state === "doing" ? [] : [...ahead().regions.values()].filter((x) => x.id !== t.id && x.state === "doing");
+    const region = work === "town" ? regionsOf(townOfTask(t)) : work === "house" ? housesOfTask(t).flatMap((h) => regionsOf(tree.get<House>(h)?.place)) : [];
     // a search for a house's picture after where it stands is found (spec 145 T17)
     const of =
       work === "house"
@@ -143,9 +178,15 @@ export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task
         : work === "look"
           ? housesOfTask(t).flatMap((h) => [...(ahead().houses.get(h) ?? []), ...(t.lookFind ? (ahead().locate.get(h) ?? []) : [])])
           : [];
-    return [...new Map(of.filter((x) => x.id !== t.id).map((x) => [x.id, x])).values()];
+    return [...new Map([...region, ...of].filter((x) => x.id !== t.id).map((x) => [x.id, x])).values()];
   };
 }
+
+/** The tasks of regions a session ended on without its list: nothing waits for them any more (spec 209). */
+export const regionsTried = (tree: Pick<Tree, "list">): Set<string> => {
+  const regions = new Set(tree.list<Task>("task").filter((t) => regionOfTask(t) !== undefined && t.state !== "done").map((t) => t.id));
+  return new Set(regions.size ? tree.list<Session>("session").filter((s) => s.task && regions.has(s.task) && s.state !== "open" && !s.from).map((s) => s.task!) : []);
+};
 
 const openNow = (t: Task, day: string): boolean => t.state === "open" || (t.state === "parked" && !!t.parkedUntil && t.parkedUntil <= day);
 
@@ -175,7 +216,7 @@ export function houseHidden(tree: Tree, on: boolean, day: string = today()): (t:
 export function housesHeldCount(tree: Tree, on: boolean): number {
   if (on) return 0;
   const hidden = houseHidden(tree, on);
-  return tree.list<Task>("task").filter((t) => forHouse(t) && hidden(t)).length;
+  return tree.list<Task>("task").filter((t) => (forHouse(t) || regionOfTask(t) !== undefined) && hidden(t)).length;
 }
 
 // ── the houses of the facts ─────────────────────────────────────────────────────────────────────────────────────
@@ -434,6 +475,8 @@ export interface HouseRow {
   locateTask?: string;
   /** How many open hypotheses of its family it has (spec 145 T34, summary.family). */
   family?: number;
+  /** A task of its history (or a takeover of one) is done, whatever its last task was of (spec 208, feature house.researched). */
+  researched?: true;
 }
 
 /** The state of a house's task of its story or its look: as the house's own (HouseState), only while it is alive. */
@@ -576,6 +619,7 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
     if (row.record && family.has(row.record.id)) row.family = family.get(row.record.id)!;
     const mine = tasks.filter((t) => housesOfTask(t).some((of) => of === row.id || of === row.key || !!row.keys?.includes(of)));
     Object.assign(row, stateOf(mine, day, held));
+    if (mine.some((t) => !t.retracted && t.state === "done" && (houseWork(t) === "house" || houseWork(t) === "takeover"))) row.researched = true;
     const h = row.record;
     if (h && handTasks.has(h.id)) row.locateTask = handTasks.get(h.id)!;
     if (h) {
@@ -841,19 +885,26 @@ function keepLink(old: Linkable, item: Linkable): Linkable {
 }
 
 /**
- * Write an item in the place of one of the research's own (spec 145 T7: what a source's reading says in the place of a
- * claim taken over unread): its ID stays, the rest is the new item's. The person's item, one of a research taken in, a
+ * The item of a list to be written anew: one of the research's own. The person's item, one of a research taken in, a
  * number the person confirmed or said is another house are never replaced — refused with what to do instead.
  */
-export function replaceHouseItem<L extends HouseList>(tree: Tree, houseId: string, list: L, replaces: string, item: Omit<ItemOf<L>, "id" | "at" | "origin"> & { origin?: HouseOrigin }, what: string): { house: House; id: string } {
-  const h = tree.get<House>(houseId);
-  const old = ((h?.[list] ?? []) as (HouseItem & { confirmed?: string; notSame?: string })[]).find((x) => x.id === replaces);
-  if (!h || !old) throw new UsageError(`no ${replaces} in the ${list} of ${houseId}`, { code: "house.body", hint: `strom house show ${houseId}` });
+export function replaceable(tree: Pick<Tree, "get">, houseId: string, list: HouseList, replaces: string): HouseItem {
+  const old = ((tree.get<House>(houseId)?.[list] ?? []) as (HouseItem & { confirmed?: string; notSame?: string })[]).find((x) => x.id === replaces);
+  if (!old) throw new UsageError(`no ${replaces} in the ${list} of ${houseId}`, { code: "house.body", hint: `strom house show ${houseId}` });
   if (old.origin !== "research" || old.confirmed || old.notSame)
     throw new UsageError(`${houseId} ${replaces} is ${old.origin === "user" || old.confirmed || old.notSame ? "the person's word" : "of a research taken in"}: it stays`, {
       code: "house.confirmed",
       hint: `write what the source says as an item of its own (without --replaces)`,
     });
+  return old;
+}
+
+/**
+ * Write an item in the place of one of the research's own (spec 145 T7: what a source's reading says in the place of a
+ * claim taken over unread): its ID stays, the rest is the new item's (which may be replaced: replaceable).
+ */
+export function replaceHouseItem<L extends HouseList>(tree: Tree, houseId: string, list: L, replaces: string, item: Omit<ItemOf<L>, "id" | "at" | "origin"> & { origin?: HouseOrigin }, what: string): { house: House; id: string } {
+  const old = replaceable(tree, houseId, list, replaces);
   const house = update<House>(
     tree,
     houseId,
@@ -1077,6 +1128,7 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     ...(row.at ? { at: row.at } : {}),
     ...(row.task ? { task: row.task } : {}),
     ...workOut(row.work),
+    ...(row.researched ? { researched: true } : {}),
     ...(row.question ? { question: row.question } : {}),
     persons: row.tree ? [...row.tree.persons].sort(idOrder) : [],
     ...(row.years ? { years: row.years } : {}),
@@ -1090,7 +1142,10 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     ...(h?.maps.length ? { maps: h.maps } : {}),
     passed: h?.passed ?? [],
     manual: h?.manual ?? [],
-    unknown: (h?.unknown ?? []).map((u) => ({ ...u, question: u.question ?? null })),
+    unknown: (h?.unknown ?? []).map(({ years: _years, reads: _reads, ...u }) => {
+      const reread = rereadOut(tree, h!, u.id);
+      return { ...u, question: u.question ?? null, ...(reread ? { reread } : {}) };
+    }),
     archiveOnly: h?.archiveOnly ?? [],
     materials,
     ...(h?.sensitive?.length ? { sensitive: h.sensitive } : {}),
@@ -1224,11 +1279,14 @@ export function houseSummary(
 
 /**
  * The work of a house's task as the Strom app reads it: takeover, house or town — a house's look (spec 145 T1) is the
- * house's work with look true, so an app that knows the three values loses nothing.
+ * house's work with look true, so an app that knows the three values loses nothing. A row's look (and a detail's, where
+ * the house has one) is the state of its look and takes that true away: lookTask says the same under a key of its own
+ * (spec 208, feature house.lookTask) — of the task the row names alone, never that the house's history was not gone
+ * through: that is said by researched (HouseRow).
  */
 function workOut(work: HouseWork | undefined): Record<string, unknown> {
   if (!work) return {};
-  return work === "look" ? { work: "house", look: true } : { work };
+  return work === "look" ? { work: "house", look: true, lookTask: true } : { work };
 }
 
 /** A house as a list gives it (strom house list --json, GET <token>/houses): spec 030 §4.2. */
@@ -1247,6 +1305,7 @@ export function listRow(row: HouseRow, opts: PictureKinds = {}): Record<string, 
     ...(row.at ? { at: row.at } : {}),
     ...(row.task ? { task: row.task } : {}),
     ...workOut(row.work),
+    ...(row.researched ? { researched: true } : {}),
     ...(row.question ? { question: row.question } : {}),
     summary: houseSummary(row, opts),
     // spec 145 T12 (feature house.storyState): a house of the tree's facts alone has no record, so none of either
@@ -1269,7 +1328,7 @@ export function housesRev(tree: Tree, rows: HouseRow[] = houseRows(tree)): strin
   for (const r of researchHouses(rows)) hash.update(`${r.key}\u0000${r.id ?? ""}\u0000${r.state}\u0000${r.task ?? ""}\u0000${r.at ?? ""}\u0000${r.question?.text ?? ""}\u0000${r.record?.updated ?? ""}\u0000${r.materials.join(",")}\n`);
   // the tasks of houses and the stories of houses (GET /houses/<ref> story.task, spec 145 T4), the tasks by hand to set
   // where a house stands (summary.locateTask, spec 145 T31 Z3)
-  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x) || forFamilyCheck(x)).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
+  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x) || forFamilyCheck(x) || forReread(x) || regionOfTask(x) !== undefined).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
   // the hypotheses of the houses' families (spec 145 T34): a detail's family, a row's summary.family
   for (const x of houseHypotheses(tree).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${x.id}\u0000${x.updated}\u0000${x.state}\n`);
   for (const i of tree.list<Input>("input")) if (i.houses?.length) hash.update(`${i.id}\u0000${i.updated}\n`);
@@ -1294,7 +1353,7 @@ export function housesStatus(tree: Tree, archive: boolean, on = false, rows: Hou
 
 /** A house as an archive shows it: nobody researches there — no state of a research, no task, no question. */
 export function archiveRow(row: HouseRow): HouseRow {
-  const { at: _at, task: _task, work: _work, question: _question, locateTask: _locateTask, story, look, ...rest } = row;
+  const { at: _at, task: _task, work: _work, question: _question, locateTask: _locateTask, researched: _researched, story, look, ...rest } = row;
   // what is written stays (its story, its look); no task, nobody researches there
   return { ...rest, state: "none", ...(story ? { story: { status: story.status } } : {}), ...(look ? { look: { status: look.status } } : {}) };
 }

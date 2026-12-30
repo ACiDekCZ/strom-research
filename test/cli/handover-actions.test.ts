@@ -6,8 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { hasGit, until } from "../helpers.ts";
+import { hasGit, programsPath, until } from "../helpers.ts";
 import { readJob } from "../../src/core/handjobs.ts";
 import { TICKET_ENV } from "../../src/core/handkept.ts";
 import { Tree } from "../../src/core/tree.ts";
@@ -146,7 +147,7 @@ test("what the person has not seen is not handed over: the research changed, a l
 const HOLD = "STROM_TEST_HANDOVER_HOLD";
 for (const phase of ["reading", "scans", "saving"] as const)
   test(`called off, and its strom killed, while it is ${phase}: no file, no half of one, the task where it was`, opts, async () => {
-    const hold = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "strom-hold-")), "stoj");
+    const hold = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "strom-hold-")), "stoj");
     fs.writeFileSync(hold, "");
     const a = await app({ env: { [HOLD]: `${phase}:${hold}` } });
     try {
@@ -195,8 +196,31 @@ for (const phase of ["reading", "scans", "saving"] as const)
     }
   });
 
+test("done is said once the research is free: until then the job is at its end, a preview is answered; its strom killed there, it is done all the same", opts, async () => {
+  const hold = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "strom-hold-")), "stoj");
+  fs.writeFileSync(hold, "");
+  const a = await app({ env: { [HOLD]: `written:${hold}` } });
+  try {
+    const made = await a.sealed("hand", await a.hand());
+    assert.equal(made.status, 202, JSON.stringify(made.json));
+    const id = made.json.job as string;
+    await until("the task is handed over and the research free", () => a.task().handed !== undefined && !fs.existsSync(path.join(a.root, ".strom", "tree.lock")));
+    const now = await a.job(id, () => true);
+    assert.deepEqual([now.state, now.phase], ["running", "saving"], JSON.stringify(now));
+    // (asked once: a busy one is not asked again)
+    const next = await ask("GET", `${a.url}/handover/preview?task=T0007&to=person`);
+    assert.equal(next.status, 200, JSON.stringify(next.json));
+    process.kill(readJob(Tree.open(a.w.cwd, a.w.env), id)!.pid, "SIGKILL");
+    const said = await a.job(id);
+    assert.deepEqual([said.state, said.phase, said.file.bytes], ["done", "written", fs.statSync(path.join(a.desk, a.files()[0]!)).size], JSON.stringify(said));
+  } finally {
+    fs.rmSync(path.dirname(hold), { recursive: true, force: true });
+    await done(a);
+  }
+});
+
 test("no agent on this computer: a task is looked at, handed over, made again and taken back as anywhere", opts, async () => {
-  const a = await app({ env: { PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter) } });
+  const a = await app({ env: { PATH: programsPath() } });
   try {
     const status = async () => (await a.get("status")).json;
     const before = await status();
@@ -239,7 +263,7 @@ test("nobody researches here: no preview, no file; the bridge ends while a file 
 });
 
 test("its strom killed with no bridge there: the next bridge leaves nothing of the file as it starts", opts, async () => {
-  const hold = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "strom-hold-")), "stoj");
+  const hold = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "strom-hold-")), "stoj");
   fs.writeFileSync(hold, "");
   const a = await app({ env: { [HOLD]: `scans:${hold}` } });
   try {

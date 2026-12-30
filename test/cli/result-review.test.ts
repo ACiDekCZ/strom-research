@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { hasGit } from "../helpers.ts";
+import { agentGone, hasGit } from "../helpers.ts";
 import type { ReviewSaid } from "../../src/core/resultreview.ts";
 import { judged, type Judged } from "./result-review.helpers.ts";
 
@@ -94,7 +94,7 @@ test("the limit of the plan, an agent that fails, none on this computer", opts, 
   x.judge("something broke");
   const failed = await x.review();
   assert.deepEqual([failed.state, failed.code], ["failed", "review.failed"]);
-  fs.rmSync(path.join(x.w.dir, "agents", "claude"));
+  agentGone(path.join(x.w.dir, "agents"), "claude");
   const none = await x.w.run(["task", "accept", x.file, "--review"], tty);
   assert.notEqual(none.code, 0);
   const said = await x.w.ok(["task", "accept", x.file]);

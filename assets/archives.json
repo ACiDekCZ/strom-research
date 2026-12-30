@@ -49,6 +49,14 @@
       }
     },
     {
+      "host": "aron.soapraha.cz",
+      "name": "Státní oblastní archiv v Praze (catalogue ARON)",
+      "level": "unknown",
+      "robots": "none (/robots.txt answers the application's page)",
+      "scope": "the archive's public catalogue (its fonds, finding aids, descriptions of its records; the digitised records themselves are on ebadatelna.soapraha.cz, by hand only): neither the catalogue, its help (https://aron-help.soapraha.cz/) nor the archive's web (https://soapraha.gov.cz/castokladenedotazy/, https://soapraha.gov.cz/probadatele) says anything of automated access to it, for or against — its terms are not known; the help says only that the finding aids made electronically may be downloaded and searched (https://aron-help.soapraha.cz/sections/section-fund/)",
+      "checked": "2026-12-28"
+    },
+    {
       "host": "ebadatelna.soapraha.cz",
       "name": "Státní oblastní archiv v Praze (eBadatelna)",
       "archive": "soa-praha",
@@ -699,7 +707,7 @@
     },
     {
       "host": "ags.cuzk.gov.cz",
-      "name": "ČÚZK – mapové služby (RÚIAN; Archiv ÚAZK)",
+      "name": "ČÚZK – mapové služby (RÚIAN, ortofoto, terén)",
       "level": "allowed",
       "terms": "https://cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-sitovych-sluzeb-CUZK.aspx",
       "quote": "Služby jsou poskytovány jako otevřené a lze je užívat bez omezení komerčně i nekomerčně, pokud rozsah užití není na újmu poskytovatele",
@@ -710,7 +718,7 @@
         "/archiv/",
         "/arcgis4/rest/services/Archiv/"
       ],
-      "scope": "the RÚIAN map service (/arcgis/rest/services/RUIAN/MapServer: a house's address point, building, cadastral area, municipality — one query at a time, credited \"ČÚZK – on-line\") and the orthophoto's viewing service (/arcgis1/services/ORTOFOTO/MapServer/WMSServer, its GetCapabilities read 2026-11-26: a map layer the Strom app draws over a house's place, assets/maplayers.json, credited \"ČÚZK – on-line\" as its terms of the network services ask; a cut of it as a house's view from the map, strom house add look-map: one request for one house); never the Archiv application or its map images of the archive (old cadastral maps are no open data: \"s výjimkou leteckých měřických snímků a archiválií\", copies sold) — a person looks at them in the browser",
+      "scope": "the RÚIAN map service (/arcgis/rest/services/RUIAN/MapServer: a house's address point, building, cadastral area, municipality — one query at a time, credited \"ČÚZK – on-line\") and the orthophoto's viewing service (/arcgis1/services/ORTOFOTO/MapServer/WMSServer, its GetCapabilities read 2026-11-26: a map layer the Strom app draws over a house's place, assets/maplayers.json, credited \"ČÚZK – on-line\" as its terms of the network services ask; a cut of it as a house's view from the map, strom house add look-map: one request for one house) and the shaded relief of the terrain model DMR 5G (/arcgis2/services/dmr5g/ImageServer/WMSServer, its GetCapabilities read 2026-12-28; the data set's own page and its INSPIRE metadata name CC BY 4.0: a map layer too, credited \"ČÚZK – on-line\", and one view of it at a house, strom house add look-map --layer: one request for one house); never the archive's map images (/arcgis4/rest/services/Archiv/), by no tool; the Archiv application (/archiv/) is the archive ÚAZK's, an entry of its own (archivnimapy.cuzk.cz): only through a browser",
       "checked": "2026-11-03"
     },
     {
@@ -734,7 +742,7 @@
       "license": "https://creativecommons.org/licenses/by/4.0/legalcode.cs",
       "automatedUse": true,
       "robots": "none (403 — an unavailable robots.txt, RFC 9309 §2.3.1.3: no rule)",
-      "scope": "only the viewing service of the historical orthophoto (/mapcache/ortofotomapa_historicka/wms, S-JTSK EPSG:5514 alone; its GetCapabilities read and a GetMap answered 2026-11-26): a map layer the Strom app draws over a house's place, assets/maplayers.json, credited in the form the terms give (\"Historická ortofotomapa ©CENIA 2010 a ©GEODIS BRNO, spol. s r.o. 2010, Podkladové letecké snímky poskytl VGHMÚř Dobruška, ©MO ČR 2009\") with the licence; one view of the place at a time, never a municipality's or the country's tiles downloaded, never the downloadable data set (whole regions)",
+      "scope": "only the viewing service of the historical orthophoto (/mapcache/ortofotomapa_historicka/wms, S-JTSK EPSG:5514 alone; its GetCapabilities read and a GetMap answered 2026-11-26): a map layer the Strom app draws over a house's place, assets/maplayers.json, credited in the form the terms give (\"Historická ortofotomapa ©CENIA 2010 a ©GEODIS BRNO, spol. s r.o. 2010, Podkladové letecké snímky poskytl VGHMÚř Dobruška, ©MO ČR 2009\") with the licence; one view of the place at a time (the app's, or strom house add look-map --layer: one request for one house), never a municipality's or the country's tiles downloaded, never the downloadable data set (whole regions)",
       "checked": "2026-11-26"
     },
     {
@@ -845,12 +853,15 @@
     {
       "host": "dir.icm.edu.pl",
       "name": "Słownik geograficzny Królestwa Polskiego (DIR, ICM)",
-      "level": "allowed",
+      "archive": "dir-icm",
+      "level": "restricted",
+      "byDefault": { "way": "manual", "why": "ai", "says": "set up Anubis to protect the server against the scourge of AI companies aggressively scraping websites" },
+      "browserOnly": true,
       "terms": "https://dir.icm.edu.pl/Slownik_geograficzny/?help",
       "quote": "Uzywając linku \"pobierz skan\", umieszczonego nad skanem, można zapisać go na dysku (jako plik TIFF)",
-      "robots": "none (404)",
-      "scope": "the gazetteer (1880–1902) a page at a time: the page's text first (its \"pobierz tekst\" link), its scan when the text needs checking; never whole volumes",
-      "checked": "2026-11-03",
+      "robots": "/robots.txt none (404) on 2026-11-03; behind the browser check on 2026-12-28",
+      "scope": "the gazetteer (1880–1902), behind a browser check (\"the administrator of this website has set up Anubis to protect the server against the scourge of AI companies aggressively scraping websites\") since 2026-12-28 at the latest: no automated request, the agent's web tools neither — a person looks a place up in their own browser, a page at a time (its text by \"pobierz tekst\", its scan by \"pobierz skan\"); never whole volumes",
+      "checked": "2026-12-28",
       "search": [
         {
           "what": "a place in the gazetteer: its entries and mentions in the text of all volumes (q a name of three letters or more; % any letters; diacritics as written)",
@@ -1068,27 +1079,109 @@
       "level": "restricted",
       "quoteFrom": "robots",
       "browserOnly": true,
-      "robots": "none (404); the old address of ags.cuzk.gov.cz, whose /archiv/ holds the archive's old cadastral maps",
+      "robots": "none (404); the old address of ags.cuzk.gov.cz: its /archiv/ opens the same application (read 2026-12-29)",
       "disallow": [
         "/archiv/",
         "/arcgis4/rest/services/Archiv/"
       ],
-      "scope": "never automated: the archive's old maps are no open data — a person looks at them in the browser; RÚIAN goes through ags.cuzk.gov.cz",
-      "checked": "2026-11-04"
+      "scope": "the old address: its /archiv/ is the archive's application as at ags.cuzk.gov.cz/archiv/ (the entry archivnimapy.cuzk.cz holds for it); RÚIAN goes through ags.cuzk.gov.cz",
+      "checked": "2026-12-29"
     },
     {
       "host": "archivnimapy.cuzk.cz",
-      "name": "ČÚZK – Archiv ÚAZK (archivní mapy)",
+      "name": "Ústřední archiv zeměměřictví a katastru (archivní mapy)",
       "archive": "cuzk-mapy",
       "level": "restricted",
-      "quoteFrom": "robots",
       "browserOnly": true,
-      "robots": "the host redirects (302) to ags.cuzk.gov.cz/archiv/; its /robots.txt too, answered there 404 (2026-12-27)",
+      "terms": "https://cuzk.gov.cz/Urady/Zememericky-urad/Dalsi-informace/UAZK/Cenik-UAZK.aspx",
+      "quote": "Zveřejnění reprodukce archiválie ÚAZK se nezpoplatňuje a není třeba žádat o souhlas. Požadujeme však citovat zdroj alespoň v rozsahu názvu archivu, tedy „Ústřední archiv zeměměřictví a katastru“.",
+      "robots": "the host redirects (302) to ags.cuzk.gov.cz/archiv/, whose /robots.txt answers 404 (read 2026-12-29)",
       "disallow": [
         "/"
       ],
-      "scope": "never automated: old cadastral maps of the Archiv ÚAZK — a person looks at them in the browser and saves a screenshot, the agent reads the saved file",
-      "checked": "2026-11-04"
+      "movedFrom": [
+        "ags.cuzk.cz"
+      ],
+      "pagesAt": [
+        "archivnimapy.cuzk.cz/",
+        "ags.cuzk.gov.cz/archiv/",
+        "ags.cuzk.cz/archiv/"
+      ],
+      "scope": "the Archiv application (ags.cuzk.gov.cz/archiv/) only through a browser, at a person's pace: the sheets a house or a place needs, one after another, never a whole collection; the archive named with every copy (\"Ústřední archiv zeměměřictví a katastru\", better with the kind of the map and its signature); no direct request, never its map services (/arcgis4/rest/services/Archiv/). The price list's revision of 29 January 2025; copies on request are paid",
+      "checked": "2026-12-29"
+    },
+    {
+      "host": "uazk.cuzk.gov.cz",
+      "name": "Ústřední archiv zeměměřictví a katastru (Digitální badatelna)",
+      "archive": "cuzk-uazk",
+      "level": "manual",
+      "refuses": {
+        "all": true
+      },
+      "quoteFrom": "robots",
+      "browserOnly": true,
+      "terms": "https://uazk.cuzk.gov.cz/robots.txt",
+      "quote": "User-agent: * / Disallow: /",
+      "robots": "User-agent: * · Disallow: /",
+      "disallow": [
+        "/"
+      ],
+      "scope": "by hand only: its robots.txt closes it to every robot — no automated request, the agent's browser neither; the person looks a map's signature up and tells it; the scanned maps themselves open in the Archiv application (ags.cuzk.gov.cz/archiv/)",
+      "checked": "2026-12-29"
+    },
+    {
+      "host": "pamatkovykatalog.cz",
+      "name": "Památkový katalog (Národní památkový ústav)",
+      "archive": "pamatkovy-katalog",
+      "level": "manual",
+      "refuses": {
+        "ai": [
+          "GPTBot",
+          "OAI-SearchBot",
+          "ClaudeBot",
+          "Claude-SearchBot",
+          "Google-Extended",
+          "PerplexityBot"
+        ]
+      },
+      "quoteFrom": "robots",
+      "browserOnly": true,
+      "terms": "https://pamatkovykatalog.cz/robots.txt",
+      "quote": "User-agent: GPTBot / User-agent: OAI-SearchBot / User-agent: ClaudeBot / User-agent: Claude-SearchBot … User-agent: Google-Extended … User-agent: PerplexityBot … Disallow: /",
+      "robots": "User-agent: * · Disallow: (nothing) · one group of some 75 AI and scraping agents by name (GPTBot, OAI-SearchBot, ClaudeBot, Claude-SearchBot, CCBot, Google-Extended, PerplexityBot, Google-Agent …) · Disallow: /",
+      "scope": "by hand only: its robots.txt keeps AI agents off by name, the whole site — not through the agent's browser either; the person looks the monument up and tells its number and what the entry says",
+      "checked": "2026-12-29"
+    },
+    {
+      "host": "vodnimlyny.cz",
+      "name": "Vodní mlýny (databáze vodních mlýnů)",
+      "archive": "vodnimlyny",
+      "level": "manual",
+      "refuses": {
+        "ai": [
+          "GPTBot",
+          "ClaudeBot",
+          "PerplexityBot"
+        ]
+      },
+      "quoteFrom": "robots",
+      "browserOnly": true,
+      "terms": "https://www.vodnimlyny.cz/robots.txt",
+      "quote": "# TDM, AI training, dataset creation and machine learning use are not permitted. / User-agent: GPTBot / Disallow: / … User-agent: ClaudeBot / Disallow: / … User-agent: PerplexityBot / Disallow: / …",
+      "more": [
+        {
+          "kind": "terms",
+          "quote": "Bez předchozího písemného souhlasu provozovatele není dovoleno tento obsah hromadně stahovat, kopírovat, extrahovat, scrapovat, indexovat nebo jinak systematicky zpracovávat pro účely automatizované analýzy textů a dat, strojového učení, trénování, ladění nebo provozu systémů umělé inteligence, včetně generativní AI. Tato výhrada se vztahuje i na automatizované nástroje, roboty, crawlery, scrapery a systémy třetích stran, které obsah webu využívají k tvorbě datových sad, modelů, znalostních bází nebo automaticky generovaných odpovědí.",
+          "checked": "2026-12-29",
+          "url": "https://www.vodnimlyny.cz/vytezovani-textu-a-dat/"
+        }
+      ],
+      "robots": "User-agent: GPTBot, CCBot, ClaudeBot, PerplexityBot, Bytespider, Applebot-Extended, Amazonbot, meta-externalagent (a group each) · Disallow: / · User-agent: OAI-SearchBot · Allow: / · User-agent: * · Disallow: /my-backup/",
+      "disallow": [
+        "/my-backup/"
+      ],
+      "scope": "by hand only: its robots.txt keeps AI agents off by name and its page on text and data mining reserves the content (texts, photographs, the database) from any AI system without the operator's written consent — not through the agent's browser either; the person looks the mill up in the browser and writes down or saves what is needed",
+      "checked": "2026-12-29"
     },
     {
       "host": "hosted-images.matricula-online.eu",
@@ -2079,8 +2172,24 @@
       "name": "Mapy WIG (amateur archive of maps 1919–1939)",
       "level": "unknown",
       "robots": "Disallow: /administration/ · /locale/ · /themes/ · /print.php",
-      "scope": "maps of the Polish Military Geographical Institute: one map at a time; no terms of use found",
-      "checked": "2026-11-03"
+      "scope": "maps of the Polish Military Geographical Institute: one map at a time; no terms of use found, its page on copyright says only that the materials belong to their authors or to those of the site",
+      "checked": "2026-12-28"
+    },
+    {
+      "host": "services.gugik.gov.pl",
+      "name": "GUGiK – Uniwersalna Usługa Geokodowania (UUG)",
+      "archive": "gugik-uug",
+      "level": "manual",
+      "refuses": {
+        "all": true
+      },
+      "quoteFrom": "robots",
+      "browserOnly": true,
+      "terms": "https://services.gugik.gov.pl/robots.txt",
+      "quote": "User-agent: * … Disallow: /*",
+      "robots": "User-agent: * · Allow: /$ · /index.php · /cgi-bin/* … · Disallow: /*",
+      "scope": "the geocoding service of the Polish address register (a municipality and a number: the point): by hand only — it has a public description for programs (/uug/opis.html), no terms of use found, and its robots.txt keeps every robot off /uug/; the person asks it in their own browser, one address at a time",
+      "checked": "2026-12-29"
     }
   ],
   "censusDays": {

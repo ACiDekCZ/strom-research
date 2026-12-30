@@ -15,7 +15,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { configDir, type Env } from "./paths.ts";
+import { UsageError } from "./errors.ts";
+import { configDir, treeIdOk, type Env } from "./paths.ts";
 import { canonicalize, removeRetrying } from "./json.ts";
 import { oldKeys, oldSettingsDir } from "./oldsettings.ts";
 
@@ -36,7 +37,9 @@ export function fileSha(file: string): string | undefined {
   }
 }
 
+/** Where a research's key is. An id that is no name of a file has none, nor is one ever made for it. */
 export function keyFile(env: Env, treeId: string): string {
+  if (!treeIdOk(treeId)) throw new UsageError("the id in strom.json is not as strom writes it");
   return path.join(configDir(env), "keys", `${treeId}.key`);
 }
 
@@ -51,6 +54,7 @@ function readKey(file: string): Buffer | undefined {
 
 /** The tree's key on this computer: the settings' own, else one of the old settings folders (core/oldsettings.ts). */
 export function loadKey(env: Env, treeId: string): Buffer | undefined {
+  if (!treeIdOk(treeId)) return undefined;
   return readKey(keyFile(env, treeId)) ?? oldKeys(env, treeId)[0]?.key;
 }
 
@@ -60,6 +64,7 @@ export function loadKey(env: Env, treeId: string): Buffer | undefined {
  * last commit, the side that could still write), else the first.
  */
 export function settleKey(env: Env, treeId: string, prefer: (key: Buffer) => boolean): Buffer | undefined {
+  if (!treeIdOk(treeId)) return undefined;
   const own = readKey(keyFile(env, treeId));
   if (own) {
     mirrorKey(env, treeId, own);
@@ -117,6 +122,7 @@ export function createKey(env: Env, treeId: string): Buffer {
 
 /** The key of a research that never came to be (core/taskfound.ts), where createKey put it. */
 export function removeKey(env: Env, treeId: string): void {
+  if (!treeIdOk(treeId)) return;
   const old = oldSettingsDir(env);
   for (const file of [keyFile(env, treeId), ...(old ? [path.join(old, "keys", `${treeId}.key`)] : [])]) removeRetrying(file);
 }

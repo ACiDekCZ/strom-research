@@ -118,7 +118,7 @@ async function world(): Promise<World> {
     await add("Katalog FamilySearch", "katalog"); // T9
     await w.ok(["task", "wait", "T9", "--kind", "web", "--url", "https://www.familysearch.org/search/catalog/1", "--on", "Katalog po přihlášení"]);
     await add("Mapa Lhota", "mapy"); // T10
-    await w.ok(["task", "wait", "T10", "--kind", "web", "--url", "https://ags.cuzk.gov.cz/archiv/", "--on", "Císařský otisk Lhoty"]);
+    await w.ok(["task", "wait", "T10", "--kind", "web", "--url", "https://uazk.cuzk.gov.cz/archiv/", "--on", "Císařský otisk Lhoty"]);
     await add("Opis oddacího zápisu", "matrika Lhota"); // T11
     await w.ok(["task", "wait", "T11", "--kind", "letter", "--to", "Matriční úřad Lhota", "--url", BOOK, "--on", "Odpověď matriky na žádost o opis"]);
     await add("Vzpomínky na Jana", "rodina"); // T12

@@ -25,6 +25,8 @@ import path from "node:path";
 import { CHECK_ANSWERS, type Conflict, type Family, type House, type Hypothesis, type Person, type Place, type RecordSet, type Repository, type Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { takeBackWait } from "./takeback.ts";
+import { handReasons, type HandWhy } from "./archivesview.ts";
+import { byHandOf, type ByHand } from "./signedwait.ts";
 import { SENDABLE, firstUrlIn, institutionGroup, sentDay, taskUrlOf, repoAtHost, waitGroupOf, waitKindOf, waitPhaseOf, type WaitGroup, type WaitKind, type WaitPhase } from "./waitkind.ts";
 import { archiveQuestions, archiveWaitingItems, levelWords } from "./archiveasks.ts";
 import type { PendingQuestion } from "./terms.ts";
@@ -166,6 +168,12 @@ function locateItem(tree: Tree, t: Task, index: () => HouseIndex): { house?: str
   const id = locateHandOf(t);
   const h = id ? tree.get<House>(id) : undefined;
   return h && !h.retracted ? { house: keyOfHouse(tree, h, index()), houseDo: "locate" } : {};
+}
+
+/** Why a task is a person's by hand (feature archives.sign.scope): what the task says itself, or the site it is at — and its archive as GET archives names it. */
+export interface ByHandSaid {
+  why: ByHand | HandWhy;
+  archive?: string;
 }
 
 /** A house as a person reads it: its municipality and number, its name. */
@@ -613,6 +621,15 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   // the saves of the agent's browser and the tasks open sessions hold, read once when a task needs them
   let saves: SaveRecord[] | undefined;
   let holders: Map<string, unknown> | undefined;
+  // why a site is by hand, each looked at once (spec 211 §5)
+  let hands: ReturnType<typeof handReasons> | undefined;
+  const byHand = (t: Task, kind: WaitKind, url: string | undefined): { byHand?: ByHandSaid } => {
+    const own = byHandOf(t) ?? (t.awaitsBrowser && !t.awaitsBrowser.names ? ("browser" as const) : undefined);
+    const site = url && (own ? own !== "place" && own !== "browser" : kind === "images" || kind === "web" || kind === "check") ? (hands ??= handReasons({ env: tree.env, tree, ...(o.shared ? { shared: o.shared } : {}) }))(url) : {};
+    // (signed for its images alone: whatever else waits there is by hand for the reason it had before)
+    const why = own ?? (kind === "images" ? undefined : site.beside) ?? site.why;
+    return why ? { byHand: { why, ...(site.archive ? { archive: site.archive } : {}) } } : {};
+  };
   // what returning a task to the agent reads (spec 089), once for all
   const rc: RetryCache = { shared: o.shared };
   // the sample research (strom demo, spec 143 K2.2): an agent may work on it, but nothing offers one — no chat with the
@@ -682,6 +699,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
         ...(phase === "sent" && t.sent ? { sentAt: t.sent.at, sentDay: sentDay(t.sent.at) } : {}),
         priority: t.priority,
         ...(url ? { url } : {}),
+        ...byHand(t, kind, url),
         // a check of a site only the person sees: the answers (given in the terminal its link opens: task&do=check)
         ...(kind === "check" ? { choices: [...CHECK_ANSWERS] } : {}),
         // a task of an instruction asks to take back facts or records (feature task.takeBack): which, the Yes and No words

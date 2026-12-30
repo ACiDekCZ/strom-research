@@ -33,7 +33,7 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   const level = (h: string) => termsFor({}, h)?.level;
   assert.equal(level("www.szukajwarchiwach.gov.pl"), "restricted");
   assert.equal(level("photos.szukajwarchiwach.gov.pl"), "restricted");
-  for (const h of ["aron.vychodoceskearchivy.cz", "imgx.vychodoceskearchivy.cz", "portal.nacr.cz", "archiv.gov.cz", "data.matricula-online.eu", "kramerius.mzk.cz", "kramerius5.nkp.cz", "ndk.cz", "geneteka.genealodzy.pl", "metryki.genealodzy.pl", "skanoteka.genealodzy.pl", "polona.pl", "www.sbc.org.pl", "dir.icm.edu.pl"])
+  for (const h of ["aron.vychodoceskearchivy.cz", "imgx.vychodoceskearchivy.cz", "portal.nacr.cz", "archiv.gov.cz", "data.matricula-online.eu", "kramerius.mzk.cz", "kramerius5.nkp.cz", "ndk.cz", "geneteka.genealodzy.pl", "metryki.genealodzy.pl", "skanoteka.genealodzy.pl", "polona.pl", "www.sbc.org.pl"])
     assert.equal(level(h), "allowed", h);
   for (const h of ["www.mza.cz", "mza.cz", "images.soalitomerice.cz", "images.archives.cz", "digi.nacr.cz", "www.szukajwarchiwach.gov.pl", "swietogen.genbaza.pl", "www.basia.famula.pl", "www.metrikai.lt"]) {
     assert.equal(level(h), "restricted", h);
@@ -69,11 +69,11 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   // Matricula: allowed, not for a person's browser only (its robots.txt group for AI crawlers is no agent's own web tool)
   assert.equal(level("data.matricula-online.eu"), "allowed");
   assert.equal(termsFor({}, "data.matricula-online.eu")?.browserOnly, undefined);
-  // the DDB's interface for programs: restricted until a person reads its terms of use; MyHeritage and the DFG-Viewer
-  // keep AI agents off by name: by hand only
+  // the DDB's interface for programs: restricted until a person reads its terms of use; MyHeritage, the DFG-Viewer
+  // and the database of water mills keep AI agents off by name: by hand only
   assert.equal(level("api.deutsche-digitale-bibliothek.de"), "restricted");
   // eBadatelna (SOA Praha): its robots.txt names AI agents (ClaudeBot, GPTBot) — by hand only, the agent's browser neither
-  for (const h of ["myheritage.com", "www.myheritage.com", "dfg-viewer.de", "ebadatelna.soapraha.cz"]) {
+  for (const h of ["myheritage.com", "www.myheritage.com", "dfg-viewer.de", "ebadatelna.soapraha.cz", "vodnimlyny.cz", "www.vodnimlyny.cz"]) {
     assert.equal(level(h), "manual", h);
     assert.equal(termsFor({}, h)?.browserOnly, true, h);
   }
@@ -83,11 +83,20 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   assert.equal(level("www.familysearch.org"), "forbidden");
   assert.equal(level("www.portafontium.eu"), "restricted");
   assert.equal(level("mapy.geoportal.gov.pl"), "restricted");
+  // the gazetteer, behind a check set up against AI crawlers (2026-12-28): a person's browser, by default the person's hand
+  assert.equal(level("dir.icm.edu.pl"), "restricted");
+  assert.deepEqual([termsFor({}, "dir.icm.edu.pl")?.browserOnly, termsFor({}, "dir.icm.edu.pl")?.byDefault?.way], [true, "manual"]);
+  // the geocoding service: its robots.txt closes it to every robot, no terms of use that would open it
+  assert.equal(level("services.gugik.gov.pl"), "manual");
   for (const h of ["genealogiawarchiwach.pl", "fbc.pionier.net.pl", "tsdial.archives.gov.ua"]) {
     assert.equal(level(h), "unknown", h);
     assert.equal(termsFor({}, h)?.browserOnly, true, h);
   }
   assert.equal(level("digital.martin-opitz-bibliothek.de"), "unknown");
+  // the public catalogue of the archive whose digitised records are by hand only: nothing found of automated access to it
+  assert.equal(level("aron.soapraha.cz"), "unknown");
+  assert.equal(termsFor({}, "aron.soapraha.cz")?.quote, undefined, "no words are given to it");
+  assert.equal(level("ebadatelna.soapraha.cz"), "manual");
   assert.equal(level("www.example.org"), undefined);
   for (const k of shippedTerms()) {
     assert.match(k.checked ?? "", /^2026-\d\d-\d\d$/, k.host);
@@ -354,13 +363,18 @@ const BY_HAND: Record<string, { hosts: string[]; kind?: string; refuses?: KnownT
   "za-opava": { hosts: ["digi.archives.cz", "digi2.archives.cz", "images.archives.cz"], kind: "robots", refuses: { all: true, humanCheck: true } },
   "nacr-digi": { hosts: ["digi.nacr.cz"], kind: "robots", refuses: { all: true } },
   "cuzk-mapy": { hosts: ["archivnimapy.cuzk.cz"] },
+  "cuzk-uazk": { hosts: ["uazk.cuzk.gov.cz"], kind: "robots", refuses: { all: true } },
   myheritage: { hosts: ["myheritage.com"], kind: "robots", refuses: { ai: ["Anthropic-ai", "ChatGPT-User", "ClaudeBot", "GPTBot"] } },
   "dfg-viewer": { hosts: ["dfg-viewer.de"], kind: "robots", refuses: { ai: ["ClaudeBot", "GPTBot"] } },
+  "gugik-uug": { hosts: ["services.gugik.gov.pl"], kind: "robots", refuses: { all: true } },
+  "pamatkovy-katalog": { hosts: ["pamatkovykatalog.cz"], kind: "robots", refuses: { ai: ["GPTBot", "OAI-SearchBot", "ClaudeBot", "Claude-SearchBot", "Google-Extended", "PerplexityBot"] } },
+  vodnimlyny: { hosts: ["vodnimlyny.cz"], kind: "robots", refuses: { ai: ["GPTBot", "ClaudeBot", "PerplexityBot"] }, more: ["terms"] },
   metrikai: { hosts: ["metrikai.lt"], kind: "robots", refuses: { ai: ["ClaudeBot", "Claude-SearchBot", "Claude-User", "anthropic-ai", "GPTBot"] } },
   lagis: { hosts: ["lagis.hessen.de", "www.lagis-hessen.de"], kind: "robots", refuses: { ai: ["GrokBot", "xAI-Grok", "Grok-DeepSearch", "meta-externalagent", "Amazonbot", "ImagesiftBot"] }, more: ["terms"] },
   "gov-genealogy": { hosts: ["gov.genealogy.net"], kind: "robots", refuses: { ai: ["GPTBot"] }, more: ["terms"] },
   "online-ofb": { hosts: ["online-ofb.de"], kind: "robots", refuses: { ai: ["GPTBot"] }, more: ["terms"] },
   "wiki-genealogy": { hosts: ["wiki.genealogy.net"] },
+  "dir-icm": { hosts: ["dir.icm.edu.pl"] },
   "la-berlin": { hosts: ["content.landesarchiv-berlin.de", "landesarchiv-berlin.de", "www.landesarchiv-berlin.de"], kind: "terms", refuses: { all: true } },
   "la-bw": { hosts: ["www.la-bw.de", "www.landesarchiv-bw.de"], kind: "terms", refuses: { all: true } },
   ancestry: { hosts: ["ancestry.com", "ancestry.de"] },
@@ -428,8 +442,8 @@ test("the list, every host: a milder way than by hand is closed only at the arch
   }
   for (const v of Object.values(closed)) v.sort();
   assert.deepEqual(closed, {
-    ai: ["gov.genealogy.net", "lagis.hessen.de", "metrikai.lt", "online-ofb.de", "wiki.genealogy.net", "www.lagis-hessen.de"],
-    closed: ["archivnimapy.cuzk.cz", "digi.nacr.cz", "images.archives.cz", "images.soalitomerice.cz"],
+    ai: ["dir.icm.edu.pl", "gov.genealogy.net", "lagis.hessen.de", "metrikai.lt", "online-ofb.de", "wiki.genealogy.net", "www.lagis-hessen.de"],
+    closed: ["digi.nacr.cz", "images.archives.cz", "images.soalitomerice.cz"],
     consent: ["content.landesarchiv-berlin.de", "landesarchiv-berlin.de", "www.la-bw.de", "www.landesarchiv-berlin.de", "www.landesarchiv-bw.de"],
   });
   assert.ok(byHand.length >= 10);

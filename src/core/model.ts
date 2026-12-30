@@ -858,6 +858,11 @@ export interface Search extends BaseRecord {
   task?: string;
   /** Who looked: the main agent, a reader, or the user. */
   by: "main" | "reader" | "user";
+  /**
+   * Read together with another task's question (spec 212): the reading and the letter this question had in it. Optional:
+   * an older strom keeps it and shows the search as any other.
+   */
+  together?: { reading: string; letter: string };
   notes: Note[];
 }
 
@@ -1033,7 +1038,18 @@ export interface Task extends BaseRecord {
      * strom keeps it (a waiting task it never takes anyway).
      */
     human?: true;
+    /**
+     * Why only a person does it, as the agent says it (strom task wait --by-hand, spec 211 K1.6): login, paid,
+     * human-check, panorama, place (core/signedwait.ts BY_HAND). Optional: an older strom keeps it and ignores it.
+     */
+    byHand?: string;
   };
+  /**
+   * It waited for the person at an archive by hand, and what the person let there makes it the agent's (core/signedwait.ts):
+   * when, the address, the time of what lets it, the wait as it was — given back to the person once nothing lets it any
+   * more. Gone when the task is done or given up. Optional: an older strom keeps it and ignores it.
+   */
+  taken?: { at: string; url: string; signedAt: string; was?: Pick<Task, "waitingOn" | "awaits" | "awaitsCheck" | "wait"> };
   /**
    * The request it waits on went out (strom task sent): the letter mailed, the family asked — when, by whom. Not a
    * consent, not a wake: the task still waits. Gone when it waits no more, or is set waiting again.
@@ -1139,6 +1155,24 @@ export interface Task extends BaseRecord {
    * his time — nothing inside the window again. Optional: an older strom keeps it and does it as a task of its history.
    */
   extend?: "past" | "future" | "both";
+  /**
+   * What of its sources a task of a house's history goes through (spec 210 K5.2), as the person asked or as the house
+   * stood: only those that came since its research, those left, those chosen, or every one again. Optional: none — all of
+   * them, but what was gone through already.
+   */
+  scope?: HouseScope;
+  /**
+   * A task that reads again, on the person's word, what a finding contradicts (spec 208 K2.4; strom house reread, the
+   * Strom app's POST /houses/reread; origin house-reread:<A…>): the contradiction (u…) of the house and the years, whole,
+   * the only ones read. Optional: an older strom keeps it and does the task by its words.
+   */
+  reread?: { unknown: string; from: number; to: number };
+  /**
+   * A region's task (origin house-region:<key>) that renews only a part of a list already made (spec 209 K4): the
+   * shipped sources that changed (with their prints), those that answer no more, the gaps it was found to have (e…) — by
+   * strom's own doing, the list holds meanwhile. None: the list whole. Optional: an older strom keeps it.
+   */
+  refresh?: { shipped?: string[]; gone?: string[]; gaps?: string[] };
   /**
    * The person returned it to the agent from What waits (strom task wake --retry: the menu, the Strom app) — images its
    * archive's browser held back, or that the agent's browser reaches now: the last time (at), by whom, given in the app,
@@ -1904,6 +1938,8 @@ export interface HouseHolder extends HouseItem {
   unlinked?: HouseUnlinked;
   from?: string;
   to?: string;
+  /** When they died, as the item's source says it: one of the last hundred years an agent may write only so (spec 210 K5.6). */
+  died?: string;
   how: (typeof HOUSE_HOLDER_HOWS)[number];
   certainty: HouseCertainty;
   sources?: HouseSource[];
@@ -1917,6 +1953,7 @@ export interface HouseResident extends HouseItem {
   role: (typeof HOUSE_RESIDENT_ROLES)[number];
   from?: string;
   to?: string;
+  died?: string;
   certainty?: HouseCertainty;
   sources?: HouseSource[];
 }
@@ -1962,6 +1999,15 @@ export interface HouseMap extends HouseItem {
   layer?: string;
 }
 
+/** What of a house's list of sources a task goes through (spec 210 K5.2): see Task.scope. */
+export interface HouseScope {
+  kind: "new" | "rest" | "chosen" | "all";
+  /** The sources, by their IDs on the list; none with all. */
+  sources?: string[];
+  /** Its people too: the registers and the censuses; none — the house only, with its holders. */
+  people?: true;
+}
+
 /** What was gone through for the house, found or not (K2.6): a later task never goes through it again. */
 export interface HousePassed extends HouseItem {
   what: string;
@@ -1973,6 +2019,31 @@ export interface HousePassed extends HouseItem {
    * items that said something are findings of their own, the rest only named here. Optional (no SCHEMA_VERSION raised).
    */
   checklist?: true;
+  /**
+   * How much of the source was read (spec 208 K2.1), said in `what` as well: the whole of it, aimed (these years or
+   * pages), a part. Optional: none (each one written before) — not known, nothing is supposed of it.
+   */
+  range?: HouseReadRange;
+  /**
+   * The sources of the list it is of (spec 210 K5.4), by their IDs ("wolny", a region's own "cz-moravia:s3"); with
+   * checklist those looked up. Optional: none — which it was is not known.
+   */
+  of?: string[];
+  /** With checklist: the sources of the list not gone through. */
+  left?: string[];
+  /** The source did not open: nothing of it was read. */
+  unavailable?: true;
+  /** The task it was gone through in (with of, left). */
+  task?: string;
+}
+
+export const HOUSE_READ_EXTENTS = ["whole", "targeted", "part"] as const;
+export interface HouseReadRange {
+  extent: (typeof HOUSE_READ_EXTENTS)[number];
+  /** The years read, as written ("1790–1810"). */
+  years?: string;
+  /** The pages, leaves or images read. */
+  pages?: string;
 }
 
 /** A link to go through by hand (the research of the person's own said so): never taken for gone through. */
@@ -1988,6 +2059,36 @@ export interface HouseUnknown extends HouseItem {
   question?: string;
   /** What it is of: the house's look (spec 145 T1: "no more of it automatically — …"). Optional. */
   about?: "look";
+  /**
+   * What was gone through and said nothing (its `passed`, p…) that a finding elsewhere contradicts (spec 208 K2.3): the
+   * text says it whole. Nothing is read again of itself, no task, no question: only the person chooses that. Optional.
+   */
+  against?: string;
+  /** The source that contradicts it (with `against`). Optional. */
+  source?: string;
+  /** The years it is about (with `against`, spec 208 K2.4): a reading the person chooses begins with them. Optional. */
+  years?: { from: number; to: number };
+  /**
+   * What reading again found (with `against`, spec 208 K2.5), oldest first: beside the contradiction, whose text and
+   * what was gone through stay as written. Nothing found holds for these years alone. Optional.
+   */
+  reads?: HouseReread[];
+  /** Settled by the person (with `against`, spec 208 K2.4): nothing offered of it any more; the text stays. Optional. */
+  settled?: { at: string; by: "user" };
+}
+
+/** One reading again of what a finding contradicts (strom house reread result): the years read of those asked. */
+export interface HouseReread {
+  at: string;
+  from: number;
+  to: number;
+  found: boolean;
+  text: string;
+  /** The task it was read in (T…). */
+  task?: string;
+  /** What it found, cited. */
+  source?: string;
+  page?: string;
 }
 
 /**
@@ -2057,6 +2158,75 @@ export interface HouseArchiveOnly extends HouseItem {
 
 /** Who named the house: the person, a research taken in, the research. */
 export const HOUSE_NAME_BYS = ["user", "import", "research"] as const;
+
+/** What a source of a region is (spec 209 K1.2): each is looked for, what the region has not is written as not found. */
+export const REGION_SOURCE_KINDS = ["address", "topography", "cadastre", "land-registers", "field-names", "aerial", "pictures", "numbering"] as const;
+export type RegionSourceKind = (typeof REGION_SOURCE_KINDS)[number];
+
+/**
+ * A source of a region's list (spec 209 K1.3): one of its own (kind, what), or what holds of a source strom ships (of: its
+ * ID — opened and good, corrected, gone, left out by the person); none: a kind looked for and not there.
+ */
+export interface HouseRegionSource extends HouseItem {
+  kind?: RegionSourceKind;
+  /** What it holds. */
+  what?: string;
+  url?: string;
+  /** The years it covers, as said ("1785–1791"). */
+  years?: string;
+  /** Who goes through it: the agent itself, or only the person by hand. */
+  by?: "agent" | "hand";
+  /** The day it was last opened; none: never by the research. */
+  opened?: string;
+  /** The shipped source it says something of. */
+  of?: string;
+  none?: true;
+  /** Found by the research, its address or years set right by the person: the person's word (origin user), left out and never deleted. */
+  found?: true;
+  /** The day it was found to answer no more, or to be no source of the region, and why. */
+  gone?: string;
+  why?: string;
+  /** The days it did not answer the research (spec 209 K4.2), none of them since it was opened: over a week apart, it is gone. */
+  failed?: string[];
+  /** When it came onto the list (spec 210 K5.4): a house researched before has not seen it. None: an older one, its day alone. */
+  added?: string;
+  /** What it was in lists joined into this one ("cz-silesia:s2"): a house gone through by that name was gone through by it. */
+  ids?: string[];
+  /** Left out by the person: never listed, never written again by an agent. */
+  off?: { at: string; by: HouseOrigin; why?: string };
+}
+
+/** What a region's list does not cover (spec 209 K4.3): a municipality of it, years, or both — looked for once, by a task of its own. */
+export interface HouseRegionGap extends HouseItem {
+  /** The municipality (L…); none: the whole region. */
+  place?: string;
+  from?: number;
+  to?: number;
+  why?: string;
+  /** The day it was looked for: what was found is on the list, never asked again. */
+  seen?: string;
+}
+
+/** The list of sources of one region (spec 209), kept at the municipality it was founded for: what differs from the list strom ships. */
+export interface HouseRegion extends HouseItem {
+  /** Stable ("cz-bohemia", "pl-malopolskie"); core/sourceregion.ts. */
+  key: string;
+  name: string;
+  /** The code of its country, where known. */
+  country?: string;
+  /** Other names the records say it by. */
+  names?: string[];
+  /** The keys of regions joined with it (one region under two names). */
+  was?: string[];
+  /** The day its task was done. */
+  done?: string;
+  /** The shipped sources it was made over, each with a print of its text ("schaller:1a2b3c4d"). */
+  base?: string[];
+  gaps?: HouseRegionGap[];
+  sources: HouseRegionSource[];
+  /** The highest number of a source the person deleted: its ID is never given to another (a house says by it what was gone through). */
+  used?: number;
+}
 
 /**
  * A house of the tree, as the research found it (spec 030, strom house): its municipality (a place record) and its
@@ -2147,6 +2317,8 @@ export interface House extends BaseRecord {
   fieldNames?: HouseFieldName[];
   /** A municipality's streets: their renamings and renumberings (spec 145 T17). Optional. */
   streets?: HouseStreet[];
+  /** The lists of sources of the regions founded for this municipality (spec 209); they hold for every one of the region. Optional. */
+  regions?: HouseRegion[];
   /** The day the municipality's skeleton was done (its task closed done): no task of it is raised again. */
   done?: string;
   /**

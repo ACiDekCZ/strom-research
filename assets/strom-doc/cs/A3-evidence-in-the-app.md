@@ -149,9 +149,15 @@ ke sňatku a ke společné události páru. Z citací aplikace počítá úrove�
   čtení, uzamčený strom a zamčená osoba citovat nedovolí. U osoby jsou sekce pramenů a příloh vidět, když je
   zapnuté **Pokročilá pole**, nebo když už je něco vyplněné.
 - **Ovládání:** viz výše; výběr pramene popisuje [A3.2.1](#A3.2.1).
+- **Aplikace novější než 3.42.0:** **+ pramen** u narození, úmrtí, události a sňatku je vidět i bez **Pokročilých
+  polí**. U nové osoby se nejdřív uloží osoba, pak se otevře výběr pramene; u nové události je odkaz až po uložení.
+  V okně nového partnera je u narození a úmrtí, u sňatku až v panelu **Vztahy**. **Pokročilá pole** dál řídí prameny
+  osoby jako celku a přílohy.
 - **Platí od:** aplikace 1.4.0; **Dokládá** a **+ pramen** 3.5.0
 
 <!-- zdroj: app:src/ui/sources.ts:1220 renderSourceChips, :1288-1306 unciteBirthSource…unciteEventSource, :1331 showSourcePickerForPersonId, :1343 showSourcePickerForFact, :1356 renderSourcePickerFact, :1399 showSourcePickerForPartnership · src/ui/person-sources-ui.ts:114 canCiteOnPerson · src/settings.ts:320 · strings.ts sources.sectionTitle/citeAdd/citePartnership/remove/pickerFactLabel/pickerFactPerson, advanced.settingHint -->
+
+<!-- zdroj: app:5ff06ef3 src/ui (+ pramen u události i bez Pokročilých polí, nová osoba se nejdřív uloží) -->
 
 <a id="A3.2.1"></a>
 ### A3.2.1 Výběr pramene

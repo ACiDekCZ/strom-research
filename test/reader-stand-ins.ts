@@ -9,7 +9,8 @@ const images = path.join(import.meta.dirname, "fixtures", "images");
 
 /**
  * A stand-in reader: keeps its command line, then what FAKE_<NAME> says — reads (writes its report), or ends in its plan's
- * limit. FAKE_<NAME>_BLOCK: what it writes of each image (none: nothing found).
+ * limit. FAKE_<NAME>_BLOCK: what it writes of each image (none: nothing found), FAKE_<NAME>_BLOCK_<n> of the image n
+ * alone. What it was asked last: asked().
  */
 const AGENT = `import fs from "node:fs";
 const name = process.argv[2], args = process.argv.slice(3);
@@ -21,7 +22,8 @@ const said = process.env["FAKE_" + name.toUpperCase()] ?? "reads";
 const block = process.env["FAKE_" + name.toUpperCase() + "_BLOCK"] ?? "result: nothing\\nentries: žádný zápis Lhoták\\n";
 const print = (o) => console.log(JSON.stringify(o));
 const p = stdin + "\\n" + args.join("\\n");
-const blocks = [...new Set([...p.matchAll(/^- (M\\d{4}) · image (\\d+)/gm)].map((m) => "## Image " + m[2] + " · " + m[1] + "\\n" + block))].join("\\n");
+const blocks = [...new Set([...p.matchAll(/^- (M\\d{4}) · image (\\d+)/gm)].map((m) => "## Image " + m[2] + " · " + m[1] + "\\n" + (process.env["FAKE_" + name.toUpperCase() + "_BLOCK_" + m[2]] ?? block)))].join("\\n");
+fs.writeFileSync(process.env.FAKE_LOG + ".asked", p);
 if (name === "codex") {
   print({ type: "thread.started", thread_id: "t" });
   if (said !== "reads") {
@@ -63,8 +65,10 @@ export async function readersWorld() {
     fs.rmSync(log, { force: true });
     return all;
   };
+  /** The instructions the last reader started got. */
+  const asked = () => fs.readFileSync(`${log}.asked`, "utf8");
   const config = () => readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "config.json"));
   const read = (...more: string[]) => w.run(["read", "B1", "--images", "1-2", "--question", "Křty Lhotáků", ...more]);
   const journal = () => fs.readFileSync(path.join(w.cwd, ".strom", "metrics", "readers.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
-  return { w, install, started, config, read, journal };
+  return { w, install, started, asked, config, read, journal };
 }

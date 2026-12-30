@@ -8,7 +8,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { until } from "../helpers.ts";
+import { receivedAll } from "../../src/core/sync.ts";
+import { notBusy, until } from "../helpers.ts";
 import { opts, world, post, get, marked } from "./sync.helpers.ts";
 
 const app = { Origin: "https://beta.stromapp.info" };
@@ -23,18 +24,28 @@ const timed = async <T>(fn: () => Promise<T>): Promise<{ took: number; r: T }> =
   return { took: performance.now() - started, r };
 };
 
+/** The bridge's first /status made: a cold one may take as long as the whole write of a send, which it is to be asked in. */
+const answers = async (url: string) => {
+  const r = await notBusy(() => get(`${url}/status`).then((x) => ({ ...x, body: JSON.parse(x.body) })));
+  assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 300));
+};
+
+/** The first send taken and not written yet, by its record on the disk: seen at once, however long /status takes. */
+const beingWritten = (root: string) => until("the first send is being written", () => receivedAll(root).some((r) => r.state === "pending"), { ms: 60_000, every: 20, state: () => receivedAll(root) });
+
 test("sends that come while another is written: answered at once (202, counted by their writer), /status answers meanwhile, the newest of the tree of the app written, the older one replaced", { ...opts, skip: opts.skip || process.platform === "win32", timeout: 240_000 }, async () => {
   const { w, ged } = await world();
   Object.assign(w.env, { STROM_TEST_PLAN_MS: String(SLOW_PLAN_MS), STROM_LIVE_POLL_MS: "100" });
   const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
   try {
+    await answers(info.url);
     const t = fs.readFileSync(ged, "utf8");
     const birth = t.replace(/(1 REFN P0003\r?\n2 TYPE strom-research\r?\n)/, "$11 BIRT\n2 DATE 1890\n");
     const death = birth.replace(/(1 REFN P0003\r?\n2 TYPE strom-research\r?\n)/, "$11 DEAT\n2 DATE 1960\n");
     const miller = death.replace(/(1 REFN P0003\r?\n2 TYPE strom-research\r?\n)/, "$11 OCCU mlynář\n");
     // the first: its writer plans it (slowly)
     const first = post(`${info.url}/sync`, marked(birth, "treeLhota", "s1"), app);
-    await until("the first send is being written", async () => JSON.parse((await get(`${info.url}/status`)).body).sends?.some((s: { state: string }) => s.state === "pending"), { ms: 60_000 });
+    await beingWritten(w.cwd);
 
     // a second and a third of the same tree of the app meanwhile: each answered at once, nothing planned by the bridge
     const second = await timed(() => post(`${info.url}/sync`, marked(death, "treeLhota", "s2"), app));
@@ -78,9 +89,10 @@ test("a send refused by its writer after the bridge answered it (it came while a
   Object.assign(w.env, { STROM_TEST_PLAN_MS: String(SLOW_PLAN_MS), STROM_LIVE_POLL_MS: "100" });
   const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
   try {
+    await answers(info.url);
     const t = fs.readFileSync(ged, "utf8");
     const first = post(`${info.url}/sync`, marked(t.replace(/(1 REFN P0003\r?\n2 TYPE strom-research\r?\n)/, "$11 BIRT\n2 DATE 1890\n"), "treeLhota", "s1"), app);
-    await until("the first send is being written", async () => JSON.parse((await get(`${info.url}/status`)).body).sends?.some((s: { state: string }) => s.state === "pending"), { ms: 60_000 });
+    await beingWritten(w.cwd);
     // another tree of the app, of strangers alone under the research's ID: its writer refuses it (tree.no-ids)
     const strangers = t.replace(/^0 @[^@]+@ INDI\r?\n(?:[1-9].*\r?\n)*/gm, "");
     const people = Array.from({ length: 6 }, (_, i) => `0 @X${i + 1}@ INDI\n1 NAME Ozubec${i} /Lhoták/\n1 SEX M\n`).join("");

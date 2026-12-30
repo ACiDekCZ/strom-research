@@ -18,7 +18,7 @@
 
 import { compactSoon } from "./history.ts";
 import { ImageCut } from "./logimages.ts";
-import { acquireLock } from "./lock.ts";
+import { acquireLock, sleepSync } from "./lock.ts";
 import { StringDecoder } from "node:string_decoder";
 import fs from "node:fs";
 import path from "node:path";
@@ -28,7 +28,8 @@ import type { Tree } from "./tree.ts";
 import { liveWorkers } from "./workers.ts";
 import { writeJson } from "./json.ts";
 import { RUN_ENDS_KEPT } from "./runstate.ts";
-import { receivedAll, resent, SYNC_INBOX } from "./sync.ts";
+import { lookForLeft } from "./deletions.ts";
+import { notLookedThrough, receivedAll, resent, SYNC_INBOX } from "./sync.ts";
 import { refreshRollup } from "./readstats.ts";
 import { selfTune } from "./tune.ts";
 import { listSorts, shownSort, SORT_FINAL } from "./sort.ts";
@@ -97,6 +98,9 @@ const SHRINK_FROM = 64 * 1024;
 
 /** A file (or a work folder) only touched this long ago is left: something may still write it. */
 const QUIET_MS = 10 * 60_000;
+
+/** The tidy by itself ends within minutes (its budgets, the summary of the reading): a lock held longer is a dead one's. */
+const TIDY_LOCK_MAX_MS = 3 * HOUR;
 
 export type TidyKind = "logs" | "briefs" | "views" | "excerpts" | "fetch" | "converted" | "thumbs" | "sorts" | "kept" | "inbox" | "pointers" | "metrics" | "gate";
 
@@ -337,23 +341,25 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
     // the longest unused first: a tidy cut short by its time leaves the newer ones
     items.push(...go.reverse());
   }
-  // what the agents at work append to is shortened only while nobody is
-  if (!atWork) {
+  // what the agents at work append to: beyond its size shortened while they are too (shortenJournal loses no line written
+  // meanwhile; runs one after another never leave a quiet moment), by its age only while nobody is
+  {
     const journal = entries(root, "views").find((e) => path.basename(e.rel) === "views.jsonl");
     if (journal && journal.bytes > LIMITS.views.journal) items.push({ kind: "views", path: journal.rel, bytes: journal.bytes - LIMITS.views.journal / 2, do: "shrink", why: "the record of views looked at: its newest part kept" });
 
     // the measurements of the reading of scans and of the load on the archives: what is older than their days, or
-    // beyond their size, goes (a journal keeps its newest lines) — never while somebody is at work (they append)
+    // beyond their size, goes (a journal keeps its newest lines)
     for (const e of entries(root, "metrics").filter((x) => /\.jsonl$/.test(x.rel))) {
       const first = firstAt(e.abs);
       const cutoff = at - LIMITS.metrics.days * DAY;
-      const old = first < cutoff;
+      const old = !atWork && first < cutoff;
       // how much of it is old: by the time its lines span (nothing read but its first line)
       const oldBytes = old && e.mtime > first ? Math.round((e.bytes * Math.min(1, (cutoff - first) / (e.mtime - first))) || 0) : old ? e.bytes : 0;
       if (e.bytes > LIMITS.metrics.bytes || old)
         items.push({ kind: "metrics", path: e.rel, bytes: Math.max(oldBytes, e.bytes > LIMITS.metrics.bytes ? e.bytes - LIMITS.metrics.bytes / 2 : 0), do: "shrink", why: old ? `measurements older than ${LIMITS.metrics.days} days left out` : `the measurements: their newest ${LIMITS.metrics.bytes / 2 / MB} MB kept` });
     }
-    const usage = entries(root, path.join("metrics", "usage")).filter((e) => /\.jsonl$/.test(e.rel) && quiet(e)).sort((a, b) => b.mtime - a.mtime);
+    // (the use of a session goes whole: only while nobody is at work)
+    const usage = (atWork ? [] : entries(root, path.join("metrics", "usage"))).filter((e) => /\.jsonl$/.test(e.rel) && quiet(e)).sort((a, b) => b.mtime - a.mtime);
     let usageBytes = 0;
     for (const e of usage) {
       const old = at - e.mtime > LIMITS.metrics.days * DAY;
@@ -366,7 +372,7 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
     if (gateLog) {
       const first = firstAt(gateLog.abs);
       const cutoff = at - LIMITS.gate.days * DAY;
-      const old = first < cutoff;
+      const old = !atWork && first < cutoff;
       const big = gateLog.bytes > LIMITS.gate.bytes;
       const oldBytes = old && gateLog.mtime > first ? Math.round(gateLog.bytes * Math.min(1, (cutoff - first) / (gateLog.mtime - first)) || 0) : old ? gateLog.bytes : 0;
       if (old || big) items.push({ kind: "gate", path: gateLog.rel, bytes: Math.max(oldBytes, big ? gateLog.bytes - LIMITS.gate.bytes / 2 : 0), do: "shrink", why: old ? `answers of the gate older than ${LIMITS.gate.days} days left out` : `the answers of the gate: their newest ${LIMITS.gate.bytes / 2 / MB} MB kept` });
@@ -426,8 +432,12 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
     if (at - since > LIMITS.fetch.days * DAY) items.push({ kind: "fetch", path: e.rel, bytes: e.bytes, do: "remove", why: "the work folder of a download cut short" });
   }
 
-  // the Strom app's sends kept: one taken back while it may be sent again; the last few others, to look at
-  {
+  // the Strom app's sends kept: one taken back while it may be sent again; the last few others, to look at. Those of
+  // an older strom are looked through first; none goes while that could not be kept (core/deletions.ts lookForLeft)
+  if (notLookedThrough(root).length) lookForLeft(tree);
+  // (a dry run keeps nothing and takes nothing away: it shows what would go)
+  const looked = tree.dryRun || !notLookedThrough(root).length;
+  if (looked) {
     const keptDir = path.join(SYNC_INBOX, "kept");
     const files = entries(root, path.relative(".strom", keptDir)).sort((a, b) => b.mtime - a.mtime);
     const all = receivedAll(root);
@@ -460,7 +470,7 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
   }
 
   // the inbox itself: a send no record waits on (an older strom kept every send there), notes of what came to nothing
-  {
+  if (looked) {
     const waiting = new Set(receivedAll(root).filter((r) => r.state === "pending").map((r) => r.file));
     for (const e of entries(root, "sync")) {
       const name = path.basename(e.rel);
@@ -541,6 +551,83 @@ export function trimJournal(text: string, since: number, keep: number): string {
     if (!Number.isFinite(t) || t >= since) break;
   }
   return lines.slice(i).join("\n");
+}
+
+/** How long an append begun as the journal was put in its place may take to end (one short write). */
+const APPEND_MS = 50;
+
+/**
+ * A journal others may be appending to made shorter (`cut`: what of its text stays, its end): written beside it, what was
+ * appended meanwhile added, then put in its place in one step — a reader finds the one or the other, whole — and a line
+ * that still went to the file before it (its writer had it open just then) added too: none lost. The bytes cut out.
+ */
+export function shortenJournal(file: string, cut: (text: string) => string, hooks: { beforeRename?: () => void; afterRename?: () => void } = {}): number {
+  let fd: number | undefined = fs.openSync(file, "r");
+  const tmp = `${file}.${process.pid}.tmp`;
+  let pos = 0;
+  /** What of the file was not read yet. */
+  const rest = (): Buffer => {
+    const parts: Buffer[] = [];
+    for (;;) {
+      const buf = Buffer.alloc(1 << 20);
+      const n = fs.readSync(fd!, buf, 0, buf.length, pos);
+      if (!(n > 0)) return Buffer.concat(parts);
+      parts.push(buf.subarray(0, n));
+      pos += n;
+    }
+  };
+  try {
+    const all = rest();
+    // whole lines only: one being written now comes with the rest
+    const end = all.lastIndexOf(10) + 1;
+    pos = end;
+    const text = all.toString("utf8", 0, end);
+    const kept = cut(text);
+    if (kept.length >= text.length) return 0;
+    fs.writeFileSync(tmp, kept);
+    hooks.beforeRename?.();
+    for (let more = rest(); more.length; more = rest()) fs.appendFileSync(tmp, more);
+    try {
+      fs.renameSync(tmp, file);
+    } catch (e) {
+      // Windows puts no file in the place of one this process has open: closed first
+      if (process.platform !== "win32") throw e;
+      fs.closeSync(fd);
+      fd = undefined;
+      fs.renameSync(tmp, file);
+    }
+    hooks.afterRename?.();
+    if (fd !== undefined) {
+      sleepSync(APPEND_MS);
+      const late = rest();
+      if (late.length) fs.appendFileSync(file, late);
+    }
+    return end - Buffer.byteLength(kept);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+/** What a process that ended in the middle left beside a lock or a journal of .strom: never a file's own name. */
+const LEFT_ASIDE = /^(?:.+\.lock\.(?:\d+\.[a-z0-9]+\.tmp|dead\.\d+\.[a-z0-9]+)|(?:gate\.log|.+\.jsonl)\.\d+\.tmp)$/;
+
+/**
+ * The files written aside for a lock (core/lock.ts) or a shortened journal whose process was ended before it took them
+ * away: gone after a day (nobody waits for a lock so long). Said nowhere: they are strom's own and hold nothing.
+ */
+function dropLeftAside(root: string, at = Date.now()): void {
+  for (const dir of ["", "metrics", "views"])
+    for (const e of entries(root, dir)) {
+      if (!LEFT_ASIDE.test(path.basename(e.rel)) || at - e.mtime <= DAY) continue;
+      try {
+        fs.rmSync(e.abs, { force: true });
+      } catch {
+        // tried again next time
+      }
+    }
 }
 
 /** Text compressed at a time into the shrunk log: each a gzip member of its own (core/lines.ts reads them as one). */
@@ -678,21 +765,15 @@ export function tidy(tree: Tree, plan: TidyPlan, how: "person" | "auto", budget:
         freed += before - fs.statSync(out).size;
       } else if (item.kind === "views") {
         // the record of views: its newest half
-        const text = fs.readFileSync(abs, "utf8");
-        const from = text.indexOf("\n", text.length - LIMITS.views.journal / 2) + 1;
-        fs.writeFileSync(abs, text.slice(from));
-        shrunk++;
-        freed += from;
+        const cut = shortenJournal(abs, (text) => trimJournal(text, 0, LIMITS.views.journal / 2));
+        if (cut) shrunk++;
+        freed += cut;
       } else if (item.kind === "metrics" || item.kind === "gate") {
         // a journal of measurements, the record of the gates: its old lines out, its newest part kept
-        const text = fs.readFileSync(abs, "utf8");
         const limit = LIMITS[item.kind];
-        const kept = trimJournal(text, Date.now() - limit.days * DAY, limit.bytes / 2);
-        if (kept.length < text.length) {
-          fs.writeFileSync(abs, kept);
-          shrunk++;
-          freed += Buffer.byteLength(text) - Buffer.byteLength(kept);
-        }
+        const cut = shortenJournal(abs, (text) => trimJournal(text, Date.now() - limit.days * DAY, limit.bytes / 2));
+        if (cut) shrunk++;
+        freed += cut;
       }
     } catch {
       // left as it is: tried again next time
@@ -730,26 +811,20 @@ export const UNASKED = ["views", "fetch", "converted", "thumbs", "briefs"] as co
  * that tidies, or with nothing to tidy at its first look) — nothing else of what an older strom left goes unasked.
  * All of it within a budget each time (LIMITS.shrink: neither a session's end nor the bridge stands for minutes), and
  * by one at a time: where another session's end or the bridge is at it now, nothing is done twice. Never fails.
+ * `summed`: the caller summed the reading of scans up already (sumUp).
  */
-export function autoTidy(tree: Tree, budget: TidyBudget = LIMITS.shrink): void {
+export function autoTidy(tree: Tree, budget: TidyBudget = LIMITS.shrink, summed = false): void {
   slowTidyOfTest(tree.env);
   // the history too: packed in the background when it has grown (nothing of the research removed: core/history.ts)
   if (!tree.dryRun) compactSoon(tree.root, tree.env);
   let release: (() => void) | undefined;
   try {
     if (tree.dryRun) return;
-    // the reading of scans summed up after each session and once a day (core/readstats.ts): free, local — and what only
-    // adds accuracy or saves requests to an archive set by itself from it (core/tune.ts; never .strom/tune tidied)
-    let summed = false;
-    try {
-      const rollup = refreshRollup(tree);
-      summed = true;
-      if (rollup) selfTune(tree, { rollup });
-    } catch {
-      // a summary is no reason to fail
-    }
+    if (!summed) summed = sumUp(tree);
     // another at it now: it throws, and the order is that one's
-    release = acquireLock(path.join(tree.root, ".strom", "tidy.lock"), { owner: "keeping order", waitMs: 0, machine: true });
+    // (one held for hours is of a process that ended, its number given to another one by the system)
+    release = acquireLock(path.join(tree.root, ".strom", "tidy.lock"), { owner: "keeping order", waitMs: 0, maxAgeMs: TIDY_LOCK_MAX_MS, machine: true });
+    dropLeftAside(tree.root);
     const plan = tidyPlan(tree);
     if (tidyOn(tree.root)) {
       tidy(tree, plan, "auto", budget, summed);
@@ -768,6 +843,24 @@ export function autoTidy(tree: Tree, budget: TidyBudget = LIMITS.shrink): void {
     release?.();
     if (!tree.dryRun) tidyComputer(tree);
   }
+}
+
+/**
+ * The reading of scans summed up after each session and once a day (core/readstats.ts): free, local — and what only adds
+ * accuracy or saves requests to an archive set by itself from it (core/tune.ts; never .strom/tune tidied). The next
+ * task's brief stands on both. Whether it was summed up.
+ */
+export function sumUp(tree: Tree): boolean {
+  if (tree.dryRun) return false;
+  let summed = false;
+  try {
+    const rollup = refreshRollup(tree);
+    summed = true;
+    if (rollup) selfTune(tree, { rollup });
+  } catch {
+    // a summary is no reason to fail
+  }
+  return summed;
 }
 
 /**

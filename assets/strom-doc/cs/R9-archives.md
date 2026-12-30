@@ -83,11 +83,18 @@ dělat automaticky; podrobná tabulka úrovní je v [R8.2](R8-reading-scans.md#R
   se svolením člověka a jeho tempem; co seznam archivů nechává na ruce člověka, ukládá člověk.
 - **Ovládání:** terminál: `strom net web --check <adresa>` (co by strom udělal s adresou), menu archivů, `strom
   allow archive` (jen člověk). Aplikace: Čeká na vyřízení.
+- **Výzkum novější než 1.47.0:** přísnější úroveň převzatá jen z knihy zapsané pod jiným archivem platí, jen dokud je
+  kniha tak zapsaná. Archiv s neznámými podmínkami, který strom drží přísněji, může člověk vrátit k běžnému zacházení:
+  v aplikaci ([R9.2.1](#R9.2.1)), v čekajících výzkumu nebo `strom allow archive <web> --level restricted`. Volba
+  člověka má u tohoto jednoho webu přednost před knihou, ne však před zákazem, odmítnutím, robots.txt a známými
+  podmínkami archivu.
 - **Platí od:** výzkum 1.14.0. Další archivy Česka, Německa a Polska a obrazový server od 1.27.0. Portál ze seznamu
   podle svých podmínek, ne podle knihy jiného archivu, od 1.37.0.
 
 <!-- zdroj: 1.37.0: research:91631d2e, 66a521fa src/core/terms.ts listStates, treeLevel (kniha jen tam, kde seznam podmínky webu neuvádí; vlastní portál archivu s podmínkami na webu archivu drží), src/core/floor.ts FloorHold tree recordset, holdText, floorWhat · cs.json ui.archive.floor.hold.treeSet · CHANGELOG.cs.md 1.37.0 -->
 <!-- zdroj: research:src/core/terms.ts:566-680 archiveLevel (robots "Disallow: /" → browserOnly, restricted; robotsYield: openByTerms + robotsNamesAi false), :789-803 allows (browserOnly + manual → nothing) · assets/archives.json (level, browserOnly, pace, disallow, imagesFrom, quote, quoteFrom, checked; metrikai.lt, lagis, gov, online-ofb restricted + browserOnly; ebadatelna.soapraha.cz manual) · src/core/knownterms.ts imagesFrom · test/unit/known-terms.test.ts (imagesFrom closed whole ⇒ manual) · src/core/browserhelp.ts browserHelps (disallow "/") · CHANGELOG.cs.md 1.26.0, 1.27.0 (c3ee4422) -->
+
+<!-- zdroj: research:d29f959c, e2f16673, 8ccee614 src/core/terms.ts (kniha pod jiným archivem jen dokud platí; volba člověka před knihou pro jeden web) -->
 
 <a id="R9.1.1"></a>
 ### R9.1.1 Web, který výzkum nezná
@@ -97,6 +104,8 @@ dělat automaticky; podrobná tabulka úrovní je v [R8.2](R8-reading-scans.md#R
 - Stránky takového webu agent stáhnout smí, v mezích [R9.3](#R9.3). Snímky ne: snímky archivu, který není
   dovolený, nikdy nejdou přes stažení webu.
 - **Ovládání:** terminál: `strom net web --check <adresa>`.
+- **Výzkum novější než 1.47.0:** drží-li strom takový web přísněji, může ho člověk vrátit k běžnému zacházení
+  ([R9.1](#R9.1)).
 - **Platí od:** výzkum 1.14.0
 
 <!-- zdroj: research:src/core/terms.ts:566-680 archiveLevel (unknown → restricted) · src/core/webgate.ts webGate (images of a non-allowed archive) -->
@@ -179,12 +188,27 @@ archivy, které používá otevřený výzkum, pod nimi ostatní. Volba platí h
     s výzkumem;
   - po změně se úkoly, které na archiv čekaly, vrátí do fronty, pokud jim nová cesta pomůže;
   - když výzkum neběží, okno ukáže poslední známý stav a změnit nic nejde;
-  - stav **Přes prohlížeč na vlastní odpovědnost** znamená, že člověk ve výzkumu podepsal, že snímky tohoto archivu bere
-    prohlížeč agenta, ačkoli to archiv nechce, a odpovědnost nese sám; **Odvolat** v detailu archivu to hned zruší.
+  - stav **Přes prohlížeč na vlastní odpovědnost** znamená, že člověk ve výzkumu podepsal, že u tohoto archivu pracuje
+    prohlížeč agenta, ačkoli to archiv nechce, a odpovědnost nese sám. Podpis ve výzkumu novějším než 1.47.0 platí na
+    hledání, otevírání stránek i snímky, dřívější jen na snímky. **Odvolat** v detailu archivu to hned zruší; úkoly,
+    které podpis převedl z člověka na agenta a nejsou hotové, se vrátí člověku pod stejným číslem.
 - **Ovládání:** aplikace: **Výzkum u stromu → Archivy → Archivy…**; na telefonu obrazovka **Výzkum → Archivy**.
+- **Aplikace novější než 3.42.0 s výzkumem novějším než 1.47.0:**
+  - u archivu drženého přísněji detail řekne, kdo ho tak drží (strom, člověk, agent nebo záznam archivu ve výzkumu),
+    od kdy a proč;
+  - kde to jde ([R9.1](#R9.1)), nabídne **Vrátit k běžnému zacházení**; rozhodne se v okně výzkumu na počítači, jiné
+    zařízení to jen řekne. U úrovně, kterou nastavil člověk, se nenabízí;
+  - archiv s nedopsaným stahovačem má „Zatím bez stahování“ a volbu cesty nemá.
+- **Filtr podle stavu** (aplikace novější než 3.42.0) v okně **Archivy**: **Vše**, **Agent sám**, **Přes prohlížeč**,
+  **Podepsané**, **Ručně**, **Čeká na rozhodnutí**, **Zakázané**, s počty; jen stavy, které se vyskytují. Platí spolu
+  s hledáním.
 - **Platí od:** aplikace novější než 3.41.0, výzkum novější než 1.46.0
 
+<!-- zdroj: research:aa7b5630 src/core/signed.ts coversWork, src/core/signedwait.ts · app:2e7b08de strings archives · dirigent:spec/211 -->
+
 <!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
+
+<!-- zdroj: app:ffb16b4e, 38e78260, f061ca53 src/strings.ts archives (nowStrom, holdBook, back, routeUnfinished, unfinished) · research:d29f959c, 8ccee614 -->
 
 <a id="R9.3"></a>
 ## R9.3 Stažení webu agentem

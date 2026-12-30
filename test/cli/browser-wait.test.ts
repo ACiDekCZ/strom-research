@@ -71,7 +71,7 @@ test("no browser connected: the task waits for the agent's browser and comes bac
     assert.match(task(w, "T0001").waitingOn, /^prohlížeč agenta – teď žádný připojený; úkol se vrátí sám/);
     assert.match((await w.ok(["task", "wait", "T2", "--browser", "none"], { env: AGENT })).out, /comes back by itself once your browser opens a page in this research/);
     assert.match((await w.run(["task", "wait", "T3", "--browser", "Chrome"], { env: AGENT })).err, /--browser: none \(no browser connected\), or the names/);
-    assert.match((await w.run(["task", "wait", "T3", "--browser", "none", "--images", "B1:40-53"], { env: AGENT })).err, /not with --images or --check/);
+    assert.match((await w.run(["task", "wait", "T3", "--browser", "none", "--images", "B1:40-53"], { env: AGENT })).err, /not with --images, --check or --by-hand/);
 
     // the browser's hook after a navigate went through: both back in the queue, as the agent's
     const post = JSON.stringify({ session_id: "agent-1", cwd: w.cwd, hook_event_name: "PostToolUse", tool_name: "mcp__claude-in-chrome__navigate", tool_input: { url: "https://lhota-katalog.example.org/", tabId: 7 }, tool_use_id: "n1" });

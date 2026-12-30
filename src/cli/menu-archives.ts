@@ -13,15 +13,15 @@ import { saidLines, shortLabel } from "./screen.ts";
 import { humanClock, humanDay, humanWhen } from "./human.ts";
 import { Tree } from "../core/tree.ts";
 import { isArchive } from "../core/mode.ts";
-import { bareHost, listConnectors, routeOf, routesOf, type Connector } from "../core/connector.ts";
+import { bareHost, listConnectors, routeOf, routesOf, unwritten, type Connector } from "../core/connector.ts";
 import { archiveLevel, archivesMode, claimOf, closedToWay, knownTerms, loadArchives, pendingQuestions, questionHosts, rank, type ArchiveLevel, type AutoWay, type Claim, type PendingQuestion, type Way } from "../core/terms.ts";
-import { connectorFor, levelWords, tasksStanding, tasksWaitingOn, termsText, troubleText, troubleWhat, waysOffered, wokenLines } from "../core/archiveasks.ts";
+import { connectorFor, levelWords, returnedLines, tasksStanding, tasksWaitingOn, termsText, troubleText, troubleWhat, waysOffered, wokenLines } from "../core/archiveasks.ts";
 import { wakeForArchive } from "../core/archivewait.ts";
 import { archivesOverview, bareArchive, capWords, levelsOf, paceFor } from "../commands/archives.ts";
 import type { Pace } from "../core/net.ts";
 import { ARCHIVE_WAYS } from "../core/config.ts";
-import { archiveEntries } from "../core/signed.ts";
-import { floorLine, floorQuestion, listWords } from "../core/floor.ts";
+import { archiveEntries, coversWork } from "../core/signed.ts";
+import { floorBook, floorLine, floorQuestion, listWords } from "../core/floor.ts";
 
 type T = ReturnType<typeof translator>;
 
@@ -237,12 +237,14 @@ export async function decideFloor(ctx: Context, run: Run, lang: string, root: st
   const level = levelWords(lang, n.floor, false, ["floor"]);
   out("");
   out(` ${floorLine(lang, n)}`);
+  const book = floorBook(lang, n);
+  if (book) out(`    ${book}`);
   const waiting = tree && !isArchive(tree) ? tasksWaitingOn(tree, host).map((x) => x.id) : [];
   if (waiting.length) out(`    ${t("ui.archive.item.tasks", { ids: waiting.join(", ") })}`);
-  const i = await ctx.choose(t("ui.archive.floor.choose", { title: n.title }), [{ label: t("ui.archive.floor.keep", { level }) }, { label: t("ui.archive.floor.terms", { list: listWords(lang, n) }) }], 2, { back: t("ui.archive.way.back") });
+  const i = await ctx.choose(t("ui.archive.floor.choose", { title: n.title }), [{ label: t("ui.archive.floor.keep", { level }) }, { label: t(n.unknown ? "ui.archive.floor.unknown.back" : "ui.archive.floor.terms", { list: listWords(lang, n) }) }], 2, { back: t("ui.archive.way.back") });
   if (i === undefined) return false;
   if ((await run(["allow", "archive", host, ...(i === 0 ? ["--keep"] : ["--level", n.list])], true)) !== 0) return false;
-  out(i === 0 ? t("ui.archive.floor.kept", { title: n.title, level }) : t("ui.archive.floor.taken", { title: n.title, list: listWords(lang, n) }));
+  out(i === 0 ? t("ui.archive.floor.kept", { title: n.title, level }) : t(n.unknown ? "ui.archive.floor.unknown.taken" : "ui.archive.floor.taken", { title: n.title, list: listWords(lang, n) }));
   // what came back to the queue in this research (the command woke what the new level opens, in every research here)
   if (i === 1 && root) {
     const still = new Set(tasksWaitingOn(Tree.open(root, ctx.env), host).map((x) => x.id));
@@ -296,6 +298,11 @@ export function archiveState(ctx: Context, lang: string, c: Connector, host?: st
     const pace = !closed && (r.way ?? r.auto?.way) !== "manual" && (level === "allowed" || r.way || r.auto) ? `; ${paceWords(lang, r.pace)}` : "";
     return { host: r.host, text: `${way}${pace}` };
   });
+  // a downloader started and never written downloads nothing: no way is said of it, only what shuts the archive
+  if (unwritten(c)) {
+    const shut = rows.length > 0 && rows.every((r) => r.level === "manual" || r.level === "forbidden");
+    return [t("ui.archives.state.unfinished"), ...(shut ? [said[0]!.text] : [])].join("; ");
+  }
   // said once where every host of the archive is the same, per host only where they differ
   return said.every((x) => x.text === said[0]!.text) ? (said[0]?.text ?? "") : said.map((x) => `${x.host}: ${x.text}`).join(" · ");
 }
@@ -326,6 +333,8 @@ export interface SignedArchive {
   title: string;
   hosts: string[];
   at: string;
+  /** Whether it covers a person's whole work there, not the images alone (core/signed.ts). */
+  work: boolean;
 }
 
 /** The archives whose images the person signed for and that signature holds (core/signed.ts), a downloader here or not. */
@@ -337,10 +346,13 @@ export function signedHere(ctx: Context): SignedArchive[] {
     if (!r.signed || out.some((x) => x.hosts.includes(host))) continue;
     const now = archiveLevel(ctx.env, { url: `https://${host}/`, readOnly: true }).signed;
     const all = archiveEntries(known, host);
-    if (now) out.push({ title: all.find((k) => k.host === host)?.name ?? host, hosts: [...new Set([host, ...all.map((k) => k.host)])], at: now.at });
+    if (now) out.push({ title: all.find((k) => k.host === host)?.name ?? host, hosts: [...new Set([host, ...all.map((k) => k.host)])], at: now.at, work: coversWork(now) });
   }
   return out;
 }
+
+/** What a signature says it covers: the work there, or the images alone (one of before). */
+const sinceKey = (a: SignedArchive): UIKey => (a.work ? "ui.sign.since.work" : "ui.sign.since");
 
 /** A signed archive in the terminal: since when, and one choice — taken back at once, nothing more asked. */
 async function takeSigned(ctx: Context, lang: string, root: string | undefined, a: SignedArchive): Promise<boolean> {
@@ -348,13 +360,13 @@ async function takeSigned(ctx: Context, lang: string, root: string | undefined, 
   const out = (line = "") => ctx.io.stdout(line + "\n");
   out("");
   out(` ${t("ui.archive.item", { title: a.title, host: a.hosts.join(", ") })}`);
-  out(`    ${t("ui.sign.since", { when: humanWhen(a.at, lang) })}`);
+  out(`    ${t(sinceKey(a), { when: humanWhen(a.at, lang) })}`);
   const i = await ctx.choose(t("ui.archive.choose", { title: a.title }), [{ label: t("ui.sign.take") }], 1, { back: t("ui.archive.way.back") });
   if (i === undefined) return false;
   const { takeBack } = await import("../commands/archivesapp.ts");
   const back = takeBack(ctx, a.hosts);
   out(t("ui.sign.taken", { when: humanWhen(new Date((humanClock.now ?? Date.now)()).toISOString(), lang), title: a.title }));
-  for (const line of wokenLines(lang, back?.woken ?? [], root)) out(line);
+  for (const line of [...returnedLines(lang, back?.returned ?? [], root), ...wokenLines(lang, back?.woken ?? [], root)]) out(line);
   return true;
 }
 
@@ -380,7 +392,7 @@ export async function archivePermissions(ctx: Context, run: Run, lang: string, r
     const bare = signed.filter((x) => !x.hosts.some((h) => seen.has(h))).slice(0, 8);
     const items: Item[] = archives.slice(0, 8 - bare.length).map(({ c, hosts }, k) => {
       const own = signed.find((x) => x.hosts.some((h) => hosts.includes(h)));
-      if (own) return { key: String(k + 1), label: shortLabel(c.manifest.title ?? c.name, LABEL_MAX), value: t("ui.sign.since", { when: humanWhen(own.at, lang) }), extra: own.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, own)) };
+      if (own) return { key: String(k + 1), label: shortLabel(c.manifest.title ?? c.name, LABEL_MAX), value: t(sinceKey(own), { when: humanWhen(own.at, lang) }), extra: own.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, own)) };
       const states = hostStates(ctx, lang, c).filter((x) => hosts.includes(x.host));
       const same = states.every((x) => x.text === states[0]?.text);
       const title = c.manifest.title ?? c.name;
@@ -402,7 +414,7 @@ export async function archivePermissions(ctx: Context, run: Run, lang: string, r
         },
       };
     });
-    for (const x of bare) items.push({ key: String(items.length + 1), label: shortLabel(x.title, LABEL_MAX), value: t("ui.sign.since", { when: humanWhen(x.at, lang) }), extra: x.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, x)) });
+    for (const x of bare) items.push({ key: String(items.length + 1), label: shortLabel(x.title, LABEL_MAX), value: t(sinceKey(x), { when: humanWhen(x.at, lang) }), extra: x.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, x)) });
     // the choice for every archive nobody decided for: always 9, so that no archive's number moves
     const all: Item = { key: "9", label: t("ui.archives.all"), value: t(`ui.archives.all.now.${archivesMode(ctx.env)}` as UIKey), act: async () => void (await decideForAll(ctx, run, lang)) };
     return { title: t(items.length ? "ui.archives.permissions.title" : "ui.archives.empty"), items: [...items, all] };

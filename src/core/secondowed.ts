@@ -326,7 +326,8 @@ export function owedReadings(tree: Tree, o: OwedAsk): OwedState {
   const facts = (o.again ? [...o.again.values()].flat() : [...load(tree.root), ...toVerify(tree, o.task), ...(again ? [...again.values()].flat() : [])]).filter((w) => o.session === undefined || w.session === o.session);
   if (!facts.length) return none;
   const first = firstReader(tree, o.settings);
-  const seenBy = o.seen ?? readingsSeen(tree);
+  // only the readings of the images these facts stand on: a long research has thousands of reports
+  const seenBy = o.seen ?? readingsSeen(tree, loadReadings(tree, imagesOf(tree, new Set(facts.map((f) => f.source)))));
   const conflicts = tree.list<Conflict>("conflict").filter((c) => !c.retracted && c.state === "open");
   const bySource = new Map<string, Written[]>();
   for (const f of facts) bySource.set(f.source, [...(bySource.get(f.source) ?? []), f]);
@@ -355,6 +356,20 @@ export function owedReadings(tree: Tree, o: OwedAsk): OwedState {
   out.owed = [...each.values()];
   const held = out.owed.length ? secondHeld(tree.root, o.env, set.reader) : undefined;
   return { ...out, ...(held ? { held } : {}) };
+}
+
+/** The images (imageKey) the entries of these sources are on. */
+function imagesOf(tree: Tree, sources: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  for (const id of sources) {
+    const s = tree.get<Source>(id);
+    if (s?.type !== "source") continue;
+    for (const m of [...(s.clips ?? []).map((c) => c.media), ...(s.media ?? [])]) {
+      const media = tree.get<Media>(m);
+      if (media?.type === "media") out.add(imageKey(media));
+    }
+  }
+  return out;
 }
 
 function standsOn(tree: Tree, f: Written): boolean {

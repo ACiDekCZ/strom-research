@@ -427,6 +427,40 @@ export function readJsonFile(file: string): any {
 }
 
 /**
+ * The PATH of a computer with this one's own programs and no agent on it (no folder a person's programs are installed
+ * into): git among them, also on Windows, where it is in a folder of its own. `node`: Node's folder first.
+ */
+export function programsPath(node = true): string {
+  const first = node ? [path.dirname(process.execPath)] : [];
+  if (process.platform !== "win32") return [...first, "/usr/bin", "/bin"].join(path.delimiter);
+  const system = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+  const git = spawnSync(path.join(system, "where.exe"), ["git"], { encoding: "utf8", windowsHide: true }).stdout?.split(/\r?\n/)[0]?.trim();
+  return [...first, ...(git ? [path.dirname(git)] : []), system].join(path.delimiter);
+}
+
+/** A stand-in agent taken off its folder: the script of a Mac and Linux and the launcher of Windows. */
+export function agentGone(agents: string, name: string): void {
+  for (const f of [name, `${name}.cmd`]) fs.rmSync(path.join(agents, f), { force: true });
+}
+
+/**
+ * Stand-in agents in the folder `agents`, each the script given (its first argument: which agent it is), and PATH with
+ * nothing else of this computer but its own programs. On Windows launchers as npm makes them (agentStandIn says how the
+ * script's folder keeps its diacritics) and Node from its folder: a link to it takes a right a person there does not
+ * have. What an agent of the name was there before goes.
+ */
+export function agentsOnly(agents: string, script: string, names: string[], gone: string[] = ["claude", "codex"]): Record<string, string> {
+  const win = process.platform === "win32";
+  fs.mkdirSync(agents, { recursive: true });
+  for (const n of [...gone, ...names]) agentGone(agents, n);
+  if (!win && !fs.existsSync(path.join(agents, "node"))) fs.symlinkSync(process.execPath, path.join(agents, "node"));
+  for (const n of names)
+    if (win) fs.writeFileSync(path.join(agents, `${n}.cmd`), `@"%FAKE_NODE%" "%~dp0${path.relative(agents, script)}" ${n} %*\r\n`);
+    else fs.writeFileSync(path.join(agents, n), `#!/bin/sh\nexec "${process.execPath}" "${script}" ${n} "$@"\n`, { mode: 0o755 });
+  return { PATH: `${agents}${path.delimiter}${programsPath(win)}`, FAKE_NODE: process.execPath };
+}
+
+/**
  * A stand-in agent named `command` on a PATH of its own: it prints the file FAKE_STREAM names and ends. Its Windows
  * launcher (`<command>.cmd`) names no folder: cmd reads a batch file's lines in the console's code page (852, …), so
  * a folder with "ě" written into it is another folder there (found on Windows: Cannot find module '…─Ť…'). The script
