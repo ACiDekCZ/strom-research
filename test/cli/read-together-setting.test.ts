@@ -150,3 +150,13 @@ test("the bridge: /status readTogether, turned on by the app on this computer al
     w.cleanup();
   }
 });
+
+test("the setting has the name the Strom app and the documentation (R8.3.8) give it, in every place of a language", () => {
+  const names = { cs: "Víc otázek jedním čtením", de: "Mehr Fragen in einem Durchgang", pl: "Więcej pytań w jednym odczycie" };
+  for (const [lang, name] of Object.entries(names)) {
+    const said = readJsonFile(path.join(import.meta.dirname, "..", "..", "assets", "lang", `${lang}.json`)) as Record<string, string>;
+    assert.equal(said["log.setting.name.read.together"], name, lang);
+    assert.equal(said["ui.settings.together"], `${name}: {state}`, lang);
+    assert.ok(said["ui.together.raise"]!.startsWith(name), `${lang}: ${said["ui.together.raise"]}`);
+  }
+});
