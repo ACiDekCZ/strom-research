@@ -558,7 +558,7 @@ register({
       madeFor.set(m.id, by);
       return prepareFor(m);
     };
-    // of a picture whose record says no size (a WebP, TIFF, GIF or BMP): that of the JPEG made of it for reading
+    // of a picture whose record says no size (a HEIC, PDF, WebP, TIFF, GIF or BMP): that of the JPEG made of it for reading
     const shownSizes = new Map<string, { width: number; height: number } | undefined>();
     const sizeFor = (m: Media) => {
       if (!shownSizes.has(m.id)) shownSizes.set(m.id, shownMediaSize(tree, ctx.settings.shared()?.value, m));
@@ -580,6 +580,11 @@ register({
         const all = tiles(parseCrop(partCrops.get(m.id) ?? opts.crop, W, H), max);
         const parts = all.map((t) => ({ label: t.label, view: view(file, m, { crop: t.crop, max, contrast }, all.length > 1 ? "split" : "crop").file }));
         return { id: m.id, image: m.image, page, view: parts[0]!.view, ...(parts.length > 1 ? { parts } : {}) };
+      }
+      if (typeof opts.crop === "string") {
+        // its size not known, so its file cannot be read here: the view says why — never the whole image read instead
+        view(file, m, { max, contrast });
+        throw new StromError(`${m.id}: its size cannot be told, so --crop cannot be cut out of it — the original stays as it is`, { code: "read.convert", params: { file: m.id }, hint: `the whole image: strom read ${m.id} without --crop` });
       }
       const size = !opts.whole && fs.existsSync(file) ? (W && H ? { width: W, height: H } : shownSize(new Uint8Array(fs.readFileSync(file)))) : undefined;
       if (size && half) {

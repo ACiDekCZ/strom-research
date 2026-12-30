@@ -146,6 +146,42 @@ test("strom read: every image of a book as it is shown, whole, in a crop and by 
   }
 });
 
+test("strom read --crop of a HEIC photo: the place on the picture as it is shown; one not converted here said with why, never the whole image instead", opts, async () => {
+  const { w, dir, seen } = await research();
+  try {
+    // a photo lying on its side: the converters give the JPEG of it as it is shown (sips keeps its EXIF, the view turns it)
+    const bin = path.join(w.dir, "heic");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, "photo.jpg"), jpegWithOrientation(lying(quarters()), 6));
+    for (const c of ["sips", "heif-convert", "magick"]) fs.writeFileSync(path.join(bin, c), `#!/bin/sh\nfor a; do :; done\ncp '${path.join(bin, "photo.jpg")}' "$a"\n`, { mode: 0o755 });
+    w.env.PATH = `${bin}${path.delimiter}${w.env.PATH}`;
+    put(dir, [
+      ["s01.jpg", EVERY[0]![1]],
+      ["s02.heic", () => Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypheic\0\0\0\0mif1heic", "latin1"), Buffer.alloc(64)])],
+    ]);
+    await w.ok(["media", "add", dir, "--recordset", "B1"]);
+    const last = Tree.open(w.cwd, w.env).list<Media>("media").length;
+    assert.equal(last, 2);
+    const crop = ["--crop", "0.55,0.05,0.4,0.4", "--question", "Křty Lhotáků", "--agent", "script"];
+    await w.ok(["read", "B1", "--images", `1-${last}`, ...crop]);
+    const crops = seen().flatMap((s) => s.pictures);
+    assert.equal(crops.length, last);
+    for (const p of crops) assert.deepEqual(corners(p.img), ["green", "green", "green", "green"], p.of);
+    // the head of the report says the part read
+    const reports = path.join(w.cwd, "notes", "readings");
+    assert.ok(fs.readdirSync(reports).some((f) => /^Image: M0002 .*crop 0\.55,0\.05,0\.4,0\.4/mu.test(fs.readFileSync(path.join(reports, f), "utf8"))));
+
+    // nothing converts it here: why, and no reader starts
+    fs.rmSync(path.join(w.cwd, ".strom", "converted"), { recursive: true, force: true });
+    const none = await w.run(["read", "B1", "--images", "2", ...crop], { env: { STROM_NO_CONVERT: "1" } });
+    assert.notEqual(none.code, 0);
+    assert.match(none.err, /M0002 \(s02\.heic\): fotku HEIC nejde/);
+    assert.equal(seen().length, 0);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("strom read: an image that cannot be read is left out and said with why, the others are read; none of them: no reader starts, a task waits instead of reading them again", opts, async () => {
   const { w, dir, seen } = await research();
   try {

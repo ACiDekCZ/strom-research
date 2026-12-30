@@ -1929,7 +1929,7 @@ function partSpecs(tree: Tree, t: Target, p: ViewPart, max: number, inHalves = f
   if (!p.both && !p.split) return [{ half: p.half, crop: p.crop, label: p.label }];
   // an image registered only in parts: the views are of the whole image, each shown from the part that covers it
   const ofParts = t.parts?.length ? wholeSizeOf(t.parts.find((x) => wholeSizeOf(x)) ?? t.parts[0]!) : undefined;
-  // a WebP, TIFF, GIF or BMP: as the JPEG made of it for reading shows it
+  // a HEIC, PDF, WebP, TIFF, GIF or BMP: as the JPEG made of it for reading shows it
   const size = ofParts ?? convertedSize(tree, t.file, t.page) ?? (t.media?.width && t.media.height ? { width: t.media.width, height: t.media.height } : imageSizeOfFile(t.file));
   if (!size) return [{ half: p.half, crop: p.crop, label: p.label }]; // no image there: the view says why
   // the boxes are of the picture as the view shows it: a photo turned a quarter by its EXIF has its sides swapped

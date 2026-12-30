@@ -360,19 +360,19 @@ function nameOfKey(tree: Tree, key: string, source: string): string {
 }
 
 /**
- * The size of a registered image as its views show it (upright): the one its record says, else — a WebP, TIFF, GIF or
- * BMP, whose record says none — that of the JPEG made of it for reading. Undefined when neither tells (a HEIC photo, a
- * PDF, a file not here, one that cannot be converted: its view says why).
+ * The size of a registered image as its views show it (upright): the one its record says, else — a HEIC photo, a PDF's
+ * first page, a WebP, TIFF, GIF or BMP, whose record says none — that of the JPEG made of it for reading. Undefined when
+ * neither tells (a file not here, one that cannot be converted: its view says why).
  */
 export function shownMediaSize(tree: Tree, shared: string | undefined, m: Media): { width: number; height: number } | undefined {
   if (m.width && m.height) return turnsAcross(mediaOrient(shared, m)) ? { width: m.height, height: m.width } : { width: m.width, height: m.height };
   if (!shared || !m.file) return undefined;
-  return convertedSize(tree, path.join(shared, m.file));
+  return readableSize(tree.root, path.join(shared, m.file), { env: tree.env });
 }
 
-/** The size of a WebP, TIFF, GIF or BMP (a page of it) as its views show it: that of the JPEG made of it. Undefined of any other file. */
+/** The size of a HEIC, PDF, WebP, TIFF, GIF or BMP (a page of it) as its views show it: that of the JPEG made of it. Undefined of any other file. */
 export function convertedSize(tree: Tree, file: string, page?: number): { width: number; height: number } | undefined {
-  return ["webp", "tiff", "gif", "bmp"].includes(kindOfPicture(file)) ? readableSize(tree.root, file, { env: tree.env, ...(page ? { page } : {}) }) : undefined;
+  return ["heic", "pdf", "webp", "tiff", "gif", "bmp"].includes(kindOfPicture(file)) ? readableSize(tree.root, file, { env: tree.env, ...(page ? { page } : {}) }) : undefined;
 }
 
 /** What a view shows: "1000×1568 px · part 0,0 1200×2000 px of 2400×2000 · 78 %". */
