@@ -391,6 +391,35 @@ export function archiveOfPage(url: string | undefined): string | undefined {
   return shippedTerms().find((k) => Array.isArray(k.pagesAt) && k.pagesAt.some(on))?.host;
 }
 
+/**
+ * An address as the same page has it wherever its archive's pages lie (pagesAt) or its site moved from (movedFrom): the
+ * archive's host and what follows its pages' path; any other address as it is, without its scheme, www. and last slash.
+ */
+export function pageAddress(url: string | undefined): string | undefined {
+  if (!url || !URL.canParse(url)) return undefined;
+  const u = new URL(url);
+  const host = u.hostname.toLowerCase().replace(/^www\.|\.$/gu, "");
+  const rest = `${u.search}${u.hash}`;
+  const end = (s: string) => s.replace(/\/+$/u, "");
+  const its = archiveOfPage(url);
+  if (its) {
+    const at = `${u.hostname.toLowerCase().replace(/\.$/u, "")}${u.pathname}`;
+    const under = (shippedTerms().find((k) => k.host === its)?.pagesAt ?? []).filter((p) => at.startsWith(p)).sort((a, b) => b.length - a.length)[0];
+    return `${end(`${its}/${under ? at.slice(under.length) : ""}`)}${rest}`;
+  }
+  const now = shippedTerms().find((k) => Array.isArray(k.movedFrom) && k.movedFrom.includes(host))?.host ?? host;
+  return `${end(`${now}${u.port ? `:${u.port}` : ""}${u.pathname}`)}${rest}`;
+}
+
+/**
+ * The name of an archive for a person: of an address it moved from, the name it has at the new one; what strom's list
+ * notes beside a name in English ("(old address)") is the list's own, never said to a person.
+ */
+export function archiveName(k: KnownTerms | undefined, known: KnownTerms[]): string | undefined {
+  const now = k && known.find((x) => Array.isArray(x.movedFrom) && x.movedFrom.includes(k.host));
+  return (now?.name ?? k?.name)?.replace(/\s*\([^()]*\b(?:old|former)\b[^()]*\baddress\b[^()]*\)$/u, "");
+}
+
 /** The other hosts an archive's pages lie on (KnownTerms.pagesAt). */
 export function pageHosts(host: string): string[] {
   const at = shippedTerms().filter((k) => k.host === host).flatMap((k) => (Array.isArray(k.pagesAt) ? k.pagesAt.map((p) => p.replace(/\/.*$/u, "")) : []));

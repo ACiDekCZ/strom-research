@@ -39,6 +39,7 @@ import {
   type Task,
 } from "../core/model.ts";
 import { appHouseKey } from "../core/streets.ts";
+import { manualLeft } from "../core/housemanual.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
 import { houseSourceStates, scopeShare, sourceRef, sourcesGoneThrough, type HouseScopeAsk, type HouseSourceState } from "../core/housescope.ts";
 import { askRegions, regionEstimate, regionsNow } from "../core/houseregions.ts";
@@ -46,7 +47,7 @@ import { addressWrong, assertNew, assertRev } from "../core/regionsourcesview.ts
 import { settleRegion } from "../core/sourceregion.ts";
 import { assertNotLiving, yearsIn } from "../core/houseliving.ts";
 import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinedInto, joinRegions, kindsLacking, listOf, editRegionSource, markRegionSource, removeRegionSource, type RegionSourceChange, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources, wayOfRow } from "../core/regionsources.ts";
-import { waySaid } from "../core/sourceroute.ts";
+import { sourceWay, WAITS_DECISION, waySaid } from "../core/sourceroute.ts";
 import { siteRefusedSince, webDomain, webRequestsOf } from "../core/metrics.ts";
 import { MEASURED_AGENTS } from "../core/houseauto.ts";
 import {
@@ -192,7 +193,7 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>, person 
       : undefined,
     part("ui.house.maps", (h?.maps ?? []).map((m) => `${m.id} ${m.kind}${m.label ? ` ${m.label}` : ""}${m.sheet ? ` (${m.sheet})` : ""}${m.url ? ` ${m.url}` : ""}${m.manual ? ` · ${ui(lang, "ui.house.byhand")}` : ""}`)),
     part("ui.house.passed", (h?.passed ?? []).map((p) => `${p.id} ${p.what}${p.source ? ` ${p.source}` : ""}${p.url ? ` ${p.url}` : ""}${p.found === true ? ` · ${ui(lang, "ui.house.found")}` : p.found === false && !p.range ? ` · ${ui(lang, "ui.house.notfound")}` : ""}${by(p.origin)}`)),
-    part("ui.house.manual", (h?.manual ?? []).map((m) => `${m.id} ${m.what}${m.url ? ` ${m.url}` : ""}${m.why ? ` (${m.why})` : ""}${by(m.origin)}`)),
+    part("ui.house.manual", manualLeft(tree, h).map((m) => `${m.id} ${m.what}${m.url ? ` ${m.url}` : ""}${m.why ? ` (${m.why})` : ""}${by(m.origin)}`)),
     part("ui.house.unknown", (h?.unknown ?? []).flatMap((u) => [`${u.id} ${u.text}${u.question ? ` (${u.question})` : ""}${u.settled ? ` · ${ui(lang, "ui.house.reread.settled", { date: u.settled.at })}` : ""}`, ...(u.reads ?? []).map((r) => `  ${ui(lang, "ui.house.reread.read", { years: yearSpan(r), result: ui(lang, r.found ? "ui.house.found" : "ui.house.notfound"), text: r.text })}${src([r])}`), ...again(u.id)])),
     part("ui.house.archiveOnly", (h?.archiveOnly ?? []).map((a) => `${a.id} ${[a.archive, a.fond, a.signature].filter(Boolean).join(", ")}${a.what ? ` — ${a.what}` : ""}${a.url ? ` ${a.url}` : ""}`)),
     part("ui.house.materials", ((v.materials as { id: string; title: string; kind: string }[]) ?? []).map((m) => `${m.id} ${m.title}${m.kind === "own-research" ? ` (${ui(lang, "ui.house.ownresearch")})` : ""}`)),
@@ -1648,6 +1649,12 @@ register(
     ],
     ['strom house add manual A0001 --what "<cadastral map sheet>" --url https://example.org/sheet --why "<the site refuses automated reading>"'],
     (ctx, tree, h, opts) => {
+      // a source whose archive only lacks the person's decision is none by hand: left, and taken once they decide
+      if (isAgent(ctx.env) && !opt(opts.from) && opt(opts.url) && sourceWay(tree, { by: "agent", url: opt(opts.url)! }).route === "ask")
+        throw new UsageError(`${opt(opts.url)}: not by hand — it ${WAITS_DECISION}, which is only missing yet`, {
+          code: "house.manual.waits",
+          hint: `go through the other sources; at the end: strom house add passed ${h.town ? `--town ${h.place}` : h.id} --checklist --left "<its ID on the list>" --what "<gone through: …>" — and say in your last words that it waits for the person's decision`,
+        });
       const { id } = addHouseItem(tree, h.id, "manual", { what: text(opts.what, "what", 1000), ...(opt(opts.url) ? { url: opt(opts.url)! } : {}), ...(opt(opts.why) ? { why: opt(opts.why)! } : {}), origin: originOf(ctx, tree, opts).origin }, "by hand");
       return { id, what: "by hand" };
     },

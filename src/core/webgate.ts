@@ -138,6 +138,18 @@ export function otherWay(host: string, url: string, task?: string): string {
   );
 }
 
+/**
+ * An archive the person decided nothing about: its source waits for that decision — said so, for it was taken for one by
+ * hand for good. At the research of houses what to do instead: left on the list, no step by hand.
+ */
+function undecided(tree: Tree | undefined, task: string | undefined, a: ArchiveLevel, else_: string): string {
+  if (a.permission) return else_;
+  const waits = "Nobody decided about it yet: it waits for the person's decision and is not by hand for good.";
+  return tree && task && tree.get<Task>(task)?.origin.startsWith("house:")
+    ? `${waits} A source of the house there: no step by hand for it (strom house add manual), no other way to it — go through the others, put its ID into --left at the end (the next task of the house takes it once the person decides) and say in your last words that it waits.`
+    : `${waits} ${else_}`;
+}
+
 /** The book of the task (its `where`, else the research's book at that address) on a host: named in the advice, not B…. */
 export function bookOn(tree: Tree | undefined, task: string | undefined, host: string, url: string): string {
   if (!tree) return "B…";
@@ -243,7 +255,7 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
       why: "browser",
       reason:
         `strom: ${name} lets automated tools in only through a person's browser — ${by}: no web fetch. ` +
-        `Its images through the person's browser only with their permission "through the browser" (strom allow archive ${a.host} --way browser — the person's, never yours), else the person saves what is needed by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>" (strom makes the inbox folder they go into; saved there, they bring the task back by themselves). ${otherWay(host, o.url, o.task)}`,
+        `Its images through the person's browser only with their permission "through the browser" (strom allow archive ${a.host} --way browser — the person's, never yours). ${undecided(o.tree, o.task, a, `Else the person saves what is needed by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>" (strom makes the inbox folder they go into; saved there, they bring the task back by themselves). ${otherWay(host, o.url, o.task)}`)}`,
     });
   }
   // the path its robots.txt keeps the agent's tool off (what strom read of it — never read here), and strom's list's paths
@@ -419,7 +431,7 @@ export function browserGate(o: Parameters<typeof webGate>[0] & { /** strom media
       ...g,
       reason:
         `strom: ${name} lets automated tools in only through a person's browser, and the person has not allowed it "through the browser" (strom allow archive ${a.host} --way browser — the person's, never yours): not through the browser either. ` +
-        `Else the person saves what is needed by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>". ${otherWay(g.host, o.url, o.task)}`,
+        `${undecided(o.tree, o.task, a, `Else the person saves what is needed by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>". ${otherWay(g.host, o.url, o.task)}`)}`,
     };
   }
   const blocked = hostBlocked(netDirOf(o.shared, o.tree), g.host, o.now ?? Date.now());

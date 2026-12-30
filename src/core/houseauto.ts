@@ -9,7 +9,7 @@ import { raiseRegions, regionLacks, regionsBridge, regionsSettled, regionTaskDon
 import { joinSameRegions } from "./regionsources.ts";
 import { houseStoryFacts, houseStoryOf, raiseHouseStories } from "./housestory.ts";
 import { UsageError } from "./errors.ts";
-import type { House, HouseScope, Input, Person, Place, Search, Session, Task } from "./model.ts";
+import type { House, HouseManual, HouseScope, Input, Person, Place, Search, Session, Task } from "./model.ts";
 import {
   dropNoMoreLook,
   findHouse,
@@ -55,6 +55,7 @@ import { questionHosts } from "./terms.ts";
 import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 import { houseLocated } from "./housefind.ts";
+import { manualLeft, openedSince } from "./housemanual.ts";
 import { forReread, REREAD_MINUTES, unknownLine } from "./housereread.ts";
 import { FAMILY_CHECK_MINUTES, familyCheckTask, forFamilyCheck, writeFamilyFinds } from "./housefamily.ts";
 import { linkSure } from "./housepeople.ts";
@@ -1313,7 +1314,7 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
     const rec = townRecord(tree, place.id);
     const rows = houseRows(tree, { town: place.id, on: true });
     const out = [`## The municipality ${place.id} ${placeName(place)}: the skeleton of its houses`];
-    out.push(...townLines(rec));
+    out.push(...townLines(tree, rec, undefined, true));
     out.push(...unreadLines(tree, [rec], `--town ${place.id}`));
     const auto = new Set(houseAuto(tree, rows).houses.map((a) => a.key));
     const ours = rows.filter((r) => r.tree?.persons.size);
@@ -1347,7 +1348,7 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
     }
     const h = row.record ? tree.get<House>(row.record.id) : undefined;
     if (h?.passed.length) out.push(`  ${gone}: ${passedLine(h.passed)}`);
-    if (h?.manual.length) out.push(`  by hand only (the person's, never opened): ${h.manual.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`);
+    out.push(...manualLines(tree, h, "by hand only (the person's, never opened)", work === "house"));
     if (h?.unknown.length) out.push(`  not known: ${h.unknown.map(unknownLine).join("; ")}`);
     if (work === "house") out.push(...unreadLines(tree, [h]));
     // where it stands, before anything else of it (spec 145 T17): a task of its own, or a house's research's first step
@@ -1380,7 +1381,7 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
   if (first?.place.id) {
     const place = tree.get<Place>(first.place.id);
     out.push(`### The municipality ${first.place.id} ${place ? placeName(place) : ""}${town?.done ? ` (skeleton done ${town.done})` : town ? "" : " (no skeleton yet)"}`);
-    out.push(...townLines(town, gone));
+    out.push(...townLines(tree, town, gone, work === "house"));
   }
   // a search for a picture of a house whose point is not known: nothing of the list at its point (1214 N3)
   const unplaced = !!t.lookFind && ids.some((id) => {
@@ -1512,7 +1513,7 @@ function houseStoryBrief(tree: Tree, id: string): string | undefined {
   if (h.look) out.push(`its look: ${h.look.text} [${h.look.certainty}]`);
   if (h.unknown.length) out.push(`not known: ${h.unknown.map(unknownLine).join("; ")}`);
   if (h.story) out.push(`its story so far (${h.story.draft ? "a new version waits for the user" : h.story.status}): strom story show ${h.id} — each fact and source of it stays, or goes with --drop`);
-  out.push(`### The municipality ${h.place} ${place ? placeName(place) : ""}`, ...townLines(townRecord(tree, h.place)));
+  out.push(`### The municipality ${h.place} ${place ? placeName(place) : ""}`, ...townLines(tree, townRecord(tree, h.place)));
   return out.join("\n");
 }
 
@@ -1529,12 +1530,27 @@ function unreadLines(tree: Tree, recs: (House | undefined)[], ref?: string): str
   ];
 }
 
-function townLines(rec: House | undefined, gone = "gone through already (never again)"): string[] {
+/**
+ * The steps by hand a session is told of: those still to be done, and with `opened` (a task that goes through sources)
+ * those whose site the person opened after they were written — the session's own now, whatever the record says.
+ */
+function manualLines(tree: Tree, rec: House | undefined, head: string, opened: boolean): string[] {
+  const line = (x: HouseManual) => `${x.what}${x.url ? ` <${x.url}>` : ""}`;
+  const left = manualLeft(tree, rec);
+  const now = opened ? left.flatMap((x) => (openedSince(tree, x) ? [{ x, since: openedSince(tree, x)! }] : [])) : [];
+  const hand = left.filter((x) => !now.some((n) => n.x === x));
+  return [
+    ...(hand.length ? [`  ${head}: ${hand.map(line).join("; ")}`] : []),
+    ...now.map(({ x, since }) => `  by hand before, yours now — the person opened its site to you on ${since} (gone through: a line of its own with this --url): ${line(x)}`),
+  ];
+}
+
+function townLines(tree: Tree, rec: House | undefined, gone = "gone through already (never again)", opened = false): string[] {
   if (!rec) return ["  nothing of it written yet"];
   return [
     ...(rec.text ? [`  ${rec.text}`] : []),
     ...(rec.passed.length ? [`  ${gone}: ${passedLine(rec.passed)}`] : []),
-    ...(rec.manual.length ? [`  by hand only: ${rec.manual.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`] : []),
+    ...manualLines(tree, rec, "by hand only", opened),
     ...(rec.archiveOnly.length ? [`  only in a reading room: ${rec.archiveOnly.map((x) => `${[x.archive, x.fond, x.signature].filter(Boolean).join(", ")}${x.what ? ` — ${x.what}` : ""}`).join("; ")}`] : []),
     ...(rec.maps.length ? [`  maps: ${rec.maps.map((m) => `${m.kind}${m.url ? ` <${m.url}>` : ""}`).join("; ")}`] : []),
     ...(rec.streets?.length ? [`  streets: ${rec.streets.map((s) => `${streetText(s)}${s.source ? ` ← ${s.source}` : s.url ? ` <${s.url}>` : ""}`).join("; ")}`] : []),

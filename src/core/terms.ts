@@ -45,7 +45,7 @@ import { spawnSync } from "node:child_process";
 import { configDir, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
-import { archiveOfPage, bare, browserDisallow, loopbackGuard, openByTerms, pageHosts, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
+import { archiveName, archiveOfPage, bare, browserDisallow, loopbackGuard, openByTerms, pageHosts, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
 import { webDomain } from "./metrics.ts";
 import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, robotsVerdict, type NetVerdict, type Pace, type RefusedKind, type RobotsState, type ServicePace } from "./net.ts";
 import { ARCHIVE_WAYS, loadUserConfig, Settings, type ArchiveWaySetting } from "./config.ts";
@@ -1056,7 +1056,7 @@ export function archiveLevel(env: Env, given: LevelInput): ArchiveLevel {
     ...(closedBy ? { closedBy } : {}),
     ...(!trust.verified ? { unverified: trust.why ?? "the settings are not verified as the person's" } : {}),
     // through a record set the archive is not the site's: never named by it (K051)
-    title: known?.name ?? (t && !t.recordset ? t.repo.name : undefined) ?? c?.manifest.title ?? host,
+    title: archiveName(known, knownTerms(env)) ?? (t && !t.recordset ? t.repo.name : undefined) ?? c?.manifest.title ?? host,
     // robots.txt said so (strom's list quotes it, or strom read it): said as robots.txt, never as the terms (with its address)
     ...(known?.terms ? { terms: known.terms } : robotsSaid ? { terms: `https://${rec.robots?.host ?? other.robots?.host ?? host}/robots.txt` } : c?.manifest.policy.terms ? { terms: c.manifest.policy.terms } : t?.repo.terms ? { terms: t.repo.terms } : {}),
     ...(known?.quote ? { quote: known.quote, quoteBy: known.quoteFrom === "robots" || known.quoteFrom === "reply" ? known.quoteFrom : ("strom" as const), ...(known.quoteFrom === "reply" && known.replied ? { replied: known.replied } : {}) } : robotsSaid ? { ...(browserOnly?.line ? { quote: browserOnly.line } : {}), quoteBy: "robots" as const } : summary ? { quote: summary, quoteBy: "connector" as const } : {}),

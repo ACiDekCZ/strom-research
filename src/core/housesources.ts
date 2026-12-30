@@ -7,7 +7,7 @@ import { readAsset } from "./assets.ts";
 import { REGION_SOURCE_KINDS, type House, type Place, type RecordSet, type RegionSourceKind, type Repository } from "./model.ts";
 import { gapSaid, inLists, ownItems, regionLists, regionRows, regionsOfPlace, REGION_KIND_SAID, type RegionList } from "./regionsources.ts";
 import { placeRegions, settleRegion, type PlaceRegions } from "./sourceregion.ts";
-import { sourceWay, type Way } from "./sourceroute.ts";
+import { sourceWay, WAITS_DECISION, wayLead, type Way } from "./sourceroute.ts";
 import { foldText } from "./text.ts";
 import type { Tree } from "./tree.ts";
 
@@ -281,7 +281,7 @@ function listedFor(place: Place | undefined, part: SourcePart, src: HouseSourceD
 /** How a source of a list is named to strom and in what a house keeps (spec 210): one strom ships by its ID, a region's own with the region's key. */
 export const sourceRefOf = (g: SourceGroup, x: Pick<HouseSourceItem, "id">): string => (g.own ? `${g.own.key}:${x.id}` : x.id);
 
-const itemLine = (x: HouseSourceItem, ref: string | undefined, of?: string, note?: string) => `  - ${ref ? `[${ref}] ` : ""}${note ? `(${note}) ` : ""}${of ? `${of}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : x.way?.route === "browser" || x.way?.route === "signed" ? "through your browser: " : ""}${x.what}${x.where ? ` — ${x.where}` : ""}${x.how && x.by !== "hand" ? `. How: ${x.how}` : ""}`;
+const itemLine = (x: HouseSourceItem, ref: string | undefined, of?: string, note?: string) => `  - ${ref ? `[${ref}] ` : ""}${note ? `(${note}) ` : ""}${of ? `${of}: ` : ""}${wayLead(x.by, x.way)}${x.what}${x.where ? ` — ${x.where}` : ""}${x.how && x.by !== "hand" ? `. How: ${x.how}` : ""}`;
 
 /** The items of a group as lines; where its land is not sure, each source of one land says which (K1.2). */
 function groupLines(g: SourceGroup, items: HouseSourceItem[], opts: { named?: boolean; note?: (ref: string) => string | undefined } = {}): string[] {
@@ -379,6 +379,7 @@ export function sourceChecklist(tree: Tree, placeId: string | undefined, work: "
     ...out,
     "  Go through each that can say something of this house: what said something is a finding of its own (with its source);",
     "  a step by hand only where it belongs to the house, with its link and what to do. No new tasks or questions from the list.",
+    ...waitingSaid(out, named),
     ...howWritten(ref, named),
   ];
 }
@@ -403,6 +404,14 @@ function listLines(tree: Tree, place: Place | undefined, parts: { part: SourcePa
     out.push(...lines);
   }
   return out;
+}
+
+/** What becomes of a source whose archive the person decided nothing about yet: left, never written as by hand for good. */
+function waitingSaid(lines: string[], named: boolean): string[] {
+  if (!lines.some((l) => l.includes(WAITS_DECISION))) return [];
+  return [
+    `  One that ${WAITS_DECISION} is not by hand: only the decision is missing (the Strom app, or strom allow archive — the person's, never yours). Do not open it, write no step by hand for it (house add manual), go through the others${named ? "; its ID goes into --left at the end, the next task of the house takes it once the person decides" : ""} — and say in your last words that it waits for the decision.`,
+  ];
 }
 
 /** How what was gone through is written (spec 210 K5.4): each source by its ID, so that what is left is known. */
@@ -436,6 +445,7 @@ export function scopeChecklist(tree: Tree, placeId: string | undefined, only: Ma
     only ? "## Sources of this task: these alone, no other (the list is yours, never the house's)" : "## Sources of this task: every one again (the list is yours, never the house's)",
     ...out,
     "  What said something is a finding of its own (with its source). No new tasks or questions from the list.",
+    ...waitingSaid(out, true),
     ...howWritten("A…", true),
     "  Each of them is named so before the task closes: read, in part, not opened, or left.",
   ];
