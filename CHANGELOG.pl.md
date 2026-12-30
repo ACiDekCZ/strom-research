@@ -5,6 +5,43 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.49.0
+
+- **Telefon, tablet lub inny komputer potrafi więcej:** sparowane urządzenie w sieci domowej potrafi teraz prawie
+  wszystko, co aplikacja Strom robi z badaniem na tym komputerze: odpowiedzieć na pytania o wysłane zmiany, dodać plik
+  do czekającego zadania lub oryginał do osoby, zlecić przeczytanie stron dokumentu, zatwierdzić opowieść, ponownie
+  otworzyć hipotezę lub dodać do niej zastrzeżenie, założyć nową linię badania, zlecić agentowi zadanie i cofnąć to, co
+  zmienił. Żądanie wysłane ponownie po utracie połączenia nie zostaje zapisane dwa razy. Zgody, ustawienia archiwów i
+  parowanie zostają na komputerze. Aplikacja Strom oferuje to od 3.44.0.
+- **Drzewo z innego programu przynosi także to, co ma przy cytatach:** notatka i transkrypcja przy cytacie stają się
+  źródłem przy tym samym fakcie, z oznaczeniem, że pochodzą z cudzego drzewa i są niezweryfikowane. Obrazy i pliki PDF,
+  które podaje plik, zostają przejęte dopiero po zgodzie człowieka na pokazane foldery; czego brakuje lub co nie jest
+  pewne, strom wypisuje. Dla drzewa zaimportowanego wcześniej: `strom input files I0001 --notes`, jego obrazy `strom
+  input files I0001 --take`, z `--folder`, gdy są w innym miejscu na komputerze.
+- **Notatka źródła zmieniona w aplikacji Strom:** zmiana trafia teraz do badania, a `strom sync undo` ją cofa. Gdy
+  notatka zmieniła się także w badaniu, wyboru między nimi dokonuje człowiek.
+- **Obrazy w formatach WebP, TIFF, GIF i BMP:** agent i czytelnicy teraz też je odczytują, wielostronicowy TIFF strona
+  po stronie; oryginał pozostaje bez zmian. Ucięty lub uszkodzony obraz nie jest czytany, a strom podaje dlaczego.
+  Wycinki źródeł powstają także z tych formatów, z HEIC i z PDF, a jeden nieczytelny obraz nie zatrzymuje już drzewa dla
+  aplikacji Strom: pominięty zostaje tylko jego wycinek, a strom podaje źródło i obraz.
+- **Księgi pod stroną, na której naprawdę są:** pytanie o stronę internetową stoi teraz pod tą stroną, a nie pod
+  archiwum, do którego należy któraś z jej ksiąg. Gdzie strona tylko wykazuje księgi i nie ma skanów, *Co czeka*
+  proponuje zamiast tego zadanie dla agenta: znaleźć adres każdej księgi w jej archiwum (`strom recordset catalog
+  <strona>`). Niczego to nie zezwala.
+- **Przeglądarka Codexa jest pilnowana także po kliknięciu:** strony, do której prowadziło kliknięcie, strom nie zna,
+  dopóki nie odczyta jej adresu, a do tego czasu agent idzie dalej tylko przez pełne adresy; na stronie archiwum
+  wykonuje jeden krok naraz. Codex raz poprosi o potwierdzenie nowego hooka stroma (`/hooks` w Codexie); do tego czasu
+  po każdym kliknięciu agent idzie dalej tylko przez adresy. `strom doctor` mówi, czy hook czeka, i opisuje też, jak
+  pilnowana jest przeglądarka w aplikacji ChatGPT.
+- **Własne hooki tylko w postaci, w jakiej je włączono:** gdy pliki hooka się zmienią, strom go nie uruchamia, podaje
+  dlaczego, a człowiek włącza go ponownie poleceniem `strom hook on <nazwa>`. Już włączone hooki działają dalej w
+  obecnej postaci. Hook, który nie jest włączony, może wypróbować tylko człowiek.
+- **Mniejsze zmiany i poprawki:** ponowne czytanie źródła ze zdjęcia leżącego na boku pokazywało czytelnikowi inne
+  miejsce strony, a wycinek zdjęcia HEIC był po cichu pomijany; jedno i drugie jest poprawione. Folder wewnątrz badania
+  zastąpiony dowiązaniem prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem; badanie, które w całości jest na
+  innym dysku, działa dalej. `strom house request` bierze nowe i niedokończone źródła naraz, a krok ręczny znika, gdy
+  jego strona zostanie przeczytana.
+
 ## 1.48.0
 
 *30.12.2026 · współpracuje z aplikacją Strom 3.43.0.*

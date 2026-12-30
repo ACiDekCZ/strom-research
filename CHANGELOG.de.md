@@ -5,6 +5,47 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.49.0
+
+- **Ein Telefon, ein Tablet oder ein weiterer Computer kann mehr:** Ein verbundenes Gerät im Heimnetz kann jetzt fast
+  alles, was die Strom-App auf diesem Computer mit einer Forschung tut: die Fragen zu gesendeten Änderungen beantworten,
+  einer wartenden Aufgabe eine Datei oder einer Person ein Original hinzufügen, Seiten eines Dokuments lesen lassen,
+  eine Erzählung freigeben, eine Hypothese wieder öffnen oder ihr widersprechen, eine neue Linie der Forschung anlegen,
+  dem Agenten eine Aufgabe geben und zurücknehmen, was er geändert hat. Eine nach einem Verbindungsabbruch erneut
+  gesendete Anfrage wird nicht zweimal geschrieben. Einwilligungen, die Einstellungen der Archive und das Koppeln
+  bleiben auf dem Computer. Die Strom-App bietet das ab 3.44.0.
+- **Ein Stammbaum aus einem anderen Programm bringt mit, was bei seinen Zitaten steht:** Die Notiz und die Abschrift bei
+  einem Zitat werden zu einer Quelle bei derselben Angabe, gekennzeichnet als aus einem fremden Stammbaum und nicht
+  geprüft. Die Bilder und PDFs, die die Datei nennt, werden erst übernommen, wenn ein Mensch den angezeigten Ordnern
+  zugestimmt hat; was fehlt oder nicht sicher ist, wird aufgelistet. Bei einem früher importierten Stammbaum: `strom
+  input files I0001 --notes`, seine Bilder `strom input files I0001 --take`, mit `--folder`, wenn sie anderswo auf dem
+  Computer liegen.
+- **Die in der Strom-App bearbeitete Notiz einer Quelle:** Die Änderung kommt jetzt in die Forschung, und `strom sync
+  undo` nimmt sie zurück. Wurde die Notiz auch in der Forschung geändert, wählt ein Mensch zwischen beiden.
+- **Bilder in WebP, TIFF, GIF und BMP:** Der Agent und die Leser lesen jetzt auch sie, ein mehrseitiges TIFF Seite für
+  Seite; das Original bleibt unverändert. Ein abgeschnittenes oder beschädigtes Bild wird nicht gelesen, und strom sagt
+  warum. Ausschnitte von Quellen entstehen auch aus diesen Formaten, aus HEIC und aus PDF, und ein einzelnes unlesbares
+  Bild hält den Stammbaum für die Strom-App nicht mehr auf: Nur sein Ausschnitt fehlt, und strom nennt die Quelle und
+  das Bild.
+- **Bücher unter der Website, auf der sie wirklich sind:** Eine Frage zu einer Website steht jetzt unter dieser Website,
+  nicht unter dem Archiv, dem eines ihrer Bücher gehört. Wo eine Website die Bücher nur verzeichnet und keine Bilder
+  hat, bietet *Was wartet* stattdessen eine Aufgabe für den Agenten an: die Adresse jedes Buchs bei seinem Archiv zu
+  finden (`strom recordset catalog <Website>`). Erlaubt wird damit nichts.
+- **Der Browser von Codex wird auch nach einem Klick überwacht:** Die Seite, zu der ein Klick führte, kennt strom erst,
+  wenn es ihre Adresse gelesen hat; bis dahin arbeitet der Agent nur über vollständige Adressen weiter, und auf der
+  Seite eines Archivs macht er einen Schritt nach dem anderen. Codex verlangt einmal die Bestätigung des neuen Hooks von
+  strom (`/hooks` in Codex); bis dahin geht es nach jedem Klick nur über Adressen weiter. `strom doctor` sagt, ob der
+  Hook wartet, und beschreibt auch, wie der Browser in der ChatGPT-App überwacht wird.
+- **Eigene Hooks nur so, wie sie eingeschaltet wurden:** Ändern sich die Dateien eines Hooks, startet strom ihn nicht,
+  sagt warum, und ein Mensch schaltet ihn mit `strom hook on <Name>` wieder ein. Bereits eingeschaltete Hooks laufen so
+  weiter, wie sie sind. Einen Hook, der nicht eingeschaltet ist, kann nur ein Mensch ausprobieren.
+- **Kleinere Änderungen und Korrekturen:** Beim erneuten Lesen einer Quelle aus einem auf der Seite liegenden Foto sah
+  der Leser eine andere Stelle der Seite, und der Ausschnitt eines HEIC-Fotos wurde stillschweigend weggelassen; beides
+  ist behoben. Ein Ordner in der Forschung, der durch eine nach außen führende Verknüpfung ersetzt wurde, wird mit einer
+  Erklärung abgelehnt; eine Forschung, die als Ganzes auf einem anderen Laufwerk liegt, funktioniert weiter. `strom
+  house request` nimmt die neuen und die unfertigen Quellen auf einmal, und ein Schritt von Hand verschwindet, sobald
+  seine Seite gelesen ist.
+
 ## 1.48.0
 
 *30.12.2026 · gehört zur Strom-App 3.43.0.*

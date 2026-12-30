@@ -5,6 +5,39 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.49.0
+
+- **Telefon, tablet nebo další počítač umí víc:** spárované zařízení v domácí síti nově umí skoro vše, co aplikace Strom
+  dělá s výzkumem na tomto počítači: odpovědět na otázky k odeslaným změnám, přidat soubor k čekajícímu úkolu nebo
+  originál k osobě, nechat přečíst stránky dokumentu, schválit vyprávění, znovu otevřít hypotézu nebo k ní přidat
+  námitku, založit novou linii výzkumu, zadat agentovi úkol a vrátit, co změnil. Požadavek poslaný znovu po výpadku
+  spojení se nezapíše dvakrát. Souhlasy, nastavení archivů a párování zůstávají na počítači. Aplikace Strom to nabízí od
+  3.44.0.
+- **Rodokmen z jiného programu přinese i to, co má u citací:** poznámka a přepis u citace se stanou pramenem u téhož
+  údaje, s označením, že jsou z cizího rodokmenu a neověřené. Obrázky a PDF, které soubor uvádí, se převezmou až po
+  souhlasu člověka s vypsanými složkami; co chybí nebo není jisté, strom vypíše. U dříve převzatého rodokmenu: `strom
+  input files I0001 --notes`, jeho snímky `strom input files I0001 --take`, s `--folder`, když jsou v počítači jinde.
+- **Poznámka pramene upravená v aplikaci Strom:** úprava se nově přenese do výzkumu a `strom sync undo` ji vrátí. Když
+  se poznámka mezitím změnila i ve výzkumu, vybírá mezi oběma člověk.
+- **Snímky ve WebP, TIFF, GIF a BMP:** agent a čtenáři je nově také přečtou, vícestránkový TIFF po stránkách; originál
+  zůstává beze změny. Uříznutý nebo poškozený snímek se nečte a strom řekne proč. Výřezy pramenů se dělají i z těchto
+  formátů, z HEIC a z PDF, a jeden nečitelný snímek už nezastaví rodokmen pro aplikaci Strom: vynechá se jen jeho výřez
+  a strom jmenuje pramen i snímek.
+- **Knihy pod webem, na kterém opravdu jsou:** otázka na web stojí nově pod tímto webem, ne pod archivem, kterému
+  některá z jeho knih patří. Kde web knihy jen eviduje a snímky nemá, nabídne *Co čeká* místo toho úkol pro agenta:
+  najít adresu každé knihy u jejího archivu (`strom recordset catalog <web>`). Nic se tím nepovolí.
+- **Prohlížeč Codexu strom hlídá i po kliknutí:** stránku, na kterou kliknutí vedlo, strom nezná, dokud nepřečte její
+  adresu, a do té doby agent pokračuje jen přes celé adresy; na stránce archivu dělá jeden krok po druhém. Codex si
+  jednou vyžádá potvrzení nového hooku stromu (`/hooks` v Codexu); do té doby agent po každém kliknutí pokračuje jen
+  přes adresy. `strom doctor` řekne, zda hook čeká, a popisuje i to, jak se hlídá prohlížeč v aplikaci ChatGPT.
+- **Vlastní hooky jen tak, jak byly zapnuté:** když se soubory hooku změní, strom ho nespustí, řekne proč a člověk ho
+  zapne znovu příkazem `strom hook on <jméno>`. Už zapnuté hooky běží dál tak, jak jsou. Hook, který zapnutý není, může
+  vyzkoušet jen člověk.
+- **Menší změny a opravy:** opětovné čtení pramene z fotky ležící na boku ukazovalo čtenáři jiné místo stránky a výřez u
+  fotky HEIC se tiše vynechal; obojí je opravené. Složka uvnitř výzkumu nahrazená odkazem, který vede ven, se odmítne s
+  vysvětlením; výzkum, který je na jiném disku celý, funguje dál. `strom house request` bere nové i nedokončené prameny
+  najednou a ruční krok zmizí, jakmile se jeho stránka přečte.
+
 ## 1.48.0
 
 *30. 12. 2026 · patří k aplikaci Strom 3.43.0.*

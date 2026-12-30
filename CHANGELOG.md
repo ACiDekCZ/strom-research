@@ -5,6 +5,43 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.49.0
+
+- **A phone, a tablet or another computer does more:** a paired device on the home network can now do nearly all that
+  the Strom app does with a research on this computer: answer the questions of a send, add a file to a waiting task or
+  an original to a person, have pages of a document read, approve a story, open a hypothesis again or argue with it,
+  start a new line, give the agent a task and take back what it changed. A request sent again after a lost connection is
+  not written twice. Consents, the settings of archives and pairing stay on the computer. The Strom app offers it from
+  3.44.0.
+- **A family tree of another program brings what stands at its citations:** the note and the transcript at a citation
+  become a source at the same fact, marked as from another family tree and unverified. The images and PDFs the file
+  names are taken in only once a person agrees to the folders shown; what is missing or not certain is listed. A family
+  tree imported earlier: `strom input files I0001 --notes`, its images `strom input files I0001 --take`, with `--folder`
+  when they are elsewhere on the computer.
+- **A source's note edited in the Strom app:** the edit now comes to the research, and `strom sync undo` takes it back.
+  When the note was changed in the research too, a person chooses between the two.
+- **Images in WebP, TIFF, GIF and BMP:** the agent and the readers now read them too, a TIFF of more pages page by page;
+  the original stays as it is. An image cut off or damaged is not read, and strom says why. Excerpts of sources are cut
+  out of these formats, of HEIC and of PDF as well, and one image that cannot be read no longer stops the family tree
+  for the Strom app: only its excerpt is left out, and strom names the source and the image.
+- **Books under the site they are really on:** a question about a site now stands under that site, not under the archive
+  one of its books belongs to. Where a site only lists the books and has no images, *What waits* offers a task for the
+  agent instead: to find each book's address at its own archive (`strom recordset catalog <site>`). Nothing is allowed
+  by it.
+- **The browser of Codex is watched after a click too:** strom does not know the page a click led to until it reads its
+  address, and until then the agent goes on by whole addresses only; on an archive's page it makes one step at a time.
+  Codex asks once to confirm the new hook of strom (`/hooks` in Codex); until then the agent goes on by addresses only
+  after each click. `strom doctor` says whether it waits, and also describes how the browser is watched in the ChatGPT
+  app.
+- **Own hooks only as they were turned on:** when the files of a hook change, strom does not start it, says why, and a
+  person turns it on again with `strom hook on <name>`. Hooks already on go on as they are. A hook that is not on can be
+  tried only by a person.
+- **Smaller changes and fixes:** a source read again from a photo lying on its side showed the reader another place of
+  the page, and the excerpt of a HEIC photo was left out without a word; both are put right. A folder inside a research
+  replaced by a link leading out of it is refused with an explanation; a research that is on another disk as a whole
+  works as before. `strom house request` takes the new sources and the unfinished ones at once, and a step by hand goes
+  away once its page has been read.
+
 ## 1.48.0
 
 *2026-12-30 · goes with the Strom app 3.43.0.*
