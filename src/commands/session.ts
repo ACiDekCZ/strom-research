@@ -41,7 +41,7 @@ import { houseHidden } from "../core/houses.ts";
 import { censusHeld, censusProposal, forCensus } from "../core/census.ts";
 import { keepPlacesTask, PLACES_IDENTIFY_ORIGIN } from "../core/placeid.ts";
 import { appendLog, deniedStrom, prependPath, type AgentLimit } from "../runners/runner.ts";
-import { DESCEND_OPEN_MAX, descendants, descendProposals } from "../core/descend.ts";
+import { DESCEND_OPEN_MAX, descendants, descendOpen, descendProposals } from "../core/descend.ts";
 import { frontier, type FrontierItem } from "../core/frontier.ts";
 import { treeEdges, type Edge, type Island } from "../core/edge.ts";
 import { label, parentsOf, resolvePerson } from "../core/people.ts";
@@ -159,6 +159,22 @@ export function researchProposals(tree: Tree, research: Research): { proposal: P
   for (const proposal of reviewProposals(tree, research)) out.push({ proposal, kind: "review" });
   if (new Settings(tree.env, {}).stories(tree.config).on) for (const proposal of storyProposals(tree, research)) out.push({ proposal: { ...proposal, origin: proposal.origin ?? "frontier" }, kind: "story" });
   return out;
+}
+
+const NOTHING_BELOW = "nothing to look for by itself — every descendant in scope has a marriage, children and a death recorded or sought, may be alive, or no year and place is known";
+
+/** Why `strom frontier --apply` made no task: of a line of descendants its tasks open at once and what waits for them. */
+function nothingAdded(tree: Tree, r: Research): { text: string; data?: { open: number; waiting: number } } {
+  if (r.state !== "active") return { text: `nothing added — ${r.id} is ${r.state} → strom research resume ${r.id}` };
+  if (r.direction !== "descendants") return { text: "nothing to add — every frontier person has a task" };
+  const items = descendants(tree, r);
+  const open = descendOpen(tree, r);
+  const waiting = items.filter((i) => i.proposal).length;
+  const data = { open, waiting };
+  const list = `strom frontier --research ${r.id}`;
+  if (waiting) return { text: `nothing added — ${open} searches of this line are open, at most ${DESCEND_OPEN_MAX} at once; ${waiting} more wait until some are finished → ${list}`, data };
+  if (items.length) return { text: `nothing to add — every search of this line has a task or was made already → ${list}`, data };
+  return { text: NOTHING_BELOW, data };
 }
 
 /** Create the tasks strom proposes for a research; returns their IDs. */
@@ -629,12 +645,13 @@ register(
       if (opts.apply) {
         refuseInSmall(tree, "strom frontier --apply");
         const ids = applyFrontier(tree, r);
-        const text = ids.length ? written(tree) : "nothing to add — every frontier person has a task";
+        const none = ids.length ? undefined : nothingAdded(tree, r);
+        const text = none?.text ?? written(tree);
         // the tasks of history too (the experiment): strom run's, not said here
         raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
         raiseHouseTasks(tree, ctx.settings);
         keepPlacesTask(tree);
-        return { text, data: { created: ids } };
+        return { text, data: { created: ids, ...none?.data } };
       }
       if (isSmall(tree))
         return { text: `no tasks are proposed here: the small research of a task handed over (${handedName(tree.config.handover!)}) — what is to be looked into as well: strom task add …`, data: { frontier: [], stories: [] } };
@@ -665,7 +682,7 @@ register(
             )
           : lines(
               down
-                ? "nothing to look for by itself — every descendant in scope has a marriage, children and a death recorded, may be alive, or no year and place is known"
+                ? NOTHING_BELOW
                 : "the frontier is empty — every ancestor in scope has proven parents (or the research has no limits reached)",
               storyLine,
             ),

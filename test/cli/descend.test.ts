@@ -155,19 +155,63 @@ test("what an open task covers — of another line or of none — and what was t
     update<Task>(tree, none.id, "task", ({ research: _r, ...t }) => ({ ...t, origin: "user" }) as Task, { op: "task.edit", summary: "test" });
     assert.deepEqual(descendProposals(tree, line(tree, DOWN)), []);
     assert.equal(what(descendants(tree, line(tree, DOWN))).filter((x) => x.endsWith("covered")).length, 5);
-    // the only book of the children searched: where another would be is asked once, then nothing more
-    const kids = tree.list<Task>("task").find((t) => t.subject[0] === JAN && t.where[0] === books[BIRTHS])!;
-    edit(tree, kids.id, { state: "done", origin: "descend:children" });
-    const next = descendProposals(tree, line(tree, DOWN)).filter((p) => p.subject[0] === JAN);
-    assert.deepEqual(next.map((p) => p.level), ["locate"]);
-    const [located] = applyFrontier(tree, line(tree, DOWN), { verify: false });
-    edit(tree, located!, { state: "done" });
-    assert.deepEqual(what(descendants(tree, line(tree, DOWN))).filter((x) => x.startsWith(JAN)), [`${JAN} children exhausted`]);
-    assert.deepEqual(applyFrontier(tree, line(tree, DOWN), { verify: false }), []);
     // Karel did not die as a child: his marriage is looked for
     edit(tree, taskOf(tree, KAREL, "death").id, { state: "done" });
     const karel = descendProposals(tree, line(tree, DOWN)).filter((p) => p.subject[0] === KAREL);
     assert.deepEqual(karel.map((p) => p.origin), ["descend:marriage"]);
+    // the only book of the deaths searched for him: where another would be is asked once, then nothing more
+    const his = () => what(descendants(tree, line(tree, DOWN))).filter((x) => x.startsWith(KAREL));
+    assert.deepEqual(his(), [`${KAREL} marriage locate`, `${KAREL} death locate`]);
+    for (const kind of ["marriage", "death"]) {
+      applyFrontier(tree, line(tree, DOWN), { verify: false });
+      const asked = tree.list<Task>("task").find((t) => t.subject[0] === KAREL && t.origin === `descend:${kind}` && t.state === "open")!;
+      assert.equal(asked.level, "locate", kind);
+      edit(tree, asked.id, { state: "done" });
+    }
+    assert.deepEqual(his(), [`${KAREL} marriage exhausted`, `${KAREL} death exhausted`]);
+    assert.deepEqual(applyFrontier(tree, line(tree, DOWN), { verify: false }), []);
+  } finally {
+    end();
+  }
+});
+
+test("a finished search for further children ends it for the couple, found or not; without a book, or dropped, where the books are is still asked", opts, async () => {
+  const { w, books, end } = await world();
+  try {
+    const tree = Tree.open(w.cwd, w.env);
+    wipe(tree);
+    applyFrontier(tree, line(tree, DOWN), { verify: false });
+    const kids = taskOf(tree, JAN, "children").id;
+    const jan = () => what(descendants(tree, line(tree, DOWN))).filter((x) => x.startsWith(JAN));
+    const again = () => descendProposals(tree, line(tree, DOWN)).filter((p) => p.subject.includes(JAN));
+    assert.deepEqual(jan(), [`${JAN} children covered`]);
+    edit(tree, kids, { state: "done" });
+    assert.deepEqual([jan(), again()], [[], []], "nothing found");
+    // one found, baptised elsewhere, and a book of that place
+    const family = tree.list("family").find((f: any) => f.partners.includes(JAN)) as any;
+    const karel = tree.get(KAREL) as any;
+    const by = (id: string) => ({ op: "person.add", targets: [id], summary: "test" });
+    tree.put({ ...karel, id: "P0100", events: karel.events.map((e: any) => ({ ...e, id: "E9000", date: "1840", place: "Lhota" })) }, by("P0100"));
+    tree.put({ ...family, children: [...family.children, { ...family.children[0], person: "P0100" }] }, by(family.id));
+    assert.deepEqual([jan(), again()], [[], []], "one found");
+    // another couple of the same man is another search
+    const marie = tree.get(MARIE) as any;
+    tree.put({ ...marie, id: "P0101", events: marie.events.map((e: any, i: number) => ({ ...e, id: `E901${i}` })) }, by("P0101"));
+    const second = { ...family, id: "F0100", partners: [JAN, "P0101"], children: [], events: family.events.map((e: any) => ({ ...e, id: "E9001", date: "1845" })) };
+    tree.put(second, by(second.id));
+    assert.deepEqual(jan(), [`${JAN} children link`]);
+    tree.put({ ...second, retracted: { at: new Date(0).toISOString(), reason: "test" } }, by(second.id));
+    // finished with no book to search, or dropped unsearched: the second step stays
+    for (const more of [{ where: ["the registers of Žďár"] }, { state: "dropped", where: [books[BIRTHS]!] }] as Partial<Task>[]) {
+      edit(tree, kids, { state: "done", ...more });
+      assert.deepEqual(jan().length, 1, JSON.stringify(more));
+    }
+    // …and where no book is known at all: asked where, once
+    edit(tree, kids, { state: "dropped", subject: [] });
+    const book = tree.get(books[BIRTHS]!) as any;
+    tree.put({ ...book, kinds: ["burial"] }, by(book.id));
+    const [where] = again();
+    assert.equal(where?.level, "locate");
   } finally {
     end();
   }
@@ -191,6 +235,13 @@ test("ten of them open at once, the nearer generation first; the next once some 
     const made = applyFrontier(tree, line(tree, DOWN), { verify: false });
     assert.equal(made.length, DESCEND_OPEN_MAX);
     assert.deepEqual(applyFrontier(tree, line(tree, DOWN), { verify: false }), []);
+    // …and it says so, with what waits for them
+    const full = await w.ok(["frontier", "--research", DOWN, "--apply"]);
+    const waiting = descendants(tree, line(tree, DOWN)).filter((i) => i.proposal).length;
+    assert.ok(waiting > 0);
+    assert.match(full.out, new RegExp(`^nothing added — 10 searches of this line are open, at most 10 at once; ${waiting} more wait`));
+    const json = (await w.ok(["frontier", "--research", DOWN, "--apply", "--json"])).json;
+    assert.deepEqual([json.created, json.open, json.waiting], [[], 10, waiting]);
     // parked and waiting ones are open too
     edit(tree, made[9]!, { state: "waiting" });
     assert.equal(descendProposals(tree, line(tree, DOWN)).length, 0);
@@ -211,6 +262,12 @@ test("the terminal: strom frontier lists and raises them, in every language a pe
     const r = await w.ok(["frontier", "--research", DOWN]);
     assert.match(r.out, /further children not sought\s+task T/);
     assert.match(r.out, /no marriage recorded/);
+    // again: each has its task; a line with nothing to look for says that; a paused one that it is paused
+    assert.match((await w.ok(["frontier", "--research", DOWN, "--apply"])).out, /^nothing to add — every search of this line has a task or was made already/);
+    await w.ok(["research", "new", "Potomci Ivana", "--person", IVAN, "--direction", "descendants"]);
+    assert.match((await w.ok(["frontier", "--research", "G0003", "--apply"])).out, /^nothing to look for by itself/);
+    await w.ok(["research", "pause", "G0003"]);
+    assert.match((await w.ok(["frontier", "--research", "G0003", "--apply"])).out, /^nothing added — G0003 is paused → strom research resume G0003/);
     const j = (await w.ok(["frontier", "--research", DOWN, "--json"])).json;
     assert.equal(j.frontier.length, 5);
     const tree = Tree.open(w.cwd, w.env);

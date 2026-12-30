@@ -98,7 +98,9 @@ export function descendants(tree: Tree, research: Research): DescendItem[] {
     const item: DescendItem = { person, generation, kind, reason: REASONS[kind], ...(covered ? { coveredBy: covered.id } : {}) };
     out.push(item);
     if (covered) return;
-    const finished = mine.filter((t) => FINISHED.has(t.state) && FRONTIER_LEVELS.has(t.level) && searched(t, kind));
+    // the children of another couple of theirs were looked for in other years: not a search for these
+    const other = (t: Task) => kind === "children" && t.origin === descendOrigin(kind) && !t.subject.includes(about.family!.id);
+    const finished = mine.filter((t) => FINISHED.has(t.state) && FRONTIER_LEVELS.has(t.level) && searched(t, kind) && !other(t));
     const tried = new Set(finished.filter((t) => t.level === "link").flatMap((t) => t.where));
     const fresh = books.filter((b) => !tried.has(b.id));
     const years = from === to ? `${from}` : `${from}–${to}`;
@@ -122,6 +124,10 @@ export function descendants(tree: Tree, research: Research): DescendItem[] {
     item.proposal = { ...base, level: "locate", what: say("locate"), where: [where], why: phrase(lang, "review.locate.why", v), doneWhen: phrase(lang, "locate.done") };
     asked.push({ kind, place: foldText(where), from, to });
   };
+
+  /** A couple's further children are looked for once: a finished search of a book ends it, whatever it found. */
+  const sought = (f: Family): boolean =>
+    tasks.some((t) => t.origin === descendOrigin("children") && t.level === "link" && t.state === "done" && t.subject.includes(f.id) && t.where.some((w) => tree.get(w)?.type === "recordset"));
 
   const couples = new Set<string>();
   for (const [id, generation] of people) {
@@ -171,7 +177,7 @@ export function descendants(tree: Tree, research: Research): DescendItem[] {
       // the children would be of the generation after
       if (research.limits?.generations && generation >= research.limits.generations) continue;
       const from = yearOf(wed) ?? yearOf(eldest);
-      if (from === undefined) continue;
+      if (from === undefined || sought(f)) continue;
       const mother = [p, partner].find((x) => x.sex === "F") ?? [p, partner].find((x) => x.sex !== "M");
       const father = [p, partner].find((x) => x !== mother);
       const motherBorn = mother ? yearOf(birthEvent(mother)) : undefined;
@@ -203,11 +209,14 @@ function specific(tree: Tree, id: string, kind: DescendKind): boolean {
   return b?.type === "recordset" && b.kinds.some((k) => BOOKS[kind].includes(k));
 }
 
+/** How many of its tasks a line of descendants has open now, of the DESCEND_OPEN_MAX it may. */
+export const descendOpen = (tree: Tree, research: Research): number =>
+  tree.list<Task>("task").filter((t) => !t.retracted && t.research === research.id && t.origin.startsWith("descend:") && OPEN.has(t.state)).length;
+
 /** The tasks to make now: the nearest first, as many as the line may have open beside those it has. */
 export function descendProposals(tree: Tree, research: Research): (NonNullable<FrontierItem["proposal"]> & { origin: string })[] {
   if (research.direction !== "descendants" || research.state !== "active") return [];
-  const open = tree.list<Task>("task").filter((t) => !t.retracted && t.research === research.id && t.origin.startsWith("descend:") && OPEN.has(t.state)).length;
-  const free = DESCEND_OPEN_MAX - open;
+  const free = DESCEND_OPEN_MAX - descendOpen(tree, research);
   if (free <= 0) return [];
   const out: (NonNullable<FrontierItem["proposal"]> & { origin: string })[] = [];
   // one search of a person at a time, as for ancestors: what it finds decides the next
