@@ -47,10 +47,12 @@ function colourOf(e: Excerpt | undefined): Quarter | undefined {
 const GREEN = "0.6,0.1,0.3,0.3";
 
 /** A research of Jan Lhoták and a book of these images; a source for each, its entry in the top right quarter, all cited. */
-async function research(images: [name: string, bytes: Uint8Array][], env: Record<string, string> = {}): Promise<World> {
+async function research(images: [name: string, bytes: Uint8Array][], env: Record<string, string> = {}, bin?: string): Promise<World> {
   const w = new World();
   await w.withTree("Lhotákovi");
   Object.assign(w.env, env);
+  // before what the test has on its PATH (its stand-in agents), never instead of it
+  if (bin) w.env.PATH = `${bin}${path.delimiter}${w.env.PATH ?? ""}`;
   await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
   await w.ok(["recordset", "add", "Kniha N 1850-1870", "--kinds", "baptism", "--places", "Lhota", "--years", "1850-1870"]);
   // registered as JPEGs, their files then as they were saved: what a browser or an older strom put there
@@ -88,7 +90,7 @@ const jpeg = () => encodeImage(quarters(), "jpeg", 92);
 const damaged = () => jpeg().slice(0, 300);
 
 /** A WebP converted here: by what the system has, else by a stand-in dwebp giving the quarters as a PNG (undefined: neither). */
-function convertsWebp(w: string): Record<string, string> | undefined {
+function convertsWebp(w: string): { bin?: string } | undefined {
   const env = process.env as Record<string, string>;
   const ways = waysHere(env);
   if (ways.picture ?? ways.webp) return {};
@@ -96,7 +98,7 @@ function convertsWebp(w: string): Record<string, string> | undefined {
   const bin = fs.mkdtempSync(path.join(w, "strom-dwebp-"));
   fs.writeFileSync(path.join(bin, "q.png"), encodeImage(quarters(), "png"));
   fs.writeFileSync(path.join(bin, "dwebp"), `#!/bin/sh\ncp '${path.join(bin, "q.png")}' "$3"\n`, { mode: 0o755 });
-  return { PATH: `${bin}${path.delimiter}${env.PATH ?? ""}` };
+  return { bin };
 }
 
 function ask(url: string): Promise<{ status: number; body: string }> {
@@ -147,12 +149,12 @@ test("a TIFF, a GIF and a BMP kept as .png: cut out of the JPEG made of them, at
 
 test("a JPEG and a WebP, one of them named .jpg: both in the file for the app; the research's data unchanged", opts, async (t) => {
   const w0 = new World();
-  const env = convertsWebp(w0.dir);
-  if (!env) {
+  const way = convertsWebp(w0.dir);
+  if (!way) {
     w0.cleanup();
     return t.skip("nothing here converts a WebP");
   }
-  const w = await research([["jpeg", jpeg()], ["webp", webp]], env);
+  const w = await research([["jpeg", jpeg()], ["webp", webp]], {}, way.bin);
   try {
     const s = src(w, "S0002");
     const before = JSON.stringify(readJsonFile(path.join(w.cwd, "data", "sources", "S0002.json")));
