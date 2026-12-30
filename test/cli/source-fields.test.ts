@@ -479,7 +479,10 @@ test("B (N1): a short call number removed in the app is removed though the PAGE 
     // a line under its label: kept (an app that read CALN into its note), any of its languages, decomposed too
     for (const [i, note] of ["Signatura: 2", "Call number: 2", "Zápis přepsán\nSignatur: 2", "Sygnatura: 2".normalize("NFD")].entries()) {
       const file = sent(`štítek-${i}.ged`, note);
-      assert.match((await w.ok(["sync", file])).out, /nic nového/, note);
+      const out = (await w.ok(["sync", file])).out;
+      // (what the user wrote beside it comes in as their note of the source, and nothing else)
+      if (note.startsWith("Zápis přepsán")) assert.match(out, /: 1 změna [^]*nová poznámka — „Zápis přepsán“/, note);
+      else assert.match(out, /nic nového/, note);
       await w.ok(["sync", file, "--apply"]);
       assert.equal(source(w, made.id).callNumber, "2", note);
     }

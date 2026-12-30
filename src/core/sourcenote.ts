@@ -27,6 +27,8 @@ export interface ComposedOf {
   values: (string | undefined)[];
   /** Texts given whole under a heading (the words of the record, its translation). */
   texts: (string | undefined)[];
+  /** Its page: an older strom gave it as a line of its own under the book. */
+  pages: (string | undefined)[];
   /** The authors its AUTH or the app's line of the note says. */
   authors: (string | undefined)[];
 }
@@ -57,6 +59,7 @@ const EVIDENCE = labelled("evidence");
 /** What strom says of the evidence ("original record, primary information"), in every language: anything else there is the user's. */
 let assessed: Set<string> | undefined;
 const isAssessed = (value: string) => (assessed ??= new Set(Object.values(LABELS).flatMap((l) => (["original", "derivative", "authored"] as const).flatMap((f) => (["primary", "secondary", "unknown"] as const).map((i) => noteLine(`${l[f]}, ${l[i]}`)))))).has(value);
+const BOOK = labelled("recordset");
 const FIELDS = labelled("recordset", "recorded", "language", "url");
 const AUTHORS = new Set(["author", "autor"]);
 
@@ -101,6 +104,12 @@ function withoutAuthor(lines: Line[], authors: (string | undefined)[], own: read
     }
   }
   return out;
+}
+
+/** The lines without the page an older strom gave bare right under its line of the book, unless a note of the research says it. */
+function withoutPage(lines: Line[], pages: (string | undefined)[], own: readonly string[]): Line[] {
+  const said = new Set(pages.map((p) => noteLine(p ?? "")).filter((p) => p && !own.includes(p)));
+  return lines.filter((l, i) => !(i > 0 && said.has(l.key) && BOOK.has(labelOf(lines[i - 1]!.key)?.label ?? "")));
 }
 
 /** So many lines on either side at most are aligned by their longest common run. */
@@ -206,8 +215,8 @@ const joined = (lines: { raw: string; gap: boolean }[]) => lines.map((l, i) => `
 export function sourceNoteEdits(now: string | undefined, given: string | undefined, known: boolean, notes: Note[], retracted: RetractedNote[], of: ComposedOf): SourceNoteEdit[] {
   const own = notes.flatMap((n) => keysOf(noteWhole(n)));
   const before = [...notes, ...retracted].flatMap((n) => [noteWhole(n), ...(n.edits ?? []).map((e) => e.text)]).flatMap(keysOf);
-  const was = withoutAuthor(linesOf(given), of.authors, own);
-  let is = withoutAuthor(linesOf(now), of.authors, own);
+  const was = withoutPage(withoutAuthor(linesOf(given), of.authors, own), of.pages, own);
+  let is = withoutPage(withoutAuthor(linesOf(now), of.authors, own), of.pages, own);
   // a long note an older strom gave cut ("…"): its end is no line the user took off
   for (const n of notes) {
     const whole = noteWhole(n);

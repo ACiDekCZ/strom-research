@@ -8639,6 +8639,7 @@ function sourceNotes(tree: Tree, key: string, inc: SSource, b: SSource | undefin
   const found = sourceNoteEdits(inc.note, b ? b.note : o?.note, !!b, mine.notes, mine.retractedNotes ?? [], {
     values: [...sides.flatMap((x) => [x?.callNumber, x?.url, x?.page, x?.pageLine, x?.folio, x?.image, x?.repo]), mine.date, mine.language, mine.url, mine.locator, mine.callNumber, set?.title, set?.url, set?.callNumber],
     texts: [...sides.map((x) => x?.text), mine.transcript, mine.translation],
+    pages: sides.flatMap((x) => [x?.page, x?.pageLine]),
     authors: [...sides.map((x) => x?.author), mine.author, sourceAuthorIn(inc, b?.author ?? o?.author, [b?.note, o?.note]).value],
   });
   for (const e of found) {
