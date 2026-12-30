@@ -32,6 +32,7 @@ import {
   type RecordSet,
   type Repository,
   type Source,
+  noteWhole,
 } from "../core/model.ts";
 import { create, csvOpt, listOpt, normId, requireRecord, textOpt, update } from "../core/records.ts";
 import { makeNote, makeNotes, parseDate } from "../core/actions.ts";
@@ -419,7 +420,7 @@ register(
         s.translation ? `\ntranslation\n${s.translation}` : undefined,
         againLine(again, s.id, again?.state === "unchecked" ? (unverifiedReading(tree, s)?.places ?? 0) : 0),
         citing.length ? `\ncited by\n${citing.map((c) => `  ${c}`).join("\n")}` : deletedSource(s) ? `\ncited by nothing now — ${s.deleted!.cites.length === 1 ? "the citation" : `the ${s.deleted!.cites.length} citations`} kept in it come${s.deleted!.cites.length === 1 ? "s" : ""} back with strom source restore ${s.id}` : s.retracted ? "\ncited by nothing" : "\ncited by nothing yet",
-        ...s.notes.map((n) => `note   ${n.text}`),
+        ...s.notes.map((n) => `note   ${noteWhole(n)}`),
       );
       return {
         text,
@@ -951,7 +952,7 @@ register(
           ? "jurisdictions\n" +
               table(p.jurisdictions.map((j) => [`  ${j.kind}`, j.name + span(j.from, j.to), j.repository ?? "", (j.recordsets ?? []).join(" ")]))
           : "jurisdictions (none yet) → strom place jurisdiction " + p.id + " --kind parish --name …",
-        ...p.notes.map((n) => `note   ${n.text}`),
+        ...p.notes.map((n) => `note   ${noteWhole(n)}`),
       );
       return { text, data: { place: p } };
     },

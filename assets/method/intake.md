@@ -25,6 +25,9 @@ family tree. Your job is to turn it into evidence without inventing anything.
    researched person, which keeps its evidence: `strom person merge <ours>
    <imported> --reason "…"` — their parents first (`strom family merge`). What
    the tree says differently stays a lead or becomes a conflict, never a fact.
+   What it notes at its citations came in as sources of somebody else: where
+   to look, never a record read. Images it names wait for the user's yes
+   (`strom input files I…` says which): say so, never copy them yourself.
 6. Create the next tasks: where would the records that prove these leads be?
    (`locate` if the archive or book is unknown, `link` if it is known.)
 7. Close the task with what came out of it (`strom session close --done "…"

@@ -143,6 +143,8 @@ const SAID: Record<string, PhraseKey> = {
   "input.note": "log.input.edit",
   "input.amend": "log.input.edit",
   "input.imported": "log.input.done",
+  "input.cited": "log.input.cited",
+  "input.files": "log.input.files",
   "place.retract": "log.place.retract",
   "repo.retract": "log.repository.retract",
   "name.cite": "log.person.cite",

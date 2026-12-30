@@ -6,6 +6,7 @@ import "./trees.ts";
 import "./research.ts";
 import "./verify.ts";
 import "./intake.ts";
+import "./inputfiles.ts";
 import "./sync.ts";
 import "./pack.ts";
 import "./demo.ts";

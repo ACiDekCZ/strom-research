@@ -53,7 +53,7 @@ export const wholeRecords = (): AnyRecord[] =>
       ...base("S0001", "source"), kind: "baptism", title: "Křest 1850", information: "primary", form: "original", recordset: "B0901", repository: "R0901", input: "I0901", media: ["M0901"],
       clips: [{ media: "M0901", region: { x: 0, y: 0, w: 1, h: 1 } }], app: { read: true, verified: true }, reading: "x1", readingEntry: "1", readings: ["x1"],
       readDecided: { reading: "x1", take: "keep", at: AT, task: "T0901" }, read: { user: { how: "hand", at: AT, txt: "x" }, declined: ["x1"] },
-      imported: { key: "k", program: "p", version: "1", date: DAY, at: AT, file: "f.ged", sha: "s" }, ...notes,
+      imported: { key: "k", program: "p", version: "1", date: DAY, at: AT, file: "f.ged", sha: "s" }, cited: { source: "S0901", key: "k", files: [{ file: "F:\\foto\\a.jpg", media: "M0901" }] }, ...notes,
     },
     { ...base("R0001", "repository"), name: "Zkušební archiv", automation: "unknown", ...notes },
     {
@@ -97,7 +97,7 @@ export const wholeRecords = (): AnyRecord[] =>
       links: [{ type: "about", ref: "P0901", event: "E0001", order: 1, at: AT, input: "I0901", retracted: { at: AT, reason: "user", input: "I0901" } }], from: "babička", imported: { persons: 1, families: 1, sources: 1 },
       batch: "x", declined: [{ person: "P0901", at: AT, by }], declinedHouses: [{ house: "A0901", at: AT, by }], sorted: { as: "document", persons: ["P0901"], source: "S0901", reason: "list", at: AT, by },
       read: ["x1"], hidden: { at: AT, by, reason: "other", was: "new" }, origin: "own", working: { sha: "s", mime: "image/jpeg", bytes: 1, width: 1, height: 1 }, titled: { by: "research", at: AT },
-      list, witness: "P0901", ownResearch: true, noSort: { at: AT }, regions: [region], regionsProposed: [region], ...notes,
+      list, witness: "P0901", ownResearch: true, noSort: { at: AT }, regions: [region], regionsProposed: [region], cited: [{ source: "S0901", file: "F:\\foto\\a.jpg" }], ...notes,
     },
     {
       ...base("M0001", "media"), sha: "0".repeat(64), file: `media/00/00/${"0".repeat(64)}.jpg`, mime: "image/jpeg", size: 1, recordset: "B0901", image: 1, from: "strýc", list,

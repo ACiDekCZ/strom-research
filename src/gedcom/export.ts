@@ -994,7 +994,7 @@ export function exportLines(tree: Tree, opts: ExportOptions = {}): { lines: stri
     ].filter(Boolean);
     const sections = [
       head.join("\n"),
-      s.notes.map((n) => n.text).join("\n"),
+      s.notes.map(noteWhole).join("\n"),
       repeat && s.transcript ? `${L("transcript")}:\n${s.transcript}` : "",
       s.translation ? `${L("translation")}:\n${s.translation}` : "",
     ].filter(Boolean);

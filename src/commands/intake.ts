@@ -37,6 +37,7 @@ import { assignMaterial, declinedOf, editMaterial, hideMaterial, MATERIAL_MOST_E
 import { checkSave, MATERIAL_MOST_SAVE, saveMaterial } from "../core/materialsave.ts";
 import { checkDeleteConfirm, checkRetractWith, DELETE_MOST_FILES, deleteImpacts, deleteMaterial, deleteSourceImpacts, refuseLiveSources, type DeleteImpact } from "../core/materialdelete.ts";
 import { RETRACT_MOST } from "../core/sourceretract.ts";
+import { citedAfterImport, citedMissing, citedNotTaken, importedInput, tagsTogether, treeText } from "./inputfiles.ts";
 import { wouldLine } from "./sourceretract.ts";
 import { batchQueued, takeQueued } from "../core/mediaqueue.ts";
 import { autoCommit } from "../cli/commit.ts";
@@ -54,11 +55,6 @@ import { treeFilePrivacyOf } from "../gedcom/privacy.ts";
 /** The device of the Strom app a send came from (spec 094): none of any other input. */
 const clientOf = (i: Input) => (i as SyncInput).sync?.client;
 
-/** A family tree file as text: a GEDCOM by its own encoding rule (CHAR, a Windows code page), anything else as saved. */
-function treeText(file: string): string {
-  const bytes = fs.readFileSync(file);
-  return path.extname(file).toLowerCase() === ".ged" ? decodeGedcom(bytes).text : decodeText(bytes);
-}
 
 function kindOf(file: string, text?: string): Input["kind"] {
   const ext = path.extname(file).toLowerCase();
@@ -308,7 +304,7 @@ register(
       const report: string[] = [];
       const added: Input[] = [];
       /** How each GEDCOM was read, where there is something to say (--json: on its input). */
-      const notes = new Map<string, DecodingNote & { candidates?: ImportResult["candidates"]; differs?: ImportResult["differs"]; notJoined?: ImportResult["notJoined"]; notTaken?: ImportResult["notTaken"]; hypotheses?: string[]; hypothesesSkipped?: ImportResult["hypothesesSkipped"]; houses?: ImportResult["houses"] }>();
+      const notes = new Map<string, DecodingNote & { citations?: NonNullable<ReturnType<typeof citedAfterImport>>["said"]; candidates?: ImportResult["candidates"]; differs?: ImportResult["differs"]; notJoined?: ImportResult["notJoined"]; notTaken?: ImportResult["notTaken"]; hypotheses?: string[]; hypothesesSkipped?: ImportResult["hypothesesSkipped"]; houses?: ImportResult["houses"] }>();
       /** What came for the task: the new inputs, and those the research had of the same content. */
       const handed: string[] = [];
       let skipped = 0;
@@ -331,8 +327,12 @@ register(
             if (forTask && !held) handed.push(known.get(sha)!);
             // a family tree imported before strom read its married names (_MARNM): said how they come in
             const had = tree.get<Input>(known.get(sha)!);
-            if (!quiet && had && !importedTree(had)) {
-              const missing = marriedNamesPlan(tree, had, treeText(file)).add.length;
+            if (had && !importedTree(had)) {
+              const text = treeText(file);
+              // its citations and files not here yet (an import of an older strom, files that were not on the disk)
+              const cited = citedMissing(tree, had, text);
+              if (cited) report.push(`  ${cited}`);
+              const missing = quiet ? 0 : marriedNamesPlan(tree, had, text).add.length;
               if (missing) report.push(`  ${ui(tree.lang, "ui.intake.married", { id: had.id, n: missing })}`);
             }
             continue;
@@ -412,16 +412,27 @@ register(
               report.push(`  ${ui(tree.lang, "ui.intake.notJoined", { list: `${notJoined.slice(0, 6).map((n) => `${n.person} → ${n.family} (≈${n.like})`).join(", ")}${notJoined.length > 6 ? " …" : ""}` })}`);
             // what the file holds that the research does not take, said once
             const nt = imported.notTaken;
+            // what it cites with a note, a transcript or a file: sources of the research, unverified; its files wait for
+            // the person's yes to their folders (spec 214) — only what neither takes is said as not taken
+            const cited = path.extname(file).toLowerCase() === ".ged" ? citedAfterImport(tree, tree.get<Input>(input.id)!, text) : undefined;
+            if (cited) {
+              notes.set(input.id, { ...notes.get(input.id), citations: cited.said });
+              report.push(...cited.report.map((l) => `  ${l}`));
+            }
+            const objects = Math.max(0, (nt?.objects ?? 0) - (cited?.plan.media.objects ?? 0));
+            const links = Math.max(0, (nt?.links ?? 0) - (cited?.plan.media.links ?? 0));
+            const tags = tagsTogether(nt, cited?.plan);
             const ntList = nt
               ? [
-                  ...(nt.objects ? [ui(tree.lang, "ui.intake.notTaken.objects", { n: nt.objects })] : []),
-                  ...(nt.links ? [ui(tree.lang, "ui.intake.notTaken.links", { n: nt.links })] : []),
-                  ...Object.entries(nt.tags).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([t, n]) => `${t} ×${n}`),
+                  ...(objects ? [ui(tree.lang, "ui.intake.notTaken.objects", { n: objects })] : []),
+                  ...(links ? [ui(tree.lang, "ui.intake.notTaken.links", { n: links })] : []),
+                  ...(cited ? citedNotTaken(tree.lang, cited.plan) : []),
+                  ...Object.entries(tags).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([t, n]) => `${t} ×${n}`),
                   // what of a contact the research does not keep (spec 134 U11): a phone, a fax, a web page
                   ...Object.entries(nt.contact ?? {}).sort((a, b) => a[0].localeCompare(b[0])).map(([t, n]) => `${t} ×${n}`),
                 ]
               : [];
-            if (ntList.length) report.push(`  ${ui(tree.lang, "ui.intake.notTaken", { list: `${ntList.join(", ")}${nt && Object.keys(nt.tags).length > 8 ? " …" : ""}` })}`);
+            if (ntList.length) report.push(`  ${ui(tree.lang, "ui.intake.notTaken", { list: `${ntList.join(", ")}${nt && Object.keys(tags).length > 8 ? " …" : ""}` })}`);
             if (imported.candidates.length || ntList.length || differs.length || notJoined.length)
               notes.set(input.id, { ...notes.get(input.id), ...(imported.candidates.length ? { candidates: imported.candidates } : {}), ...(differs.length ? { differs } : {}), ...(notJoined.length ? { notJoined } : {}), ...(ntList.length ? { notTaken: imported.notTaken } : {}) });
             // the research's own tree coming back: sync sees what was changed in it too, not only what was added
@@ -997,27 +1008,7 @@ register(
     examples: ["strom input names I0004", "strom input names ~/Downloads/rodokmen.ged --apply", "strom input names I0004 --undo"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
-      const arg = args[0]!;
-      const inputs = tree.list<Input>("input");
-      let input = /^I?\d+$/i.test(arg.trim()) ? inputs.find((i) => i.id === normId(arg, "input")) : undefined;
-      if (!input) {
-        const p = ctx.resolvePath(arg);
-        if (!fs.existsSync(p) || !fs.statSync(p).isFile()) {
-          // an input's ID this research does not have (a file of that name neither)
-          if (/^I?\d+$/i.test(arg.trim()))
-            throw new UsageError(`no input ${normId(arg, "input")} in this research`, { hint: "strom input list", code: "input.names.missing", params: { input: normId(arg, "input") } });
-          throw notFound(arg);
-        }
-        const sha = fileSha256(p);
-        input = inputs.find((i) => i.sha === sha);
-        if (!input)
-          throw new UsageError(`${ctx.display(p)} is not a family tree this research was started from (another file, another export)`, {
-            hint: "the research keeps the file it imported: strom input list — then strom input names I…",
-            code: "input.names.other-file",
-          });
-      }
-      const why = importedTree(input);
-      if (why) throw new UsageError(why, { hint: "strom input list — a family tree imported from GEDCOM (kind tree)", code: "input.names.not-imported", params: { input: input.id } });
+      const input = importedInput(ctx, tree, args[0]!, "names");
       const name = (id: string) => {
         const p = tree.get<Person>(id);
         return p?.names[0] ? gedcomName(p.names[0]).replace(/\//g, "").replace(/\s+/g, " ").trim() : id;

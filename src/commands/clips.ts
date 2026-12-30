@@ -88,6 +88,8 @@ register({
       .list<Source>("source")
       .filter((s) => !s.retracted && s.media?.length && (only.size ? only.has(s.id) : true))
       .filter((s) => (book ? s.recordset === book || s.media!.some((m) => all.get(m)?.recordset === book) : true))
+      // the images another person's family tree cites (spec 214): thousands at once, cut out only where they are named
+      .filter((s) => !s.cited || only.has(s.id))
       .filter((s) => opts.again || !s.clips?.length);
     const away = todo.filter((s) => !s.media!.some((m) => imageOf(m)));
     todo = todo.filter((s) => s.media!.some((m) => imageOf(m)));

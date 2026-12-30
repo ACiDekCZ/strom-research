@@ -618,6 +618,13 @@ export interface Source extends BaseRecord {
    */
   imported?: { key: string; program?: string; version?: string; date?: string; at?: string; file?: string; sha?: string };
   /**
+   * What the author of an imported family tree of another program cited for a fact there (spec 214,
+   * core/citedfiles.ts): the source of the import, the mark of the citation's content (the same one is never made
+   * twice) and its files as the file wrote their paths — with the image once the person let strom take it.
+   * Unverified words of somebody's tree: never a reading of the record.
+   */
+  cited?: { source: string; key: string; files?: { file: string; media?: string }[] };
+  /**
    * The person deleted the source (spec 117, strom source retract; `retracted.reason` "deleted"): the citations taken
    * off the facts, names and families with it, the tasks and conflicts it changed — what strom source restore puts
    * back. Optional: an older strom keeps it and sees the source retracted.
@@ -1797,6 +1804,8 @@ export interface Input extends BaseRecord {
    * sorted as any.
    */
   noSort?: { at: string };
+  /** The files of imported family trees it is (their OBJE at a person, a couple or a fact; spec 214): the import's source, the path as the tree wrote it. */
+  cited?: { source: string; file: string }[];
   /** The frames of people and houses on the photo (spec 188, core/regions.ts): none, no field. */
   regions?: PhotoRegion[];
   /**

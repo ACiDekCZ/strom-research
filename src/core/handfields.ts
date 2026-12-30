@@ -132,7 +132,7 @@ export const FIELDS = {
     media: "+", clips: { media: "+", region: REGION },
     title: "W", author: "W", locator: "W", folio: "W", image: "W", callNumber: "W", transcript: "W", translation: "W", notes: NOTE,
     url: "U",
-    app: "V", reading: "V", readingEntry: "V", readings: "V", readDecided: "V", read: "V", imported: "V",
+    app: "V", reading: "V", readingEntry: "V", readings: "V", readDecided: "V", read: "V", imported: "V", cited: "V",
     // the tasks as they were before a source was deleted, with all they waited for
     deleted: "-",
   } satisfies Fields<Source>,
@@ -187,7 +187,7 @@ export const FIELDS = {
     file: "R:storedInput", state: "R:processed",
     // `from` is who gave it: a living relative, mostly
     from: "V", imported: "V", batch: "V", declined: "V", declinedHouses: "V", sorted: "V", read: "V", hidden: "V", origin: "V", working: "V",
-    titled: "V", list: "V", witness: "V", ownResearch: "V", noSort: "V", regions: "V", regionsProposed: "V",
+    titled: "V", list: "V", witness: "V", ownResearch: "V", noSort: "V", regions: "V", regionsProposed: "V", cited: "V",
     path: "-",
   } satisfies Fields<Input>,
   session: {

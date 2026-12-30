@@ -84,7 +84,7 @@ export function yesNoCommand(text: DialogText, platform: NodeJS.Platform, env: E
   // Linux and others: only with a desktop and a dialog tool.
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined;
   if (which("zenity", env))
-    return { cmd: "zenity", args: ["--question", "--title", text.title, "--text", text.question, "--ok-label", text.yes, "--cancel-label", text.no, "--timeout", String(WAIT_SECONDS)], answer: (status) => status === 0 };
+    return { cmd: "zenity", args: ["--question", "--no-markup", "--title", text.title, "--text", text.question, "--ok-label", text.yes, "--cancel-label", text.no, "--timeout", String(WAIT_SECONDS)], answer: (status) => status === 0 };
   if (which("kdialog", env)) return { cmd: "kdialog", args: ["--title", text.title, "--yesno", text.question, "--yes-label", text.yes, "--no-label", text.no], answer: (status) => status === 0 };
   return undefined;
 }
@@ -136,7 +136,7 @@ export function choiceCommand(text: ChoiceText, platform: NodeJS.Platform, env: 
     const ps = `${WIN_OWNER}$r = [System.Windows.Forms.MessageBox]::Show($f, ${psString(q)}, ${psString(text.title)}, '${second ? "YesNoCancel" : "OKCancel"}', 'Warning', 'Button1'); $f.Dispose(); Write-Output $r`;
     return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", ps] };
   }
-  if (which("zenity", env)) return { cmd: "zenity", args: ["--question", "--title", text.title, "--text", text.question, "--ok-label", first.label, "--cancel-label", text.later, ...(second ? ["--extra-button", second.label] : []), "--timeout", String(WAIT_SECONDS)] };
+  if (which("zenity", env)) return { cmd: "zenity", args: ["--question", "--no-markup", "--title", text.title, "--text", text.question, "--ok-label", first.label, "--cancel-label", text.later, ...(second ? ["--extra-button", second.label] : []), "--timeout", String(WAIT_SECONDS)] };
   if (which("kdialog", env))
     return second
       ? { cmd: "kdialog", args: ["--title", text.title, "--yesnocancel", text.question, "--yes-label", first.label, "--no-label", second.label, "--cancel-label", text.later] }

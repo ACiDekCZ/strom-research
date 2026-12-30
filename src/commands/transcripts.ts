@@ -104,7 +104,8 @@ register({
     let todo = tree
       .list<Source>("source")
       .filter((s) => !s.retracted && !s.transcript?.trim() && (s.clips?.length || s.input))
-      .filter((s) => (only.size ? only.has(s.id) : rank(s) <= SCOPE_MAX[scope]))
+      // the images another person's family tree cites (spec 214): thousands at once, read only where they are named
+      .filter((s) => (only.size ? only.has(s.id) : !s.cited && rank(s) <= SCOPE_MAX[scope]))
       .sort((a, b) => rank(a) - rank(b) || idOrder(a.id, b.id));
     const away = todo.filter((s) => !cutsOf(s).length);
     todo = todo.filter((s) => cutsOf(s).length);

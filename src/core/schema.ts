@@ -195,6 +195,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     accessed: S(),
     media: { t: "refs", to: "media" },
     clips: { t: "array", of: { media: R("media", true), region: { t: "object", req: true, of: { x: F, y: F, w: F, h: F } } } },
+    cited: { t: "object", of: { source: R("source", true), key: S({ req: true, max: 64 }), files: { t: "array", of: { file: S({ req: true, max: 2000 }), media: R("media") } } } },
     read: { t: "object", of: { user: { t: "object", of: { how: S({ req: true, enum: ["hand", "confirm", "earlier"] }), at: S({ req: true }), txt: S({ max: 64 }) } }, declined: { t: "strings" } } },
   },
   repository: {
@@ -510,6 +511,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     regions: { t: "any" },
     // the agent's proposals that left the list, as it made them (spec 188: the app's Undo)
     regionsProposed: { t: "any" },
+    cited: { t: "array", of: { source: R("source", true), file: S({ req: true, max: 2000 }) } },
   },
   media: {
     sha: S({ req: true }),

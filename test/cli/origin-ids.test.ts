@@ -93,7 +93,8 @@ test("intake of another program's tree: the IDs kept by the import, back to the 
     const r = await w.ok(["intake", write(w, "lhotakovi.ged", MH), "--json"], AGENT);
     assert.match(r.json ? JSON.stringify(r.json) : "", /"notTaken":\{"objects":1,"links":1,"tags":\{"_UPD":2\}\}/u);
     const text = await w.ok(["intake", write(w, "jiny.ged", MH.replace("Horní Lhota", "Dolní Lhota")), "--lang", "en"], AGENT);
-    assert.match(text.out, /Not taken from the file: 1 media record, 1 link to media, _UPD ×2/u);
+    // its image is not lost: it waits for the person's yes to be read (spec 214); what is left out are the tags alone
+    assert.match(text.out, /Images and documents it names: 1 – none read yet; to take them in: strom input files I0002 --take\n\s+Not taken from the file: _UPD ×2\n/u);
     const tree = open(w);
     const s = tree.list<Source>("source").find((x) => x.imported?.key === "R1")!;
     const jan = one(w, "Jan", "Lhoták");

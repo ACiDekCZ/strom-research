@@ -795,7 +795,7 @@ export function inputView(input: Input): string | undefined {
  * own language and spelling) — the Strom app shows them next to the entry's image.
  */
 export function transcriptNote(tree: Tree, s: Source): string | undefined {
-  if (s.retracted || s.transcript?.trim()) return undefined;
+  if (s.retracted || s.cited || s.transcript?.trim()) return undefined;
   const onScan = s.clips?.length || s.media?.some((id) => {
     const m = tree.get<Media>(id);
     return !!m && /^image\/(jpeg|png)$/.test(mediaMime(m));
@@ -809,7 +809,7 @@ export function transcriptNote(tree: Tree, s: Source): string | undefined {
  * the moment to say where it is (the Strom app shows the entry cut out of the scan next to its words).
  */
 export function clipNote(tree: Tree, s: Source): string | undefined {
-  if (s.retracted || s.clips?.length || !s.media?.length) return undefined;
+  if (s.retracted || s.cited || s.clips?.length || !s.media?.length) return undefined;
   const image = s.media.find((id) => {
     const m = tree.get<Media>(id);
     return !!m && /^image\/(jpeg|png)$/.test(mediaMime(m));
