@@ -25,9 +25,19 @@ export const READER_MINUTES_FLOOR = 6;
 export const READER_MINUTES_CEILING = 15;
 
 /** The time limit of a reader of so many views, in minutes. */
-export function readerMinutes(views: number): number {
-  return Math.min(READER_MINUTES_CEILING, Math.max(READER_MINUTES_FLOOR, READER_MINUTES_BASE + READER_MINUTES_PER_VIEW * Math.max(1, views)));
+export function readerMinutes(views: number, also = 0): number {
+  const one = Math.min(READER_MINUTES_CEILING, Math.max(READER_MINUTES_FLOOR, READER_MINUTES_BASE + READER_MINUTES_PER_VIEW * Math.max(1, views)));
+  return withAlso(one, also);
 }
+
+/** Minutes of a reader asked questions of other tasks too: longer by their share, also the most a full batch gets. */
+const withAlso = (minutes: number, also: number): number => (also > 0 ? Math.ceil(minutes * (1 + READER_ALSO_SHARE * also)) : minutes);
+
+/**
+ * How much longer a reader takes for each question of another task asked beside its own (spec 212, trial 3: 127 s a
+ * batch with four of them, 90 s without).
+ */
+export const READER_ALSO_SHARE = 0.1;
 
 /**
  * A reader's time limit learned from the readers of the same agent and model before it (found live: a reader of one
@@ -46,6 +56,8 @@ export const READER_LEARN_STOPPED = 2;
 export interface ReaderTime {
   outcome?: string;
   views?: number;
+  /** The questions of other tasks it was asked beside its own. */
+  also?: number;
   /** How long it ran: strom's own measure, else the agent's. */
   ms?: number;
   /** The limit it had. */
@@ -53,18 +65,18 @@ export interface ReaderTime {
 }
 
 /** The time limit of a reader of so many views after these readers of the same agent and model (oldest first). */
-export function learnedReaderMinutes(views: number, earlier: ReaderTime[]): { minutes: number; learned: boolean } {
-  const base = readerMinutes(views);
+export function learnedReaderMinutes(views: number, earlier: ReaderTime[], also = 0): { minutes: number; learned: boolean } {
+  const base = readerMinutes(views, also);
   let need = 0;
   for (const r of earlier.filter((x) => x.outcome === "ok" || x.outcome === "timeout").slice(-READER_LEARN_RECENT)) {
     const ran = (r.ms ?? 0) / 60_000;
     // stopped at its limit: it needed more than it had
     const took = r.outcome === "timeout" ? Math.max(r.minutes ?? 0, ran) : ran;
     if (!(took > 0)) continue;
-    const share = took / readerMinutes(r.views ?? 1);
+    const share = took / readerMinutes(r.views ?? 1, r.also);
     need = Math.max(need, share * (r.outcome === "timeout" ? READER_LEARN_STOPPED : READER_LEARN_DONE) * base);
   }
-  const minutes = Math.min(READER_MINUTES_CEILING, Math.max(base, Math.ceil(need)));
+  const minutes = Math.min(withAlso(READER_MINUTES_CEILING, also), Math.max(base, Math.ceil(need)));
   return { minutes, learned: minutes > base };
 }
 
@@ -108,6 +120,33 @@ export function viewCount(i: Pick<ReaderImage, "parts">): number {
   return i.parts?.length || 1;
 }
 
+/** A question of another task asked in the same reading, under its letter. */
+export interface AlsoAsked {
+  letter: string;
+  task: string;
+  question: string;
+}
+
+/** What a reader answered to one of them in an image's block. */
+export interface AlsoAnswer {
+  letter: string;
+  result: "found" | "nothing" | "unclear";
+  entries?: string[];
+}
+
+/** The letters of the questions of other tasks, in their order. */
+export const ALSO_LETTERS = ["A", "B", "C", "D"] as const;
+
+/** The lines of a report's head for the questions of other tasks ("Also A: T0012 · <question>"), each with its end of line. */
+export function alsoHead(also: readonly AlsoAsked[]): string {
+  return also.map((a) => `Also ${a.letter}: ${a.task} · ${a.question.replace(/\s*\n\s*/g, " ")}\n`).join("");
+}
+
+/** The questions of other tasks a report's head says it was asked. */
+export function alsoOfHead(head: string): AlsoAsked[] {
+  return [...head.matchAll(/^Also ([A-D]): (T\d+) · (.+)$/gmu)].map((m) => ({ letter: m[1]!, task: m[2]!, question: m[3]!.trim() }));
+}
+
 export interface Finding {
   /** The M… id of the block's head, else its image number (as before). */
   image: string;
@@ -127,6 +166,11 @@ export interface Finding {
   gaps?: string[];
   /** Another part of the book begins here (place, year, kind of record). */
   section?: string[];
+  /**
+   * What the reader answered to the questions of other tasks asked beside its own (spec 212), by their letter — only
+   * those the head of the report asks. A letter the reader left out is not here: not read for that task, never "nothing".
+   */
+  also?: AlsoAnswer[];
   /** The block as the reader wrote it (without its "## " head). */
   text: string;
 }
@@ -182,7 +226,30 @@ export function withoutNextBlock(text: string): string {
     .join("\n");
 }
 
-export function readerPrompt(o: { question: string; images: ReaderImage[]; report: string; lang: string; context?: string | undefined; blind?: boolean }): string {
+/**
+ * What a reader is told of the questions of other tasks (spec 212): the wording tried on real scans with four of them
+ * (trial 3) — changed only after another trial. `field`: the field of the block and the questions; `which`: their name.
+ */
+function alsoPrompt(also: readonly AlsoAsked[]): { field: string; which: string } {
+  const one = also.length === 1;
+  const letters = also.map((a) => a.letter);
+  const which = one ? `question ${letters[0]}` : `questions ${letters.length === 2 ? letters.join(" and ") : `${letters[0]}–${letters.at(-1)}`}`;
+  const all = one ? "always" : `always ${letters.length === 2 ? "both" : `all ${letters.length === 3 ? "three" : "four"}`}`;
+  return {
+    which,
+    field: `also: last in the block, after the question is answered: the same entries asked for other tasks, the ${which} below. ${one ? "It" : "Each"} has the same weight as the question: go through every entry with all of them in mind. One line for ${one ? "its" : "each"} letter, ${all}:
+  <letter>: found | unclear | nothing — <for found and unclear: each entry that answers it, transcribed briefly: place on the page, date, village and house, names>
+"result" and "entries" stay about the question alone.
+
+THE OTHER QUESTIONS
+${also.map((a) => `${a.letter}: ${a.question.replace(/\s*\n\s*/g, " ")}`).join("\n")}
+
+`,
+  };
+}
+
+export function readerPrompt(o: { question: string; images: ReaderImage[]; report: string; lang: string; context?: string | undefined; blind?: boolean; also?: readonly AlsoAsked[] }): string {
+  const also = o.also?.length ? alsoPrompt(o.also) : undefined;
   return `You are a READER for a genealogical research. You are not the researcher: you do not decide
 anything and you do not write anywhere except your report file. Do not run any commands.
 
@@ -210,7 +277,7 @@ line, so that it stays the last one. Never type out the question or any other li
 line written from memory does not match), and never write the whole file again.
 For every image, this block (in ${o.lang === "en" ? "English" : `the research language (${o.lang})`}; transcriptions in the language of the record;
 the words "Image", "result", "found", "nothing", "unclear", "entries", "illegible", "hand", "certainty", "pages",
-"gaps", "section" and "done" stay in English — strom reads them):
+"gaps", "section"${also ? ', "also"' : ""} and "done" stay in English — strom reads them):
 
 ## Image <image number> · <M… id>
 result: found | nothing | unclear
@@ -226,18 +293,18 @@ gaps: only when pages are missing before this image — the numbering jumps, a p
 section: only when another part of the book begins on this image (another place, year or kind
   of record): what it is
 
-"unclear" is for a possible match you cannot confirm: a name you cannot read while the other
+${also?.field ?? ""}"unclear" is for a possible match you cannot confirm: a name you cannot read while the other
 details fit (age, house, date, parents), or a name you are not sure of. Write it as an entry, with
 where it stands and why it might answer the question — never hide it inside a "nothing" block: the
 researcher looks at that place closer before the range counts as searched in vain.
-Transcribe only what the question asks for (page numbers and headings only, the entries of one
+Transcribe only what the question${also ? ` and the ${also.which} ask` : " asks"} for (page numbers and headings only, the entries of one
 surname, one entry whole): nothing else, however much is on the page.
 "nothing" is a valid and valuable result: say what you checked. "Illegible" beats a guess.
 When all images are done, finish with one line: "done: <n> images, found on <image numbers or none>".`;
 }
 
 const FIELDS = ["result", "entries", "illegible", "hand", "certainty", "pages", "gaps", "section"] as const;
-type Field = (typeof FIELDS)[number];
+type Field = (typeof FIELDS)[number] | "also";
 const LIST_FIELDS = ["entries", "illegible", "certainty", "hand", "gaps", "section"] as const;
 /** "result: found", "- **illegible:** …" — a field of a block; its key stays English in every language. */
 const FIELD = /^\s*(?:[-*]\s+)?\**(\p{L}+)\**\s*:\**\s*(.*)$/u;
@@ -255,6 +322,39 @@ export function saysNothing(v: string): boolean {
   return LEGIBLE.test(folded);
 }
 
+/** "A: found — …", "- **B**: nothing": the line of a letter in the field "also" ("J. Lhoták" of an entry is none). */
+const LETTER = /^(?:[-*•]\s+)?\**(\p{L})\**\s*:\**\s*(.*)$/u;
+/** The same letters of another script, as a reader of that script may type them. */
+const LIKE: Record<string, string> = { А: "A", В: "B", С: "C", Α: "A", Β: "B" };
+
+/**
+ * What a reader answered to the questions of other tasks: only the letters asked; a letter twice is one answer, the
+ * stronger. A letter without a word after it is none, another word than the three is "unclear" (as the result of a block).
+ */
+function alsoAnswers(lines: string[], asked: readonly string[]): AlsoAnswer[] {
+  const got = new Map<string, { result?: AlsoAnswer["result"]; entries: string[] }>();
+  let at: { result?: AlsoAnswer["result"]; entries: string[] } | undefined;
+  for (const line of lines) {
+    const m = LETTER.exec(line);
+    const typed = m?.[1]!.toUpperCase();
+    const letter = typed && (LIKE[typed] ?? typed);
+    const word = /^\**(\p{L}+)\**\s*(?:[—–:,.;-]+\s*)?(.*)$/u.exec(m?.[2]!.trim() ?? "");
+    const w = word?.[1]!.toLowerCase();
+    // a letter nobody asked, with an answer: its lines are of no question
+    if (m && letter && (asked.includes(letter) || w === "found" || w === "nothing" || w === "unclear")) {
+      at = undefined;
+      if (!asked.includes(letter) || !word) continue;
+      const result = w === "found" ? "found" : w === "nothing" ? "nothing" : "unclear";
+      at = got.get(letter) ?? { entries: [] };
+      got.set(letter, at);
+      if (!at.result || result === "found" || (result === "unclear" && at.result === "nothing")) at.result = result;
+      const said = (w === "found" || w === "nothing" || w === "unclear" ? word[2]! : m[2]!).trim();
+      if (said && !saysNothing(said)) at.entries.push(said);
+    } else if (at && line.trim() && !saysNothing(line)) at.entries.push(line.trim());
+  }
+  return [...got].sort(([a], [b]) => a.localeCompare(b)).map(([letter, a]) => ({ letter, result: a.result!, ...(a.entries.length ? { entries: a.entries } : {}) }));
+}
+
 /**
  * Each image's block of a report ("## Image 114 · M0012" … "result: found"): its result, and what the reader
  * wrote of it — entries, what was illegible, how sure, the pages and gaps of the book. Reports written before
@@ -262,7 +362,10 @@ export function saysNothing(v: string): boolean {
  */
 export function parseReport(text: string): Finding[] {
   const out: Finding[] = [];
-  const blocks = withoutNextBlock(text).split(/^##\s+/m).slice(1);
+  const [top = "", ...blocks] = withoutNextBlock(text).split(/^##\s+/m);
+  // "also:" is a field only where strom asked for it: every other report reads as it always did
+  const asked = alsoOfHead(top).map((a) => a.letter);
+  const known: readonly string[] = asked.length ? [...FIELDS, "also"] : FIELDS;
   for (const b of blocks) {
     const [head = "", ...body] = b.split("\n");
     const media = /\b(M\d{4,})\b/.exec(head)?.[1];
@@ -274,7 +377,7 @@ export function parseReport(text: string): Finding[] {
     for (const line of body) {
       const m = FIELD.exec(line);
       const key = m?.[1]?.toLowerCase() as Field | undefined;
-      if (m && key && (FIELDS as readonly string[]).includes(key)) {
+      if (m && key && known.includes(key)) {
         at = key;
         const list = fields.get(key) ?? [];
         if (m[2]!.trim()) list.push(m[2]!.trim());
@@ -291,6 +394,8 @@ export function parseReport(text: string): Finding[] {
     }
     const pages = (fields.get("pages") ?? []).join(" ").trim();
     if (pages && !saysNothing(pages)) finding.pages = pages;
+    const also = alsoAnswers(fields.get("also") ?? [], asked);
+    if (also.length) finding.also = also;
     out.push(finding);
   }
   return out;

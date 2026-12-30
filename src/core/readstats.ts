@@ -370,17 +370,17 @@ function addInto<T extends object>(into: T, from: T): T {
 /**
  * The time limit of the next reader of so many views with this agent and model (`key`): the formula's, more where the
  * readers of the same key before it in this research needed more (learnedReaderMinutes) — "learned" then. An archive or
- * a research with no readers yet: the formula.
+ * a research with no readers yet: the formula. `also`: the questions of other tasks it is asked beside its own.
  */
-export function readerLimit(root: string, key: string, views: number): { minutes: number; from: "default" | "learned" } {
+export function readerLimit(root: string, key: string, views: number, also = 0): { minutes: number; from: "default" | "learned" } {
   const earlier: ReaderTime[] = [];
   const aliases = loadAliases(root);
   for (const r of readJournal(path.join(metricsDir(root), "readers.jsonl"))) {
     if (typeof r.key !== "string" || keyOf(r.key, str(r.reported), aliases, str(r.at)) !== key) continue;
     // one its service left silent says nothing of the time a reading takes (an older one stopped at its limit so)
-    earlier.push({ outcome: stalledReader(root, r) ? "stalled" : str(r.outcome), views: num(r.views), ms: num(r.wallMs) ?? num(r.ms), minutes: num(r.minutes) });
+    earlier.push({ outcome: stalledReader(root, r) ? "stalled" : str(r.outcome), views: num(r.views), also: num(r.also), ms: num(r.wallMs) ?? num(r.ms), minutes: num(r.minutes) });
   }
-  const l = learnedReaderMinutes(views, earlier);
+  const l = learnedReaderMinutes(views, earlier, also);
   return { minutes: l.minutes, from: l.learned ? "learned" : "default" };
 }
 
