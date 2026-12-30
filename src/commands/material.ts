@@ -113,7 +113,7 @@ function fileView(ctx: Context, tree: Tree, shared: string, i: Input, max: numbe
     }));
     return { input: i, views, ...(pages > 1 ? { pages } : {}) };
   } catch (e) {
-    // a file no reader opens (a video, a TIFF), a HEIC or PDF this computer cannot convert: judged by its name
+    // a file no reader opens (a video), a picture or PDF this computer cannot convert: judged by its name
     const code = e instanceof StromError ? e.code : undefined;
     return { input: i, views: [], not: code === "read.type" ? "no picture" : `not converted here${code ? ` (${code})` : ""}` };
   }
@@ -390,8 +390,8 @@ register({
     "--what regions (alone, or data,regions in one reading): frames of the people (heads) and houses on the photos that\n" +
     "have none, each with how sure — proposals the person confirms; heads too small in a view are looked for once more by\n" +
     "parts of a larger photo. A person is suggested only by what the photo is of, never by a face.\n" +
-    `At most ${SORT_MOST_FILES} files, a text of at most ${SORT_TEXT_MAX} characters; of a PDF its first ${SORT_PDF_PAGES} pages, a HEIC\n` +
-    `converted, a text file (.txt, .md) read as text (its first ${SORT_TEXT_FILE_MAX} characters); a file no reader opens is\n` +
+    `At most ${SORT_MOST_FILES} files, a text of at most ${SORT_TEXT_MAX} characters; of a PDF or a TIFF of several its first\n` +
+    `${SORT_PDF_PAGES} pages, a HEIC, WebP, TIFF, GIF or BMP converted, a text file (.txt, .md) read as text (its first ${SORT_TEXT_FILE_MAX} characters); a file no reader opens is\n` +
     "judged by its name, path and notes. A file with no proposal says why (unproposed); while at work filesDone says\n" +
     "how many files its readers are done with. Nothing is written to the research: the\n" +
     "proposal is kept beside it (strom material show <id>), and what the person takes of it is written as theirs\n" +

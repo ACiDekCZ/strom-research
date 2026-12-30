@@ -13,9 +13,10 @@ import { UsageError } from "../core/errors.ts";
 import type { Clip, Family, Media, Person, Source } from "../core/model.ts";
 import { normId, requireRecord, update } from "../core/records.ts";
 import { makeView } from "../core/views.ts";
+import { kindOfPicture, readableFile } from "../core/readable.ts";
 import { shownToFile } from "../image/image.ts";
 import { exifOrientation } from "../image/index.ts";
-import { clipText, MAX_CLIPS, mediaMime, regionText } from "../core/media.ts";
+import { clipText, MAX_CLIPS, mediaMime, regionText, SCAN_MIME } from "../core/media.ts";
 import { withMargin } from "../core/excerpt.ts";
 import { mergeOverlappingClips } from "../core/clipmerge.ts";
 import { batches, READER_MINUTES_HELP } from "../core/reader.ts";
@@ -80,9 +81,19 @@ register({
     const all = new Map(tree.list<Media>("media").map((m) => [m.id, m]));
     const only = new Set(args.map((a) => requireRecord<Source>(tree, normId(a), "source").id));
     const book = typeof opts.recordset === "string" ? normId(opts.recordset) : undefined;
+    /** Whether the image can be shown to a reader: a WebP, TIFF, GIF or BMP nothing here converts starts none. */
+    const shows = (file: string): boolean => {
+      if (!["webp", "tiff", "gif", "bmp"].includes(kindOfPicture(file))) return true;
+      try {
+        readableFile(tree.root, file, { env: ctx.env });
+        return true;
+      } catch {
+        return false;
+      }
+    };
     const imageOf = (id: string) => {
       const m = all.get(id);
-      return m && /^image\/(jpeg|png)$/.test(mediaMime(m, shared)) && fs.existsSync(path.join(shared, m.file)) ? m : undefined;
+      return m && SCAN_MIME.test(mediaMime(m, shared)) && fs.existsSync(path.join(shared, m.file)) && shows(path.join(shared, m.file)) ? m : undefined;
     };
     let todo = tree
       .list<Source>("source")
@@ -100,12 +111,12 @@ register({
     if (!Number.isInteger(size) || size < 1) throw new UsageError("--batch must be a positive number");
     const groups = batches(todo, size);
     if (!todo.length)
-      return { text: lines("nothing to do: every source on images has its clip", away.length ? `${counted(away.length, "source")} on images not on this computer (or not JPEG/PNG)` : undefined), data: { sources: 0 } };
+      return { text: lines("nothing to do: every source on images has its clip", away.length ? `${counted(away.length, "source")} on images not on this computer (or that cannot be shown here)` : undefined), data: { sources: 0 } };
     if (tree.dryRun)
       return {
         text: lines(
           `${counted(todo.length, "source")} to find on their images — ${counted(groups.length, "reader")} to find them, as many to check`,
-          away.length ? `${away.length} more on images not on this computer (or not JPEG/PNG)` : undefined,
+          away.length ? `${away.length} more on images not on this computer (or that cannot be shown here)` : undefined,
           "(dry run — no reader started)",
         ),
         data: { sources: todo.length, readers: groups.length, away: away.map((s) => s.id) },
@@ -204,7 +215,7 @@ register({
       many.length ? `not one entry but a search over many (no clip — a page of it would show nothing): ${many.join(", ")}` : undefined,
       rejected.length ? `the check turned down: ${rejected.map((v) => `${v.source} (${v.verdict}${v.why ? `: ${truncate(v.why, 40)}` : ""})`).join(", ")}` : undefined,
       missed.length ? `without a clip: ${missed.map((s) => s.id).slice(0, 20).join(", ")}${missed.length > 20 ? ` … (${missed.length})` : ""} — strom source edit S… --clip M…@x,y,w,h, or strom clips again` : undefined,
-      away.length ? `on images not on this computer (or not JPEG/PNG): ${away.length}` : undefined,
+      away.length ? `on images not on this computer (or that cannot be shown here): ${away.length}` : undefined,
       failed.length ? ui(readersLang(ctx, tree), "ui.read.failed", { list: failed.join(", ") }) : undefined,
       "the entries cut out for the Strom app: strom app (output/tree-strom.ged)",
     );

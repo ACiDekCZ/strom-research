@@ -9,7 +9,7 @@ import type { Context } from "../cli/context.ts";
 import { StromError, UsageError } from "../core/errors.ts";
 import { JUDGE_ENV } from "../core/helpmode.ts";
 import { canonicalize } from "../core/json.ts";
-import { mediaMime, regionText } from "../core/media.ts";
+import { mediaMime, regionText, SCAN_MIME } from "../core/media.ts";
 import type { Citation, Event, Family, Media, Person, Region, Source } from "../core/model.ts";
 import { familiesAsChild, familiesAsPartner } from "../core/people.ts";
 import {
@@ -221,9 +221,9 @@ class Scans {
   private file(media: string): { file: string; key: string } | undefined {
     const here = this.tree.get<Media>(media);
     if (here?.type === "media" && here.file && fs.existsSync(path.join(this.shared, here.file)))
-      return /^image\/(jpeg|png)$/u.test(mediaMime(here, this.shared)) ? { file: path.join(this.shared, here.file), key: here.id } : undefined;
+      return SCAN_MIME.test(mediaMime(here, this.shared)) ? { file: path.join(this.shared, here.file), key: here.id } : undefined;
     const f = this.r.files.find((x) => x.id === media || x.id === this.known.get(media));
-    if (!f || !/^\.(jpe?g|png)$/iu.test(f.ext)) return undefined;
+    if (!f || !/^\.(jpe?g|png|webp|tiff?|gif|bmp)$/iu.test(f.ext)) return undefined;
     const file = path.join(this.dir, `${f.sha}${f.ext.toLowerCase()}`);
     if (!fs.existsSync(file)) fs.writeFileSync(file, this.r.read(f), { mode: 0o600 });
     // (never by the number alone: the research may have another image of it)

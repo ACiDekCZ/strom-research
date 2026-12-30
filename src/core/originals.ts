@@ -18,7 +18,7 @@ import { create, update } from "./records.ts";
 import { makeNote } from "./actions.ts";
 import { foldText } from "./text.ts";
 import { phrase } from "./phrases.ts";
-import { imageSizeOfFile, formatOf } from "../image/index.ts";
+import { imageSizeOfFile, pictureKind } from "../image/index.ts";
 import { researchRead, VERIFY_ORIGIN } from "./sync.ts";
 import { isArchive } from "./mode.ts";
 import type { Env } from "./paths.ts";
@@ -46,6 +46,7 @@ export const ORIGINAL_TYPES: { mime: string; ext: string[]; kind: Input["kind"];
   { mime: "image/heic", ext: [".heic", ".heif"], kind: "document", image: true },
   { mime: "image/webp", ext: [".webp"], kind: "document", image: true },
   { mime: "image/gif", ext: [".gif"], kind: "document", image: true },
+  { mime: "image/bmp", ext: [".bmp"], kind: "document", image: true },
   { mime: "image/jp2", ext: [".jp2"], kind: "document", image: true },
   { mime: "application/pdf", ext: [".pdf"], kind: "document" },
   { mime: "text/plain", ext: [".txt"], kind: "text" },
@@ -83,13 +84,14 @@ export function originalType(file: string, name: string): (typeof ORIGINAL_TYPES
     fs.closeSync(fd);
   }
   const b = head.subarray(0, n);
-  const f = formatOf(b);
+  const f = pictureKind(b);
   const by = (mime: string) => ORIGINAL_TYPES.find((t) => t.mime === mime);
   if (f === "jpeg") return by("image/jpeg");
   if (f === "png") return by("image/png");
   if (f === "tiff") return by("image/tiff");
   if (f === "gif") return by("image/gif");
   if (f === "webp") return by("image/webp");
+  if (f === "bmp") return by("image/bmp");
   if (f === "heic") return by("image/heic");
   if (f === "pdf") return by("application/pdf");
   if ((b[0] === 0x00 && b[1] === 0x00 && b[2] === 0x00 && b[3] === 0x0c && b[4] === 0x6a) || (b[0] === 0xff && b[1] === 0x4f && b[2] === 0xff && b[3] === 0x51)) return by("image/jp2");
@@ -263,7 +265,7 @@ export function takeOriginal(tree: Tree, shared: string, file: string, sha: stri
   const list = sent?.list;
   const name = path.basename(metaIn.name.normalize("NFC").replace(/[\\/]+/g, "/")).replace(/[\u0000-\u001f]/g, "").slice(0, 200) || `${sha.slice(0, 12)}`;
   const type = originalType(file, name);
-  if (!type) throw new UsageError(`${name}: not a kind of file the research takes`, { hint: `images (JPEG, PNG, TIFF, HEIC, WebP), PDF, texts and documents, sound — ${ORIGINAL_TYPES.map((t) => t.ext[0]).join(" ")}`, code: "media.type", params: { name } });
+  if (!type) throw new UsageError(`${name}: not a kind of file the research takes`, { hint: `images (JPEG, PNG, TIFF, HEIC, WebP, GIF, BMP), PDF, texts and documents, sound — ${ORIGINAL_TYPES.map((t) => t.ext[0]).join(" ")}`, code: "media.type", params: { name } });
   const problem = originalProblem(file, type.mime);
   if (problem) throw new UsageError(`${name}: ${problem.text} — not taken; send it again`, { code: problem.code, params: { name, ...problem.params } });
   const lang = tree.lang;

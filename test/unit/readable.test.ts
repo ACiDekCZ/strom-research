@@ -12,7 +12,7 @@ import path from "node:path";
 import { crop, fileToShown, shownToFile, upright, type Box } from "../../src/image/image.ts";
 import { decodeImage, encodeImage, exifOrientationOf, imageSize, shownSize, withoutExif } from "../../src/image/index.ts";
 import { pdfScans } from "../../src/image/pdf.ts";
-import { convertedDir, cuttableFile, HEIF_CHECK, NOT_NOW, pictureToReadable, readableFile, readableTypes, waysHere, WINDOWS_PDF, WINRT_HEIC, type Run } from "../../src/core/readable.ts";
+import { convertedDir, cuttableFile, HEIF_CHECK, NOT_NOW, pictureToReadable, readableFile, readableTypes, waysHere, WINDOWS_PDF, WINRT_HEIC, WINRT_PICTURE, type Run } from "../../src/core/readable.ts";
 import { StromError } from "../../src/core/errors.ts";
 import { halves, jpegWithOrientation, makePdf } from "../image-samples.ts";
 
@@ -131,7 +131,8 @@ test("readableFile: nothing to convert with — a sentence with a code, the hint
   assert.equal(e.code, "read.pdf-render");
   assert.match(e.hint!, /pdftoppm/);
   assert.equal(fs.readdirSync(path.join(root, ".strom", "converted")).length, 0, "no work folder left");
-  assert.deepEqual(readableTypes(env), ["image/jpeg", "image/png"]);
+  // what strom reads itself is read everywhere; a WebP, HEIC or PDF only where something converts it
+  assert.deepEqual(readableTypes(env), ["image/jpeg", "image/png", "image/tiff", "image/gif", "image/bmp"]);
 });
 
 test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF through Windows.Data.Pdf; paths through the environment", () => {
@@ -146,7 +147,7 @@ test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF th
     calls.push({ args, env: opts.env });
     const script = args.at(-1)!;
     if (script === HEIF_CHECK) return { status: 0, stdout: codecs, stderr: "" };
-    if (script === WINRT_HEIC) {
+    if (script === WINRT_HEIC || script === WINRT_PICTURE) {
       fs.writeFileSync(opts.env.STROM_OUT!, encodeImage(halves(30, 20), "jpeg"));
       return { status: 0, stdout: "", stderr: "" };
     }
@@ -162,7 +163,7 @@ test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF th
   codecs = "Microsoft.HEIFImageExtension\r\nMicrosoft.HEVCVideoExtension\r\n";
   const env2 = { PATH: bin + path.delimiter, PATHEXT: ".EXE" };
   assert.deepEqual(waysHere(env2, "win32", run), { heic: "winrt", pdf: "windows-pdf", picture: "winrt" });
-  assert.deepEqual(readableTypes(env2, "win32", run), ["image/jpeg", "image/png", "image/heic", "image/heif", "application/pdf"]);
+  assert.deepEqual(readableTypes(env2, "win32", run), ["image/jpeg", "image/png", "image/heic", "image/heif", "application/pdf", "image/webp", "image/tiff", "image/gif", "image/bmp"]);
 
   const heic = path.join(root, "Křest – Jiří.heic".normalize("NFD"));
   fs.writeFileSync(heic, Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypheic\0\0\0\0mif1heic", "latin1"), Buffer.alloc(64)]));
@@ -188,7 +189,7 @@ test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF th
   assert.equal(calls.at(-1)!.env.STROM_IN, webp);
   assert.ok(decodeImage(new Uint8Array(fs.readFileSync(w))).width > 0);
   // the scripts take their paths from the environment alone
-  for (const s of [WINRT_HEIC, WINDOWS_PDF]) assert.match(s, /\$env:STROM_IN/);
+  for (const s of [WINRT_HEIC, WINRT_PICTURE, WINDOWS_PDF]) assert.match(s, /\$env:STROM_IN/);
 });
 
 // stand-in programs found by their execute bit: none on Windows (found 2026-10-22 on Windows: {} there)

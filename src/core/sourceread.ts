@@ -15,15 +15,13 @@ import { alive, DOC_PAGES, FINAL_STATES, listReadings, loadState, resultPath, wo
 import { create, update } from "./records.ts";
 import { phrase } from "./phrases.ts";
 import { TRIFLES, variantKind } from "./variantkind.ts";
+import { readsPages } from "./readable.ts";
 import { userReading } from "./readers.ts";
 import { readingWords } from "./transcriptguard.ts";
 import { openProposal, PROPOSAL_ORIGIN, proposeTranscript, rejectedProposal } from "./proposal.ts";
 
 /** The origin of the task a reading again that differs from a source's transcript makes. */
 export const SOURCE_READ_ORIGIN = "read:source";
-
-/** The kinds of files a reader reads a page from (a photo, a scan, a PDF). */
-const PAGE_EXT = /\.(jpe?g|png|hei[cf]|pdf)$/iu;
 
 /** A page of a source's original: its record (an image M…, an input I…), its file here, and the part of it read. */
 export interface OriginalPage {
@@ -53,13 +51,13 @@ export function originalPages(tree: Tree, shared: string | undefined, s: Source,
     const m = shared ? tree.get<Media>(id) : undefined;
     if (!m || m.type !== "media" || m.retracted || !shared) return;
     const file = path.join(shared, m.file);
-    if (!PAGE_EXT.test(file) || !fs.existsSync(file)) return;
+    if (!fs.existsSync(file) || !readsPages(file)) return;
     out.push({ id: m.id, file, name: m.id, ...(m.sha ? { sha: m.sha } : {}), ...(region ? { region } : {}) });
   };
   const input = () => {
     const i = s.input ? tree.get<Input>(s.input) : undefined;
     const file = i ? inputPath(tree, i) : undefined;
-    if (!i || !file || !PAGE_EXT.test(file) || !fs.existsSync(file)) return;
+    if (!i || !file || !fs.existsSync(file) || !readsPages(file)) return;
     out.push({ id: i.id, file, name: i.name, ...(i.sha ? { sha: i.sha } : {}) });
   };
   if (clip === INPUT_MARK) input();

@@ -1,4 +1,4 @@
-// TIFF decoder: the first page of the file (a reduced picture before it skipped), as archives and scanners write
+// TIFF decoder: a page of the file (reduced pictures and masks among them are no pages), as archives and scanners write
 // them — uncompressed, PackBits, LZW, Deflate, JPEG, CCITT fax (Group 3 and 4); strips or tiles; 1–16 bits a sample;
 // black and white, grey, palette, RGB, CMYK and YCbCr (in a JPEG); turned as its Orientation says. Pure TypeScript.
 
@@ -8,6 +8,9 @@ import { decodeFax } from "./ccitt.ts";
 import { decodeJpeg } from "./jpeg-decode.ts";
 
 export class TiffError extends Error {}
+
+/** A TIFF damaged or cut off: no other program reads it either (a TiffError alone: a kind strom does not read). */
+export class TiffDamaged extends TiffError {}
 
 const MAX_PIXELS = 150_000_000;
 
@@ -64,26 +67,114 @@ const nums = (tags: Tags, tag: number): number[] => {
   return t ? Array.from(t, Number) : [];
 };
 
-export function decodeTiff(bytes: Uint8Array): RawImage {
-  if (!isTiff(bytes)) throw new TiffError(bytes[2] === 0x2b || bytes[3] === 0x2b ? "a BigTIFF cannot be read" : "not a TIFF file");
+/** Longest side of a small picture beside a big one that is its preview, though the file does not say so. */
+const PREVIEW_SIDE = 400;
+
+/**
+ * Where the pages of a TIFF begin (its directories), in their order: a reduced picture of another one, a mask, or a
+ * small preview of the same shape as a page several times its size is no page. All of them such: the first directory.
+ */
+function pagesAt(bytes: Uint8Array): { at: number; tags: Tags }[] {
+  if (!isTiff(bytes)) throw bytes[2] === 0x2b || bytes[3] === 0x2b ? new TiffError("a BigTIFF cannot be read") : new TiffDamaged("not a TIFF file");
   const le = bytes[0] === 0x49;
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  // the first page: the first directory that is no reduced picture of another
-  let at = v.getUint32(4, le);
-  let tags: Tags | undefined;
-  for (let i = 0; i < 64 && at && at + 2 <= bytes.length; i++) {
+  const all: { at: number; tags: Tags }[] = [];
+  const seen = new Set<number>();
+  for (let at = bytes.length >= 8 ? v.getUint32(4, le) : 0; at && at + 2 <= bytes.length && !seen.has(at) && all.length < MAX_PAGES; ) {
+    seen.add(at);
     const d = readIfd(v, bytes, at, le);
-    tags ??= d.tags;
-    if (!(num(d.tags, 254, 0) & 1)) {
-      tags = d.tags;
-      break;
-    }
+    all.push({ at, tags: d.tags });
     at = d.next;
   }
-  if (!tags) throw new TiffError("a TIFF with no picture");
+  if (!all.length) throw new TiffDamaged("a damaged TIFF: no picture in it");
+  const size = (t: Tags) => ({ w: num(t, 256, 0), h: num(t, 257, 0) });
+  // NewSubfileType: 1 a reduced picture, 4 a mask; the older SubfileType: 2 a reduced picture
+  const full = all.filter((d) => !(num(d.tags, 254, 0) & 5) && num(d.tags, 255, 0) !== 2);
+  const pages = full.filter(({ tags }) => {
+    const { w, h } = size(tags);
+    if (!w || !h || Math.max(w, h) > PREVIEW_SIDE) return true;
+    return !full.some((o) => {
+      const s = size(o.tags);
+      return s.w >= 3 * w && s.h > 0 && Math.abs((s.w * h) / (s.h * w) - 1) < 0.05;
+    });
+  });
+  return pages.length ? pages : [all[0]!];
+}
+
+/** Directories of a TIFF looked at, at most (a damaged file may give no end of them). */
+const MAX_PAGES = 4096;
+
+/** How many pages a TIFF has. */
+export function tiffPages(bytes: Uint8Array): number {
+  return pagesAt(bytes).length;
+}
+
+/**
+ * Whether a page of a TIFF is not whole: a part of its picture lies past the end of the file, or the file says of
+ * another page and ends before it (the pages there would be taken for all of them).
+ */
+export function tiffCutShort(bytes: Uint8Array, page = 1): boolean {
+  const tags = pagesAt(bytes)[page - 1]?.tags;
+  if (!tags) return false;
+  const tiled = tags.has(322);
+  const offsets = nums(tags, tiled ? 324 : 273);
+  const counts = nums(tags, tiled ? 325 : 279);
+  // a strip that says no length, or too much of one (some writers do): that it begins in the file is all to be known
+  const plain = num(tags, 259, 1) === 1;
+  if (offsets.some((o, i) => o >= bytes.length || (!plain && o + (counts[i] ?? 0) > bytes.length))) return true;
+  if (plain && !tiled && offsets.length) {
+    const planes = num(tags, 284, 1) === 2 ? num(tags, 277, 1) : 1;
+    const row = Math.ceil((num(tags, 256, 0) * (planes > 1 ? 1 : num(tags, 277, 1)) * (nums(tags, 258)[0] ?? 1)) / 8);
+    const height = num(tags, 257, 0);
+    const rows = Math.min(height, num(tags, 278, height) || height);
+    const last = height - (Math.ceil(height / rows) - 1) * rows;
+    const perPlane = offsets.length / planes;
+    if (offsets.some((o, i) => o + row * ((i + 1) % perPlane === 0 ? last : rows) > bytes.length)) return true;
+  }
+  const le = bytes[0] === 0x49;
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const seen = new Set<number>();
+  let at = v.getUint32(4, le);
+  while (at && !seen.has(at) && seen.size < MAX_PAGES) {
+    if (at + 2 > bytes.length) return true;
+    seen.add(at);
+    at = readIfd(v, bytes, at, le).next;
+  }
+  return false;
+}
+
+/** How a page of a TIFF is to be turned to be seen as it is shown (its Orientation, 1–8), undefined when it says none. */
+export function tiffOrientation(bytes: Uint8Array, page = 1): number | undefined {
+  const d = pagesAt(bytes)[page - 1];
+  const o = d ? num(d.tags, 274, 0) : 0;
+  return o >= 1 && o <= 8 ? o : undefined;
+}
+
+/**
+ * A TIFF as a file whose only page is this one, for a program that reads the first page alone: the same bytes, its
+ * header at that page's directory and no directory after it.
+ */
+export function tiffPageAlone(bytes: Uint8Array, page: number): Uint8Array {
+  const d = pagesAt(bytes)[page - 1];
+  if (!d) throw new TiffError(`a TIFF with no page ${page}`);
+  const le = bytes[0] === 0x49;
+  const out = new Uint8Array(bytes);
+  const v = new DataView(out.buffer);
+  v.setUint32(4, d.at, le);
+  const end = d.at + 2 + v.getUint16(d.at, le) * 12;
+  if (end + 4 <= out.length) v.setUint32(end, 0, le);
+  return out;
+}
+
+/** The picture of a page of a TIFF (the first unless asked), turned as its Orientation says. */
+export function decodeTiff(bytes: Uint8Array, page = 1): RawImage {
+  const le = bytes[0] === 0x49;
+  const tags = pagesAt(bytes)[page - 1]?.tags;
+  if (!tags) throw new TiffError(`a TIFF with no page ${page}`);
   const width = num(tags, 256, 0);
   const height = num(tags, 257, 0);
-  if (!width || !height || width * height > MAX_PIXELS) throw new TiffError(`a TIFF of ${width}×${height} pixels cannot be read`);
+  if (!width || !height) throw new TiffDamaged("a damaged TIFF: its picture has no size");
+  if (width * height > MAX_PIXELS) throw new TiffError(`a TIFF of ${width}×${height} pixels cannot be read`);
   const compression = num(tags, 259, 1);
   const photometric = num(tags, 262, compression >= 2 && compression <= 4 ? 0 : 1);
   const spp = num(tags, 277, 1);
@@ -96,7 +187,8 @@ export function decodeTiff(bytes: Uint8Array): RawImage {
   const th = tiled ? num(tags, 323, height) : Math.min(height, num(tags, 278, height) || height);
   const offsets = nums(tags, tiled ? 324 : 273);
   const counts = nums(tags, tiled ? 325 : 279);
-  if (!offsets.length) throw new TiffError("a TIFF with no picture data");
+  if (!offsets.length) throw new TiffDamaged("a TIFF with no picture data");
+  if (offsets.every((o) => o >= bytes.length)) throw new TiffDamaged("a TIFF cut off before its picture");
   if (![1, 2, 4, 8, 16].includes(bps)) throw new TiffError(`a TIFF of ${bps} bits a sample cannot be read`);
   if (num(tags, 339, 1) === 3) throw new TiffError("a TIFF of floating-point samples cannot be read");
   const across = Math.ceil(width / tw);

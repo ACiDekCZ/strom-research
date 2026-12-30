@@ -12,6 +12,30 @@ export function isGif(bytes: Uint8Array): boolean {
   return bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38;
 }
 
+/** Whether the file ends within its first picture. */
+export function gifCutShort(bytes: Uint8Array): boolean {
+  if (bytes.length < 13) return true;
+  let pos = 13 + (bytes[10]! & 0x80 ? 3 << ((bytes[10]! & 7) + 1) : 0);
+  /** Past the blocks that begin here; undefined when the file ends before their end. */
+  const past = (p: number): number | undefined => {
+    while (p < bytes.length) {
+      const n = bytes[p]!;
+      if (!n) return p + 1;
+      p += n + 1;
+    }
+    return undefined;
+  };
+  while (pos < bytes.length) {
+    const kind = bytes[pos];
+    if (kind === 0x2c) return past(pos + 11 + (bytes[pos + 9]! & 0x80 ? 3 << ((bytes[pos + 9]! & 7) + 1) : 0)) === undefined;
+    if (kind !== 0x21) return false; // its end, or damaged: the decoder says which
+    const next = past(pos + 2);
+    if (next === undefined) return true;
+    pos = next;
+  }
+  return true;
+}
+
 export function decodeGif(bytes: Uint8Array): RawImage {
   if (!isGif(bytes) || bytes.length < 13) throw new GifError("not a GIF file");
   const u16 = (p: number) => bytes[p]! | (bytes[p + 1]! << 8);
@@ -75,6 +99,8 @@ export function decodeGif(bytes: Uint8Array): RawImage {
       total += n;
       pos += n;
     }
+    // cut off before anything of the picture: none (one cut in the middle shows what it has)
+    if (parts.every((p) => !p.length)) throw new GifError("a GIF cut off before its picture");
     const data = new Uint8Array(total);
     let at = 0;
     for (const p of parts) {

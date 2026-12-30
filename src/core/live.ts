@@ -2197,7 +2197,9 @@ function listTaskView(tree: Tree, t: Task, pos?: number): Record<string, unknown
  *   app of that id; `read.not-ready` 503 {why} (and `resets`) — accepts.read.why
  * - `read.bad-body` 400; `read.lang` 400 {lang}; `read.region` 400; `read.no-person` 404 {person}
  * - `read.no-file` 404 / 410 {sha} — no such file in the research / not on this computer; `read.type` 415 {sha, mime};
- *   `read.large` 413 {sha, mb}; `read.pages` 413 {pages}
+ *   `read.convert` 415 {file, …} — a picture this computer cannot convert, or cut short; the sentence says what to do;
+ *   `read.large` 413 {sha, mb}; `read.pages` 413 {pages}. What can be sent to be read: accepts.read.types (WebP, TIFF, GIF
+ *   and BMP too, where this computer reads them); a TIFF of several pages is read whole, as a PDF
  * - `read.limit` 429 {per: queue | hour | day, most} (and Retry-After, `retry`); `read.busy` 409 {id} — again while read
  * - `read.no-page` 404, `read.page-gone` 410 {id, page}; `research.busy` 503 (`retry`); `read.failed` 500
  * - `read.with` 400 {at, field: agent | model | effort} — a reader not offered; `read.agent` 409 {at, agent, why, resets}

@@ -1,6 +1,8 @@
-// What a reader can read on this computer, and the JPEG it reads: a photo from a phone in HEIC, the pages of a PDF —
-// turned into JPEG for reading by what the system has (macOS sips and PDFKit, Windows' own decoders, poppler and
-// libheif on Linux), or by strom itself where a PDF is only scans (image/pdf.ts). The original is never changed: the
+// What a reader can read on this computer, and the JPEG it reads: a photo from a phone in HEIC, the pages of a PDF, a
+// WebP, a TIFF (each of its pages), a GIF, a BMP — turned into JPEG for reading by strom itself where it can (a PDF of
+// scans, image/pdf.ts; TIFF, GIF, BMP), else by what the system has (macOS sips and PDFKit, Windows' own decoders,
+// poppler, libheif, ImageMagick or dwebp on Linux). What a file is is told by its content, never by its name. The
+// original is never changed: the
 // JPEGs are a cache in .strom/converted/<sha>/ (made again from the original whenever needed; strom tidy keeps it
 // within limits). Where nothing here converts it, it is said — to a person in the research's language
 // (ui.error.read.*), to an agent in English.
@@ -14,19 +16,19 @@ import type { Env } from "./paths.ts";
 import { which } from "./which.ts";
 import { decodeJpeg } from "../image/jpeg-decode.ts";
 import { encodeJpeg } from "../image/jpeg-encode.ts";
-import { rotate } from "../image/image.ts";
-import { decodeImage, decodePicture, encodeImage, formatOf, pictureKind, withoutExif, type ImageFormat } from "../image/index.ts";
+import { rotate, upright } from "../image/image.ts";
+import { cutShort, decodeImage, decodePicture, encodeImage, formatOf, pictureKind, shownSize, webpOrientation, withoutExif, type ImageFormat } from "../image/index.ts";
 import { pdfScans } from "../image/pdf.ts";
-import { TiffError } from "../image/tiff.ts";
+import { TiffDamaged, TiffError, tiffOrientation, tiffPageAlone, tiffPages } from "../image/tiff.ts";
 
-/** How a HEIC photo or a PDF becomes JPEG here. */
+/** How a HEIC photo, a PDF or another picture becomes JPEG here. */
 export type Converter = "sips" | "winrt" | "heif-convert" | "magick" | "pdfkit" | "windows-pdf" | "pdftoppm" | "dwebp";
 
 export interface Ways {
   heic?: Converter;
   /** A PDF drawn by the system: any PDF (a PDF of scans is read by strom itself everywhere). */
   pdf?: Converter;
-  /** Another picture strom does not decode itself (WebP, a kind of TIFF it does not read), for its preview. */
+  /** Another picture strom does not decode itself (WebP, a kind of TIFF it does not read). */
   picture?: Converter;
   /** A WebP alone (dwebp, where nothing converts any picture). */
   webp?: Converter;
@@ -91,18 +93,28 @@ export function heifCodecs(env: Env, run: Run = spawn): boolean {
 export const HEIF_CHECK = "Get-AppxPackage -Name Microsoft.HEIFImageExtension, 'Microsoft.HEVCVideoExtension*' | ForEach-Object { $_.Name }";
 
 /**
- * What a reader can read on this computer, as types of files: JPEG and PNG always; HEIC where it converts; PDF where
- * the system draws any PDF (a PDF of scans alone is read anywhere, but nobody knows beforehand which a PDF is).
+ * What a reader can read on this computer, as types of files: JPEG, PNG, TIFF, GIF and BMP always (strom decodes them; a
+ * rare kind of TIFF may still need the system, its conversion says so); HEIC and WebP where they convert; PDF where the
+ * system draws any PDF (a PDF of scans alone is read anywhere, but nobody knows beforehand which a PDF is).
  */
 export function readableTypes(env: Env, platform: NodeJS.Platform = process.platform, run: Run = spawn): string[] {
   const w = waysHere(env, platform, run);
-  return ["image/jpeg", "image/png", ...(w.heic ? ["image/heic", "image/heif"] : []), ...(w.pdf ? ["application/pdf"] : [])];
+  return [
+    "image/jpeg",
+    "image/png",
+    ...(w.heic ? ["image/heic", "image/heif"] : []),
+    ...(w.pdf ? ["application/pdf"] : []),
+    ...((w.picture ?? w.webp) ? ["image/webp"] : []),
+    "image/tiff",
+    "image/gif",
+    "image/bmp",
+  ];
 }
 
 export interface Readable {
   /** The JPEG or PNG a reader reads: the file itself, or the page made of it. */
   file: string;
-  /** Pages of the document (a PDF's; 1 for a picture). */
+  /** Pages of the document (a PDF's or a TIFF's; 1 for another picture). */
   pages: number;
   /** How it was made readable: as it is, or converted (and by what). */
   how: "as-is" | "embedded" | Converter;
@@ -165,26 +177,27 @@ function settle(work: string, dir: string, info: Info): void {
 }
 
 /**
- * The file a reader reads for page `page` (1 = the first) of an image or a document: a JPEG or PNG as it is; a HEIC
- * photo or a PDF page converted to JPEG in the cache. Throws a StromError with a code when this computer cannot
- * convert it (read.heic, read.pdf-render), when it is no picture (read.type), when the page is not there (read.page) or the
- * conversion failed (read.convert).
+ * The file a reader reads for page `page` (1 = the first) of an image or a document: a JPEG or PNG as it is; anything
+ * else (a HEIC photo, a PDF's page, a WebP, a TIFF's page, the first picture of a GIF, a BMP) as a JPEG in the cache.
+ * Throws a StromError with a code when this computer cannot convert it (read.heic, read.pdf-render; read.type for a
+ * WebP or a rare TIFF), when it is no picture (read.type), when the page is not there (read.page) or the conversion
+ * failed (read.convert).
  */
-export function readableFile(root: string, file: string, opts: { env: Env; page?: number; platform?: NodeJS.Platform; run?: Run }): Readable {
+export function readableFile(root: string, file: string, opts: { env: Env; page?: number; /** the name errors say (else the file's) */ name?: string; platform?: NodeJS.Platform; run?: Run }): Readable {
   const page = opts.page ?? 1;
-  const f = formatOf(head(file));
-  const name = path.basename(file);
+  const f = pictureKind(head(file));
+  const name = opts.name ?? path.basename(file);
   if (f === "jpeg" || f === "png") {
     if (page !== 1) throw pageError(name, page, 1);
     return { file, pages: 1, how: "as-is" };
   }
-  if (f !== "heic" && f !== "pdf")
-    throw new StromError(`${name} is no picture a reader reads (JPEG, PNG, HEIC or PDF${f !== "unknown" ? `; this is ${f.toUpperCase()}` : ""}) — the original stays as it is`, {
+  if (f === "unknown")
+    throw new StromError(`${name} is no picture a reader reads (JPEG, PNG, HEIC, WebP, TIFF, GIF, BMP or PDF), or a damaged one — the original stays as it is`, {
       code: "read.type",
       params: { file: name },
       hint: "save it as JPEG (any image viewer can) and give that",
     });
-  if (f === "heic" && page !== 1) throw pageError(name, page, 1);
+  if (f !== "pdf" && f !== "tiff" && page !== 1) throw pageError(name, page, 1);
   const dir = convertedDir(root, file);
   const target = path.join(dir, `${page}.jpg`);
   const info = readInfo(dir);
@@ -205,13 +218,26 @@ export function readableFile(root: string, file: string, opts: { env: Env; page?
   const work = path.join(path.dirname(dir), `.${path.basename(dir)}-${process.pid}-${crypto.randomBytes(3).toString("hex")}`);
   fs.mkdirSync(work, { recursive: true });
   try {
-    const made = f === "heic" ? heicToJpeg(file, work, opts.env, platform, run) : pdfToJpeg(file, work, page, opts.env, platform, run);
+    const made =
+      f === "heic" ? heicToJpeg(file, work, opts.env, platform, run, name) : f === "pdf" ? pdfToJpeg(file, work, page, opts.env, platform, run, name) : pictureToJpeg(file, f, work, page, { env: opts.env, platform, run, name });
     if (page > made.pages) throw pageError(name, page, made.pages);
     settle(work, dir, made);
     if (!fs.existsSync(target)) throw convertError(name, "no page came of it");
     return { file: target, pages: made.pages, how: made.how };
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The size of the page a reader reads, as it is shown (a JPEG turned by its EXIF has its sides swapped); undefined when
+ * it is no picture or cannot be made readable here (its reading says why).
+ */
+export function readableSize(root: string, file: string, opts: { env: Env; page?: number }): { width: number; height: number } | undefined {
+  try {
+    return shownSize(new Uint8Array(fs.readFileSync(readableFile(root, file, opts).file)));
+  } catch {
+    return undefined;
   }
 }
 
@@ -248,8 +274,7 @@ export function noPdfError(name: string, platform: NodeJS.Platform = process.pla
   });
 }
 
-function heicToJpeg(file: string, work: string, env: Env, platform: NodeJS.Platform, run: Run): Info {
-  const name = path.basename(file);
+function heicToJpeg(file: string, work: string, env: Env, platform: NodeJS.Platform, run: Run, name: string): Info {
   const how = waysHere(env, platform, run).heic;
   if (!how) throw noHeicError(name, platform);
   const out = path.join(work, "1.jpg");
@@ -268,24 +293,70 @@ function convertCommand(how: Converter, file: string, out: string, env: Env, run
   return run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINRT_HEIC], { env: { ...env, STROM_IN: file, STROM_OUT: out }, timeout: CONVERT_MS });
 }
 
+/** Said where nothing here converts a WebP, or a TIFF of a kind strom does not read (`why`: what kind). */
+export function noPictureError(name: string, kind: "webp" | "tiff", platform: NodeJS.Platform = process.platform, why?: string): StromError {
+  return new StromError(`${name}: ${kind === "webp" ? "a WebP picture" : `this TIFF${why ? ` (${why})` : ""}`} cannot be converted on this computer — the original stays as it is`, {
+    code: "read.type",
+    textCode: "read.picture",
+    params: { file: name },
+    ...(platform === "linux" ? { hintCode: kind === "webp" ? "read.picture.webp.linux" : "read.picture.tiff.linux" } : {}),
+    hint: platform === "linux" ? `install ${kind === "webp" ? "dwebp (the package webp) or ImageMagick" : "ImageMagick"}, or save the picture as JPEG` : "save it as JPEG (any image viewer can) and give that",
+  });
+}
+
 /**
- * A picture strom does not decode itself (a WebP; a TIFF of a kind tiff.ts does not read) converted by the system into
- * `outDir`, for a preview: the JPEG or PNG made (its first frame or page). Throws a StromError `read.type` where nothing
- * here converts it, `read.convert` when the conversion fails. The original is never changed.
+ * A picture strom does not decode itself (a WebP; a TIFF of a kind tiff.ts does not read, its page `page`) converted by
+ * the system into `outDir`: the JPEG or PNG made (of its first frame), turned as the picture is shown with no EXIF left.
+ * Every converter gives the picture as it lies in its file, and the orientation is read from the original: some keep
+ * it (sips), some drop it without a word (dwebp). Throws a StromError `read.type` where nothing here converts it,
+ * `read.convert` when the conversion fails. The original is never changed.
  */
-export function pictureToReadable(file: string, kind: "webp" | "tiff", outDir: string, opts: { env: Env; platform?: NodeJS.Platform; run?: Run }): string {
+export function pictureToReadable(file: string, kind: "webp" | "tiff", outDir: string, opts: { env: Env; page?: number; platform?: NodeJS.Platform; run?: Run; name?: string; why?: string }): string {
   const platform = opts.platform ?? process.platform;
   const run = opts.run ?? spawn;
-  const name = path.basename(file);
+  const name = opts.name ?? path.basename(file);
   const ways = waysHere(opts.env, platform, run);
   const how = ways.picture ?? (kind === "webp" ? ways.webp : undefined);
-  if (!how) throw new StromError(`${name}: a ${kind.toUpperCase()} picture cannot be converted on this computer — the original stays as it is`, { code: "read.type", params: { file: name } });
+  if (!how) throw noPictureError(name, kind, platform, opts.why);
   const out = path.join(outDir, how === "dwebp" ? "picture.png" : "picture.jpg");
   const o = { env: opts.env, timeout: CONVERT_MS };
-  // the first frame or page alone
-  const r = how === "dwebp" ? run("dwebp", [file, "-o", out], o) : how === "magick" ? run("magick", [`${file}[0]`, "-auto-orient", "-quality", "92", out], o) : convertCommand(how, file, out, opts.env, run);
+  const bytes = new Uint8Array(fs.readFileSync(file));
+  let from = file;
+  let orient: number | undefined;
+  if (kind === "webp") orient = webpOrientation(bytes);
+  else {
+    const page = opts.page ?? 1;
+    try {
+      orient = tiffOrientation(bytes, page);
+      // the converters read the first page alone: another one goes to them as a file of its own
+      if (tiffPages(bytes) > 1) {
+        from = path.join(outDir, "page.tif");
+        fs.writeFileSync(from, tiffPageAlone(bytes, page));
+      }
+    } catch (e) {
+      throw convertError(name, e instanceof Error ? e.message : String(e));
+    }
+  }
+  const r =
+    how === "dwebp"
+      ? run("dwebp", [from, "-o", out], o)
+      : how === "magick"
+        ? run("magick", [`${from}[0]`, "-quality", "92", out], o) // the first frame alone
+        : how === "winrt"
+          ? run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINRT_PICTURE], { env: { ...opts.env, STROM_IN: from, STROM_OUT: out }, timeout: CONVERT_MS })
+          : convertCommand(how, from, out, opts.env, run);
+  if (from !== file) fs.rmSync(from, { force: true });
   const made = r.status === 0 && fs.existsSync(out) ? formatOf(head(out)) : "unknown";
   if (made !== "jpeg" && made !== "png") throw convertError(name, firstLine(r.stderr || r.stdout) || `${how} gave no picture`);
+  if (made === "jpeg" || (orient ?? 1) > 1) {
+    const got = new Uint8Array(fs.readFileSync(out));
+    try {
+      const flat = (orient ?? 1) > 1 ? encodeImage(upright(decodeImage(got), orient), made, 92) : withoutExif(got);
+      if (flat !== got) fs.writeFileSync(out, flat);
+    } catch (e) {
+      throw convertError(name, e instanceof Error ? e.message : String(e));
+    }
+  }
   return out;
 }
 
@@ -296,6 +367,11 @@ export function kindOfPicture(file: string): ImageFormat | "bmp" {
   } catch {
     return "unknown";
   }
+}
+
+/** Whether a file is one a reader reads a page from: a picture or a PDF by its name, else by its content (nothing is converted to say it). */
+export function readsPages(file: string): boolean {
+  return /\.(jpe?g|png|hei[cf]|pdf|webp|tiff?|gif|bmp)$/iu.test(file) || kindOfPicture(file) !== "unknown";
 }
 
 /**
@@ -319,6 +395,7 @@ interface Failed {
   /** It was stopped after so long, as its export had no more time: tried again only with more. */
   ms?: number;
   code?: string;
+  textCode?: string;
   message?: string;
 }
 
@@ -359,7 +436,7 @@ export function cuttableFile(root: string, file: string, opts: { env: Env; ms?: 
   const before = readFailed(note);
   if (before && before.ways === ways) {
     if (before.ms !== undefined && opts.ms !== undefined && opts.ms <= before.ms) return NOT_NOW;
-    if (before.ms === undefined && Math.abs(Date.now() - before.at) < FAILED_AGAIN_MS) throw new StromError(before.message ?? name, { code: before.code ?? "read.convert", params: { file: name } });
+    if (before.ms === undefined && Math.abs(Date.now() - before.at) < FAILED_AGAIN_MS) throw new StromError(before.message ?? name, { code: before.code ?? "read.convert", ...(before.textCode ? { textCode: before.textCode } : {}), params: { file: name } });
   }
   if (opts.make === false) return NOT_NOW;
   let stopped = false;
@@ -371,8 +448,7 @@ export function cuttableFile(root: string, file: string, opts: { env: Env; ms?: 
     return r;
   };
   try {
-    if (kind === "heic" || kind === "pdf") readableFile(root, file, { env: opts.env, platform, run: inTime });
-    else pictureToCache(file, kind, dir, { env: opts.env, platform, run: inTime });
+    readableFile(root, file, { env: opts.env, platform, run: inTime });
     fs.rmSync(note, { force: true });
     return { file: target, asIs: false };
   } catch (e) {
@@ -380,7 +456,7 @@ export function cuttableFile(root: string, file: string, opts: { env: Env; ms?: 
     if (stopped || conversion)
       try {
         fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(note, JSON.stringify({ ways, at: Date.now(), ...(stopped ? { ms: opts.ms } : { code: "read.convert", message: (e as Error).message }) } satisfies Failed));
+        fs.writeFileSync(note, JSON.stringify({ ways, at: Date.now(), ...(stopped ? { ms: opts.ms } : { code: "read.convert", ...(e instanceof StromError && e.textCode ? { textCode: e.textCode } : {}), message: (e as Error).message }) } satisfies Failed));
       } catch {
         // not remembered: tried again the next time
       }
@@ -398,35 +474,44 @@ function readFailed(file: string): Failed | undefined {
   }
 }
 
-/** The JPEG of a picture that is no JPEG, PNG, HEIC or PDF put into the cache: decoded by strom (GIF, BMP, TIFF), else by the system (a WebP, a TIFF strom does not read). */
-function pictureToCache(file: string, kind: "webp" | "tiff" | "gif" | "bmp", dir: string, opts: { env: Env; platform: NodeJS.Platform; run: Run }): void {
-  const work = path.join(path.dirname(dir), `.${path.basename(dir)}-${process.pid}-${crypto.randomBytes(3).toString("hex")}`);
-  fs.mkdirSync(work, { recursive: true });
-  const out = path.join(work, "1.jpg");
-  const bySystem = (k: "webp" | "tiff"): Info => {
+/** The JPEG of a picture that is no JPEG, PNG, HEIC or PDF (its page `page`): decoded by strom (GIF, BMP, TIFF), else by the system (a WebP, a TIFF strom does not read). */
+function pictureToJpeg(file: string, kind: "webp" | "tiff" | "gif" | "bmp", work: string, page: number, opts: { env: Env; platform: NodeJS.Platform; run: Run; name: string }): Info {
+  const { name } = opts;
+  const out = path.join(work, `${page}.jpg`);
+  const bySystem = (k: "webp" | "tiff", pages: number, why?: string): Info => {
     const how = waysHere(opts.env, opts.platform, opts.run);
-    const made = pictureToReadable(file, k, work, opts);
+    const made = pictureToReadable(file, k, work, { ...opts, page, ...(why ? { why } : {}) });
     // a PNG (dwebp) as a JPEG too: one picture in the cache, whatever made it
     if (formatOf(head(made)) === "png") {
       fs.writeFileSync(out, encodeImage(decodeImage(new Uint8Array(fs.readFileSync(made))), "jpeg", 92));
       fs.rmSync(made);
     } else fs.renameSync(made, out);
-    return { pages: 1, how: how.picture ?? how.webp ?? "as-is" };
+    return { pages, how: how.picture ?? how.webp ?? "as-is" };
   };
+  const bytes = new Uint8Array(fs.readFileSync(file));
+  let pages = 1;
   try {
-    let info: Info;
-    if (kind === "webp") info = bySystem("webp");
-    else
-      try {
-        fs.writeFileSync(out, encodeImage(decodePicture(new Uint8Array(fs.readFileSync(file))), "jpeg", 92));
-        info = { pages: 1, how: "embedded" };
-      } catch (e) {
-        if (kind !== "tiff" || !(e instanceof TiffError)) throw convertError(path.basename(file), e instanceof Error ? e.message : String(e));
-        info = bySystem("tiff");
-      }
-    settle(work, dir, info);
-  } finally {
-    fs.rmSync(work, { recursive: true, force: true });
+    if (kind === "tiff") pages = tiffPages(bytes);
+    // what is missing of it would be read as an empty place: "nothing there" of what nobody saw
+    if (cutShort(bytes, kind, page))
+      throw new StromError(`${name} is cut short: a part of its picture is missing, so it is not read — the original stays as it is`, {
+        code: "read.convert",
+        textCode: "read.cut",
+        params: { file: name },
+        hint: "get the file again, whole (the download or the copy broke off)",
+      });
+  } catch (e) {
+    if (e instanceof StromError) throw e;
+    if (!(e instanceof TiffError) || e instanceof TiffDamaged) throw convertError(name, e instanceof Error ? e.message : String(e));
+  }
+  if (kind === "webp") return bySystem("webp", 1);
+  try {
+    if (page > pages) return { pages, how: "embedded" };
+    fs.writeFileSync(out, encodeImage(decodePicture(bytes, page), "jpeg", 92));
+    return { pages, how: "embedded" };
+  } catch (e) {
+    if (kind !== "tiff" || !(e instanceof TiffError) || e instanceof TiffDamaged) throw convertError(name, e instanceof Error ? e.message : String(e));
+    return bySystem("tiff", pages, e.message);
   }
 }
 
@@ -434,8 +519,7 @@ function firstLine(s: string): string {
   return (s.split(/\r?\n/).find((l) => l.trim()) ?? "").trim().slice(0, 200);
 }
 
-function pdfToJpeg(file: string, work: string, page: number, env: Env, platform: NodeJS.Platform, run: Run): Info {
-  const name = path.basename(file);
+function pdfToJpeg(file: string, work: string, page: number, env: Env, platform: NodeJS.Platform, run: Run, name: string): Info {
   // the pages asked, so many at a time: page 12 brings 11–20
   const from = Math.floor((page - 1) / PDF_PAGES) * PDF_PAGES + 1;
   const to = from + PDF_PAGES - 1;
@@ -533,6 +617,9 @@ $encoder.SetSoftwareBitmap($bitmap)
 AwaitAction ($encoder.FlushAsync())
 $out.Dispose(); $stream.Dispose()
 `;
+
+/** Windows: another picture (a WebP, a TIFF) decoded by Windows, as it lies in its file (its orientation is read from the original). */
+export const WINRT_PICTURE = WINRT_HEIC.replace("::RespectExifOrientation", "::IgnoreExifOrientation");
 
 /**
  * Windows: the pages STROM_FROM–STROM_TO of a PDF drawn by Windows (Windows.Data.Pdf, part of Windows 10 and 11),

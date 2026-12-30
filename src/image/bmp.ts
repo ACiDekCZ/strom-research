@@ -16,6 +16,22 @@ export function isBmp(bytes: Uint8Array): boolean {
   return [12, 16, 40, 52, 56, 64, 108, 124].includes(header);
 }
 
+/** Whether the file ends before the last row of its picture (a compressed one: before the size its header says). */
+export function bmpCutShort(bytes: Uint8Array): boolean {
+  if (bytes.length < 26) return true;
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const dataAt = v.getUint32(10, true);
+  const old = v.getUint32(14, true) === 12;
+  if (!old && bytes.length < 38) return true;
+  const width = old ? v.getUint16(18, true) : v.getInt32(18, true);
+  const height = Math.abs(old ? v.getInt16(20, true) : v.getInt32(22, true));
+  const bpp = v.getUint16(old ? 24 : 28, true);
+  const compression = old || v.getUint32(14, true) < 40 ? 0 : v.getUint32(30, true);
+  if (compression !== 0 && compression !== 3 && compression !== 6) return dataAt + v.getUint32(34, true) > bytes.length;
+  // the padding of the last row may be left out
+  return dataAt + Math.floor((bpp * width + 31) / 32) * 4 * (height - 1) + Math.ceil((bpp * width) / 8) > bytes.length;
+}
+
 export function decodeBmp(bytes: Uint8Array): RawImage {
   if (!isBmp(bytes)) throw new BmpError("not a BMP file");
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -53,6 +69,7 @@ export function decodeBmp(bytes: Uint8Array): RawImage {
   }
   if (width <= 0 || height <= 0 || width * height > MAX_PIXELS) throw new BmpError(`a BMP of ${width}×${height} pixels cannot be read`);
   if (![1, 2, 4, 8, 16, 24, 32].includes(bpp)) throw new BmpError(`a BMP of ${bpp} bits a pixel cannot be read`);
+  if (dataAt >= bytes.length) throw new BmpError("a BMP cut off before its picture");
   let palette: number[][] = [];
   if (bpp <= 8) {
     const entry = header === 12 ? 3 : 4;

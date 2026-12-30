@@ -66,7 +66,7 @@ function kindOf(file: string, text?: string): Input["kind"] {
       // not JSON: other
     }
   }
-  if ([".jpg", ".jpeg", ".png", ".tif", ".tiff", ".gif", ".webp", ".heic", ".pdf"].includes(ext)) return "document";
+  if ([".jpg", ".jpeg", ".png", ".tif", ".tiff", ".gif", ".webp", ".heic", ".bmp", ".pdf"].includes(ext)) return "document";
   if ([".txt", ".md", ".rtf", ".doc", ".docx", ".odt", ".html", ".csv"].includes(ext)) return "text";
   return "other";
 }
@@ -221,7 +221,7 @@ function groupTask(tree: Tree, inputs: Input[], research: string | undefined, im
 
 /** More images than this in one folder look like the scans of a book, not family documents. */
 export const BOOK_OF_SCANS = 20;
-export const IMAGE_EXT = new Set([".jpg", ".jpeg", ".png", ".tif", ".tiff", ".jp2", ".gif", ".webp", ".heic"]);
+export const IMAGE_EXT = new Set([".jpg", ".jpeg", ".png", ".tif", ".tiff", ".jp2", ".gif", ".webp", ".heic", ".bmp"]);
 
 register(
   {

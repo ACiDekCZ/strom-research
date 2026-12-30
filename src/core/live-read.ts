@@ -22,7 +22,7 @@ import { APP_READ_FROM, alive, backBefore, buildResult, DOC_PAGES, FINAL_STATES,
 import { knownOriginal } from "./originals.ts";
 import { readableTypes } from "./readable.ts";
 import { makeView } from "./views.ts";
-import { inputPath } from "./media.ts";
+import { inputPath, mimeOfContent } from "./media.ts";
 import { sandboxOf } from "./sandbox.ts";
 import { AGENTS, findAgent } from "./which.ts";
 import { hasDesktopApp } from "./apps.ts";
@@ -616,7 +616,7 @@ export class AppReadings {
     this.json(res, 200, { ...r, ...expect, pages: r.pages.map((p) => ({ ...p, image: `read/${id}/page/${p.n}.jpg` })) });
   }
 
-  /** GET /read/<id>/page/<n>.jpg: the page upright as a JPEG of 2000 px at most (a HEIC's, a PDF's page too). */
+  /** GET /read/<id>/page/<n>.jpg: the page upright as a JPEG of 2000 px at most (a picture's of another format, a PDF's page too). */
   private page(res: http.ServerResponse, id: string, rest: string): void {
     const m = /^(\d{1,3})\.jpg$/u.exec(rest);
     const got = this.open(id);
@@ -741,7 +741,9 @@ export class AppReadings {
       const known = knownOriginal(tree, shared, sha);
       if (!known) return { code: 404, body: refusal(`the research has no file ${sha} (PUT /media/${sha} first)`, "read.no-file", { sha }) };
       if (!known.file || !fs.existsSync(known.file)) return { code: 410, body: refusal(`the file ${sha} is not on this computer`, "read.no-file", { sha }) };
-      if (!types.includes(known.mime)) return { code: 415, body: refusal(`a reader reads no ${known.mime} here`, "read.type", { sha, mime: known.mime }) };
+      // by what it is, whatever its name says; one of no known content by what it is kept as
+      const mime = mimeOfContent(known.file) ?? known.mime;
+      if (!types.includes(mime)) return { code: 415, body: refusal(`a reader reads no ${mime} here`, "read.type", { sha, mime }) };
       if (known.bytes > READ_MAX_BYTES) return { code: 413, body: refusal(`larger than a reading takes (${READ_MAX_BYTES / 1024 / 1024} MB)`, "read.large", { sha, mb: String(READ_MAX_BYTES / 1024 / 1024) }) };
       records.push(known.id);
       const name = this.names.get(sha);
@@ -897,7 +899,7 @@ export class AppReadings {
       if (code === EXIT.locked) return reply(503, { ...refusal(why, "research.busy"), retry: 5 });
       const said = typeof data.code === "string" ? data.code : "";
       const params = data.params && typeof data.params === "object" ? Object.fromEntries(Object.entries(data.params as Record<string, unknown>).map(([k, v]) => [k, String(v)])) : {};
-      // what the reading cannot read (a type, a PDF no system here draws, a HEIC not converted), too many pages
+      // what the reading cannot read (a type, a PDF no system here draws, a picture not converted), too many pages
       if (/^read\.(type|pdf-render|heic|convert|page)/u.test(said)) return reply(415, refusal(why, said, params));
       if (said === "read.pages") return reply(413, refusal(why, said, params));
       // a source read again that cannot be (it went, its original, read again meanwhile), a reader the CLI has none of

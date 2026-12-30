@@ -215,6 +215,62 @@ export function makeTiff(img: RawImage, o: { compression?: 1 | 8 | 32773; rows?:
   return new Uint8Array(Buffer.concat([head, ...strips, ...extra, count, ...dirEntries, Buffer.alloc(4)]));
 }
 
+/** TIFFs of one page each (makeTiff) as one TIFF of those pages, in their order: a scanner's document. */
+export function tiffOfPages(pages: Uint8Array[]): Uint8Array {
+  const parts: Buffer[] = [];
+  let size = 0;
+  let link = 4; // where the next page's directory is written: the header's own field first
+  pages.forEach((page, i) => {
+    const b = Buffer.from(page);
+    const base = size;
+    const dir = b.readUInt32LE(4);
+    const n = b.readUInt16LE(dir);
+    for (let k = 0; k < n; k++) {
+      const e = dir + 2 + k * 12;
+      const bytes = b.readUInt32LE(e + 4) * (b.readUInt16LE(e + 2) === 3 ? 2 : 4);
+      // the strips' places, wherever they are written, then the place of what does not fit in the entry
+      if (b.readUInt16LE(e) === 273) {
+        const at = bytes > 4 ? b.readUInt32LE(e + 8) : e + 8;
+        for (let j = 0; j < bytes; j += 4) b.writeUInt32LE(b.readUInt32LE(at + j) + base, at + j);
+      }
+      if (bytes > 4) b.writeUInt32LE(b.readUInt32LE(e + 8) + base, e + 8);
+    }
+    parts.push(b);
+    size += b.length;
+    if (size & 1) {
+      parts.push(Buffer.alloc(1));
+      size++;
+    }
+    if (i) {
+      const whole = Buffer.concat(parts);
+      whole.writeUInt32LE(base + dir, link);
+      parts.splice(0, parts.length, whole);
+    }
+    link = base + dir + 2 + n * 12;
+  });
+  return new Uint8Array(Buffer.concat(parts));
+}
+
+/** A simple WebP (one VP8 or VP8L chunk) of w×h with an EXIF orientation, in the extended form a phone writes. */
+export function webpWithOrientation(webp: Uint8Array, w: number, h: number, orient: number): Uint8Array {
+  const chunk = (name: string, data: Uint8Array) => {
+    const head = Buffer.alloc(8);
+    head.write(name, "latin1");
+    head.writeUInt32LE(data.length, 4);
+    return Buffer.concat([head, data, Buffer.alloc(data.length & 1)]);
+  };
+  const vp8x = Buffer.alloc(10);
+  vp8x[0] = 0x08; // it has an EXIF
+  vp8x.writeUIntLE(w - 1, 4, 3);
+  vp8x.writeUIntLE(h - 1, 7, 3);
+  const exif = exifSegment(orient).subarray(10); // its TIFF alone, without the JPEG's segment and "Exif"
+  const body = Buffer.concat([Buffer.from("WEBP", "latin1"), chunk("VP8X", vp8x), Buffer.from(webp).subarray(12), chunk("EXIF", exif)]);
+  const head = Buffer.alloc(8);
+  head.write("RIFF", "latin1");
+  head.writeUInt32LE(body.length, 4);
+  return new Uint8Array(Buffer.concat([head, body]));
+}
+
 function packBits(raw: Uint8Array): Uint8Array {
   const out: number[] = [];
   let p = 0;

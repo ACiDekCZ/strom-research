@@ -12,7 +12,7 @@ import type { Input, Media, Region, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { foldText, safeFolderName } from "./text.ts";
 import { runsArg } from "../cli/format.ts";
-import { formatOf } from "../image/index.ts";
+import { pictureKind } from "../image/index.ts";
 import { entriesOf } from "./scannames.ts";
 import { ofFolder } from "./remembered.ts";
 
@@ -58,6 +58,7 @@ const MIME: Record<string, string> = {
   ".gif": "image/gif",
   ".webp": "image/webp",
   ".heic": "image/heic",
+  ".bmp": "image/bmp",
   ".pdf": "application/pdf",
   ".txt": "text/plain",
   ".md": "text/markdown",
@@ -88,6 +89,9 @@ export function mimeOf(file: string): string {
   return MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream";
 }
 
+/** The images an entry is read and marked on: a JPEG or PNG as it is, the others from the JPEG made of them (readable.ts). */
+export const SCAN_MIME = /^image\/(jpeg|png|webp|tiff|gif|bmp)$/u;
+
 /** The type of bytes strom does not tell ("application/octet-stream"). */
 const OCTET = "application/octet-stream";
 
@@ -97,7 +101,7 @@ const told = (mime: string | undefined): boolean => {
   return !!t && t !== OCTET;
 };
 
-/** The types strom tells by a file's first bytes (image/index.ts formatOf), with the extension each is kept under. */
+/** The types strom tells by a file's first bytes (image/index.ts pictureKind), with the extension each is kept under. */
 const TYPE_OF_FORMAT: Record<string, { mime: string; ext: string }> = {
   jpeg: { mime: "image/jpeg", ext: ".jpg" },
   png: { mime: "image/png", ext: ".png" },
@@ -105,6 +109,7 @@ const TYPE_OF_FORMAT: Record<string, { mime: string; ext: string }> = {
   gif: { mime: "image/gif", ext: ".gif" },
   webp: { mime: "image/webp", ext: ".webp" },
   heic: { mime: "image/heic", ext: ".heic" },
+  bmp: { mime: "image/bmp", ext: ".bmp" },
   pdf: { mime: "application/pdf", ext: ".pdf" },
 };
 const EXT_OF_TYPE: Record<string, string> = Object.fromEntries(Object.values(TYPE_OF_FORMAT).map((x) => [x.mime, x.ext]));
@@ -114,19 +119,19 @@ const EXT_OF_TYPE: Record<string, string> = Object.fromEntries(Object.values(TYP
  * so too — a type decides how the file is shown, a page of the web never is one of them.
  */
 export function mimeOfForeign(head: Uint8Array, ext: string, said: string): string {
-  const content = TYPE_OF_FORMAT[formatOf(head)]?.mime;
+  const content = TYPE_OF_FORMAT[pictureKind(head)]?.mime;
   const named = MIME[ext];
   return said === content || (said === named && HANDED_EXT.has(ext)) ? said : (content ?? (HANDED_EXT.has(ext) ? named : undefined) ?? OCTET);
 }
 
-/** The type of a file by its first bytes (JPEG, PNG, TIFF, GIF, WebP, HEIC, PDF); undefined when not told or not read. */
+/** The type of a file by its first bytes (JPEG, PNG, TIFF, GIF, WebP, BMP, HEIC, PDF); undefined when not told or not read. */
 export function mimeOfContent(file: string): string | undefined {
   let fd: number | undefined;
   try {
     fd = fs.openSync(file, "r");
-    const head = Buffer.alloc(16);
+    const head = Buffer.alloc(32);
     const n = fs.readSync(fd, head, 0, head.length, 0);
-    return TYPE_OF_FORMAT[formatOf(head.subarray(0, n))]?.mime;
+    return TYPE_OF_FORMAT[pictureKind(head.subarray(0, n))]?.mime;
   } catch {
     return undefined;
   } finally {
@@ -798,7 +803,7 @@ export function transcriptNote(tree: Tree, s: Source): string | undefined {
   if (s.retracted || s.cited || s.transcript?.trim()) return undefined;
   const onScan = s.clips?.length || s.media?.some((id) => {
     const m = tree.get<Media>(id);
-    return !!m && /^image\/(jpeg|png)$/.test(mediaMime(m));
+    return !!m && SCAN_MIME.test(mediaMime(m));
   });
   if (!onScan) return undefined;
   return `note: write the words of the entry as they stand (its own language and spelling, unread letters [?]): strom source edit ${s.id} --transcript @<file> — the Strom app shows them next to its image`;
@@ -812,7 +817,7 @@ export function clipNote(tree: Tree, s: Source): string | undefined {
   if (s.retracted || s.cited || s.clips?.length || !s.media?.length) return undefined;
   const image = s.media.find((id) => {
     const m = tree.get<Media>(id);
-    return !!m && /^image\/(jpeg|png)$/.test(mediaMime(m));
+    return !!m && SCAN_MIME.test(mediaMime(m));
   });
   if (!image) return undefined;
   return `note: say where the entry is on ${image}: strom source edit ${s.id} --clip ${image}@x,y,w,h (the view you read it in prints it: strom media view ${image} --crop …) — the Strom app shows it cut out next to its words`;

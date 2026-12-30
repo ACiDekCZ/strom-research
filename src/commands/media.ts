@@ -11,7 +11,7 @@ import { register, type Typed } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { counted, lines, moreLine, paginate, runs, runsArg, shellArg, table, truncate } from "../cli/format.ts";
 import { textBeyondWait } from "../core/againwaitfix.ts";
-import { notFound, UsageError } from "../core/errors.ts";
+import { notFound, StromError, UsageError } from "../core/errors.ts";
 import type { Clip, Input, Media, RecordSet, Region, Repository, Source, Task } from "../core/model.ts";
 import { makeNote, makeNotes } from "../core/actions.ts";
 import { clipText, collectFiles, numberInName, coveringPart, inboxFolderFor, fileSha256, findImage, framedApart, imageNumbers, imageOfRef, imageRange, IMAGE_FILE_EXT, imagesAsGiven, inboxFolders, inputPath, isWhole, mediaMime, mimeOfFile, onlyParts, otherCopies, parseImageList, regionText, screenshotNamed, sharperCover, storeExtOf, storeShared, wholeSizeOf, type SharperCover } from "../core/media.ts";
@@ -19,7 +19,7 @@ import { create, listOpt, normId, requireRecord, update } from "../core/records.
 import { exifOrientation, imageSizeOfFile } from "../image/index.ts";
 import { fileToShown, shownToFile, turnsAcross } from "../image/image.ts";
 import { imageOf, pageOf } from "../core/calibration.ts";
-import { cropOf, describeView, ENLARGED_HINT, halves, makeView, mediaOrient, OVERVIEW_HINT, parseCrop, partRegion, partShown, readInHalves, REDUCED_HINT, SHARPER_SCAN, viewLine, viewRegion, viewSize, type View, type ViewMeta, type ViewSpec } from "../core/views.ts";
+import { convertedSize, cropOf, describeView, ENLARGED_HINT, halves, makeView, mediaOrient, OVERVIEW_HINT, parseCrop, partRegion, partShown, readInHalves, REDUCED_HINT, SHARPER_SCAN, viewLine, viewRegion, viewSize, type View, type ViewMeta, type ViewSpec } from "../core/views.ts";
 import { IMAGE_MAX, IMAGE_MAX_LARGE, OVERVIEW_MAX } from "../agents/images.ts";
 import { viewSizesFor, type ViewSizes } from "../core/viewsizes.ts";
 import { PROFILES } from "../agents/profiles.ts";
@@ -37,7 +37,8 @@ import { makeThumb, THUMB_SIZES } from "../core/thumbs.ts";
 import { batchPath } from "../core/batches.ts";
 import { fileBy, handFiles, heldImage, heldSaid, taskForFile, taskPeople } from "../core/taskfiles.ts";
 import { againPending, awaitedMissing, askedNow, bookFolders, bookTimes, folderFiles, handedImages, inboxState, inboxWaitOf, inboxWaits, numberBookFiles, numberFiles, numbersForTask, registeredImages, type Numbered, SETTLE_MS, unsettled, webWaitBook, DOWNLOADING, folderBusy, STALLED_MS, asideFiles, type AsideFile, type InboxWait } from "../core/inboxwait.ts";
-import { formatOf } from "../image/index.ts";
+import { pictureKind } from "../image/index.ts";
+import { tiffPageAlone, tiffPages } from "../image/tiff.ts";
 import { pdfScans } from "../image/pdf.ts";
 import { readableFile } from "../core/readable.ts";
 import { countUnknownAfterSave, liveBook } from "../core/books.ts";
@@ -948,18 +949,38 @@ export interface TakenForTask {
   state: Task["state"];
 }
 
-/** The pictures of a file sent for a task: an image as it is, a PDF page by page (its scans as they are, else made). */
+/** How many pages a TIFF has; 1 of one that cannot be read (its view says why). */
+function pagesOfTiff(bytes: Uint8Array): number {
+  try {
+    return tiffPages(bytes);
+  } catch {
+    return 1;
+  }
+}
+
+/** The pictures of a file sent for a task: an image as it is, a PDF or a TIFF of several pages page by page (its scans as they are, else made). */
 function picturesOf(tree: Tree, env: NodeJS.ProcessEnv, file: string, name: string, tmp: string): { file: string; ext: string }[] {
   const fd = fs.openSync(file, "r");
   const head = Buffer.alloc(64);
   const n = fs.readSync(fd, head, 0, 64, 0);
   fs.closeSync(fd);
-  const format = formatOf(head.subarray(0, n));
-  const EXT: Record<string, string> = { jpeg: ".jpg", png: ".png", tiff: ".tif", gif: ".gif", webp: ".webp", heic: ".heic" };
+  const format = pictureKind(head.subarray(0, n));
+  const EXT: Record<string, string> = { jpeg: ".jpg", png: ".png", tiff: ".tif", gif: ".gif", webp: ".webp", heic: ".heic", bmp: ".bmp" };
+  // a TIFF of several pages: page by page, as a PDF is — each a TIFF of its own, its pixels as they were
+  if (format === "tiff") {
+    const bytes = new Uint8Array(fs.readFileSync(file));
+    const of = pagesOfTiff(bytes);
+    if (of > 1)
+      return Array.from({ length: of }, (_, k) => {
+        const out = path.join(tmp, `page-${k + 1}.tif`);
+        fs.writeFileSync(out, tiffPageAlone(bytes, k + 1));
+        return { file: out, ext: ".tif" };
+      });
+  }
   if (EXT[format]) return [{ file, ext: EXT[format]! }];
   const named = path.extname(name).toLowerCase();
   if (format === "unknown" && IMAGE_EXT.has(named) && named !== ".pdf") return [{ file, ext: named }];
-  if (format !== "pdf") throw new UsageError(`${name} is no image of a book (JPEG, PNG, TIFF, HEIC, PDF)`, { code: "media.type", params: { name } });
+  if (format !== "pdf") throw new UsageError(`${name} is no image of a book (JPEG, PNG, TIFF, HEIC, WebP, GIF, BMP, PDF)`, { code: "media.type", params: { name } });
   const scans = pdfScans(fs.readFileSync(file));
   if (scans && scans.pages > 0 && scans.jpegs.every((j) => j !== undefined)) {
     return scans.jpegs.map((j, i) => {
@@ -1775,25 +1796,25 @@ function resolveTarget(tree: Tree, shared: string, ref: string, opts: Record<str
     if (!m) throw notRegistered(tree, b.id, image);
     return { key: m.id, file: path.join(shared, m.file), media: m };
   }
-  // a page of a document the user gave: I0002:3
-  const paged = /^([Ii]\d+):(\d+)$/.exec(ref.trim());
+  // a page of a document of several: I0002:3 (a PDF or a TIFF the user gave), M0012:2 (a TIFF registered as an image)
+  const paged = /^([IiMm]\d+):(\d+)$/.exec(ref.trim());
+  const page = paged ? Number(paged[2]) : undefined;
+  if (page !== undefined && page < 1) throw new UsageError(`no page ${page}`, { hint: `${normId(paged![1]!)}:1 is its first page` });
   const id = normId(paged ? paged[1]! : ref);
   if (id.startsWith("I")) {
     const i = requireRecord<Input>(tree, id, "input");
     const file = inputPath(tree, i);
     if (!file) throw new UsageError(`${i.id} has no file`);
-    const page = paged ? Number(paged[2]) : undefined;
-    if (page !== undefined && page < 1) throw new UsageError(`no page ${page}`, { hint: `${i.id}:1 is its first page` });
     return { key: i.id, file, ...(page !== undefined ? { page } : {}) };
   }
   // a file of the inbox set aside (strom media aside lists them), to compare with the image of its number (K1.9)
-  if (!/^[Mm]\d+$/u.test(ref.trim())) {
+  if (!/^[Mm]\d+(?::\d+)?$/u.test(ref.trim())) {
     const want = ref.trim().normalize("NFC");
     const a = asideFiles(tree, shared).find((x) => x.file.normalize("NFC") === want || `${x.folder}/${x.file}`.normalize("NFC") === want);
     if (a) return { key: a.file, file: a.path };
   }
   const m = requireRecord<Media>(tree, id, "media");
-  return { key: m.id, file: path.join(shared, m.file), media: m };
+  return { key: m.id, file: path.join(shared, m.file), media: m, ...(page !== undefined && page > 1 ? { page } : {}) };
 }
 
 /**
@@ -1851,7 +1872,7 @@ interface Target {
   media?: Media;
   /** As the agent names it: B0001:57, M0012, I0002, I0002:3 (page 3 of a document of pages). */
   ref: string;
-  /** The page of a document of several (a PDF), from 1. */
+  /** The page of a document of several (a PDF, a TIFF), from 1. */
   page?: number;
   /**
    * Named as an image of its record set (B0001:57) that is registered only in parts: a half or a crop is of the whole
@@ -1904,11 +1925,12 @@ function parseSplit(s: string): [number, number] {
 }
 
 /** The views one part gives of an image: a half and a crop as they are; both pages of a spread and a grid in pixels of it. */
-function partSpecs(t: Target, p: ViewPart, max: number, inHalves = false): { half?: ViewSpec["half"]; crop?: string; label?: string; note?: string }[] {
+function partSpecs(tree: Tree, t: Target, p: ViewPart, max: number, inHalves = false): { half?: ViewSpec["half"]; crop?: string; label?: string; note?: string }[] {
   if (!p.both && !p.split) return [{ half: p.half, crop: p.crop, label: p.label }];
   // an image registered only in parts: the views are of the whole image, each shown from the part that covers it
   const ofParts = t.parts?.length ? wholeSizeOf(t.parts.find((x) => wholeSizeOf(x)) ?? t.parts[0]!) : undefined;
-  const size = ofParts ?? (t.media?.width && t.media.height ? { width: t.media.width, height: t.media.height } : imageSizeOfFile(t.file));
+  // a WebP, TIFF, GIF or BMP: as the JPEG made of it for reading shows it
+  const size = ofParts ?? convertedSize(tree, t.file, t.page) ?? (t.media?.width && t.media.height ? { width: t.media.width, height: t.media.height } : imageSizeOfFile(t.file));
   if (!size) return [{ half: p.half, crop: p.crop, label: p.label }]; // no image there: the view says why
   // the boxes are of the picture as the view shows it: a photo turned a quarter by its EXIF has its sides swapped
   const across = !ofParts && turnsAcross(exifOrientation(t.file));
@@ -2147,7 +2169,7 @@ function resolveTargets(tree: Tree, shared: string, all: Media[], args: string[]
       t = { key: m.id, file: path.join(shared, m.file), media: m, ref: `${w.b.id}:${image}`, ...(parts.length ? { parts } : {}) };
     } else {
       const r = resolveTarget(tree, shared, w.ref, {});
-      t = { ...r, ref: r.media && !r.media.part && r.media.recordset && r.media.image !== undefined ? `${r.media.recordset}:${r.media.image}` : r.page ? `${r.key}:${r.page}` : r.key };
+      t = { ...r, ref: r.media && !r.page && !r.media.part && r.media.recordset && r.media.image !== undefined ? `${r.media.recordset}:${r.media.image}` : r.page ? `${r.key}:${r.page}` : r.key };
     }
     if (seen.has(`${t.key}:${t.page ?? 1}`)) continue;
     seen.add(`${t.key}:${t.page ?? 1}`);
@@ -2216,7 +2238,7 @@ function oneView(ctx: Context, tree: Tree, shared: string, all: Media[], target:
   let v: View | undefined;
   let sharper: SharperCover | undefined;
   let near: OneView["near"];
-  if (t.media?.width && t.media.height && !t.media.part) {
+  if (t.media?.width && t.media.height && !t.media.part && !t.page) {
     // the place asked is of the picture shown (upright by its EXIF); parts are kept as the file lies
     const o = mediaOrient(shared, t.media);
     const [W, H] = turnsAcross(o) ? [t.media.height, t.media.width] : [t.media.width, t.media.height];
@@ -2259,7 +2281,8 @@ function oneView(ctx: Context, tree: Tree, shared: string, all: Media[], target:
   // The same part as a clip of the source read in it: of the whole image where it is registered — as --clip takes it,
   // of the picture as its view shows it (source add keeps it as the file lies)
   const clip =
-    !t.media || (!spec.crop && !spec.half)
+    // (a clip marks an image's first page alone: none of a later page of a TIFF)
+    !t.media || t.page || (!spec.crop && !spec.half)
       ? undefined
       : whole && !whole.part
         ? clipText({ media: whole.id, region: fileToShown(inWhole, mediaOrient(shared, whole)) })
@@ -2291,6 +2314,13 @@ function inParts(t: Target, spec: ViewSpec, shared: string): { t: Target; spec: 
   return { t: { key: p.id, file: path.join(shared, p.file), media: p, ref: t.ref }, spec: { ...spec, half: undefined, crop: regionText(found.crop) } };
 }
 
+/** Said of a view of a document of several pages (a PDF, a TIFF): which one it shows, and how to see the next. */
+function pagesLine(t: Target, v: View): string | undefined {
+  if (!v.pages) return undefined;
+  const { page, of } = v.pages;
+  return `page ${page} of ${of} of the document${page < of ? ` — the next: strom media view ${t.key}:${page + 1}` : ""}`;
+}
+
 /** Said of a view of an image registered only in parts. */
 function partLine(p: Media): string {
   return `from ${p.id}, the part of the image that covers it (part ${regionText(p.part!)}; the image is registered only in parts)`;
@@ -2314,7 +2344,7 @@ const rounded = (r: Region): Region => ({ x: Math.round(r.x * 1000) / 1000, y: M
 
 function viewData(t: Target, r: OneView): Record<string, unknown> {
   const v = r.v;
-  return { view: v.file, width: v.width, height: v.height, scale: v.scale, region: v.region, original: v.original, image: r.part?.id ?? t.key, ...(r.sharper ? { from: r.sharper.part.id, ...(r.sharper.cut ? { cut: rounded(r.sharper.cut), left: (r.sharper.out ?? []).map(rounded) } : {}) } : r.part ? { from: r.part.id } : {}), ...(r.near ? { sharper: { part: r.near.part.id, gain: Math.round(r.near.gain * 10) / 10, shows: rounded(r.near.shows) } } : {}), page: r.page || undefined, ...(r.clip ? { clip: r.clip } : {}) };
+  return { view: v.file, width: v.width, height: v.height, scale: v.scale, region: v.region, original: v.original, image: r.part?.id ?? t.key, ...(r.sharper ? { from: r.sharper.part.id, ...(r.sharper.cut ? { cut: rounded(r.sharper.cut), left: (r.sharper.out ?? []).map(rounded) } : {}) } : r.part ? { from: r.part.id } : {}), ...(r.near ? { sharper: { part: r.near.part.id, gain: Math.round(r.near.gain * 10) / 10, shows: rounded(r.near.shows) } } : {}), page: r.page || undefined, ...(v.pages ? { pages: v.pages } : {}), ...(r.clip ? { clip: r.clip } : {}) };
 }
 
 /** The sources that cite an image (its images, or a clip of it): what keeps it from being withdrawn. */
@@ -3388,7 +3418,7 @@ register(
       "(strom media view M0005 M0006); a --half or a --crop of B0001:60 is of the whole image, in its fractions, shown from\n" +
       "the part that covers it (B0001:60 alone names no view: which part?). At most\n" +
       `${VIEW_MAX_IMAGES} images and ${VIEW_MAX_VIEWS} views in one call: every view stays in the context that opens it.`,
-    args: [{ name: "image", description: "M0012, B0001:57 (record set:image), a range B0001:57-60, B0001 with --page, an input I0002, or a page of an input document I0002:3 (a PDF; HEIC and PDF are converted for reading, the original kept); several = several images", required: true, variadic: true }],
+    args: [{ name: "image", description: "M0012, B0001:57 (record set:image), a range B0001:57-60, B0001 with --page, an input I0002, or a page of a document of several, I0002:3, M0012:2 (a PDF, a TIFF; HEIC, WebP, TIFF, GIF, BMP and PDF are converted for reading, the original kept); several = several images", required: true, variadic: true }],
     options: [
       { name: "crop", type: "string", multiple: true, value: "<x,y,w,h>", description: "part of the image: fractions (0.1,0.35,0.4,0.2) or pixels; repeated = several parts; after one image of several: of that image alone (--half, --split, --grid too)" },
       { name: "half", type: "string", multiple: true, value: "<side>", description: "left or right page of a double page (top, bottom); both = the two pages, overlapping at the gutter" },
@@ -3487,6 +3517,7 @@ register(
             r.near ? nearLine(r.near, t) : undefined,
             r.part ? partLine(r.part) : undefined,
             r.page ? `page ${r.page}` : undefined,
+            pagesLine(t, r.v),
           ),
           data: viewData(t, r),
         };
@@ -3498,7 +3529,7 @@ register(
       for (const t of targets)
         try {
           for (const p of partsFor(t))
-            for (const s of partSpecs(t, p, capOf(t), !!sizesOf(t).halves))
+            for (const s of partSpecs(tree, t, p, capOf(t), !!sizesOf(t).halves))
               made.push({
                 t,
                 label: s.label,
@@ -3507,7 +3538,7 @@ register(
                 r: oneView(ctx, tree, shared, all, t, { ...spec, grid: gridOf.get(t) ?? spec.grid, max: maxOf(p, t), half: s.half, crop: s.crop }, { capFrom: capFromOf(t), ...(p.split ? { kind: "split" as const } : p.both && s.crop ? { kind: "half" as const } : {}) }, noSharperOf(t)),
               });
         } catch (e) {
-          if (!(e instanceof UsageError)) throw e;
+          if (!(e instanceof UsageError) && !(e instanceof StromError && e.code?.startsWith("read."))) throw e;
           first ??= e;
           failed.push({ ref: t.ref, error: e.message, ...(e.hint ? { hint: e.hint } : {}) });
         }
@@ -3521,6 +3552,7 @@ register(
           r.sharper ? `  ${sharperLine(r.sharper, t)}` : undefined,
           r.near ? `  ${nearLine(r.near, t)}` : undefined,
           r.part ? `  ${partLine(r.part)}` : undefined,
+          pagesLine(t, r.v) ? `  ${pagesLine(t, r.v)}` : undefined,
           r.fetchPart ? `  this part sharper ${r.fetchPart}` : undefined,
         ]),
         missing.length ? `not registered: ${missing.join(", ")} — strom media list --recordset ${missing[0]!.split(":")[0]}` : undefined,

@@ -22,7 +22,7 @@ import { VIEW_MIN } from "../agents/images.ts";
 import { fileToShown, shownToFile } from "../image/image.ts";
 import { findImage, framedApart, regionText, sharperCover } from "../core/media.ts";
 import { byHandOnly, listConnectors, missingConsents } from "../core/connector.ts";
-import { readableFile } from "../core/readable.ts";
+import { readableFile, readsPages } from "../core/readable.ts";
 import { shownSize } from "../image/index.ts";
 import { verifyFast } from "../core/integrity.ts";
 import { writeFileAtomic } from "../core/json.ts";
@@ -82,8 +82,6 @@ import {
 
 /** How often a reading at work looks whether it was cancelled (strom document cancel, from another process). */
 const CANCEL_LOOK_MS = 500;
-/** The image types a document is read from: a photo, a scan, a PDF (HEIC and PDF converted for the reader). */
-const DOC_EXT = new Set([".jpg", ".jpeg", ".png", ".heic", ".heif", ".pdf"]);
 
 const now = () => new Date().toISOString();
 
@@ -224,7 +222,7 @@ function filesOf(ctx: Context, tree: Tree, args: string[], persons: string[], no
     const p = ctx.resolvePath(a);
     if (!fs.existsSync(p)) throw notFound(a);
     if (fs.statSync(p).isDirectory()) throw new UsageError(`${ctx.display(p)} is a folder: one document is read at once`, { hint: "the files of the document: strom document read <page 1> <page 2> … — a folder of documents: strom intake" });
-    if (!DOC_EXT.has(path.extname(p).toLowerCase())) throw new UsageError(`${ctx.display(p)} is no photo, scan or PDF`, { hint: "a JPEG, PNG, HEIC or PDF" });
+    if (!readsPages(p)) throw new UsageError(`${ctx.display(p)} is no photo, scan or PDF`, { hint: "a JPEG, PNG, HEIC, WebP, TIFF, GIF, BMP or PDF" });
     const sha = fileSha256(p);
     const had = known.get(sha);
     if (had) {
@@ -255,14 +253,14 @@ function filesOf(ctx: Context, tree: Tree, args: string[], persons: string[], no
   return { records, added };
 }
 
-/** The pages of the files, upright, at most DOC_PAGES (a PDF's own pages counted). */
+/** The pages of the files, upright, at most DOC_PAGES (the pages of a PDF or a TIFF of several counted). */
 function pagesOf(tree: Tree, records: { id: string; file: string; name: string; sha?: string; region?: Region }[], regions: Map<number, Region>): ReadPage[] {
   const pages: ReadPage[] = [];
   for (const r of records) {
-    const first = readableFile(tree.root, r.file, { env: tree.env });
+    const first = readableFile(tree.root, r.file, { env: tree.env, name: r.name });
     for (let p = 1; p <= first.pages; p++) {
       if (pages.length >= DOC_PAGES) throw new UsageError(`more than ${DOC_PAGES} pages: one reading reads at most ${DOC_PAGES}`, { code: "read.pages", params: { pages: String(DOC_PAGES) }, hint: "the pages of one document only, in parts: strom document read <file> … of its first pages, then of the next" });
-      const readable = p === 1 ? first : readableFile(tree.root, r.file, { env: tree.env, page: p });
+      const readable = p === 1 ? first : readableFile(tree.root, r.file, { env: tree.env, name: r.name, page: p });
       const size = shownSize(new Uint8Array(fs.readFileSync(readable.file)));
       const n = pages.length + 1;
       const region = regions.get(n) ?? (p === 1 ? r.region : undefined);
@@ -783,7 +781,8 @@ register({
     "--readers 2: a second reader reads it blind (transcript, people, events alone); where the two differ is said.\n" +
     "No text on it (a photo of a house), or a photo of text that cannot be read: said with why (not-text, blur,\n" +
     `glare, angle, cut, dark, small) — a page whose shorter side is below ${SMALL_PX} px is said small with no reader.\n` +
-    `A file not in the research yet becomes an input of it (no task). At most ${DOC_PAGES} pages; HEIC and PDF are converted.\n` +
+    `A file not in the research yet becomes an input of it (no task). At most ${DOC_PAGES} pages (each of a PDF, of a TIFF of\n` +
+    "several); HEIC, WebP, TIFF, GIF, BMP and PDF are converted for the reader, the file kept as it is.\n" +
     "Nothing enters the tree by itself: look at it yourself and record a source as usual. It waits for its reader\n" +
     "(a few minutes): run it in the foreground. The result: strom document show D…; again: strom document again D….\n" +
     "--queue: only kept to be read, nothing read now (the bridge of the Strom app reads its queue one at a time); a\n" +
