@@ -7,8 +7,6 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.48.0
 
-*Připravuje se: bety do 1.48.0-beta.5. Oddíl bude úplný s vydáním.*
-
 *30. 12. 2026 · patří k aplikaci Strom 3.43.0.*
 
 - **Domy: prameny každého území si výzkum zjistí sám:** se zapnutou *Historií domů* agent jednou zjistí, odkud se dá

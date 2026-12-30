@@ -7,8 +7,6 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.48.0
 
-*W przygotowaniu: bety do 1.48.0-beta.5. Sekcja będzie kompletna z wydaniem.*
-
 *30.12.2026 · współpracuje z aplikacją Strom 3.43.0.*
 
 - **Domy: źródła każdej krainy badanie ustala samo:** przy włączonej *Historii domów* agent raz ustala, skąd można

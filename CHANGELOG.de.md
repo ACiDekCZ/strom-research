@@ -7,8 +7,6 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.48.0
 
-*In Vorbereitung: die Betas bis 1.48.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
-
 *30.12.2026 · gehört zur Strom-App 3.43.0.*
 
 - **Häuser: die Quellen jedes Gebiets ermittelt die Forschung selbst:** Bei eingeschalteter *Hausgeschichte* ermittelt
