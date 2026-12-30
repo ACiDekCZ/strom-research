@@ -13,6 +13,9 @@
 // more here read it from the terms: its reading cannot be looked at again. Where only a book of an archive by hand holds
 // such a site, it is the person's question too, kept by strom or not: their "as any archive whose terms are not known"
 // comes before the book's (core/terms.ts takenAsUnknown) — for that host alone, the book and its archive as they are.
+// Where that book's address is certainly only a catalogue's entry (core/catalogs.ts, B100), the site has no images to
+// ask about: the question offers to have the book's address at its archive found instead, and while a task looks for it
+// nothing is asked.
 
 import path from "node:path";
 import type { Tree } from "./tree.ts";
@@ -24,6 +27,7 @@ import { listConnectors, type Connector } from "./connector.ts";
 import { settingsTrust } from "./trust.ts";
 import { levelWords } from "./archiveasks.ts";
 import { webDomain } from "./metrics.ts";
+import { addressTasks, heldBooks, type HeldBooks } from "./catalogs.ts";
 import { ui } from "../cli/ui.ts";
 import { humanDay } from "../cli/human.ts";
 
@@ -56,6 +60,8 @@ export interface FloorNote {
   holds: FloorHold[];
   /** A question for the person in What waits: strom's floor, settings verified as the person's, the floor alone holds it — or a book of an archive by hand on a site whose terms are not known. */
   ask: boolean;
+  /** The books of archives by hand that hold the site, whose addresses at their archives may be looked for (core/catalogs.ts): certainly only a catalogue's entries (`catalog`), the task that looks for them (then nothing is asked). */
+  books?: HeldBooks;
 }
 
 /** strom's own list of the host (never a test's or a person's extra file: only the list shipped is the archive's word here). */
@@ -130,6 +136,8 @@ export function floorNotes(env: Env, o: { tree?: Tree; shared?: string; all?: bo
     holds.length > 0 &&
     holds.every((h) => h.by === "tree" && !!h.recordset) &&
     levelsOf(host, { ...store, archives: { ...store.archives, [host]: { ...store.archives[host], floor: "restricted", floorBy: "person" } } }).every(({ a }) => rank(a.level) <= rank("restricted"));
+  /** The books whose addresses may be looked for instead of the site opened: none of a site only the person's own word is about. */
+  const booksOf = (host: string): HeldBooks | undefined => (o.tree && sites ? heldBooks(o.tree, host, new Set(sites.repos.filter((x) => x.automation === "manual").map((x) => x.id)), (connectors ??= listConnectors(o.shared, env))) : undefined);
   for (const [host, r] of Object.entries(store.archives).sort(([a], [b]) => a.localeCompare(b))) {
     if (!r?.floor || (!o.all && r.floorBy !== "strom")) continue;
     const k = listed(host);
@@ -151,6 +159,9 @@ export function floorNotes(env: Env, o: { tree?: Tree; shared?: string; all?: bo
     } catch {
       continue;
     }
+    const books = ask && unknown && holds.length ? booksOf(host) : undefined;
+    // its books have their addresses at their archives now: nothing of the research is on the site any more
+    if (books?.task || (ask && unknown && !holds.length && o.tree && !treeNames(o.tree, host) && addressTasks(o.tree, host).some((t) => t.state === "done"))) ask = false;
     const banned = unknown && r.floor === "forbidden";
     const gone = unknown && !!r.floorConnector && !connectors!.some((c) => c.name === r.floorConnector);
     if (unknown && !o.all && (gone || banned || !ask) && !holds.some((h) => h.by === "tree" && h.recordset)) continue;
@@ -168,6 +179,7 @@ export function floorNotes(env: Env, o: { tree?: Tree; shared?: string; all?: bo
       ...(gone ? { gone: true as const } : {}),
       holds,
       ask: ask && !gone && !banned,
+      ...(books && !gone && !banned ? { books } : {}),
     });
   }
   // nothing kept, a book of an archive by hand alone holds the site: the same question (nobody's level said there by
@@ -181,7 +193,8 @@ export function floorNotes(env: Env, o: { tree?: Tree; shared?: string; all?: bo
         const holds = holdsAt(levels, "manual");
         if (levels.some(({ a }) => a.level === "forbidden") || !bookAlone(host, holds)) continue;
         const title = listed(host)?.name ?? levels.map((x) => x.a.title).find((t) => t && t !== host) ?? host;
-        out.push({ host, title, floor: "manual", list: "restricted", browserOnly: false, unknown: true, holds, ask: true });
+        const books = booksOf(host);
+        out.push({ host, title, floor: "manual", list: "restricted", browserOnly: false, unknown: true, holds, ask: !books?.task, ...(books ? { books } : {}) });
       } catch {
         continue;
       }
@@ -215,6 +228,7 @@ export function floorSource(n: Pick<FloorNote, "by" | "connector">): string {
 
 /** The question of a floor as an item in What waits, and the answer that takes the floor off, in the person's words. */
 export function floorItem(lang: string, n: FloorNote): string {
+  if (n.books?.catalog) return ui(lang, "ui.archive.floor.catalog.item", { title: n.title, host: n.host, n: n.books.books.length });
   return ui(lang, n.unknown ? "ui.archive.floor.unknown.item" : "ui.archive.floor.item", { title: n.title, host: n.host, level: levelWords(lang, n.floor, false, ["floor"]), list: listWords(lang, n) });
 }
 
@@ -250,6 +264,11 @@ export function floorBook(lang: string, n: FloorNote): string | undefined {
   return [...(n.by ? [ui(lang, "ui.archive.floor.unknown.book.holds", { what: holdWords(lang, n) })] : []), ui(lang, "ui.archive.floor.unknown.book.only", { host: n.host })].join(" ");
 }
 
+/** The first books of a site's in a line: "B0001, B0002, … (31)". */
+function bookIds(b: HeldBooks): string {
+  return b.books.length > 5 ? `${b.books.slice(0, 5).join(", ")}, … (${b.books.length})` : b.books.join(", ");
+}
+
 /** One floor in the person's words: what strom keeps since when and why, what strom's list says. */
 export function floorLine(lang: string, n: FloorNote): string {
   if (!n.by) return ui(lang, "ui.archive.floor.unknown.book", { title: n.title, host: n.host, level: levelWords(lang, n.floor, false, ["floor"]), what: holdWords(lang, n) });
@@ -259,6 +278,7 @@ export function floorLine(lang: string, n: FloorNote): string {
 
 /** Under the item's own line (which names the archive, the level and its terms): only since when, why, when checked (1219). */
 export function floorSince(lang: string, n: FloorNote): string {
+  if (n.books?.catalog) return ui(lang, "ui.archive.floor.catalog.on", { books: bookIds(n.books) });
   if (!n.by) return ui(lang, "ui.archive.floor.unknown.book.on", { what: holdWords(lang, n) });
   if (n.unknown) return ui(lang, "ui.archive.floor.unknown.on", { date: n.at ? humanDay(n.at, lang) : "–", source: floorSourceWords(lang, n) });
   return ui(lang, "ui.archive.floor.on", { date: n.at ? humanDay(n.at, lang) : "–", source: floorSourceWords(lang, n), checked: n.checked ? humanDay(n.checked, lang) : "–" });
@@ -266,6 +286,8 @@ export function floorSince(lang: string, n: FloorNote): string {
 
 /** What to do about it, in the person's words: what still holds it (to be changed there first), else who decides and how. */
 export function floorWhat(lang: string, n: FloorNote): string {
+  if (n.books?.task) return ui(lang, "ui.archive.floor.catalog.task", { task: n.books.task });
+  if (n.books?.catalog) return ui(lang, "ui.archive.floor.catalog.decide", { host: n.host, code: n.list });
   const book = floorBook(lang, n);
   if (book) return `${ui(lang, "ui.archive.floor.unknown.decide", { host: n.host, code: n.list })} ${book}`;
   if (!n.holds.length) return n.gone ? ui(lang, "ui.archive.floor.unknown.gone", { name: n.connector ?? "–" }) : ui(lang, n.unknown ? "ui.archive.floor.unknown.decide" : "ui.archive.floor.decide", { host: n.host, code: n.list });

@@ -140,7 +140,7 @@ export const FIELDS = {
   recordset: {
     ...BASE, title: "W", repository: "+", callNumber: "W", kinds: "+", places: "+", years: "T", access: "+", url: "U", images: "+",
     calibration: { image: "+", page: "W" }, layout: "T", duplicates: { of: "+", reason: "T" },
-    imagePages: { runs: { from: "+", to: "+", at: "U" }, images: "+", page: "U", at: "+", by: "R:by", connector: "+" },
+    imagePages: { runs: { from: "+", to: "+", at: "U" }, images: "+", page: "U", at: "+", by: "R:by", connector: "+" }, catalog: "U",
     notes: NOTE,
   } satisfies Fields<RecordSet>,
   place: {

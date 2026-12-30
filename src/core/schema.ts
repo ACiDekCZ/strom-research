@@ -229,6 +229,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         connector: S({ max: 80 }),
       },
     },
+    catalog: S({ max: 2000 }),
   },
   place: {
     names: { t: "array", req: true, min: 1, of: { name: S({ req: true }), lang: S(), from: { t: "number", int: true }, to: { t: "number", int: true } } },

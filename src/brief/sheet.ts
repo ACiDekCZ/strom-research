@@ -68,7 +68,8 @@ const RARE: Record<string, string[]> = {
   "source edit": ["translation", "media"],
   // a citation the user removed from a fact (spec 095 K3.2): its refusal says --reason where it applies
   cite: ["reason"],
-  "recordset add": ["images", "again"],
+  // --catalog: strom says it where a book is given an address on another site than its archive's
+  "recordset add": ["images", "again", "catalog"],
   grep: ["regex", "files"],
   // what a waiting task waits for is said when it is set waiting (task wait); edit fills it for an older one
   "task edit": ["on", "kind", "to", "request", "url"],

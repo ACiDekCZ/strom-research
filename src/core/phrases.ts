@@ -412,6 +412,9 @@ export const PHRASES = {
   "imagelist.instruction":
     "Note the list of images of each book below from its page at the archive, nothing else (no entry read, nothing else researched): run the book's command and do what it says — one page of the book in the browser, strom's script in its tab, the line it answers. A book whose page gives no list stays as it is.\n{books}",
   "task.instruction.done": "What the instruction asks done as far as the method allows, only added to the research; what could not be done said in the close",
+  "bookaddress.what": "Addresses of the books at their archive instead of their entries on {host}",
+  "bookaddress.why": "In the research these books have only the address of their entry on {host}, not that of their archive, where their images are",
+  "bookaddress.done": "Each book with its address at its archive, checked by its call number and years, or said in the close what was tried and why it has none; nothing allowed or decided about {host}",
   "task.list.what": "A list after the request: {name}",
   "task.list.where": "the people of the tree (no archive)",
   "task.list.why": "The person's request of a list: before the rest of the queue",

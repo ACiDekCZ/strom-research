@@ -5,6 +5,7 @@
 // The brief has a hard token budget; sections come in priority order and
 // what does not fit is cut to a pointer: the command that shows the rest.
 
+import { BOOK_ADDRESS_ORIGIN, addressSteps, saidCatalog } from "../core/catalogs.ts";
 import { handedSection, handedTask, materialLines, theirsSection } from "./handed.ts";
 import { quoteInline } from "../core/foreign.ts";
 import { theirsView } from "../core/theirs.ts";
@@ -1429,6 +1430,8 @@ export function buildBrief(
   // 2. a review: what each item of the task is, as the tree has it
   if (task.origin.startsWith("review:") && task.where.length)
     sections.push({ name: "review", required: true, pointer: `strom task show ${task.id}`, text: ["## To review", ...reviewItems(tree, task)].join("\n") });
+  // 2. the addresses of books at their archive instead of a catalogue's entries (strom recordset catalog, B100)
+  if (task.origin.startsWith(BOOK_ADDRESS_ORIGIN)) sections.push({ name: "book-address", required: true, pointer: `strom task show ${task.id}`, text: addressSteps(tree, task) });
   // 2. a verification against the originals: each fact, its originals and their images, and how (spec 065)
   const verifying = verifySection(tree, task);
   if (verifying) sections.push(verifying);
@@ -1778,7 +1781,7 @@ export function buildBrief(
           const access = hand && b.access === "online-free" ? "by hand (online, free to view — only through a person's browser)" : b.access;
           return [
             `  ${b.id} ${b.title}`,
-            `    ${[b.kinds.join(", "), b.places.join(", "), b.years].filter(Boolean).join(" · ")} · access ${access}${b.url ? ` · ${b.url}` : ""}`,
+            `    ${[b.kinds.join(", "), b.places.join(", "), b.years].filter(Boolean).join(" · ")} · access ${access}${b.url ? ` · ${b.url}${saidCatalog(b) ? " (only a catalogue's entry, no images there)" : ""}` : ""}`,
             repo ? `    ${repo.name} · automated download: ${repo.automation}${repo.automation === "manual" && !archiveByHand(tree, b, installed) ? " (not for this book's site: the person took it as any archive whose terms are not known)" : ""}${repo.terms ? ` · terms: ${repo.terms}` : ""}` : "",
             archiveLine(tree, b, repo, opts.shared, installed, asked),
             browserLine(tree, b, repo, opts.shared, tuneAgent, task?.id),

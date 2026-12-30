@@ -5,6 +5,7 @@
 // nothing changed, and the current state is the suggested answer. Tasks that waited for the archive's images go back
 // to the queue once they may come — unless the images are in their folder already (saved by hand meanwhile).
 
+import { addressTasks } from "../core/catalogs.ts";
 import type { Context } from "./context.ts";
 import { ui, type UIKey } from "./ui.ts";
 import { secondsIn } from "./format.ts";
@@ -241,8 +242,26 @@ export async function decideFloor(ctx: Context, run: Run, lang: string, root: st
   if (book) out(`    ${book}`);
   const waiting = tree && !isArchive(tree) ? tasksWaitingOn(tree, host).map((x) => x.id) : [];
   if (waiting.length) out(`    ${t("ui.archive.item.tasks", { ids: waiting.join(", ") })}`);
-  const i = await ctx.choose(t("ui.archive.floor.choose", { title: n.title }), [{ label: t("ui.archive.floor.keep", { level }) }, { label: t(n.unknown ? "ui.archive.floor.unknown.back" : "ui.archive.floor.terms", { list: listWords(lang, n) }) }], 2, { back: t("ui.archive.way.back") });
-  if (i === undefined) return false;
+  // the site certainly only a catalogue: the addresses of its books at their archive first; where that is not certain
+  // the person may say it, as the last choice (the first two as for any such site)
+  const sure = !!n.books?.catalog;
+  if (sure) out(`    ${t("ui.archive.floor.catalog.what")}`);
+  const answers: { is: "find" | "keep" | "terms"; label: string }[] = [
+    ...(sure ? [{ is: "find" as const, label: t("ui.archive.floor.catalog.find") }] : []),
+    { is: "keep", label: t("ui.archive.floor.keep", { level }) },
+    { is: "terms", label: t(sure ? "ui.archive.floor.catalog.images" : n.unknown ? "ui.archive.floor.unknown.back" : "ui.archive.floor.terms", { list: listWords(lang, n) }) },
+    ...(n.books && !sure ? [{ is: "find" as const, label: t("ui.archive.floor.catalog.only") }] : []),
+  ];
+  const chosen = await ctx.choose(t("ui.archive.floor.choose", { title: n.title }), answers.map(({ label }) => ({ label })), sure ? 1 : 2, { back: t("ui.archive.way.back") });
+  if (chosen === undefined) return false;
+  const answer = answers[chosen]!.is;
+  if (answer === "find") {
+    if ((await run(["recordset", "catalog", host], true)) !== 0) return false;
+    const task = root ? floorBooksTask(ctx, root, host) : undefined;
+    out(t("ui.archive.floor.catalog.asked", { task: task ?? "–" }));
+    return true;
+  }
+  const i = answer === "keep" ? 0 : 1;
   if ((await run(["allow", "archive", host, ...(i === 0 ? ["--keep"] : ["--level", n.list])], true)) !== 0) return false;
   out(i === 0 ? t("ui.archive.floor.kept", { title: n.title, level }) : t(n.unknown ? "ui.archive.floor.unknown.taken" : "ui.archive.floor.taken", { title: n.title, list: listWords(lang, n) }));
   // what came back to the queue in this research (the command woke what the new level opens, in every research here)
@@ -252,6 +271,11 @@ export async function decideFloor(ctx: Context, run: Run, lang: string, root: st
     if (woken.length) out(t("ui.archive.woken", { ids: woken.join(", ") }));
   }
   return true;
+}
+
+/** The task that looks for the addresses of a site's books (strom recordset catalog). */
+function floorBooksTask(ctx: Context, root: string, host: string): string | undefined {
+  return addressTasks(Tree.open(root, ctx.env), host).at(-1)?.id;
 }
 
 /** A connector that says now an archive allows more than strom keeps: accepted, or kept as it is. */

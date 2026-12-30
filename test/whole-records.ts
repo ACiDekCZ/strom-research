@@ -58,7 +58,7 @@ export const wholeRecords = (): AnyRecord[] =>
     { ...base("R0001", "repository"), name: "Zkušební archiv", automation: "unknown", ...notes },
     {
       ...base("B0001", "recordset"), title: "Lhota N", repository: "R0901", kinds: ["baptism"], places: ["L0901"], access: "online-free", calibration: [], duplicates: { of: ["B0901"], reason: "tatáž" },
-      images: 9, imagePages: { runs: [{ from: 1, to: 9, at: "https://example.org/{n}" }], images: 9, page: "https://example.org", at: AT, by, connector: "c" }, ...notes,
+      images: 9, imagePages: { runs: [{ from: 1, to: 9, at: "https://example.org/{n}" }], images: 9, page: "https://example.org", at: AT, by, connector: "c" }, catalog: "https://example.org", ...notes,
     },
     {
       ...base("L0001", "place"), names: [{ name: "Lhota" }], parent: "L0901", jurisdictions: [{ kind: "parish", name: "Lhota", repository: "R0901", recordsets: ["B0901"] }],

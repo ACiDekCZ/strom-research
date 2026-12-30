@@ -267,6 +267,6 @@ export function floorItems(tree: Tree, shared: string | undefined, qs: PendingQu
     host: n.host,
     title: n.title,
     tasks: tasksWaitingOn(tree, n.host).map((t) => t.id),
-    floor: { level: n.floor, list: n.list, ...(n.unknown ? { unknown: true } : {}), ...(n.connector ? { connector: n.connector } : {}) },
+    floor: { level: n.floor, list: n.list, ...(n.unknown ? { unknown: true } : {}), ...(n.connector ? { connector: n.connector } : {}), ...(n.books?.catalog ? { catalog: true, books: n.books.books } : {}) },
   }));
 }

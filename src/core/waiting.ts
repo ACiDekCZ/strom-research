@@ -27,6 +27,7 @@ import type { Tree } from "./tree.ts";
 import { takeBackWait } from "./takeback.ts";
 import { handReasons, type HandWhy } from "./archivesview.ts";
 import { byHandOf, type ByHand } from "./signedwait.ts";
+import { ownSiteElsewhere } from "./catalogs.ts";
 import { SENDABLE, firstUrlIn, institutionGroup, sentDay, taskUrlOf, repoAtHost, waitGroupOf, waitKindOf, waitPhaseOf, type WaitGroup, type WaitKind, type WaitPhase } from "./waitkind.ts";
 import { archiveQuestions, archiveWaitingItems, levelWords } from "./archiveasks.ts";
 import type { PendingQuestion } from "./terms.ts";
@@ -514,15 +515,19 @@ function personsOf(tree: Tree, t: Task): { persons?: string[] } {
   return out.length ? { persons: out } : {};
 }
 
-/** The archive of a host: the research's own (its address, or a book's there), else the host itself. */
-function archiveGroup(tree: Tree, host: string, title: string | undefined): WaitGroup {
+/**
+ * The archive of a host: the research's own (its address, or a book's there), else the host itself. `ownOnly` (a level
+ * strom keeps of a site): never the archive of a book that only has its address there while the archive has a site of
+ * its own — the question is about that other site (B100).
+ */
+function archiveGroup(tree: Tree, host: string, title: string | undefined, ownOnly = false): WaitGroup {
   const hostOf = (u: string | undefined) => (u && URL.canParse(u) ? new URL(u).hostname.toLowerCase() : undefined);
   const repos = tree.list<Repository>("repository").filter((r) => !r.retracted && !r.mergedInto);
   const sets = tree.list<RecordSet>("recordset").filter((x) => !x.retracted && !x.mergedInto);
   // the research's archive at that site or another site of the same archive, else the archive strom knows of it
   const r = repoAtHost(repos, sets, host, hostOf, onHost);
   const bare = host.toLowerCase().replace(/^www\./u, "");
-  if (r) return { key: `repo:${r.id}`, name: r.name, kind: "archive", ...(r.url && /^https?:\/\//iu.test(r.url) ? { url: r.url } : {}) };
+  if (r && !(ownOnly && ownSiteElsewhere(r, bare))) return { key: `repo:${r.id}`, name: r.name, kind: "archive", ...(r.url && /^https?:\/\//iu.test(r.url) ? { url: r.url } : {}) };
   return institutionGroup(bare) ?? { key: `host:${bare}`, name: title ?? bare, kind: "web" };
 }
 
@@ -598,7 +603,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
     const q = questions.find((p) => p.key === x.id);
     const kind = x.kind as "permission" | "takeover";
     const group: WaitGroup =
-      kind === "permission" ? archiveGroup(tree, String(x.host), typeof x.title === "string" ? x.title : undefined) : { key: "connectors", name: phrase(lang, "wait.group.connectors"), kind: "other" };
+      kind === "permission" ? archiveGroup(tree, String(x.host), typeof x.title === "string" ? x.title : undefined, String(x.id).startsWith("floor:")) : { key: "connectors", name: phrase(lang, "wait.group.connectors"), kind: "other" };
     if (kind === "permission" && Array.isArray(x.tasks)) for (const id of x.tasks) (standing.add(String(id)), q?.trouble && troubled.add(String(id)));
     out.push({ ...(q ? { question: q } : {}), item: { ...(x as { id: string; what: string; on: string; at: string }), kind, section: "decide", group, phase: "todo", actions: [] } });
   }

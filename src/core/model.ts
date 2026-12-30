@@ -717,6 +717,12 @@ export interface RecordSet extends BaseRecord {
    * where every image is (`connector`). Optional: an older strom keeps and ignores it.
    */
   imagePages?: ImagePages;
+  /**
+   * Its address is only a catalogue's entry on another site than its archive's, never the page with its images: the
+   * address it was said of (strom recordset add|edit --catalog) — another address given since, it says nothing of it
+   * (core/catalogs.ts). Optional: an older strom keeps and ignores it.
+   */
+  catalog?: string;
   notes: Note[];
 }
 

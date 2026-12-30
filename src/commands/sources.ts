@@ -2,6 +2,9 @@
 
 import { bookLinkOf, imagePageFor, type BookLink } from "../core/imagepages.ts";
 import { stricterThanList } from "../core/floor.ts";
+import { ADDRESS_BOOKS, askAddresses, ownSiteElsewhere, saidCatalog } from "../core/catalogs.ts";
+import { bare } from "../core/knownterms.ts";
+import { termsKnown } from "../core/terms.ts";
 import { opLine } from "../core/proposals.ts";
 import { browserOnlyAccess, browserOnlyArchive } from "../core/byhand.ts";
 import { OFF_MAP_HOW, offMapLine, placesOffMap } from "../core/places.ts";
@@ -157,6 +160,27 @@ function editFields<T extends Source | Repository | RecordSet | Place>(
 /** The options of an add command, for its edit: all optional, no defaults. */
 function editOptions(options: CommandDef["options"], extra: NonNullable<CommandDef["options"]> = []): NonNullable<CommandDef["options"]> {
   return [...extra, ...(options ?? []).map((o) => ({ ...o, description: o.description.replace(/\s*\(default[^)]*\)/, "") }))];
+}
+
+/** --catalog: said of the address the book has now or gets with it. */
+function catalogSaid(given: unknown, url: string | undefined): boolean {
+  if (given !== true) return false;
+  if (!url) throw new UsageError("--catalog says of the book's --url that it is only a catalogue's entry: give the address", { code: "catalog.no-url" });
+  return true;
+}
+
+/**
+ * A book written with an address on another site than its archive's own, its terms not known: the agent told to give the
+ * address at the archive, or to say that this one is only a catalogue's entry (B100). Never refused — another site may
+ * have the images.
+ */
+function foreignAddress(tree: Tree, b: RecordSet): string[] {
+  const host = b.url && URL.canParse(b.url) ? bare(new URL(b.url).hostname.toLowerCase()) : undefined;
+  const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
+  if (!host || !repo || saidCatalog(b) || !ownSiteElsewhere(repo, host) || termsKnown(tree.env, host)) return [];
+  return [
+    `⚠ ${b.id}: its address is on ${host}, not on the site of its archive ${repo.id} (${repo.url}). Are its images on ${host}? Then it is right. Is it only a catalogue's entry? Give the book's page at the archive (strom recordset edit ${b.id} --url …), or while it is not found: strom recordset edit ${b.id} --catalog`,
+  ];
 }
 
 /**
@@ -639,7 +663,8 @@ register(
       { name: "places", type: "string", value: "<list>", description: "places covered, comma separated", aliases: ["place"] },
       { name: "years", type: "string", value: "<from-to>", description: "e.g. 1784-1820" },
       { name: "access", type: "string", value: "<a>", description: `${ACCESS.join(", ")} (default unknown)` },
-      { name: "url", type: "string", value: "<url>", description: "link to the images or catalog" },
+      { name: "url", type: "string", value: "<url>", description: "the book's page at its archive, where its images are" },
+      { name: "catalog", type: "boolean", description: "its --url is only a catalogue's entry on another site, no images there (the archive's own page is not found yet)" },
       { name: "images", type: "string", value: "<n>", description: "number of images" },
       { name: "layout", type: "string", value: "<text>", description: "how pages are laid out (columns, two years per page, …)" },
       { name: "note", type: "string", value: "<text>", description: "short note" },
@@ -666,6 +691,7 @@ register(
           years,
           access: oneOf(opts.access, ACCESS, "access", "unknown"),
           url: str(opts.url),
+          ...(catalogSaid(opts.catalog, str(opts.url)) ? { catalog: str(opts.url) } : {}),
           images,
           calibration: [],
           layout: str(opts.layout),
@@ -680,6 +706,7 @@ register(
         said.push(
           `${b.id}: ${only.title ?? only.host} lets automated tools in only through a person's browser (strom's list of archives) — no connector, no web fetch; its images by the person's hand: strom task wait T… --images ${b.id}:<numbers> --on "…"${b.access === "online-free" ? " (access online-free: free to view, by a person)" : ""}`,
         );
+      else said.push(...foreignAddress(tree, b));
       return { text: lines(written(tree), ...said), data: { recordset: b, ...(only ? { browserOnly: only } : {}) } };
     },
   },
@@ -750,6 +777,7 @@ register(
         `${b.id} ${b.title}`,
         repo ? `in          ${repo.id} ${repo.name}${b.callNumber ? ` · ${b.callNumber}` : ""} · automation ${repo.automation}` : b.callNumber ? `call number ${b.callNumber}` : undefined,
         `covers      ${[b.kinds.join(", "), b.places.join(", "), b.years].filter(Boolean).join(" · ") || "(not described)"}`,
+        saidCatalog(b) ? `address     only a catalogue's entry, no images there — its page at the archive: strom recordset edit ${b.id} --url …` : undefined,
         `access      ${only ? browserOnlyAccess(b.access, only).replace("B…", b.id) : b.access}${b.url ? ` · ${b.url}` : ""}${b.images ? ` · ${b.images} images` : ""}`,
         ...imagesLines(here, b, opts.images === true),
         b.imagePages ? `image pages ${b.imagePages.images} images in ${b.imagePages.runs.length} run${b.imagePages.runs.length === 1 ? "" : "s"}, noted from its page ${b.imagePages.at.slice(0, 10)} (strom recordset pages)` : undefined,
@@ -1194,6 +1222,7 @@ register(
           years,
           access: optOneOf(opts.access, ACCESS, "access"),
           url: str(opts.url),
+          ...(catalogSaid(opts.catalog, url ?? cur.url) ? { catalog: url ?? cur.url } : {}),
           images,
           layout: str(opts.layout),
         },
@@ -1201,7 +1230,34 @@ register(
         opts,
         (cur) => (duplicates ? { duplicates: { of: [...new Set([...(cur.duplicates?.of ?? []), ...duplicates.of])], reason: duplicates.reason } } : {}),
       );
+      if (changed) said.push(...foreignAddress(tree, b));
       return { text: lines(written(tree), ...said), data: { recordset: b } };
+    },
+  },
+  {
+    path: ["recordset", "catalog"],
+    summary: "Books whose address is only a catalogue's entry on another site: a task to find each one's address at its archive",
+    group: "sources",
+    tree: true,
+    writes: true,
+    description:
+      `For a site whose entries have no images (they are with the books' archives). Adds one task for the agent (at most ${ADDRESS_BOOKS} books, those of archives by hand first); a task that already looks for them is given back. ` +
+      "Nothing is allowed by it and the site's level stays; one book: strom recordset edit B… --url … or --catalog.",
+    args: [{ name: "site", description: "the catalogue's host or an address on it", required: true }],
+    examples: ["strom recordset catalog catalogue.example.org"],
+    run(ctx, { args }) {
+      const tree = ctx.tree();
+      const given = args[0]!.trim();
+      const url = /^https?:\/\//iu.test(given) ? given : `https://${given}/`;
+      if (!URL.canParse(url)) throw new UsageError(`"${given}" is no site`, { hint: "strom recordset catalog catalogue.example.org" });
+      const host = bare(new URL(url).hostname.toLowerCase());
+      const a = askAddresses(tree, host);
+      return {
+        text: a.there
+          ? `${a.task.id} already looks for the addresses of the books on ${host} (${a.task.state}): ${a.books.join(", ")}`
+          : lines(written(tree), `  ${a.books.join(", ")}${a.more ? ` — ${a.more} more after it: strom recordset catalog ${host} again` : ""}`, "  nothing allowed: how strom goes to the site and to the archives stays as it is"),
+        data: { host, task: a.task.id, books: a.books, more: a.more, ...(a.there ? { there: true } : {}) },
+      };
     },
   },
   {
