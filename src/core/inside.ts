@@ -134,24 +134,22 @@ function flagsFor(file: string, flags: string): string | number {
   return O_WRONLY | O_CREAT | NOFOLLOW | (flags === "w" ? O_TRUNC : O_APPEND);
 }
 
-function put(file: string, data: Data, flags: string, opts: fs.WriteFileOptions | undefined): void {
+/** The options of a write with the flags above (one call of fs, as ever: its error names the file, a full disk's too). */
+function optionsFor(file: string, flags: string, opts: fs.WriteFileOptions | undefined): fs.WriteFileOptions {
   const o = typeof opts === "string" ? { encoding: opts } : (opts ?? {});
-  const fd = openInto(file, o.flag ?? flags, typeof o.mode === "number" ? o.mode : undefined);
-  try {
-    fs.writeFileSync(fd, data, o.encoding);
-  } finally {
-    fs.closeSync(fd);
-  }
+  return { ...o, flag: flagsFor(file, o.flag ?? flags) as string }; // (a number is as good to fs, its types say less)
 }
 
 /** fs.writeFileSync, kept in the research. */
 export function writeInto(file: string, data: Data, opts?: fs.WriteFileOptions): void {
-  put(file, data, "w", opts);
+  ready(file);
+  fs.writeFileSync(file, data, optionsFor(file, "w", opts));
 }
 
 /** fs.appendFileSync, kept in the research. */
 export function appendInto(file: string, data: Data, opts?: fs.WriteFileOptions): void {
-  put(file, data, "a", opts);
+  ready(file);
+  fs.appendFileSync(file, data as string | Uint8Array, optionsFor(file, "a", opts));
 }
 
 /** fs.copyFileSync, kept in the research. */

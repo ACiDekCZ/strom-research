@@ -116,6 +116,9 @@ test("what is written, its mode and an existing file are as with fs", () => {
     const own = path.join(p.root, "notes", "b.txt");
     writeInto(own, "x", { mode: 0o600 });
     if (!win) assert.equal(fs.statSync(own).mode & 0o777, 0o600);
+    // the system's error names the file, as fs's own does (a full disk is told by it)
+    const folder = path.join(p.root, "notes");
+    for (const write of [writeInto, appendInto]) assert.throws(() => write(folder, "x"), (e: NodeJS.ErrnoException) => e.path === folder);
   } finally {
     p.clean();
   }
