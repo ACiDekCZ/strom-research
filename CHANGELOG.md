@@ -22,29 +22,39 @@ The changes of each version in short. The full notes and the install lines are o
   cadastral maps of the Czech surveying archive are now opened by the agent in the browser, sheet by sheet and slowly,
   and the place of the house is saved from them with its parcel numbers. What a person keeps for themselves stays
   theirs. The Strom app shows the regions, their sources and this choice from 3.43.0.
-- **Houses: the sources by the land, and how much was read:** the old topographies the agent goes through for a Czech
-  municipality now follow its land: Schaller and Sommer in Bohemia, Wolný and Vlastivěda moravská in Moravia, Kneifl and
-  Ens in Silesia. Of each source gone through, `strom house show` says how much was read: the whole, only some years or
-  pages, or a part. "Nothing found" holds only for what was read; a source that did not open or was read in part stays
-  so in the list, and sources that came later stay new. A holder or a resident is written with the years, or with a
-  plain word that they are not known. The method also tells a renumbering of houses from a move better.
-- **A contradiction of a house read again, or settled:** when a find elsewhere contradicts a source where nothing was
-  found, it is written at the house and nothing is read again by itself. A person can have only that source and only the
-  given years read once more (`strom house reread`, one session of the agent); what was found is written beside the
-  contradiction and the earlier record stays. `--settled yes` marks the contradiction as settled, `--settled no` takes
-  that back. The Strom app does both from 3.43.0.
+- **Houses: how much of a source was read, and a contradiction read again:** the old topographies the agent goes through
+  for a Czech municipality now follow its land: Schaller and Sommer in Bohemia, Wolný and Vlastivěda moravská in
+  Moravia, Kneifl and Ens in Silesia. Of each source gone through, `strom house show` says how much was read: the whole,
+  only some years or pages, or a part. "Nothing found" holds only for what was read; a source that did not open or was
+  read in part stays so in the list, and sources that came later stay new. A holder or a resident is written with the
+  years, or with a plain word that they are not known. The method also tells a renumbering of houses from a move better.
+  When a find elsewhere contradicts a source where nothing was found, it is written at the house and nothing is read
+  again by itself. A person can have only that source and only the given years read once more (`strom house reread`, one
+  session of the agent); what was found is written beside the contradiction and the earlier record stays.
+  `--settled yes` marks the contradiction as settled, `--settled no` takes that back. The Strom app does both from
+  3.43.0.
 - **The relief of the terrain and the photos of the 1950s:** the map of a house in Czechia has a new layer in the Strom
   app, the relief of the terrain, where traces of a house that is gone may show. For a house with its own point on the
   map, the agent can save a view of the relief or of the aerial photos of the 1950s to the house's materials
   (`strom house add look-map A0001 --layer cz-relief`, or `cz-ortho-1950`). It is a guide only, never by itself a proof
   of where the house stood.
-- **All the agent decided about tasks:** the Strom app (from 3.43.0) shows every decision of the agent on the tasks to
-  look at again, page by page, not only the latest hundred. They can be searched by words, a person or a task's number
-  and narrowed by what was decided. `strom task list --review` gives their true number.
-- **Taken back in the app, left in the research:** what was added in the Strom app and taken back before the research
-  wrote it could stay in the research with an earlier version. strom now looks for it once and asks in *What waits*
-  whether to take it away or keep it (`strom sync deleted`). Only what is certain is offered, nothing that a record
-  gives; what is taken away can be put back.
+- **More questions in one reading:** several tasks often wait for one book, and each read it apart. With *More questions
+  in one reading* on, the agent reading a book also asks the questions of up to four other waiting tasks about the same
+  book and years, and each task gets a result of its own. An image without an answer counts as not read for that task,
+  and what was found is checked on the image when the task's turn comes. The same images need not be read again for
+  them; a reading with more questions takes longer and costs more. It is off until a person turns it on: in the menu
+  beside the second reader, in the Strom app from 3.43.0, or by `strom config set read.together on`. What it brings and
+  costs: `strom doc R8.3.8`.
+- **Less waiting between tasks:** in `strom run`, a big research goes on to the next task much sooner: the tree for the
+  Strom app and the tidying are done beside the next task, and the readers' reports are no longer read again after each
+  one. When that tree could not be written, for example on a full disk, the end of the run says so.
+- **All the agent decided about tasks, and what was taken back in the app:** the Strom app (from 3.43.0) shows every
+  decision of the agent on the tasks to look at again, page by page, not only the latest hundred. They can be searched
+  by words, a person or a task's number and narrowed by what was decided. `strom task list --review` gives their true
+  number. What was added in the Strom app and taken back before the research wrote it could stay in the research with an
+  earlier version. strom now looks for it once and asks in *What waits* whether to take it away or keep it
+  (`strom sync deleted`). Only what is certain is offered, nothing that a record gives; what is taken away can be put
+  back.
 - **Archives whose terms are not known:** *What waits*, the settings of archives and `strom doctor` now say how strom
   treats such an archive, since when and why, for example because of one book of the research. The choice stays with the
   person. An archive whose downloader is not finished is said to be so. A task that waits for a person at an archive
