@@ -242,6 +242,9 @@ const DEVICE = [
   "POST houses/reread {}",
   "POST houses/reread {\"preview\":true}",
   "POST houses/reread {\"settled\":true}",
+  // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3)
+  "POST browser/fix {\"key\":\"permit:archive.example.org\"}",
+  "POST browser/fix {\"do\":\"show\"}",
 ];
 // only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
 const COMPUTER = [
@@ -341,6 +344,11 @@ const GATEWAY = [
   "POST device/hypothesis/<hypothesis>/move {\"do\":\"move\"}",
   "POST device/hypothesis/<hypothesis>/move {\"do\":\"keep\"}",
   "POST device/hypothesis/<hypothesis>/move {\"do\":\"undo\"}",
+  // a decided one opened again, an argument or a variant added, a story approved after its text was shown (spec 157 U4)
+  "POST device/hypothesis/<hypothesis>/reopen {}",
+  "POST device/hypothesis/<hypothesis>/argue {\"variant\":\"A\",\"for\":\"x\"}",
+  "POST device/hypothesis/<hypothesis>/variant {\"claim\":\"x\"}",
+  "POST device/story/<record> {\"do\":\"final\"}",
   "POST device/sync/<input>/undo {\"dry\":true}",
   "POST device/sync/<input>/undo {}",
   "GET device",
@@ -372,12 +380,9 @@ const GATEWAY = [
   "POST device/handover/snooze {}",
 ];
 
-// what this strom takes that the app does not call yet at that commit (spec 156 K3.3): a device's too
-const TO_COME: [string, string, unknown][] = [
-  // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
-  ["POST", "browser/fix", { key: "permit:archive.example.org" }],
-  ["POST", "browser/fix", { do: "show" }],
-];
+// what this strom takes from a device that the app does not call yet at that commit: none now. A route added here goes to
+// the lists above (and to the fixture) once the app calls it
+const TO_COME: [string, string, unknown][] = [];
 
 /** The computer's alone, with the action a device's refusal names. */
 const COMPUTER_ACTION: [string, string, unknown, string][] = [
@@ -441,8 +446,13 @@ test("every route of the app has a decision for a device, and the gateway keeps 
   assert.deepEqual([...decided.keys()].filter((k) => !called.has(k)), [], "decided, but the app no longer calls it: take it out");
 });
 
-test("what the app does not call yet: a device's (the browser card hidden)", () => {
-  for (const [m, p, b] of TO_COME) assert.ok(deviceAllows(m, p, b).ok, `${m} ${p} ${JSON.stringify(b)}`);
+test("what the app does not call yet: a device's, and not called by the app at that commit", () => {
+  const called = new Set(app.routes.map((r) => `${r.method} ${r.example} ${JSON.stringify(r.body)}`));
+  for (const [m, p, b] of TO_COME) {
+    const k = `${m} ${p} ${JSON.stringify(b)}`;
+    assert.ok(deviceAllows(m, p, b).ok, k);
+    assert.ok(!called.has(k), `${k}: the app calls it now, it belongs to DEVICE`);
+  }
 });
 
 test("the computer's, the action named: the signature of an archive, settings (the mode off the lines, the kinds of history, frames proposed when photos are sorted)", () => {
