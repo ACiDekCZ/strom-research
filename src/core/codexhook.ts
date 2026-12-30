@@ -48,7 +48,7 @@ import { findTreeUpwards, Tree } from "./tree.ts";
 import { treeHookCommand, WEB_HOOK_TIMEOUT_S, type WebAnswer } from "./web.ts";
 import { browserGate } from "./webgate.ts";
 import { Settings } from "./config.ts";
-import type { Env } from "./paths.ts";
+import { isolated, type Env } from "./paths.ts";
 import { withoutGiven } from "./signedsave.ts";
 
 /** Codex's tool that drives its browser (and its computer use): the Node REPL's `js`. */
@@ -444,6 +444,35 @@ export function codexHookState(root: string, env: Env, platform: NodeJS.Platform
   const hash = codexHookHash(root, platform, event);
   if (states.some((s) => s!.trusted === hash)) return "trusted";
   return states.some((s) => s!.trusted) ? "modified" : "untrusted";
+}
+
+/** Codex's rules of a tree (agents/files.ts codexRules writes them; Codex keeps .codex closed to the agent itself). */
+export const CODEX_RULES = path.join(".codex", "rules", "strom.rules");
+
+/**
+ * Whether Codex, started in this research, lets strom run outside its sandbox: the tree's rules are there and Codex reads
+ * them — it trusts the folder (its config, read only; an isolated installation says so itself for its run, runners/codex.ts
+ * codexTrust). Not known, a folder it does not trust, no rules: false — strom works inside the sandbox there.
+ */
+export function codexLetsStromOut(root: string, env: Env | undefined): boolean {
+  if (!env) return false;
+  try {
+    if (!/^prefix_rule\(pattern = \[\["strom",[^\n]*\]\], decision = "allow"/mu.test(fs.readFileSync(path.join(root, CODEX_RULES), "utf8"))) return false;
+  } catch {
+    return false;
+  }
+  return isolated(env) || codexTrusts(root, readCodexToml(env).projects);
+}
+
+/** The folder is one Codex's config trusts — as written or as the system resolves it, neither told not to be trusted. */
+function codexTrusts(root: string, projects: Map<string, string>): boolean {
+  const dirs = [path.resolve(root)];
+  try {
+    dirs.push(fs.realpathSync(root));
+  } catch {
+    // as written
+  }
+  return dirs.some((d) => projects.get(d) === "trusted") && !dirs.some((d) => projects.get(d) === "untrusted");
 }
 
 /** A TOML string or bare value of one line (basic strings unescaped, literal strings as they are). */

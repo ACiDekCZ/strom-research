@@ -23,7 +23,7 @@ import { CHROME_ALLOW, CHROME_DENY, chromeDomain } from "../core/browser.ts";
 import { claudeScanReader, opencodeScanReader, SCAN_READER, scanReaderModel, treeReading } from "./scanreader.ts";
 import { claudeImageSaver, IMAGE_SAVER } from "./imagesaver.ts";
 import { claudeWebHooks, grokWebHooks, webRuleLines } from "../core/web.ts";
-import { CODEX_HOOKS, codexHooks } from "../core/codexhook.ts";
+import { CODEX_HOOKS, CODEX_RULES, codexHooks } from "../core/codexhook.ts";
 import { claudeShellHooks, grokShellHook, olderShellHookTexts } from "../core/bridgeguard.ts";
 import { claudeDelegateHooks } from "../core/delegate.ts";
 import { powershellUtf8Rule, putShim } from "../core/self.ts";
@@ -512,8 +512,6 @@ export function codexRules(tree: Tree): string {
     "",
   ].join("\n");
 }
-
-export const CODEX_RULES = path.join(".codex", "rules", "strom.rules");
 
 /**
  * Codex's settings for this tree (.codex/config.toml) as strom's sources wrote them for a while before 1.27.0 (never

@@ -1,7 +1,7 @@
 // OpenAI Codex CLI runner. Headless: `codex exec --json` in the tree folder
 // with the brief on stdin. The user's level decides the sandbox: ask and auto
-// work in Codex's sandbox on the tree folder (its .git and the shared folder
-// writable too, the network on — strom fetches), where what the sandbox refuses simply fails —
+// work in Codex's sandbox on the tree folder (the shared folder writable too, its
+// .git closed: codexWritable; the network on — strom fetches), where what the sandbox refuses simply fails —
 // nothing asks, as with Claude Code's dontAsk; full runs without the sandbox.
 // Interactive conversations are started by strom chat (agents/launch.ts).
 
@@ -10,6 +10,7 @@ import path from "node:path";
 import { runJsonLines, type Heard } from "./jsonl.ts";
 import { commandLine, deniedCall, looksLikeLimit, shellUnwrapped, usageNumber, tellUsage, tellWeb, type RunOptions, type RunResult, type Runner } from "./runner.ts";
 import type { AgentWeb } from "../core/metrics.ts";
+import { codexLetsStromOut } from "../core/codexhook.ts";
 import { codexConfigFile, codexModel, effortArgs } from "../agents/effort.ts";
 import { CODEX_BROWSER_SERVERS } from "../core/browser.ts";
 import { isolated, type Env } from "../core/paths.ts";
@@ -17,12 +18,18 @@ import { inRoom, readerRoom } from "./room.ts";
 import { refusalMark, SANDBOX_REFUSAL } from "../core/writable.ts";
 
 /**
- * What Codex's sandbox lets it write besides the tree folder: the tree's .git — its sandbox keeps a .git
- * read-only even inside the folder it works in, and every change strom makes is a commit (found live:
- * `strom session note` failed on .git/index.lock) — and the shared folder (inbox, plugins).
+ * What Codex's sandbox lets it write besides the tree folder: the shared folder (inbox, plugins) — and the tree's .git
+ * only where strom itself has to work inside that sandbox. Codex keeps a .git read-only by itself, and so it stays where
+ * the tree's rules hold (codexLetsStromOut: strom run on its own goes outside the sandbox and commits there): a process
+ * of the agent's that outlives its session could change .git/config between strom's check of it and git reading it, and
+ * have its program run by the strom outside (N7: 49 of 200 tries). strom in a pipe, after `cd` or a redirection runs
+ * inside: it writes nothing and says how to be run (fs.sandboxed, core/writable.ts). A folder Codex does not trust: its
+ * rules are not read, every strom command runs inside, and with .git closed not one would write (checked with 0.180.0) —
+ * there it stays writable, as every change strom makes is a commit.
  */
-export function codexWritable(root: string, shared: string | undefined): string[] {
-  return ["-c", `sandbox_workspace_write.writable_roots=${JSON.stringify([path.join(root, ".git"), ...(shared ? [shared] : [])])}`];
+export function codexWritable(root: string, shared: string | undefined, env: Env | undefined): string[] {
+  const roots = [...(codexLetsStromOut(root, env) ? [] : [path.join(root, ".git")]), ...(shared ? [shared] : [])];
+  return ["-c", `sandbox_workspace_write.writable_roots=${JSON.stringify(roots)}`];
 }
 
 /**
@@ -39,7 +46,7 @@ export function codexReaderWritable(files: NonNullable<RunOptions["readerFiles"]
 /**
  * The folder Codex works in, trusted for this process alone in an isolated installation: a session Codex starts in a
  * folder its config does not trust it records as trusted in ~/.codex/config.toml (`[projects."<folder>"]`, found
- * after headless runs) — once per tree in a regular installation; an isolated one writes nothing of the agents'
+ * after headless runs; `codex exec` 0.180.0 records nothing and warns instead) — once per tree in a regular installation; an isolated one writes nothing of the agents'
  * (core/paths.ts), so the folder comes trusted in Codex's configuration for this run (`-c`, nothing written), as
  * written and as the system resolves it (/tmp → /private/tmp).
  */
@@ -129,7 +136,7 @@ export function codexArgs(opts: Pick<RunOptions, "model" | "effort" | "extraArgs
     ? ["--sandbox", "workspace-write", ...CODEX_NEVER_ASK, ...codexReaderWritable(opts.readerFiles)]
     : opts.permissions === "full"
       ? ["--dangerously-bypass-approvals-and-sandbox"]
-      : ["--sandbox", "workspace-write", ...CODEX_NEVER_ASK, "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared)];
+      : ["--sandbox", "workspace-write", ...CODEX_NEVER_ASK, "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared, opts.env)];
   return ["exec", "--json", "--skip-git-repo-check", ...sandbox, ...(opts.readerFiles ? codexReaderTrust(opts.cwd) : codexTrust(opts.env ?? {}, opts.cwd)), ...cleanArgs(opts), ...(opts.model ? ["--model", opts.model] : []), ...effortArgs("codex", opts.effort), ...(opts.extraArgs ?? []), "-"];
 }
 
@@ -142,7 +149,7 @@ export function codexResumeArgs(id: string, opts: Pick<RunOptions, "model" | "ef
     ? ["-c", 'sandbox_mode="workspace-write"', ...CODEX_NEVER_ASK, ...codexReaderWritable(opts.readerFiles)]
     : opts.permissions === "full"
       ? ["--dangerously-bypass-approvals-and-sandbox"]
-      : ["-c", 'sandbox_mode="workspace-write"', ...CODEX_NEVER_ASK, "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared)];
+      : ["-c", 'sandbox_mode="workspace-write"', ...CODEX_NEVER_ASK, "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared, opts.env)];
   return ["exec", "resume", "--json", "--skip-git-repo-check", ...sandbox, ...(opts.readerFiles ? codexReaderTrust(opts.cwd) : codexTrust(opts.env ?? {}, opts.cwd)), ...cleanArgs(opts), ...(opts.model ? ["--model", opts.model] : []), ...effortArgs("codex", opts.effort), id, "-"];
 }
 
