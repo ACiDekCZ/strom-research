@@ -32,15 +32,20 @@ import { HAND_BODY_MAX } from "./live-handover.ts";
 import { freeBytes, originalMax, ORIGINAL_RESERVE } from "./originals.ts";
 import { SYNC_MAX_BYTES } from "./sync.ts";
 import { dropDeviceUploads, dropUpload, readUpload, sweepUploads, uploadFiles, writeUpload, deviceUploadsRoot } from "./device-uploads.ts";
+import { ASK_HEADER, askedHash, DeviceAsks, dropDeviceAsks, isAskKey, REPEATED_HEADER, sweepDeviceAsks, type AskedAnswer, type KeptAnswer } from "./device-asks.ts";
 import { headOf } from "./stamp.ts";
 import { isDiskFull } from "./errors.ts";
 import { phrase } from "./phrases.ts";
 import { checkOne, checkTaskId } from "./checkapp.ts";
-import { decideBulk, decideDefaults, decideOne, moveOne, DECIDE_TAKES, type DecideAnswer, type DecideDefaults } from "./decide.ts";
+import { storyOne } from "./storyapp.ts";
+import { foldText } from "./text.ts";
+import type { Hypothesis } from "./model.ts";
+import { decidedRefusal, nextLabel, type DecideRun, decideBulk, decideDefaults, decideOne, moveOne, DECIDE_TAKES, type DecideAnswer, type DecideDefaults } from "./decide.ts";
 import { spawnRun } from "./warmwriter.ts";
 import { fromDeviceEnv } from "./deviceagent.ts";
 import { withoutAgentMarks } from "./which.ts";
 import { deviceAllows } from "./device-allow.ts";
+import { linkScheme } from "./links.ts";
 import { appGate, deviceAppFailed, deviceAppSource, ensureDeviceApp, servableDeviceApp, type DeviceAppFiles } from "./deviceapp.ts";
 import { isAppVersion, STROM_APP_URL } from "./stromapp.ts";
 import {
@@ -110,10 +115,10 @@ const BRIDGE_MS = 120_000;
 /**
  * The headers of the bridge a file's meta block may say (any case of their names), each as the bridge takes it — a
  * device's own words percent-encoded where the bridge decodes them (X-Strom-Name, -Note, -Path): printable ASCII alone.
- * X-Strom-Read (reading it is an agent's paid work) is the computer's; any other is refused.
+ * X-Strom-Read (a page to read) only where the device may have the bridge's agent work (agent.bridge); any other is refused.
  */
 const MEDIA_HEADERS: ReadonlyMap<string, string> = new Map(
-  ["X-Strom-Name", "X-Strom-Note", "X-Strom-Person", "X-Strom-Family", "X-Strom-Source", "X-Strom-Region", "X-Strom-Batch", "X-Strom-Path", "X-Strom-Zip", "X-Strom-Task", "X-Strom-Image", "X-Strom-Replace", "X-Strom-Answer-Follows", "X-Strom-List-Ref", "Prefer"].map((h) => [h.toLowerCase(), h]),
+  ["X-Strom-Name", "X-Strom-Note", "X-Strom-Person", "X-Strom-Family", "X-Strom-Source", "X-Strom-Region", "X-Strom-Batch", "X-Strom-Path", "X-Strom-Zip", "X-Strom-Task", "X-Strom-Image", "X-Strom-Replace", "X-Strom-Answer-Follows", "X-Strom-List-Ref", "X-Strom-Read", "Prefer"].map((h) => [h.toLowerCase(), h]),
 );
 /** What a file is for, where it is no material of the research (X-Strom-For): a result of a task handed over, put aside as the app on the computer puts one (spec 201 §5). */
 const MEDIA_FOR = "X-Strom-For";
@@ -490,6 +495,11 @@ export function localName(env: Env): string | null {
   return DNS_LABEL.test(raw) ? `${raw.toLowerCase()}.local` : null;
 }
 
+/** What a device may do since spec 157's second part, anywhere: the app offers each by its name here alone (K3.8). */
+const DEVICE_WRITES = ["ask", "media.task", "media.person", "waiting.fix", "waiting.import", "waiting.deleted", "waiting.missing", "story.approve", "hypothesis.reopen", "hypothesis.argue"] as const;
+/** …and where the agent researches: never in an archive, nor a research waiting for its agent. */
+const DEVICE_RESEARCH_WRITES = ["books.aside", "offline.branch", "history.place", "history.plan", "directions.new", "directions.suggest", "tasks.add", "tasks.undo", "lists.task", "link.review", "link.research", "link.fixes", "link.finish"] as const;
+
 /**
  * What a device may do with itself, as /status through the gateway says it (the app draws these alone): rename its
  * row, unpair itself, an icon on its home screen (not from an icon), a move to the computer's name (where it has one and
@@ -499,7 +509,7 @@ export function localName(env: Env): string | null {
  * `<name>.local:<port>`, or null; `research`: the agent researches in this tree.
  */
 export function deviceActions(device: Pick<Device, "of">, at: { host?: string; local: string | null; research?: boolean; agentBridge?: boolean }): string[] {
-  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "conflict.apply", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "waiting.answer.whole", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), ...(at.agentBridge === false ? [] : ["agent.bridge"])];
+  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "conflict.apply", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "waiting.answer.whole", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), ...(at.agentBridge === false ? [] : ["agent.bridge"]), ...DEVICE_WRITES, ...(at.research ? DEVICE_RESEARCH_WRITES : []), ...(at.research && at.agentBridge !== false ? ["media.read"] : [])];
 }
 
 /** Whether a device may have the bridge's agent work (agent.bridge): any may; a test (testHooks) says none. */
@@ -697,11 +707,38 @@ interface AppCopy {
 
 const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp" };
 
+/** What a device does with a hypothesis beside deciding it (POST device/hypothesis/<H…>/<act>): the words of its body. */
+const HYPOTHESIS_MORE = {
+  reopen: { takes: ["reason"], shape: 'the body: {"reason"?: "…"}, a text of at most 500 characters' },
+  argue: { takes: ["variant", "for", "against"], shape: 'the body: {"variant": "A", "for": "…"} or {"variant": "A", "against": "…"}, a text of at most 500 characters' },
+  variant: { takes: ["claim"], shape: 'the body: {"claim": "…"}, a text of at most 500 characters' },
+} as const satisfies Record<string, { takes: readonly string[]; shape: string }>;
+
+/** What the gateway does of the device itself: nothing of the research, and codes good once — never answered again. */
+const ASK_NOT: ReadonlySet<string> = new Set(["device/rename", "device/unpair", "device/home", "device/move"]);
+
+/** What would be done twice when it came twice: only with a key of the device's (X-Strom-Ask). */
+export function askNeeded(p: string, body: unknown): boolean {
+  if (p === "tasks" || /^device\/hypothesis\/[^/]+\/(?:argue|variant)$/u.test(p)) return true;
+  return /^waiting\/W-D$/iu.test(p) && (body as { do?: unknown } | undefined)?.do === "undo";
+}
+
+/** A key that is none, of another request, or of one nobody knows the end of. */
+function askRefused(code: "ask.body" | "ask.other" | "ask.unknown"): [number, Record<string, unknown>] {
+  if (code === "ask.body") return [400, refusal("X-Strom-Ask: a key of 16–64 letters, digits, - or _, new for each thing the person does, the same when it is sent again", code)];
+  if (code === "ask.other") return [400, refusal("this X-Strom-Ask was given to another request", code)];
+  return [409, refusal("whether this was done is not known: look at the research as it is now", code)];
+}
+
+/** The writes of a device whose answers may name a folder of the computer or a link of its own: said without them. */
+const SCRUBBED: ReadonlySet<string> = new Set(["books", "directions", "history", "lists", "offline", "tasks"]);
+
 export function deviceGateway(env: Env, note: (text: string) => void): DeviceGateway {
   const nonces = new NonceMemory();
   let copy: AppCopy | undefined;
   let wasOn: boolean | undefined;
   let appAsked = 0;
+  const asks = new DeviceAsks(env);
   const starting = new Map<string, Promise<boolean>>();
   const answer = (res: http.ServerResponse, status: number, body: Record<string, unknown>) => {
     if (res.headersSent) return;
@@ -955,6 +992,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       for (const d of gone) {
         nonces.forget(d.id);
         dropDeviceUploads(env, d.id);
+        dropDeviceAsks(env, d.id);
       }
       note(`the device ${device.id} unpaired itself`);
       return [200, { unpaired: true }];
@@ -975,10 +1013,12 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       return [200, { url: `http://${local}/#move.${code.id}.${code.secret}`, expiresAt: code.expiresAt }];
     },
     // a conflict of the person's edit decided on the device: a side taken (never left to an agent from there); a
-    // hypothesis: a variant, none holds, as proposed, the proposal not taken — opening one again, its support, an
-    // objection, a new variant: on the computer alone; several at once (device/decide) — as the app here decides them
+    // hypothesis: a variant, none holds, as proposed, the proposal not taken; several at once (device/decide) — as the
+    // app here decides them. By an action of its own: opened again, support, an objection, a new variant (spec 157)
     conflict: (a) => decideAs(a, "X"),
-    hypothesis: (a) => decideAs(a, "H"),
+    hypothesis: (a) => (a.rest.length === 2 && Object.hasOwn(HYPOTHESIS_MORE, a.rest[1]!) ? moreOfHypothesis(a) : decideAs(a, "H")),
+    // a story approved, or the new version of an approved one not taken (spec 157 K3.2): one question, on the device
+    story: (a) => storyAs(a),
     decide: (a) => decideAs(a, "bulk"),
     // the person's answer to a check of a site on the device (spec 175 K1): as the app paired on the computer gives it
     check: (a) => checkAs(a),
@@ -1035,6 +1075,78 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     };
     const asked = move ? moveOne(open, runner, id, body as Record<string, unknown>) : kind === "bulk" ? decideBulk(open, runner, body, defaults, () => (headOf(tree.root) === "nohead" ? "" : headOf(tree.root))) : decideOne(open, runner, kind, id, body as Record<string, unknown>, defaults);
     return asked.then(done);
+  };
+
+  /**
+   * A strom of the person's on the device's word, in the tree's folder: the device named on each operation (via), no mark
+   * of an agent. The path's record and the body checked by who asks.
+   */
+  const asDevice = (a: ActionAsk): { lang: string; open: () => Tree; run: DecideRun } | Answer => {
+    const tree = deviceTrees(env).known.find((t) => t.id === a.tree);
+    if (!tree) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
+    const via = clientOfDevice(env, a.device.id) ?? { id: a.device.id, name: a.device.name };
+    const run = spawnRun(tree.root, { ...forApp(env, tree.root), STROM_VIA_DEVICE: via.id, ...(via.name ? { STROM_VIA_DEVICE_NAME: via.name } : {}) }, () => {});
+    const receiver = { root: tree.root, env, note, track: () => {}, head: () => (headOf(tree.root) === "nohead" ? "" : headOf(tree.root)), safely: (_q: http.IncomingMessage, _s: http.ServerResponse, fn: () => void) => fn(), run };
+    return { lang: langOf(tree.root, env), open: () => Tree.open(tree.root, env), run: (argv, reply) => stromBy(receiver, argv, reply) };
+  };
+  /** The body of an action of a record: a JSON object of at most ACTION_BODY_MAX (none: {}). */
+  const actionBody = (a: ActionAsk): Record<string, unknown> | Answer => {
+    if (a.bytes > ACTION_BODY_MAX) return [400, refusal(`the body: JSON of at most ${ACTION_BODY_MAX} bytes`, "device.body")];
+    const body = a.bytes ? a.body : {};
+    if (!body || typeof body !== "object" || Array.isArray(body)) return [400, refusal("the body: a JSON object", "device.body")];
+    return body as Record<string, unknown>;
+  };
+
+  const storyAs = async (a: ActionAsk): Promise<Answer> => {
+    if (a.rest.length !== 1) return [404, refusal("no such action of a device", "device.unknown-action", { action: `story/${a.rest.join("/")}`.slice(0, 80) })];
+    const body = actionBody(a);
+    if (Array.isArray(body)) return body;
+    const as = asDevice(a);
+    if (Array.isArray(as)) return as;
+    const got = await storyOne(as.open, as.run, a.rest[0]!, body);
+    if (got[0] === 200 && got[1].done) note(`the story of ${String(got[1].id)} ${got[1].do === "final" ? "approved" : "kept as it was"} by the device ${a.device.id}`);
+    return got;
+  };
+
+  /**
+   * What else the person does with a hypothesis (spec 157, question 5): opened again as the app's link does it in the
+   * terminal, a support or an objection of a variant, a new variant — answered as a decision is (its state and variants
+   * in the file). An argument and a variant would come twice when asked twice: only with a key (askNeeded).
+   */
+  const moreOfHypothesis = async (a: ActionAsk): Promise<Answer> => {
+    const m = /^H(\d{1,9})$/iu.exec(a.rest[0]!);
+    if (!m) return [400, refusal("the path names a record by its ID: H0001", "device.id", { id: a.rest[0]!.slice(0, 40) })];
+    const id = `H${m[1]!.padStart(4, "0")}`;
+    const act = a.rest[1] as keyof typeof HYPOTHESIS_MORE;
+    const body = actionBody(a);
+    if (Array.isArray(body)) return body;
+    const bad: Answer = [400, refusal(HYPOTHESIS_MORE[act].shape, "device.body")];
+    if (Object.keys(body).some((k) => !HYPOTHESIS_MORE[act].takes.some((w) => w === k))) return bad;
+    const said = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, deviceText(v)]));
+    if (Object.values(said).some((v) => v === null)) return bad;
+    const { reason, variant, for: pro, against, claim } = said as Record<string, string | undefined>;
+    if (act === "argue" ? !variant || !/^[\p{L}\p{N}]{1,3}$/u.test(variant) || !pro === !against : act === "variant" && !claim) return bad;
+    const as = asDevice(a);
+    if (Array.isArray(as)) return as;
+    const tree = as.open();
+    const h = tree.get<Hypothesis>(id);
+    if (!h || h.type !== "hypothesis" || h.retracted) return [404, { ...refusal(`no hypothesis ${id}`, "record.none", { id }), text: ui(tree.lang, "ui.decide.refused.none", { id }) }];
+    if (act !== "reopen" && h.state !== "open") {
+      const r = decidedRefusal(tree, h);
+      return [r.status, r.body];
+    }
+    if (act === "argue" && !h.variants.some((v) => foldText(v.label) === foldText(variant!))) return [404, refusal(`${id} has no variant ${variant}`, "hypothesis.no-variant", { id, variant: variant! })];
+    // (a claim that reads as "C: …" is the person's words, never a letter of theirs: the letter is strom's to give)
+    const argv = act === "reopen" ? ["hypothesis", "decide", id, "--reopen", "--from-app", ...(reason ? [`--reason=${reason}`] : [])] : act === "argue" ? ["hypothesis", "argue", id, variant!, pro ? `--for=${pro}` : `--against=${against!}`] : ["hypothesis", "variant", id, `${nextLabel(h.variants.map((v) => v.label))}: ${claim!}`];
+    return new Promise<Answer>((resolve) =>
+      as.run(argv, (status, told) => {
+        if (status === 503) return resolve([503, told, { "Retry-After": String(told.retry ?? 5) }]);
+        if (status !== 200) return resolve([typeof told.code === "string" && told.code.startsWith("hypothesis.reopen.") ? 409 : told.code === "record.none" ? 404 : status, told]);
+        note(`${id}: ${act} by the device ${a.device.id}`);
+        const now = as.open().get<Hypothesis>(id);
+        resolve([200, { hypothesis: id, ...(now ? { state: now.state } : {}), ...(typeof told.variant === "string" ? { variant: told.variant } : {}), head: told.head, ...(told.parent !== undefined ? { parent: told.parent } : {}) }]);
+      }),
+    );
   };
 
   /**
@@ -1196,7 +1308,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     const [first, ...rest] = r.p.slice("device/".length).split("/");
     const act = first ? actions[first] : undefined;
     // (an action of the record a path names takes its parts; the device's own ones none)
-    const ofRecord = first === "conflict" || first === "hypothesis" || first === "sync" || first === "check";
+    const ofRecord = first === "story" || first === "conflict" || first === "hypothesis" || first === "sync" || first === "check";
     if (first === "decide" && r.m === "POST" && !rest.length) return actions.decide!({ ...a, rest, tree: r.tree });
     // what the gateway has of a file being sent (GET device/media/<sha>): the one action that reads
     if (first === "media" && r.m === "GET" && rest.length) return mediaKept(a.device, rest);
@@ -1245,36 +1357,52 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
         const device = who;
       // judged by the bytes the bridge gets (a body sent as text or base64 is judged as the JSON it is)
       const judged = body ? parseJson(body) : undefined;
-      // what the device asks of the gateway itself (its name, its unpairing, its icon, its move; a decision, an undo)
-      if (r.p === "device" || r.p.startsWith("device/")) {
-        const done = ([status, said, headers]: Answer) =>
-          headers ? sealed(responseOf(status, { "Content-Type": "application/json; charset=utf-8", ...headers }, Buffer.from(JSON.stringify(said)), { identity })) : inner(status, said);
-        const got = deviceAction(r, { device, ask, body: judged, bytes: body?.length ?? 0 });
-        if (Array.isArray(got)) return done(got);
-        return void got.then(done, (e: unknown) => {
-          note(`an action of the device ${device.id} failed: ${(e as Error).message}`);
-          inner(500, refusal("the request failed on the computer", "device.failed"));
-        });
-      }
+      const json = (status: number, said: Record<string, unknown>, headers: Record<string, string> = {}): AskedAnswer => ({ status, headers: { "Content-Type": "application/json; charset=utf-8", ...headers }, body: Buffer.from(JSON.stringify(said)).toString("base64") });
+      const tell = (a: KeptAnswer, more: Record<string, string> = {}) => sealed(responseOf(a.status, { ...a.headers, ...more }, a.body === null ? null : Buffer.from(a.body, "base64"), { identity }));
+      const once = (code: "ask.body" | "ask.other" | "ask.unknown") => tell(json(...askRefused(code)));
+      const own = r.p === "device" || r.p.startsWith("device/");
+      const doIt = own ? () => ownAction(r, judged) : () => carryOn(r, body, judged);
+      // the key the device gave what the person did (spec 157 K3.8): the same request again is answered, never done twice
+      const key = Object.entries(r.h ?? {}).find(([k]) => k.toLowerCase() === ASK_HEADER)?.[1];
       void (async () => {
+        if (r.m !== "POST" || ASK_NOT.has(r.p)) return tell(await doIt());
+        if (key === undefined) return askNeeded(r.p, judged) ? once("ask.body") : tell(await doIt());
+        const got = await asks.once(device.id, key, askedHash([r.m, r.p, r.tree, JSON.stringify(Object.entries(r.q ?? {}).sort()), body ?? ""]), doIt);
+        if ("code" in got) return once(got.code);
+        if ("again" in got) return tell(got.again, { [REPEATED_HEADER]: "1" });
+        tell(got.answer);
+      })().catch((e) => {
+        note(`${own ? "an action" : "a request"} of the device ${device.id} failed: ${(e as Error).message}`);
+        inner(500, refusal("the request failed on the computer", "device.failed"));
+      });
+
+      /** What the device asks of the gateway itself (its name, its unpairing, its icon, its move; a decision, an undo). */
+      async function ownAction(r: DeviceRequest, judged: unknown): Promise<AskedAnswer> {
+        return json(...(await deviceAction(r, { device, ask, body: judged, bytes: body?.length ?? 0 })));
+      }
+
+      /** Carried to the bridge of its tree, if a device may ask it. */
+      async function carryOn(r: DeviceRequest, body: Buffer | undefined, judged: unknown): Promise<AskedAnswer> {
         const allowed = deviceAllows(r.m, r.p, judged);
         const tree = deviceTrees(env).known.find((t) => t.id === r.tree);
         // (that the agent decides the results: said as a sentence, no link — nothing opens on the device)
-        if (!allowed.ok) return inner(...(onlyHere(allowed.action, allowed.action === "handover.decide" && tree ? ui(langOf(tree.root, env), "ui.handover.decide.device") : undefined) as [number, Record<string, unknown>]));
+        if (!allowed.ok) return json(...onlyHere(allowed.action, allowed.action === "handover.decide" && tree ? ui(langOf(tree.root, env), "ui.handover.decide.device") : undefined));
         // the agent's look at a result begins only where the device may have the bridge's agent work (agent.bridge)
-        if (r.m === "POST" && /^handover\/files\/[^/]+\/review$/u.test(allowed.path) && !agentByBridge(env)) return inner(...(onlyHere("handover.review") as [number, Record<string, unknown>]));
-        if (!tree) return inner(404, refusal("no such research on this computer", "tree.unknown", { tree: r.tree.slice(0, 80) }));
+        if (r.m === "POST" && /^handover\/files\/[^/]+\/review$/u.test(allowed.path) && !agentByBridge(env)) return json(...onlyHere("handover.review"));
+        if (!tree) return json(404, refusal("no such research on this computer", "tree.unknown", { tree: r.tree.slice(0, 80) }));
         const bridge = await bridgeOf(tree.root, device.id).catch(() => undefined);
-        if (!bridge) return inner(502, refusal("the research's bridge did not start", "bridge.down"));
+        if (!bridge) return json(502, refusal("the research's bridge did not start", "bridge.down"));
         // the bridge's secret never in a path a device sends
         const checked = deviceAllows(r.m, r.p, judged, bridge.token);
-        if (!checked.ok) return inner(403, { ...refusal(`only on the computer: ${checked.action}`, "device.computer-only", { action: checked.action }), action: checked.action });
+        if (!checked.ok) return json(...onlyHere(checked.action));
         let got: Awaited<ReturnType<typeof carry>>;
         try {
           got = await carry(bridge, { ...r, p: checked.path }, body, device);
         } catch (e) {
           note(`a request of the device ${device.id} not carried to the bridge: ${(e as Error).message}`);
-          return inner(502, refusal("the research's bridge did not answer", "bridge.down"));
+          const failed = json(502, refusal("the research's bridge did not answer", "bridge.down"));
+          // (a bridge not reached took nothing; one that stopped answering may have written)
+          return (e as NodeJS.ErrnoException).code === "ECONNREFUSED" ? failed : { ...failed, unsure: true };
         }
         const headers: Record<string, string> = {};
         const said = (name: string, as: string) => {
@@ -1286,23 +1414,19 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
         said("etag", "ETag");
         for (const [k, v] of Object.entries(got.headers)) if (k.startsWith("x-strom-") && !k.startsWith("x-strom-pair") && typeof v === "string") headers[k.replace(/(^|-)([a-z])/g, (_m, d: string, c: string) => d + c.toUpperCase())] = v;
         let bytes: Buffer | null = got.body.length ? got.body : null;
-        const first = checked.path.split("/")[0];
-        if (first === "status" && got.status === 200 && bytes) {
-          const parsed = parseJson(bytes);
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-            const name = localName(env);
-            bytes = Buffer.from(JSON.stringify(statusForDevice(parsed as Record<string, unknown>, device, { root: tree.root, env, host: ask.host, local: name ? `${name}:${ask.port}` : null })));
+        const first = checked.path.split("/")[0]!;
+        const parsed = bytes && ((first === "status" && got.status === 200) || first === "archives" || (r.m === "POST" && SCRUBBED.has(first))) ? parseJson(bytes) : undefined;
+        if (parsed && typeof parsed === "object") {
+          const name = localName(env);
+          if (first === "archives") bytes = Buffer.from(JSON.stringify(archivesForDevice(parsed)));
+          else if (!Array.isArray(parsed)) {
+            const said = parsed as Record<string, unknown>;
+            // a write's answer names no folder of the computer, nor a link of its own (a file set aside: where it went)
+            bytes = Buffer.from(JSON.stringify(first === "status" ? statusForDevice(said, device, { root: tree.root, env, host: ask.host, local: name ? `${name}:${ask.port}` : null }) : scrub(said, computerPaths(tree.root, env), linkScheme(env))));
           }
         }
-        if (first === "archives" && bytes) {
-          const parsed = parseJson(bytes);
-          if (parsed && typeof parsed === "object") bytes = Buffer.from(JSON.stringify(archivesForDevice(parsed)));
-        }
-        sealed(responseOf(got.status, headers, bytes, { identity }));
-      })().catch((e) => {
-        note(`a request of the device ${device.id} failed: ${(e as Error).message}`);
-        inner(500, refusal("the request failed on the computer", "device.failed"));
-      });
+        return { status: got.status, headers, body: bytes ? bytes.toString("base64") : null };
+      }
       }
     });
   };
@@ -1417,9 +1541,16 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       if (!h) return done(400, refusal("the meta block: {\"h\": {…}} as JSON", "device.bad"));
       // the bridge's headers a device may send for a file, each once, as the bridge takes it (no line break, printable)
       const headers: Record<string, string> = {};
+      let asked: string | undefined;
       for (const [k, v] of Object.entries(h)) {
         const lk = k.toLowerCase();
-        if (lk === "x-strom-read") return done(403, { ...refusal("only on the computer: media.read", "device.computer-only", { action: "media.read" }), action: "media.read" });
+        if (lk === ASK_HEADER) {
+          if (asked !== undefined || !isAskKey(v)) return done(...askRefused("ask.body"));
+          asked = v;
+          continue;
+        }
+        // a page to read: the reading itself is asked by POST read, the question before it the app's (spec 157 K3.1, as K3.15)
+        if (lk === "x-strom-read" && !agentByBridge(env)) return done(...onlyHere("media.read"));
         const as = lk === MEDIA_FOR.toLowerCase() && v === FOR_HANDOVER ? MEDIA_FOR : MEDIA_HEADERS.get(lk);
         if (!as || as in headers || v.length > MEDIA_HEADER_MAX || !/^[ -~]*$/u.test(v)) return done(400, refusal(`the meta block's header ${k.slice(0, 60)}: one of the bridge's for a file, printable ASCII (percent-encoded), at most ${MEDIA_HEADER_MAX} characters`, "device.bad", { header: k.slice(0, 60) }));
         headers[as] = v;
@@ -1428,6 +1559,15 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       const handed = headers[MEDIA_FOR] === FOR_HANDOVER;
       if (handed && Object.keys(headers).some((k) => k !== MEDIA_FOR && k !== "X-Strom-Name")) return done(400, refusal("a file for a hand-over comes with X-Strom-Name alone", "device.bad"));
       delete headers[MEDIA_FOR];
+      // sent already and its answer lost on the way (spec 157 K3.8): answered as then, nothing of it read
+      const what = askedHash(["PUT", sha, String(size), treeId, JSON.stringify(Object.entries(h).filter(([k]) => k.toLowerCase() !== ASK_HEADER).sort())]);
+      const before = asked === undefined ? undefined : asks.before(device.id, asked, what);
+      if (before && "code" in before) return done(...askRefused(before.code));
+      if (before) {
+        reader.drop();
+        const { status, headers: said, body } = before.again;
+        return reply(200, sealResponse(key, device.id, n, responseOf(status, { ...said, [REPEATED_HEADER]: "1" }, body === null ? null : Buffer.from(body, "base64"), { identity: false })) as unknown as Record<string, unknown>);
+      }
       const tree = deviceTrees(env).known.find((x) => x.id === treeId);
       if (!tree) return done(404, refusal("no such research on this computer", "tree.unknown", { tree: treeId.slice(0, 80) }));
       if (handed && size > handInMax()) return done(400, { ...refusal(`the file is larger than a package may be (${handInMax()} bytes)`, "handover.over"), params: { max: handInMax() } });
@@ -1541,6 +1681,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       // taken (or refused for good): nothing kept; busy, slow or failing on the computer: kept for From = N
       if ((carried.status >= 200 && carried.status < 300) || (carried.status >= 400 && carried.status < 500 && carried.status !== 408 && carried.status !== 429)) dropUpload(env, device.id, sha);
       if (carried.status >= 200 && carried.status < 300) note(`a file of the device ${device.id} delivered to ${tree.id} (${size} bytes)`);
+      if (asked !== undefined && carried.status >= 200 && carried.status < 300) asks.keep(device.id, asked, what, { status: carried.status, headers: bridgeHeaders(carried.headers), body: carried.body.length ? carried.body.toString("base64") : null });
       if (!res.headersSent) reply(200, sealResponse(key, device.id, n, responseOf(carried.status, bridgeHeaders(carried.headers), carried.body.length ? carried.body : null, { identity: false })) as unknown as Record<string, unknown>);
     })()
       .catch((e: unknown) => {
@@ -1794,6 +1935,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     try {
       const gone = sweepUploads(env, { paired: new Set(devicesList(env).map((d) => d.id)), busy: new Set(uploading.values()), now, ...(old ? {} : { keepMs: Infinity }) });
       if (gone) note(`files sent in part taken away: ${gone}`);
+      if (old) sweepDeviceAsks(env, new Set(devicesList(env).map((d) => d.id)), now);
     } catch (e) {
       note(`the files sent in part not looked through: ${(e as Error).message}`);
     }

@@ -96,6 +96,25 @@ const ALLOWED: Case[] = [
   ["POST", "tasks/T0007/answer", { do: "undo", expect: "2026-12-13T10:00:00.000Z" }],
   ["POST", "waiting/T0007", { do: "retry" }],
   ["POST", "waiting/W-B-3", { do: "keep" }],
+  // a finding of a wait's check set right or left, and back; the questions of a send with what each would change
+  ...["fix", "unfix", "keep", "unkeep"].map((d): Case => ["POST", "waiting/T0007", { do: d }]),
+  ...["import", "own"].map((d): Case => ["POST", "waiting/W-S-I0004", { do: d }]),
+  ...["take", "keep", "undo"].map((d): Case => ["POST", "waiting/W-D", { do: d }]),
+  ...["keep", "each", "undo"].map((d): Case => ["POST", "waiting/W-N-I0004", { do: d }]),
+  ["GET", "waiting/W-S-I0004/preview"],
+  ["GET", "waiting/W-D/preview"],
+  ["GET", "waiting/W-N-I0004/preview"],
+  // a file set aside, a branch off the lines, a history planned, a new line, an instruction, a list's task (spec 157)
+  ["POST", "books/aside", { file: "x.jpg", do: "take" }],
+  ["POST", "offline/B-P0003", { mode: "last" }],
+  ["POST", "history/place", { place: "L0001" }],
+  ["POST", "history/plan", { region: "x" }],
+  ["POST", "directions", { person: "P0001", direction: "ancestors" }],
+  ["POST", "directions/preview", { person: "P0001", direction: "ancestors" }],
+  ["POST", "directions/suggest/S-A-P0007", { do: "close" }],
+  ["POST", "tasks", { instruction: "Lhota" }],
+  ["POST", "tasks/T0007/undo", { confirm: true }],
+  ["POST", "lists/task", { list: "pl-1" }],
   ["POST", "group/place%3ALhota", { do: "sent" }],
   // facts
   ["POST", "facts/confirm", {}],
@@ -226,10 +245,7 @@ const DENIED: [...Case, string][] = [
   ["POST", "sources/S3/read", {}, "sources.read"],
   ["POST", "sources/S3/read/D4/other", {}, "sources.read"],
   ["POST", "places/run", {}, "places.run"],
-  ["POST", "history/place", {}, "history.place"],
   ["POST", "history/kinds", {}, "history.kinds"],
-  // a history planned starts paid work later: the computer's (spec 171 V7); deleting or hiding several is a device's too
-  ["POST", "history/plan", {}, "history.plan"],
   ["POST", "experiments", {}, "experiments"],
   ["POST", "intake", {}, "intake"],
   ["POST", "sourceTask", {}, "sourceTask"],
@@ -252,9 +268,7 @@ const DENIED: [...Case, string][] = [
   // the research's and the computer's settings
   ["POST", "live", { do: "stop" }, "live"],
   ["POST", "offline", {}, "offline"],
-  ["POST", "offline/B3", {}, "offline"],
   ["POST", "books", {}, "books"],
-  ["POST", "books/aside", {}, "books.aside"],
   ["POST", "census", {}, "census"],
   ["POST", "settings/sort", {}, "settings.sort"],
   // a question taken away: only the Strom app on the computer (spec 123 P2)
@@ -283,16 +297,28 @@ const DENIED: [...Case, string][] = [
   // decisions of this version the computer's alone (U9b brings them to devices)
   ["POST", "conflict/C4", { keep: "a" }, "conflict.decide"],
   ["POST", "sync/I12/undo", {}, "sync.undo"],
-  ["POST", "directions", { name: "Lhoták" }, "directions.new"],
-  ["POST", "directions/preview", {}, "directions.preview"],
   // a wait answered otherwise than the person in the app does
-  ["POST", "waiting/T0007", { do: "fix" }, "waiting.fix"],
-  // of tasks a device sets right or takes back the person's answer alone (spec 185): an instruction and its undoing are the computer's
-  ["POST", "tasks", { text: "Lhota" }, "tasks"],
-  ["POST", "tasks/T0007/undo", { confirm: true }, "tasks.undo"],
   ["POST", "tasks/T0007/answer/x", {}, "tasks"],
   ["POST", "waiting/T0007", {}, "waiting.do"],
   ["POST", "waiting/W-B-3", { do: "sent" }, "waiting.branch"],
+  // …each question of a send answered by its own words alone (spec 157 K3.2, K3.5), nothing granted by any of them
+  ["POST", "waiting/W-S-I0004", { do: "keep" }, "waiting.keep"],
+  ["POST", "waiting/W-D", { do: "each" }, "waiting.each"],
+  ["POST", "waiting/W-D", { do: "sent" }, "waiting.sent"],
+  ["POST", "waiting/W-N-I0004", { do: "take" }, "waiting.take"],
+  ["POST", "waiting/T0007", { do: "import" }, "waiting.import"],
+  ["POST", "waiting/T0007", { do: "check", check: "works" }, "waiting.check"],
+  ["GET", "waiting/T0007/preview", undefined, "waiting"],
+  ["POST", "waiting/W-D/x", { do: "keep" }, "waiting"],
+  ["POST", "books/fix", {}, "books"],
+  ["POST", "books/whole", {}, "books"],
+  ["POST", "books/aside/x", {}, "books"],
+  ["POST", "offline/B3/x", {}, "offline"],
+  ["POST", "lists", {}, "lists"],
+  ["POST", "directions/suggest", {}, "directions"],
+  // a story approved, a hypothesis opened again: by the gateway's own device/…, never carried to the bridge
+  ["POST", "story/P0001", { do: "final" }, "story"],
+  ["POST", "hypothesis/H0001/reopen", {}, "hypothesis"],
   // files go by PUT /device/media; the stream of events is the gateway's own
   ["PUT", `media/${SHA}`, undefined, "media.put"],
   ["GET", "events", undefined, "events"],

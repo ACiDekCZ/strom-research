@@ -84,7 +84,8 @@ import { RUNNERS } from "../runners/index.ts";
 import { loadReadings, type Block } from "./readings.ts";
 import { pool } from "./read.ts";
 import { readerAgent } from "./readers.ts";
-import { findAgent } from "../core/which.ts";
+import { findAgent, isAgent } from "../core/which.ts";
+import { fromDevice, takeYes } from "../core/deviceagent.ts";
 import { agentCliMissing, cliMissing } from "../core/agentcli.ts";
 import { idOrder } from "../core/idorder.ts";
 
@@ -778,7 +779,9 @@ async function runRewrite(ctx: Context, tree: Tree, t: T, s: FixState): Promise<
   const take: unknown[] = [];
   if (rewrites.length) {
     const choices = [{ label: t(`ui.fixes.${id}.all` as UIKey, { n: rewrites.length }) }, { label: t("ui.fixes.decline") }];
-    const pick = await ctx.choose(t(`ui.fixes.${id}.ask` as UIKey), choices, choices.length, { back: t("ui.fixes.later"), ...details });
+    // the person's yes on their device to this very question (the link's, cli/menu-links.ts fixesDo): taken once
+    const onDevice = ctx.interactive && !isAgent(ctx.env) && takeYes(tree.root, ctx.env.STROM_DEVICE_YES, `fixes run ${id}`, fromDevice(ctx.env)?.id);
+    const pick = onDevice ? 0 : await ctx.choose(t(`ui.fixes.${id}.ask` as UIKey), choices, choices.length, { back: t("ui.fixes.later"), ...details });
     if (pick === undefined) {
       out(saidLines(t("ui.fixes.later.said", { id }), ctx.style).join("\n"));
       return { changed: 0, records: 0 };

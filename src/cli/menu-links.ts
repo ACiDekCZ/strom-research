@@ -23,7 +23,7 @@ import { lineRunFilter, runRefusal } from "../core/linerun.ts";
 import { runsAtWork } from "../core/workers.ts";
 import { choosePace } from "../commands/setup.ts";
 import type { AppClient, Conflict, Family, House, Hypothesis, HypothesisVariant, HypothesisWrote, Person, Research, Session, Source, Task, VariantLink } from "../core/model.ts";
-import { DevicePreview } from "../core/deviceagent.ts";
+import { DevicePreview, newYes, sendYes, takeYes } from "../core/deviceagent.ts";
 import { findHouse, forHouse, houseRows, housesOfTask, houseWork, townOfTask, type HouseRow } from "../core/houses.ts";
 import { houseAskEstimate, scopeAsked, scopeSaid, townOfFactsName } from "../core/houseauto.ts";
 import { scopeShare } from "../core/housescope.ts";
@@ -76,7 +76,7 @@ import { agentDecided, changeKeeps, leftToAgent, linkKey, moveCommand, moveOffer
 import { branchJoined } from "../core/kin.ts";
 import { fileRefused } from "../core/taskfiles.ts";
 import { placesPinned } from "../core/pastevents.ts";
-import { fixCheck, fixEnv, pendingFixes, quietCheck } from "../commands/fixchecks.ts";
+import { fixCheck, fixEnv, fixStates, pendingFixes, quietCheck } from "../commands/fixchecks.ts";
 import { historyRows } from "../commands/checks.ts";
 import { placeEstimate, placeLabel, placeRecord, placesWithCoords, placeTask } from "../core/placehistory.ts";
 import { BATCH_MAX, identifyEstimate, PLACES_IDENTIFY_ORIGIN } from "../core/placeid.ts";
@@ -93,6 +93,12 @@ export async function asks(ctx: Context, lang: string, root: string, what: strin
   // a device's preview of the link (spec 094 K3.15): this is the question the device asks instead
   if (ctx.devicePreview) throw new DevicePreview({ kind: "ask", what, note: noteLines(note) });
   const name = Tree.open(root, ctx.env).config.name;
+  // …and its yes answers that question alone, once: whatever the terminal asks after it is asked here (spec 157 U4)
+  if (ctx.deviceYes && !ctx.deviceYesUsed) {
+    ctx.deviceYesUsed = true;
+    ctx.io.stdout(deviceYesLine(ctx.deviceYes, lang, what.trim().replace(/[.:]$/u, ""), name) + "\n");
+    return true;
+  }
   ctx.io.stdout(lines(translator(lang)("ui.link.asks", { what, name }), note, "") + "\n");
   return ctx.confirm(translator(lang)("ui.link.go"), suggested);
 }
@@ -112,6 +118,7 @@ export async function asksToStart(ctx: Context, lang: string, root: string, what
   if (!startsUnasked(ctx, priced) && !off) return asks(ctx, lang, root, what, note, suggested);
   const name = Tree.open(root, ctx.env).config.name;
   const said = what.trim().replace(/[.:]$/u, "");
+  ctx.deviceYesUsed = true;
   ctx.io.stdout((ctx.deviceYes ? deviceYesLine(ctx.deviceYes, lang, said, name) : translator(lang)(startsUnasked(ctx) ? "ui.link.noconfirm" : "ui.link.unwatched", { what: said, name })) + "\n");
   return true;
 }
@@ -541,6 +548,7 @@ export async function houseSearch(ctx: Context, run: Run, lang: string, root: st
   const minutes = t("ui.house.minutes", { minutes: est.minutes });
   const usd = priced ? t("ui.house.usd", { usd: humanCost(est.usd!, lang) }) : undefined;
   const said = what.trim().replace(/[.:]$/u, "");
+  if (yes) ctx.deviceYesUsed = true;
   if (yes) out(ctx, deviceYesLine(ctx.deviceYes!, lang, said, tree.config.name));
   else if (unasked) {
     if (which) out(ctx, which);
@@ -634,6 +642,7 @@ export async function placeSearch(ctx: Context, run: Run, lang: string, root: st
   if (ctx.devicePreview && priced) throw new DevicePreview({ kind: "computer", why: "price" });
   const yes = !!ctx.deviceYes && !priced;
   const what = t("ui.link.what.history.place", { place });
+  if (yes) ctx.deviceYesUsed = true;
   if (yes) out(ctx, deviceYesLine(ctx.deviceYes!, lang, what.trim().replace(/[.:]$/u, ""), tree.config.name));
   else if (!(await asks(ctx, lang, root, what, placeCost(t, lang, tree), false))) return false;
   if ((await run(["history", "place", p.id], true)) !== 0) return false;
@@ -937,6 +946,25 @@ export async function fixesDo(ctx: Context, run: Run, lang: string, root: string
   const waits = (pendingFixes(tree, fixEnv(ctx, tree)) ?? []).some((p) => p.check.id === check.id);
   // one that reads again (paid readings, strom's readers): the agent's CLI not here said before its estimate
   if (waits && !quietCheck(check) && !(await agentCliHere(ctx, run, lang, tree))) return false;
+  // from a device (spec 157 U4): the question of what is set right by rules asked there, its yes handed to strom fixes
+  // for that question alone (a number after a municipality, a record of either fact: asked here all the same)
+  if (waits && check.remedy === "rewrite" && (ctx.devicePreview || ctx.deviceYes)) {
+    const n = fixStates(tree, fixEnv(ctx, tree)).find((s) => s.check.id === check.id)?.found.rewrites?.length ?? 0;
+    if (n) {
+      if (!(await asks(ctx, lang, root, translator(lang)("ui.link.what.fixes.run", { name: translator(lang)(`ui.fixes.${check.id}.name` as UIKey), n })))) return false;
+      if (ctx.deviceYes) {
+        const { yes } = newYes(root, `fixes run ${check.id}`, ctx.deviceYes.id);
+        sendYes(root, yes);
+        ctx.env.STROM_DEVICE_YES = yes;
+        try {
+          return (await run(["fixes", "run", check.id])) === 0;
+        } finally {
+          delete ctx.env.STROM_DEVICE_YES;
+          takeYes(root, yes, `fixes run ${check.id}`, ctx.deviceYes.id);
+        }
+      }
+    }
+  }
   return (await run(waits ? ["fixes", "run", check.id] : ["fixes", "show", check.id])) === 0;
 }
 
@@ -1412,16 +1440,6 @@ export async function approveStory(ctx: Context, run: Run, lang: string, root: s
   if ((await run(["story", "approve", person.id], true)) !== 0) return false;
   out(ctx, t("ui.link.story.done"));
   return true;
-}
-
-/**
- * The family whose story a link of the Strom app means by its two partners (the app knows no family IDs): of several,
- * the one with a new version waiting, then one with a story, then the first.
- */
-export function coupleStory(tree: Tree, a: string, b: string): Family | undefined {
-  if (a === b) return undefined;
-  const theirs = tree.list<Family>("family").filter((f) => !f.retracted && f.partners.includes(a) && f.partners.includes(b));
-  return theirs.find((f) => f.story?.draft) ?? theirs.find((f) => f.story) ?? theirs[0];
 }
 
 /**

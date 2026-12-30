@@ -212,6 +212,36 @@ const DEVICE = [
   "POST handover/files/<sha>/review {}",
   "POST handover/files/<sha>/review/stop {}",
   "POST handover/decide {\"decide\":\"human\"}",
+  // spec 157, second part (K3.2, K3.5, question 5): what waits of a send, a finding of a wait's check, a file set
+  // aside, a branch off the lines, a history planned, a new line and its suggestion, an instruction, a list's task
+  "POST directions {}",
+  "POST directions/preview {}",
+  "POST offline/<branch> {\"mode\":\"line\"}",
+  "POST waiting/<id> {\"do\":\"import\"}",
+  "POST waiting/<id> {\"do\":\"own\"}",
+  "GET waiting/<id>/preview",
+  "POST waiting/<id> {\"do\":\"fix\"}",
+  "POST waiting/<id> {\"do\":\"unfix\"}",
+  "POST waiting/<id> {\"do\":\"unkeep\"}",
+  "POST books/aside {\"do\":\"discard\"}",
+  "POST books/aside {\"do\":\"take\"}",
+  "POST books/aside {\"do\":\"image\"}",
+  "POST history/place {}",
+  "POST history/plan {}",
+  "POST tasks {\"instruction\":\"x\"}",
+  "POST tasks/<task>/undo {\"confirm\":true}",
+  "POST directions/suggest/<suggestion> {\"do\":\"close\"}",
+  "POST directions/suggest/<suggestion> {\"do\":\"reopen\"}",
+  "POST lists/task {}",
+  "POST waiting/W-D {\"do\":\"keep\"}",
+  "POST waiting/W-D {\"do\":\"take\"}",
+  "POST waiting/W-D {\"do\":\"undo\"}",
+  "POST waiting/W-N-<input> {\"do\":\"keep\"}",
+  "POST waiting/W-N-<input> {\"do\":\"each\"}",
+  // a contradiction of a house read again (spec 208 K2.4)
+  "POST houses/reread {}",
+  "POST houses/reread {\"preview\":true}",
+  "POST houses/reread {\"settled\":true}",
 ];
 // only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
 const COMPUTER = [
@@ -234,26 +264,13 @@ const COMPUTER = [
   "POST phone/devices/<device>/restore {}",
   "POST phone/remove/<device> {}",
   "POST phone/restore/<device> {}",
-  "POST directions {}",
-  "POST directions/preview {}",
   "POST offline {}",
-  "POST offline/<branch> {\"mode\":\"line\"}",
-  "POST waiting/<id> {\"do\":\"import\"}",
-  "POST waiting/<id> {\"do\":\"own\"}",
-  "GET waiting/<id>/preview",
-  "POST waiting/<id> {\"do\":\"fix\"}",
-  "POST waiting/<id> {\"do\":\"unfix\"}",
-  "POST waiting/<id> {\"do\":\"unkeep\"}",
-  "POST books/aside {\"do\":\"discard\"}",
-  "POST books/aside {\"do\":\"take\"}",
-  "POST books/aside {\"do\":\"image\"}",
   "POST conflict/<conflict> {\"do\":\"decide\"}",
   "POST hypothesis/<hypothesis> {\"do\":\"decide\"}",
   "POST houses {\"on\":true}",
   "POST experiments {\"history\":false}",
   "POST experiments {\"regions\":false}",
   "POST experiments {\"places\":false}",
-  "POST history/place {}",
   "POST history/kinds {}",
   "POST stories {}",
   "POST hypotheses {\"decide\":\"person\"}",
@@ -278,17 +295,12 @@ const COMPUTER = [
   "POST books/fix {\"do\":\"undo\"}",
   "POST experiments {\"historyMode\":\"planned\"}",
   "POST experiments {\"historyPlaces\":true}",
-  "POST history/plan {}",
-  "POST tasks {\"instruction\":\"x\"}",
-  "POST tasks/<task>/undo {\"confirm\":true}",
   // the default agent, model and effort; pictures for private use; frames proposed when photos are sorted (spec 181,
   // spec 145 T15, spec 188 §9): settings, the person's on the computer
   "POST settings/agent {}",
   "POST settings/pictures {\"private\":true}",
   "POST settings/regions {\"auto\":true}",
   // a suggestion of a new line closed or offered again (spec 183)
-  "POST directions/suggest/<suggestion> {\"do\":\"close\"}",
-  "POST directions/suggest/<suggestion> {\"do\":\"reopen\"}",
   // the Strom app paired here, on the computer itself
   "GET device/here",
   "POST device/here {}",
@@ -307,18 +319,16 @@ const COMPUTER = [
   "POST settings/second-reader {\"mode\":\"smart\"}",
   // …and more questions in one reading (spec 212): each reading then costs more
   "POST settings/read-together {\"on\":true}",
-  "POST lists/task {}",
-  "POST waiting/W-D {\"do\":\"keep\"}",
-  "POST waiting/W-D {\"do\":\"take\"}",
-  "POST waiting/W-D {\"do\":\"undo\"}",
-  "POST waiting/W-N-<input> {\"do\":\"keep\"}",
-  "POST waiting/W-N-<input> {\"do\":\"each\"}",
   "GET handover/preview",
   "GET handover/texts",
   "GET handover/return/preview",
   "PUT handover/files/<sha> {}",
   "POST handover/texts-read {}",
   "POST handover/decide {\"decide\":\"agent\"}",
+  // the sources of regions looked for, their lists (spec 209, 210): in the settings of the research alone
+  "GET houses/sources",
+  "POST houses/sources {\"region\":\"x\",\"op\":\"drop\"}",
+  "POST houses/regions {\"regions\":[\"x\"]}",
 ];
 // the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
 const GATEWAY = [
@@ -367,11 +377,9 @@ const TO_COME: [string, string, unknown][] = [
   // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
   ["POST", "browser/fix", { key: "permit:archive.example.org" }],
   ["POST", "browser/fix", { do: "show" }],
-  // a contradiction of a house read again (spec 208 K2.4): as its history looked for further
-  ["POST", "houses/reread", { house: "A0001", unknown: "u1", from: 1790, to: 1810 }],
 ];
 
-/** The computer's alone, with the action a device's refusal names: a suggestion of a new line closed or offered again (spec 183). */
+/** The computer's alone, with the action a device's refusal names. */
 const COMPUTER_ACTION: [string, string, unknown, string][] = [
   // the request to sign for an archive, made or called off (spec 206 §9.1); nothing else under archives
   ["POST", "archives/sign", { key: "rucni.example", do: "start" }, "archives.sign"],
@@ -388,8 +396,9 @@ const COMPUTER_ACTION: [string, string, unknown, string][] = [
   ["POST", "houses/sources", { region: "cz-bohemia", op: "drop", id: "schaller", rev: "0123456789abcdef" }, "houses"],
   ["POST", "houses/request", { house: "A0001", scope: { kind: "all" } }, "houses.scope"],
   ["POST", "houses/request", { house: "A0001", what: "people" }, "houses.scope"],
-  ["POST", "directions/suggest/S-A-P0007", { do: "close" }, "directions.suggest"],
-  ["POST", "directions/suggest/S-B-P0012", { do: "reopen" }, "directions.suggest"],
+  // the tree's own mode off the lines, the kinds of history looked for: settings (spec 157)
+  ["POST", "offline", { mode: "last" }, "offline"],
+  ["POST", "history/kinds", { kinds: ["war"] }, "history.kinds"],
   // frames proposed when photos are sorted: a setting (spec 188 §9); nothing else under a photo's frames
   ["POST", "settings/regions", { auto: false }, "settings.regions"],
   // the second reader of the scans turned on or changed (spec 193)
@@ -436,7 +445,7 @@ test("what the app does not call yet: a device's (the browser card hidden)", () 
   for (const [m, p, b] of TO_COME) assert.ok(deviceAllows(m, p, b).ok, `${m} ${p} ${JSON.stringify(b)}`);
 });
 
-test("the computer's, the action named: a suggestion of a line closed or offered again (spec 183), frames proposed when photos are sorted (spec 188)", () => {
+test("the computer's, the action named: the signature of an archive, settings (the mode off the lines, the kinds of history, frames proposed when photos are sorted)", () => {
   for (const [m, p, b, action] of COMPUTER_ACTION) {
     const allowed = deviceAllows(m, p, b);
     assert.ok(!allowed.ok, `${m} ${p}: refused on a device`);
