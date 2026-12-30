@@ -19,7 +19,7 @@ import { readerSaid, secondReader } from "../core/secondreader.ts";
 import { ui } from "../cli/ui.ts";
 import { listReadings, READ_ID } from "../core/document.ts";
 import { showReading } from "./document.ts";
-import { type Finding } from "../core/reader.ts";
+import { type AlsoAsked, type Finding } from "../core/reader.ts";
 import { foldText } from "../core/text.ts";
 import type { Tree } from "../core/tree.ts";
 import { REDUCED_BELOW, viewRegion } from "../core/views.ts";
@@ -55,8 +55,14 @@ function nothingSays(b: Block, phrases: string[], question: string | undefined):
       const pieces = v.split(/;\s+|\s+·\s+/u).filter((x) => phrases.some((p) => foldText(x).includes(p) && (key !== "entries" || !asked.includes(p))));
       if (pieces.length) out.push(`${key}: ${pieces.join(" · ")}`);
     }
+  // what another task's question found in it (its "nothing" says no more than the main one's)
+  for (const a of alsoSaid(b)) if (phrases.some((p) => foldText(a).includes(p))) out.push(a);
   return out;
 }
+
+/** What a block answers to the questions of other tasks (spec 212), each find under its letter: "also B found: …". */
+const alsoSaid = (b: Block): string[] =>
+  (b.also ?? []).filter((a) => a.result !== "nothing").map((a) => `also ${a.letter} ${a.result}${a.entries?.length ? `: ${joined(a.entries)}` : ""}`);
 
 export interface Shown {
   block: Block;
@@ -74,7 +80,10 @@ export function select(blocks: Block[], o: { match?: string[] | undefined; quest
     } else if (phrases.length) {
       const said = nothingSays(b, phrases, o.question);
       if (said.length) out.push({ block: b, said });
-    } else if (b.illegible?.length) out.push({ block: b, said: [`illegible: ${b.illegible.join(" · ")}`] });
+    } else {
+      const said = [...(b.illegible?.length ? [`illegible: ${b.illegible.join(" · ")}`] : []), ...alsoSaid(b)];
+      if (said.length) out.push({ block: b, said });
+    }
   }
   return out;
 }
@@ -92,6 +101,7 @@ export function summary(blocks: Block[], o: { match?: string[] | undefined; ques
           ...(b.entries ?? []).map((e) => `    ${e}`),
           ...(b.certainty?.length ? [`    certainty: ${joined(b.certainty)}`] : []),
           ...(b.illegible?.length ? [`    illegible: ${joined(b.illegible)}`] : []),
+          ...alsoSaid(b).map((a) => `    ${a}`),
         ];
     if (o.maxLines !== undefined && out.length + ls.length > o.maxLines) more++;
     else out.push(...ls);
@@ -114,6 +124,11 @@ function readingHead(r: Reading, blocks: Block[]): string[] {
     `${r.stem} · ${counted(r.reports.length, "report")}${books ? ` · ${books}` : ""} · images ${runs(blocks.map((b) => b.num ?? 0))} · found ${nums("found").length ? runs(nums("found")) : "none"}${nums("unclear").length ? ` · unclear ${runs(nums("unclear"))}` : ""} · nothing ${nothing}`,
     r.question ? `question: ${truncate(r.question, 300)}` : undefined,
     r.context ? `context: ${truncate(r.context, 300)}` : undefined,
+    ...(r.also ?? []).map((a) => {
+      const on = (res: Finding["result"]) => blocks.filter((b) => b.num !== undefined && b.also?.some((x) => x.letter === a.letter && x.result === res)).map((b) => b.num!);
+      const unread = blocks.filter((b) => b.num !== undefined && !b.also?.some((x) => x.letter === a.letter)).map((b) => b.num!);
+      return `also ${a.letter} (${a.task}): ${truncate(a.question, 200)} · found ${on("found").length ? runs(on("found")) : "none"}${on("unclear").length ? ` · unclear ${runs(on("unclear"))}` : ""}${unread.length ? ` · not answered on ${runs(unread)}` : ""}`;
+    }),
   ].filter((l): l is string => Boolean(l));
 }
 
@@ -136,11 +151,11 @@ function whoData(r: Reading, reports: string[]): { kind: "first" | "blind"; who:
 }
 
 /** Earlier readings and searches by readers of these images — for a word before they are read again. */
-export function earlierReadings(tree: Tree, images: Media[]): { readings: { stem: string; question?: string | undefined; images: number[] }[]; searches: { id: string; question: string; pages: string; result: string }[] } {
+export function earlierReadings(tree: Tree, images: Media[]): { readings: { stem: string; question?: string | undefined; images: number[]; also?: AlsoAsked[] }[]; searches: { id: string; question: string; pages: string; result: string }[] } {
   const ids = new Set(images.map((m) => m.id));
   const keys = new Set(images.filter((m) => m.recordset && m.image !== undefined).map((m) => `${m.recordset}:${m.image}`));
   const readings = loadReadings(tree)
-    .map((r) => ({ stem: r.stem, question: r.question, images: [...new Set(r.blocks.filter((b) => (b.media && ids.has(b.media)) || keys.has(`${b.recordset}:${b.num}`)).map((b) => b.num ?? 0))] }))
+    .map((r) => ({ stem: r.stem, question: r.question, ...(r.also ? { also: r.also } : {}), images: [...new Set(r.blocks.filter((b) => (b.media && ids.has(b.media)) || keys.has(`${b.recordset}:${b.num}`)).map((b) => b.num ?? 0))] }))
     .filter((r) => r.images.length);
   const searches = tree
     .list<Search>("search")
@@ -407,7 +422,7 @@ export function unclearBefore(tree: Tree, images: Media[]): Set<string> {
 /** The lines strom read says before it sends readers to images read before (a different question is fine). */
 export function earlierLines(e: ReturnType<typeof earlierReadings>): string[] {
   return [
-    ...e.readings.slice(0, 3).map((r) => `already read: images ${runs(r.images)} on ${r.stem.slice(0, 10)}${r.question ? ` ("${truncate(r.question, 60)}")` : ""} — see it: strom readings ${r.stem}`),
+    ...e.readings.slice(0, 3).map((r) => `already read: images ${runs(r.images)} on ${r.stem.slice(0, 10)}${r.question ? ` ("${truncate(r.question, 60)}")` : ""}${r.also?.length ? ` + questions of ${r.also.map((a) => a.task).join(" ")}` : ""} — see it: strom readings ${r.stem}`),
     ...(e.readings.length > 3 ? [`  … and ${e.readings.length - 3} more: strom readings --list`] : []),
     ...e.searches.slice(0, 3).map((s) => `already recorded: ${s.id} [${s.result}] "${truncate(s.question, 60)}" pages ${s.pages} by reader`),
     ...(e.readings.length || e.searches.length ? ["(reading them again is right for another question or a blind check — not for the same one)"] : []),
@@ -574,11 +589,12 @@ register({
     const data = shown.map(({ r, blocks }) => {
       const s = summary(blocks, { match, question: r.question });
       parts.push(...readingHead(r, blocks), ...(archive ? [] : [whoLine(r, reportsOf(r, blocks))]), ...(s.lines.length ? s.lines : [match.length ? "  (no block mentions it)" : "  (no finds, nothing illegible reported)"]), "");
-      const block = ({ block: b, said }: Shown) => ({ image: b.num, media: b.media, report: b.report, result: b.result, pages: b.pages, ...(said ? { said } : { entries: b.entries, certainty: b.certainty, illegible: b.illegible }) });
+      const block = ({ block: b, said }: Shown) => ({ image: b.num, media: b.media, report: b.report, result: b.result, pages: b.pages, ...(said ? { said } : { entries: b.entries, certainty: b.certainty, illegible: b.illegible }), ...(b.also ? { also: b.also } : {}) });
       return {
         stem: r.stem,
         question: r.question,
         context: r.context,
+        ...(r.also ? { also: r.also } : {}),
         reports: r.reports,
         ...(archive ? {} : whoData(r, reportsOf(r, blocks))),
         images: blocks.map((b) => b.num),

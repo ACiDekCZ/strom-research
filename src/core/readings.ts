@@ -11,7 +11,7 @@ import { idOrder } from "./idorder.ts";
 import { loadState, READ_ID } from "./document.ts";
 import { metricsDir } from "./metrics.ts";
 import type { Media, Region, Source } from "./model.ts";
-import { parseReport, type Finding } from "./reader.ts";
+import { alsoOfHead, parseReport, type AlsoAsked, type Finding } from "./reader.ts";
 import { readJournal } from "./readstats.ts";
 import { reportMarks } from "./reportmarks.ts";
 import type { Tree } from "./tree.ts";
@@ -31,6 +31,8 @@ export interface Reading {
   context?: string | undefined;
   /** A blind reading (strom read --blind: "Blind: yes" in its head) — a check of what the researcher read. */
   blind?: boolean;
+  /** The questions of other tasks it was asked beside its own (spec 212: "Also A: T0012 · …" in its head). */
+  also?: AlsoAsked[];
   /** The earlier reading it reads again (strom fixes run: "Again: <stem>" in its head) — never offered by a fix itself. */
   again?: string;
   /** The head of each report, by its name: what strom wrote of the reading (Strom:, Agent:, Model:, Image: lines). */
@@ -79,6 +81,10 @@ export function loadReadings(tree: Tree, of?: ReadonlySet<string>): Reading[] {
     const head = text.split(/^##\s/m)[0] ?? "";
     const book = /^# Reading ([Bb]\d+)-/.exec(head)?.[1]?.toUpperCase();
     const r = byStem.get(stem) ?? { stem, question: headLine(head, "Question"), context: headLine(head, "Context"), ...(/^yes$/i.test(headLine(head, "Blind") ?? "") ? { blind: true } : {}), ...(headLine(head, "Again") ? { again: headLine(head, "Again")! } : {}), heads: new Map<string, string>(), reports: [], blocks: [], mtime: 0 };
+    if (!r.also) {
+      const also = alsoOfHead(head);
+      if (also.length) r.also = also;
+    }
     r.reports.push(name);
     r.heads.set(name, head);
     r.mtime = Math.max(r.mtime, fs.statSync(full).mtimeMs);

@@ -59,6 +59,7 @@ import { subjectPeople } from "../core/records.ts";
 import { familyFormsFor, groupedForms, readSurnames, sameFamily } from "../core/surnames.ts";
 import { twoPeople } from "../core/quality.ts";
 import { searchedAs } from "../core/evidence.ts";
+import { alongSaid } from "../core/together.ts";
 import { hypothesisPeople } from "../core/directions.ts";
 import { neverPeople } from "../core/offline.ts";
 import type { Tree } from "../core/tree.ts";
@@ -1554,7 +1555,9 @@ export function buildBrief(
   const sameName = sameFamily(tree);
   const named = (s: Search) => (s.scope.surnames ?? []).some((x) => theirs.some((y) => sameName(x, y)));
   const premise = tree.list<Search>("search").filter((s) => s.recordsets.some((b) => where.has(b)) || (s.task && s.task === task?.id) || named(s));
-  const searches = premise.filter((s) => s.recordsets.some((b) => where.has(b)) || (s.task && s.task === task?.id) || nearby(s));
+  // what was read for this very task along with another's question (spec 212) first: it need not be read again
+  const along = (s: Search) => (alongSaid(s, task?.id) ? 0 : 1);
+  const searches = premise.filter((s) => s.recordsets.some((b) => where.has(b)) || (s.task && s.task === task?.id) || nearby(s)).sort((a, b) => along(a) - along(b));
   const elsewhere = premise.filter((s) => !searches.includes(s));
   const elsewhereNames = [...new Set(elsewhere.flatMap((s) => theirs.filter((y) => (s.scope.surnames ?? []).some((x) => sameName(x, y)))))];
   const ofPlace = (id: string) => {
@@ -1589,7 +1592,7 @@ export function buildBrief(
     last: true,
     ...layered("premise", `${searched}${lessons.length ? " · lessons: strom lesson list" : ""}`, {
       head: ["## Already known (check the premise before searching)"],
-      parts: searches.map((s) => ({ short: "", whole: `  ${s.id} [${searchedAs(s)}] ${s.question}${s.scope.years ? ` · ${s.scope.years}` : ""}${s.scope.pages ? ` · pages ${s.scope.pages}` : ""} · ${s.recordsets.join(" ")}${s.by !== "main" ? ` (by ${s.by})` : ""}` })),
+      parts: searches.map((s) => ({ short: "", whole: `  ${s.id} [${searchedAs(s)}] ${s.question}${s.scope.years ? ` · ${s.scope.years}` : ""}${s.scope.pages ? ` · pages ${s.scope.pages}` : ""} · ${s.recordsets.join(" ")}${s.by !== "main" ? ` (by ${s.by})` : ""}${alongSaid(s, task?.id)}` })),
       tail: [
         ...(searches.length ? [] : ["  nothing searched yet for this task's record sets and surnames"]),
         ...indexBriefLines(tree, [...where].map((w) => tree.get<RecordSet>(w)).filter((b): b is RecordSet => b?.type === "recordset")),

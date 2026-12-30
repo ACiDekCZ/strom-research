@@ -19,7 +19,7 @@ import { cropOf, freshViews, halves, makeView, mediaOrient, parseCrop, readInHal
 import { IMAGE_MAX, IMAGE_MAX_LARGE } from "../agents/images.ts";
 import { viewSizesFor } from "../core/viewsizes.ts";
 import { currentSession } from "../core/session.ts";
-import { BATCH, BATCH_MAX, batches, NEXT_BLOCK, parseReport, READER_MINUTES_HELP, readerPrompt, readerSettings, readerStall, viewCount, withoutNextBlock, type Finding, type ReaderImage } from "../core/reader.ts";
+import { alsoHead, BATCH, BATCH_MAX, batches, NEXT_BLOCK, parseReport, READER_MINUTES_HELP, readerPrompt, readerSettings, readerStall, viewCount, withoutNextBlock, type AlsoAsked, type Finding, type ReaderImage } from "../core/reader.ts";
 import { exifOrientation, shownSize } from "../image/index.ts";
 import { fileToShown, shownToFile, turnsAcross } from "../image/image.ts";
 import { RUNNERS } from "../runners/index.ts";
@@ -47,6 +47,7 @@ import { VERSION, type Tree } from "../core/tree.ts";
 import { isAgent } from "../core/which.ts";
 import { comparedLines, comparedNow } from "../core/readcompare.ts";
 import { readingsSeen } from "../core/secondowed.ts";
+import { alsoOutcomes, readAlso, recordAlso, togetherOffer, togetherSearches, togetherTasks, type AlsoOutcome } from "../core/together.ts";
 import { heldSaid, readerSaid, secondHeld, secondReader, type ReaderChoice, type SecondHeld } from "../core/secondreader.ts";
 
 /**
@@ -113,6 +114,65 @@ function secondFor(ctx: Context, tree: Tree, opts: Record<string, unknown>): Rea
   if (s.mode === "off" || !s.reader) return undefined;
   const typed = typeof opts.model === "string" || ctx.settings.agent(tree.config).source === "flag";
   return typed && ctx.interactive && !isAgent(ctx.env) ? undefined : s.reader;
+}
+
+/** What takes no question of another task (spec 212 K2.9): the option, else nothing. */
+function alone(opts: Record<string, unknown>): string | undefined {
+  return ["blind", "crop", "until-found", "again"].find((o) => opts[o] !== undefined && opts[o] !== false);
+}
+
+/** --also where it cannot be: read.together off, no book with --images, a reading of one question alone. */
+function refuseAlso(ctx: Context, tree: Tree, opts: Record<string, unknown>, ofBook: boolean): void {
+  const hint = "the same command without --also";
+  if (!ctx.settings.readTogether(tree.config)) throw new UsageError("--also: more questions in one reading are off in this research (read.together, the person's choice)", { hint, code: "read.together.off" });
+  const only = alone(opts);
+  if (only) throw new UsageError(`--also does not go with --${only}: that reading has one question`, { hint });
+  if (opts.alone) throw new UsageError("--also or --alone, not both");
+  if (!ofBook) throw new UsageError("--also goes with a book and its images: strom read B0001 --images 40-69 …", { hint });
+}
+
+/**
+ * The questions of other tasks this reading of a book is asked too (spec 212): those given, else — other tasks waiting
+ * for the same book and years, a session at work and no --alone — the tasks named and nothing read (togetherOffer).
+ * With no session (a person's own reading) they are only said. Nothing at all where read.together is off.
+ */
+function alsoFor(ctx: Context, tree: Tree, opts: Record<string, unknown>, o: { book: RecordSet; images: number[] }): AlsoAsked[] {
+  if (!ctx.settings.readTogether(tree.config) || alone(opts) || opts.alone) return [];
+  const session = currentSession(tree, ctx.env);
+  const offered = togetherTasks(tree, { ...o, task: session?.task });
+  if (Array.isArray(opts.also)) return readAlso(opts.also as string[], offered);
+  if (!offered.length) return [];
+  const offer = togetherOffer(offered, `strom read ${o.book.id} --images ${runsArg(o.images)} --question "…"`);
+  if (session) throw offer;
+  (ctx.json ? ctx.io.stderr : ctx.io.stdout)(`other tasks waiting for ${o.book.id} and these years: ${offered.slice(0, 4).map((t) => t.id).join(" ")} — their questions go into one reading with --also "<T…>: <question>"\n`);
+  return [];
+}
+
+/** The most answers shown of one other question: the rest is in strom readings. */
+const ALSO_SHOWN = 4;
+
+/** What the other questions came to, for the session that read them along. */
+function alsoLines(others: AlsoOutcome[]): string[] {
+  if (!others.length) return [];
+  const out = ["the questions of other tasks — each has its own search, none of the tasks is done by it:"];
+  for (const o of others) {
+    const said = [o.found.length ? `found on ${runs(o.found)}` : "", o.unclear.length ? `unclear on ${runs(o.unclear)}` : "", o.nothing.length ? `nothing on ${runs(o.nothing)}` : ""].filter(Boolean).join(" · ");
+    out.push(`  ${o.letter} ${o.task}${o.search ? ` ${o.search}` : ""}: ${said || "no answer"}${o.unread.length ? ` · NOT answered on ${runs(o.unread)}: not read for ${o.task}` : ""}`);
+    const told = o.answers.filter((a) => a.result !== "nothing" && a.entries?.length);
+    for (const a of told.slice(0, ALSO_SHOWN)) out.push(`    ${a.image} ${a.result}: ${truncate(a.entries!.join(" / "), 240)}`);
+    if (told.length > ALSO_SHOWN) out.push(`    … ${counted(told.length - ALSO_SHOWN, "more image")}`);
+  }
+  return out;
+}
+
+/** These images read for the task at work already, along with another task's question: said before they are read again. */
+function readForThis(tree: Tree, ctx: Context, images: Media[]): string[] {
+  const task = currentSession(tree, ctx.env)?.task;
+  const book = images[0]?.recordset;
+  if (!task || !book) return [];
+  return togetherSearches(tree, task, { book, images: images.map((m) => m.image ?? 0) }).map(
+    (s) => `read for ${task} already, with another task's question: ${s.id} [${s.result}] images ${s.scope.pages} "${truncate(s.question, 100)}" → strom readings ${s.together!.reading} — not again for the same question`,
+  );
 }
 
 /** Claude Code said outright not signed in (asked now, as before every reader). */
@@ -269,6 +329,13 @@ register({
     "the whole range. Not for every entry of a place or a surname, nor where a namesake may come after the find.\n" +
     "With a second reader on (strom agents second), --blind goes to it; at the end strom compares its reading with the\n" +
     "first one at what the facts stand on: the same, or both readings and what to do with them.\n" +
+    "More questions in one reading (read.together, off unless the person turned it on): where other tasks wait for the\n" +
+    "same book and years, strom names them (at most 4) before anything is read — the same command with --also\n" +
+    "\"<T…>: <question>\" for those that fit, or --alone. Each of those tasks gets its own search over the images its\n" +
+    "question was answered on (one left unanswered is not read for it), none is closed by it; a find is checked in its\n" +
+    "own session. It makes sure no question is read for twice, not a cheap reading: with four more questions the reading\n" +
+    "costs about a sixth more and takes longer, and it saves little or nothing over reading apart (tried with Claude,\n" +
+    "Opus 5.6, effort medium). Not with --blind, --crop, --until-found.\n" +
     "It waits for its readers (often ten minutes or more): run it in the foreground and let it finish.\n" +
     "The readers are the agent's CLI (claude, codex, …): where only its desktop app is here, it refuses before anything\n" +
     "is read or estimated (code agent.cli-missing) — Claude: read with this tree's subagent strom-scan-reader instead.\n" +
@@ -280,6 +347,8 @@ register({
     { name: "images", type: "string", value: "<list>", description: `image numbers of the record set, e.g. 40-69 or 5-19,21-39 (at most ${IMAGE_RANGE_MAX} in all)` },
     { name: "question", type: "string", value: "<text>", description: "what to look for, what counts as a find and what to write down (page numbers only, one surname's entries, one entry whole) — the whole question: readers know nothing else" },
     { name: "context", type: "string", value: "<text>", description: "what is known that helps recognise the family (names, house, years)" },
+    { name: "also", type: "string", multiple: true, value: "<T…: question>", description: "the question of another task waiting for this book and these years, read in the same go (repeatable, at most 4; only with read.together turned on by the person — strom read names those tasks): its answers go to a search of that task; not with --blind, --crop, --until-found" },
+    { name: "alone", type: "boolean", description: "read for this question alone, though other tasks wait for the same book and years (read.together)" },
     { name: "blind", type: "boolean", description: "blind reading: transcribe exactly, no expectations (for verification) — without --question: the entry transcribed whole, what is uncertain marked" },
     { name: "again", type: "string", value: "<reading>", hidden: true, description: "the earlier reading this one reads again (strom fixes run): said in its head, never offered by a fix again" },
     { name: "half", type: "string", value: "<side>", description: "left or right: only that page of each spread; both: each spread as its two halves" },
@@ -297,6 +366,7 @@ register({
   examples: [
     'strom read B0001 --images 40-69 --question "Every baptism of the surname Novák (Nowak, Nowack) in 1820-1824: the child, date, house, both parents and their parents"',
     'strom read B0001 --images 40-69 --until-found --question "The baptism of Jan Novák, born about 1822 in house 12, son of Josef: the entry whole"',
+    'strom read B0001 --images 40-69 --question "Every baptism of the surname Novák in 1820-1824" --also "T0012: The marriage or death of Marie Dvořáková, house 7, 1820-1824: the entry whole"',
     'strom read B0001:2 --blind --crop 0.05,0.40,0.45,0.18 --question "Transcribe this entry completely; mark what is uncertain with [?]"',
   ],
   run: async (ctx: Context, { args: typed, opts }) => {
@@ -311,6 +381,8 @@ register({
     const question = typeof opts.question === "string" && opts.question.trim() ? opts.question.trim() : opts.blind ? BLIND_QUESTION : "";
     if (!question) throw new UsageError("--question is required", { hint: "the whole question: what to look for, what counts as a find, which years and names (--blind alone: the entry transcribed whole)" });
     const all = tree.list<Media>("media");
+    let also: AlsoAsked[] = []; // (questions of other tasks: spec 212)
+    if (opts.also !== undefined) refuseAlso(ctx, tree, opts, typeof imagesOpt === "string" && args.length === 1);
     let images: Media[];
     let label: string;
     // an image registered only in parts, named as an image of its book: the crop asked, in the part that covers it
@@ -361,6 +433,9 @@ register({
         command: `strom read ${b.id} --images ${runsArg(asked)} …`,
         say: (l) => (ctx.json ? ctx.io.stderr : ctx.io.stdout)(l + "\n"),
       });
+      // the questions of other tasks waiting for the same book and years (spec 212, read.together): named before
+      // anything is read, asked in the same reading
+      also = alsoFor(ctx, tree, opts, { book: b, images: asked });
     } else {
       images = args.map((a) => {
         const at = /^([Bb]\d+):(\d+)$/.exec(a.trim());
@@ -530,6 +605,7 @@ register({
     // The same images read before: said, never refused (another question, a blind check).
     const earlier = earlierReadings(tree, images);
     for (const l of earlierLines(earlier)) progress(l);
+    if (typeof imagesOpt === "string") for (const l of readForThis(tree, ctx, images)) progress(l);
     const groups = fetching ? [] : batches(prepared, size, viewCount);
     // A fetch of the book at work: a reader begins as soon as a batch of its images is registered, the rest waits for
     // them; what the fetch did not register before it ended is said exactly (never read, never a negative).
@@ -654,7 +730,7 @@ register({
       const views = group.reduce((n, g) => n + viewCount(g), 0);
       // its time limit: by hand, else by its views and what the readers of this agent and model before it needed
       // (readerLimit: also those of this reading that ended before it began)
-      const limit = minutesSaid !== undefined ? { minutes: minutesSaid, from: "option" as const } : readerLimit(tree.root, sizes.key, views);
+      const limit = minutesSaid !== undefined ? { minutes: minutesSaid, from: "option" as const } : readerLimit(tree.root, sizes.key, views, also.length);
       const minutes = limit.minutes;
       if (refused) return { group, report, outcome: "error" as const, cost: undefined, findings: [] as Finding[], minutes, by: who };
       // Its own files beside the one folder all readers work in (outside the tree and every root an agent writes: readerDesk).
@@ -669,12 +745,12 @@ register({
       const again = typeof opts.again === "string" ? opts.again.replace(/[\p{Cc}\s]+/gu, " ").trim() : "";
       const context = typeof opts.context === "string" && opts.context.trim() ? `Context: ${opts.context.trim().replace(/\s*\n\s*/g, " ")}\n` : "";
       // a blind reading says so in its head: its "unclear" over a place the researcher looked at before is a check
-      const head = `# Reading ${label} · batch ${k + 1}${fetching ? "" : ` of ${groups.length}`}\nQuestion: ${question.replace(/\s*\n\s*/g, " ")}\n${context}${opts.blind ? "Blind: yes\n" : ""}${again ? `Again: ${again}\n` : ""}${readHead({ agent: agentId, model, effort, instead: secondSet && instead && who !== second ? insteadHead(secondSet, instead) : undefined, images: group.map(readOf) })}\n${NEXT_BLOCK}\n`;
+      const head = `# Reading ${label} · batch ${k + 1}${fetching ? "" : ` of ${groups.length}`}\nQuestion: ${question.replace(/\s*\n\s*/g, " ")}\n${alsoHead(also)}${context}${opts.blind ? "Blind: yes\n" : ""}${again ? `Again: ${again}\n` : ""}${readHead({ agent: agentId, model, effort, instead: secondSet && instead && who !== second ? insteadHead(secondSet, instead) : undefined, images: group.map(readOf) })}\n${NEXT_BLOCK}\n`;
       writeFresh(tree.root, report, head);
       fs.writeFileSync(draft, head);
       const mirror = mirrorDraft(tree.root, draft, report);
       if (untilFound) atWork.set(k, draft);
-      const prompt = readerPrompt({ question, images: group, report: draft, lang: tree.lang, context: opts.context as string | undefined, blind: Boolean(opts.blind) });
+      const prompt = readerPrompt({ question, images: group, report: draft, lang: tree.lang, context: opts.context as string | undefined, blind: Boolean(opts.blind), ...(also.length ? { also } : {}) });
       progress(`▶ reader ${k + 1}${fetching ? "" : `/${groups.length}`}: ${counted(group.length, "image")} (${runs(group.map((g) => g.image ?? 0))})${views > group.length ? ` · ${views} views` : ""} · at most ${minutes} min${limit.from === "learned" ? " (earlier readers of this agent and model needed more)" : ""}`);
       const startedAt = Date.now();
       const { STROM_SESSION: _s, ...env } = ctx.env;
@@ -737,6 +813,8 @@ register({
         reported: r.metrics.model,
         // a blind reading; the second reader's own; the first one's in its place (why)
         ...(opts.blind ? { blind: true } : {}),
+        // questions of other tasks it was asked too: it took longer for them
+        ...(also.length ? { also: also.length } : {}),
         ...(who === second ? { second: true } : secondSet && instead ? { instead: { ...secondSet, ...instead } } : {}),
         images: group.length,
         imageIds: group.map((g) => g.id),
@@ -835,13 +913,19 @@ register({
       throw noReaderHere({ agent: by.agent, name: "the sandbox this agent works in" }, "strom read");
     }
 
+    // what the other questions came to, over the images read (a letter left out: not read for its task)
+    const numOf = new Map(prepared.map((p) => [p.id, p.image ?? 0]));
+    let others = also.length ? alsoOutcomes(also, prepared.map((p) => p.image ?? 0), results.flatMap((r) => r.findings).map((f) => ({ ...f, num: numOf.get(f.image) ?? f.number ?? Number(f.image) }))) : [];
+
     // The reports are working notes of the research: committed with it — and what the readers cost, with the session
     // that started them (apart from the agent's own)
     if (verifyFast(tree).findings.every((f) => f.level !== "error") && !tree.dryRun)
       tree.withTreeLock(() => {
         const spent = results.reduce((s, r) => s + (r.cost ?? 0), 0);
         const session = addReaders(tree, ctx.env, ctx.refs, { usd: spent, runs: results.length, partial: results.some((r) => r.cost === undefined) });
-        tree.commit(`Reading ${label}: ${counted(prepared.length, "image")} by readers`, [tree.relative(reportsDir), ...(session ? ["data"] : [])]);
+        // each other task its own search, as if it had read alone
+        if (others.length && book) others = recordAlso(tree, { book, reading: stem, asker: currentSession(tree, ctx.env)?.task, gaps: [...new Set(results.flatMap((r) => r.findings).flatMap((f) => f.gaps ?? []))] }, others);
+        tree.commit(`Reading ${label}: ${counted(prepared.length, "image")} by readers`, [tree.relative(reportsDir), ...(session || others.some((o) => o.search) ? ["data"] : [])]);
       });
 
     const byId = new Map(prepared.map((p) => [p.id, p]));
@@ -861,7 +945,7 @@ register({
     const mine = loadReadings(tree).find((r) => r.stem === stem);
     // read by the second reader: held against the first reading of the same entries (what the facts stand on)
     const compared = bySecond.length && mine ? comparedNow(tree, ctx.settings.shared()?.value, bySecond.flatMap((g) => (byMedia.has(g.id) ? [{ media: byMedia.get(g.id)! }] : [])), readingsSeen(tree), new Set(mine.reports)) : [];
-    const told = summary(mine?.blocks ?? [], { maxLines: 60, question });
+    const told = summary((mine?.blocks ?? []).map(({ also: _also, ...b }) => b), { maxLines: 60, question });
     const text = lines(
       `read ${counted(prepared.length, "image")}${spreads ? ` (${counted(spreads, "double page")} as ${spreads === 1 ? "its" : "their"} halves${why ? `: ${why}` : sides ? "" : ": unclear before"})` : ""} in ${counted(results.length, "batch", "batches")}${by.model ? ` · ${by.model}` : ""}${cost ? ` · $${cost.toFixed(2)}` : ""}`,
       // the second one read some before it stopped: which
@@ -885,6 +969,7 @@ register({
         : undefined,
       ...compared.flatMap((c) => comparedLines(c, `strom media view ${c.media}${typeof opts.crop === "string" ? ` --crop ${partCrops.get(c.media) ?? opts.crop}` : ""}`)),
       ...told.lines,
+      ...alsoLines(others),
       told.more ? `  … ${counted(told.more, "more block", "more blocks")}: strom readings ${stem}` : undefined,
       `reports: ${results.length > 3 ? `${ctx.display(path.join(reportsDir, stem))}-1…${results.length}.md` : results.map((r) => ctx.display(r.report)).join(" · ")} — no need to open them: strom readings ${stem} (this again), strom readings ${b ?? stem} --image <n> (one image whole)`,
       "",
@@ -915,6 +1000,7 @@ register({
         reading: stem,
         blocks: (mine?.blocks ?? []).filter((x) => x.result !== "nothing" || x.illegible?.length || x.gaps?.length || x.section?.length).map((x) => ({ image: x.num, media: x.media, result: x.result, pages: x.pages, entries: x.entries, certainty: x.certainty, illegible: x.illegible, gaps: x.gaps, section: x.section })),
         earlier: earlier.readings.length || earlier.searches.length ? earlier : undefined,
+        ...(others.length ? { also: others.map(({ answers: _a, ...o }) => o) } : {}),
         costUsd: cost || undefined,
       },
       exitCode: failed.length ? 1 : 0,

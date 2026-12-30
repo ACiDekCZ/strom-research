@@ -858,6 +858,11 @@ export interface Search extends BaseRecord {
   task?: string;
   /** Who looked: the main agent, a reader, or the user. */
   by: "main" | "reader" | "user";
+  /**
+   * Read together with another task's question (spec 212): the reading and the letter this question had in it. Optional:
+   * an older strom keeps it and shows the search as any other.
+   */
+  together?: { reading: string; letter: string };
   notes: Note[];
 }
 

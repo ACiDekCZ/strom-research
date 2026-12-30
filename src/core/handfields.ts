@@ -149,7 +149,8 @@ export const FIELDS = {
   } satisfies Fields<Place>,
   search: {
     ...BASE, question: "T", recordsets: "+", scope: { years: "T", surnames: "T", places: "T", pages: "T" }, method: "+", result: "+", findings: "T",
-    task: "R:cut", by: "R:searcher", notes: NOTE,
+    // (the reading and its letter: of this research alone)
+    task: "R:cut", by: "R:searcher", together: "-", notes: NOTE,
   } satisfies Fields<Search>,
   task: {
     ...BASE, level: "+", priority: "+", subject: "+", houses: "+", kinds: "+", regions: "+", extend: "+", scope: { kind: "+", sources: "+", people: "+" }, reread: "-", refresh: "-",
