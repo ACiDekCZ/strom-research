@@ -207,6 +207,8 @@ se kterým pracuje výzkum) s čistým kontextem. Dostane dávku pohledů a celo
     je v nastavení na počítači, ne ve složce výzkumu;
   - terminál: `strom agents second [off|smart|always] --with <agent>`, `--model`, `--effort`, `--verify mode|always`,
     `--for-tree`, `--clear-tree`. Aplikace: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
+- **Výzkum novější než 1.47.0:** jedno čtení se může zeptat i na otázky dalších úkolů ([R8.3.8](#R8.3.8)); výchozí je
+  vypnuto.
 
 <!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
@@ -286,6 +288,7 @@ se kterým pracuje výzkum) s čistým kontextem. Dostane dávku pohledů a celo
 - **Hlídá kód:** čtenář má 5 minut a 1 minutu na každý pohled, nejméně 6 a nejvýš 15 minut. Když čtenáři stejného
   agenta a modelu potřebovali víc, strom limit prodlouží: podle posledních 10 čtenářů, kteří doběhli nebo narazili na
   limit (×1,5 po doběhnutém, ×2 po zastaveném), nikdy nad 15 minut. `--minutes` nastaví limit ručně.
+  Čtení s otázkami dalších úkolů má limit delší ([R8.3.8](#R8.3.8)).
 - **Výpadek služby:** čtenář, který po opakovaném pokusu služby modelu 150 s mlčí, se jednou obnoví tam, kde skončil,
   se zbylým časem. Když mlčí dál, hned skončí; jeho snímky se přečtou znovu později. Takový výpadek nezmenšuje dávky.
 - Čtenář zastavený limitem nedal ke svým snímkům odpověď: strom řekne, ať se na ně agent podívá sám, nebo je přečte
@@ -350,6 +353,43 @@ se kterým pracuje výzkum) s čistým kontextem. Dostane dávku pohledů a celo
 
 <!-- zdroj: research:94e3711c strom help readings, readings again -->
 <!-- zdroj: research:src/commands/read.ts:641-689 · src/commands/readings.ts:467-478 · assets/method/reading.md:57-67 · src/core/reader.ts:1-3 -->
+
+<a id="R8.3.8"></a>
+### R8.3.8 Víc otázek jedním čtením
+
+Na jednu knihu často čeká víc úkolů a každý ji čte zvlášť. Se zapnutou volbou **Víc otázek jedním čtením** se agent při
+čtení knihy zeptá i na otázky dalších čekajících úkolů k téže knize a letům. Volba je vypnutá, dokud ji nezapne člověk.
+
+- **Co se zapnutím změní** (hlídá kód):
+  - než agent začne knihu číst, strom mu ukáže nejvýš **4** další úkoly k téže knize a letům, v pořadí fronty. Agent
+    k nim napíše otázky, nebo čte jen pro svůj úkol;
+  - neukáže úkoly předané, odložené, čekající na člověka, ověřovací, rozdělané v jiném sezení ani ty, pro které už
+    snímky přečtené jsou;
+  - každý úkol dostane vlastní výsledek hledání, jen za snímky, u kterých čtenář na jeho otázku odpověděl. Snímek bez
+    odpovědi je pro ten úkol nepřečtený, ne „nic nenalezeno“;
+  - úkol se tím neuzavře a pořadí fronty se nemění. Až na něj přijde řada, agent v zadání vidí, co už je pro něj
+    přečtené, stejnou otázkou to znovu nečte a nález ověří na snímku. Do té doby nález není pramen.
+- **Příklad:** agent hledá v knize křtů 1820–1824 děti Josefa Horáka. Na stejnou knihu čeká úkol najít křest Anny
+  Vlkové kolem roku 1822. Čtenář projde snímky jednou a oba úkoly mají svůj výsledek.
+- **Co to přinese:** další úkoly mají výsledek dřív a čtenář občas najde něco navíc.
+- **Co to stojí:** čtení se čtyřmi otázkami navíc je asi o šestinu dražší a trvá déle (při zkoušce dávka 127 s místo
+  90 s). Celkem se tím ušetří málo, nebo nic. Časový limit čtenáře ([R8.3.4](#R8.3.4)) je s každou otázkou navíc
+  o desetinu delší.
+- **Kdy se nepoužije:** slepé čtení a druhý čtenář, čtení výřezu, čtení do nálezu ([R8.3.5](#R8.3.5)), **Přečíst
+  dokument** ([R8.8](#R8.8)) a čtení, které agent dělá vlastními subagenty bez `strom read`. Ty mají vždy jednu otázku.
+- **Čím je to vyzkoušené:** jedna zkouška na 60 snímcích ze dvou knih, jen s agentem Claude, model Opus 5.6, důkladnost
+  medium. Hlavní otázka našla totéž co při samostatném čtení, otázky navíc 45 ze 47 dřívějších nálezů (zbylé dva zápisy
+  čtenář vypsal, ale za odpověď je neoznačil). S jiným agentem, modelem nebo důkladností to vyzkoušené není; volba to
+  řekne, ale zapnout jde.
+- **Ovládání:** zapíná jen člověk na počítači s výzkumem, agent ne. Vypnout jde kdykoli, i ze spárovaného telefonu.
+  - aplikace: **Výzkum → Další → Výzkum u tohoto stromu…**, pod skupinou **Druhý čtenář snímků**; platí pro tento strom;
+  - terminál: nabídka nastavení, **Druhý čtenář snímků**, **Víc otázek jedním čtením**, nebo `strom config set
+    read.together on --for-tree` (vypnutí `off`; bez `--for-tree` pro všechny výzkumy na počítači);
+  - agent přidá otázku přepínačem `--also "T0012: <otázka>"`, jen pro svůj úkol čte s `--alone`. Odpovědi ukáže
+    `strom readings`.
+- **Platí od:** výzkum novější než 1.47.0; volba v aplikaci novější než 3.42.0
+
+<!-- zdroj: research:6502c8ee, 9f1e4245, 1840322b src/core/together.ts (TOGETHER_MAX 4, TOGETHER_TRIED, togetherTasks, recordAlso, alongSaid), src/commands/read.ts (--also, --alone, alone()), src/core/reader.ts (alsoPrompt, READER_ALSO_SHARE 0,1), src/commands/setup.ts togetherDecision, src/core/device-allow.ts settings.read-together, src/cli/menu-settings.ts togetherStep · app:55ce9149 strings togetherTitle, togetherDesc, togetherUntried · dirigent:spec/212 P2, zkouska-3-vic-otazek.md -->
 
 <a id="R8.4"></a>
 ## R8.4 Samoladění čtení

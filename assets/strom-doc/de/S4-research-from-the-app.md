@@ -2315,6 +2315,9 @@ Arbeit. Geschrieben wird sofort über die Brücke, ohne Terminal ([R12.11](R12-w
     einer Forschung ohne Agenten fehlt die Gruppe;
   - wer ein Bild gelesen hat und ob die Lesungen übereinstimmen, steht bei der Quelle unter der Abschrift („Gelesen von
     …, unabhängig von … · Die Lesungen stimmen überein.“). In Exporte kommt es nicht.
+- **App neuer als 3.42.0 (Forschung neuer als 1.47.0):** unter dem zweiten Leser steht der Schalter **Mehr Fragen in
+  einem Durchgang**, standardmäßig aus. Einschalten geht nur am Computer mit der Forschung, ausschalten auch am Telefon.
+  Was es bringt und kostet: [R8.3.8](R8-reading-scans.md#R8.3.8).
 
 <!-- zdroj: app:78bdac63 src/ui/second-reader-view.ts, src/second-reader-text.ts, strings.ts secondGroup, secondOff, secondSmart, secondAlways, secondVerify, secondWait, secondHeld, secondRaise, whoBoth, whoAgree · research:94e3711c feature druhého čtenáře -->
 <!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->

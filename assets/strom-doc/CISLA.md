@@ -186,6 +186,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R8.3.5 | R8-reading-scans.md | výzkum 1.15.0 | platí | Čtení do nálezu | Reading until found | Lesen bis zum Fund | Czytanie do znalezienia |
 | R8.3.6 | R8-reading-scans.md | výzkum 1.15.0 | platí | Čtení knihy, která se stahuje | Reading a book that is being downloaded | Lesen eines Buches, das gerade geladen wird | Czytanie księgi w trakcie pobierania |
 | R8.3.7 | R8-reading-scans.md | výzkum 1.0.0 | platí | Co se vrátí agentovi | What comes back to the agent | Was der Agent zurückbekommt | Co wraca do agenta |
+| R8.3.8 | R8-reading-scans.md | výzkum novější než 1.47.0 | platí | Víc otázek jedním čtením | More questions in one reading | Mehr Fragen in einem Durchgang | Więcej pytań w jednym odczycie |
 | R8.4 | R8-reading-scans.md | výzkum 1.14.0 | platí | Samoladění čtení | Self-tuning of reading | Selbstabstimmung des Lesens | Samodostrajanie odczytu |
 | R8.5 | R8-reading-scans.md | výzkum 1.0.0 | platí | Vlastní čtení hlavního agenta | The main agent's own reading | Eigenes Lesen des Hauptagenten | Własny odczyt głównego agenta |
 | R8.5.1 | R8-reading-scans.md | výzkum 1.4.1 | platí | Jméno a místo pro další hledání | A name and place for the next search | Name und Ort für die weitere Suche | Imię i miejsce do dalszego szukania |

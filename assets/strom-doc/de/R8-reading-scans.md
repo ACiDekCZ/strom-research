@@ -244,6 +244,8 @@ Ansichten und die ganze Frage und schreibt nur seinen Bericht.
     ausschalten darf ihn jeder. Die Wahl steht in den Einstellungen am Computer, nicht im Ordner der Forschung;
   - Terminal: `strom agents second [off|smart|always] --with <agent>`, `--model`, `--effort`, `--verify mode|always`,
     `--for-tree`, `--clear-tree`. App: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
+- **Forschung neuer als 1.47.0:** eine Lesung kann auch die Fragen weiterer Aufgaben stellen ([R8.3.8](#R8.3.8));
+  standardmäßig aus.
 
 <!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
@@ -332,7 +334,8 @@ Der Leser schreibt den Bericht fortlaufend, nach jedem Bild, nicht am Ende. Für
 - **Prüft der Code:** ein Leser hat 5 Minuten und 1 Minute je Ansicht, mindestens 6 und höchstens 15 Minuten. Haben
   Leser desselben Agenten und Modells mehr gebraucht, verlängert strom das Limit: nach den letzten 10 Lesern, die zu
   Ende gelaufen oder an das Limit gestoßen sind (×1,5 nach einem zu Ende gelaufenen, ×2 nach einem angehaltenen), nie
-  über 15 Minuten. `--minutes` setzt das Limit von Hand.
+  über 15 Minuten. `--minutes` setzt das Limit von Hand. Eine Lesung mit Fragen weiterer Aufgaben hat ein
+  längeres Limit ([R8.3.8](#R8.3.8)).
 - **Ausfall des Dienstes:** ein Leser, bei dem der Dienst des Modells nach wiederholtem Versuch 150 s schweigt, wird
   einmal dort wiederaufgenommen, wo er aufgehört hat, mit der übrigen Zeit. Schweigt der Dienst weiter, endet der
   Leser sofort; seine Bilder werden später erneut gelesen. Ein solcher Ausfall verkleinert die Stapel nicht.
@@ -403,6 +406,50 @@ Der Leser schreibt den Bericht fortlaufend, nach jedem Bild, nicht am Ende. Für
 
 <!-- zdroj: research:94e3711c strom help readings, readings again -->
 <!-- zdroj: research:src/commands/read.ts:641-689 · src/commands/readings.ts:467-478 · assets/method/reading.md:57-67 · src/core/reader.ts:1-3 -->
+
+<a id="R8.3.8"></a>
+### R8.3.8 Mehr Fragen in einem Durchgang
+
+Auf ein Buch warten oft mehrere Aufgaben, und jede liest es für sich. Ist **Mehr Fragen in einem Durchgang**
+eingeschaltet, stellt der Agent beim Lesen eines Buches auch die Fragen weiterer wartender Aufgaben zu demselben Buch
+und denselben Jahren. Die Option ist aus, bis ein Mensch sie einschaltet.
+
+- **Was sich mit dem Einschalten ändert** (prüft der Code):
+  - bevor der Agent ein Buch zu lesen beginnt, zeigt strom ihm höchstens **4** weitere Aufgaben zu demselben Buch und
+    denselben Jahren, in der Reihenfolge der Warteschlange. Der Agent schreibt ihre Fragen dazu oder liest nur für
+    seine eigene Aufgabe;
+  - nicht gezeigt werden Aufgaben, die übergeben oder zurückgestellt sind, auf einen Menschen warten, der Prüfung
+    dienen, in einer anderen Sitzung in Arbeit sind oder für die die Bilder schon gelesen sind;
+  - jede Aufgabe bekommt ihr eigenes Suchergebnis, nur für die Bilder, bei denen der Leser ihre Frage beantwortet hat.
+    Ein Bild ohne Antwort gilt für diese Aufgabe als nicht gelesen, nicht als „nichts gefunden“;
+  - die Aufgabe wird dadurch nicht abgeschlossen, und die Reihenfolge der Warteschlange ändert sich nicht. Ist sie an
+    der Reihe, sieht der Agent im Auftrag, was für sie schon gelesen ist, liest es mit derselben Frage nicht noch
+    einmal und prüft den Fund am Bild. Bis dahin ist der Fund keine Quelle.
+- **Beispiel:** der Agent sucht in einem Taufbuch 1820–1824 die Kinder von Josef Horák. Auf dasselbe Buch wartet die
+  Aufgabe, die Taufe von Anna Vlková um 1822 zu finden. Der Leser geht die Bilder einmal durch, und beide Aufgaben
+  haben ihr Ergebnis.
+- **Was es bringt:** die weiteren Aufgaben haben ihr Ergebnis früher, und der Leser findet ab und zu etwas mehr.
+- **Was es kostet:** eine Lesung mit vier weiteren Fragen ist etwa ein Sechstel teurer und dauert länger (in der Probe
+  127 s je Stapel statt 90 s). Insgesamt wird damit wenig oder nichts gespart. Das Zeitlimit des Lesers
+  ([R8.3.4](#R8.3.4)) ist mit jeder weiteren Frage um ein Zehntel länger.
+- **Wann es nicht verwendet wird:** blinde Lesung und zweiter Leser, Lesen eines Ausschnitts, Lesen bis zum Fund
+  ([R8.3.5](#R8.3.5)), **Dokument lesen** ([R8.8](#R8.8)) und Lesen, das der Agent mit eigenen Subagenten ohne
+  `strom read` erledigt. Diese haben immer eine einzige Frage.
+- **Womit es erprobt ist:** eine Probe an 60 Bildern aus zwei Büchern, nur mit dem Agenten Claude, Modell Opus 5.6,
+  Gründlichkeit medium. Die Hauptfrage fand dasselbe wie beim getrennten Lesen, die weiteren Fragen 45 von 47 früheren
+  Funden (die übrigen zwei schrieb der Leser ab, wertete sie aber nicht als Antwort). Mit einem anderen Agenten, Modell
+  oder einer anderen Gründlichkeit ist es nicht erprobt; die Option sagt es, einschalten lässt sie sich trotzdem.
+- **Bedienung:** einschalten kann nur ein Mensch am Computer mit der Forschung, der Agent nicht. Ausschalten geht
+  jederzeit, auch vom gekoppelten Telefon.
+  - App: **Forschung → Weitere Aktionen → Forschung für diesen Stammbaum…**, unter der Gruppe **Zweiter Leser der
+    Bilder**; gilt für diesen Stammbaum;
+  - Terminal: Menü der Einstellungen, **Zweiter Leser der Scans**, **Mehr Fragen in einem Durchgang**, oder `strom
+    config set read.together on --for-tree` (`off` schaltet aus; ohne `--for-tree` für alle Forschungen am Computer);
+  - der Agent fügt eine Frage mit `--also "T0012: <Frage>"` hinzu, nur für seine Aufgabe liest er mit `--alone`. Die
+    Antworten zeigt `strom readings`.
+- **Gilt seit:** Forschung neuer als 1.47.0; Option in der App neuer als 3.42.0
+
+<!-- zdroj: research:6502c8ee, 9f1e4245, 1840322b src/core/together.ts (TOGETHER_MAX 4, TOGETHER_TRIED, togetherTasks, recordAlso, alongSaid), src/commands/read.ts (--also, --alone, alone()), src/core/reader.ts (alsoPrompt, READER_ALSO_SHARE 0,1), src/commands/setup.ts togetherDecision, src/core/device-allow.ts settings.read-together, src/cli/menu-settings.ts togetherStep · app:55ce9149 strings togetherTitle, togetherDesc, togetherUntried · dirigent:spec/212 P2, zkouska-3-vic-otazek.md -->
 
 <a id="R8.4"></a>
 ## R8.4 Selbstabstimmung des Lesens

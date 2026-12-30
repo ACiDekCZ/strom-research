@@ -2148,6 +2148,9 @@ once through the bridge, without the terminal ([R12.11](R12-where-the-agent-work
     research without an agent the group is not there;
   - who read an image and whether the readings agree stands at the source under the transcript (“Read by …,
     independently by … · The readings agree.”). It does not go into exports.
+- **An app newer than 3.42.0 (a research newer than 1.47.0):** under the second reader there is the switch **More
+  questions in one reading**, off by default. It can be turned on only on the computer with the research, turned off on
+  a phone too. What it brings and costs: [R8.3.8](R8-reading-scans.md#R8.3.8).
 
 <!-- zdroj: app:78bdac63 src/ui/second-reader-view.ts, src/second-reader-text.ts, strings.ts secondGroup, secondOff, secondSmart, secondAlways, secondVerify, secondWait, secondHeld, secondRaise, whoBoth, whoAgree · research:94e3711c feature druhého čtenáře -->
 <!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->

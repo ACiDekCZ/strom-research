@@ -229,6 +229,8 @@ swój raport.
     każdy. Wybór jest w ustawieniach na komputerze, nie w folderze badania;
   - terminal: `strom agents second [off|smart|always] --with <agent>`, `--model`, `--effort`, `--verify mode|always`,
     `--for-tree`, `--clear-tree`. Aplikacja: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
+- **Badanie nowsze niż 1.47.0:** jeden odczyt może zadać także pytania innych zadań ([R8.3.8](#R8.3.8)); domyślnie
+  wyłączone.
 
 <!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
@@ -317,7 +319,7 @@ Czytelnik pisze raport na bieżąco, po każdym skanie, nie na końcu. Na każdy
 - **Pilnuje kod:** czytelnik ma 5 minut i 1 minutę na każdy widok, co najmniej 6 i najwyżej 15 minut. Gdy czytelnicy
   tego samego agenta i modelu potrzebowali więcej, strom limit wydłuża: według ostatnich 10 czytelników, którzy
   dobiegli do końca lub trafili na limit (×1,5 po ukończonym, ×2 po zatrzymanym), nigdy ponad 15 minut. `--minutes`
-  ustawia limit ręcznie.
+  ustawia limit ręcznie. Odczyt z pytaniami innych zadań ma dłuższy limit ([R8.3.8](#R8.3.8)).
 - **Awaria usługi:** czytelnik, który po ponownej próbie usługi modelu milczy 150 s, zostaje raz wznowiony tam, gdzie
   skończył, z pozostałym czasem. Gdy milczy dalej, od razu kończy; jego skany zostaną odczytane ponownie później. Taka
   awaria nie zmniejsza partii.
@@ -386,6 +388,48 @@ Czytelnik pisze raport na bieżąco, po każdym skanie, nie na końcu. Na każdy
 
 <!-- zdroj: research:94e3711c strom help readings, readings again -->
 <!-- zdroj: research:src/commands/read.ts:641-689 · src/commands/readings.ts:467-478 · assets/method/reading.md:57-67 · src/core/reader.ts:1-3 -->
+
+<a id="R8.3.8"></a>
+### R8.3.8 Więcej pytań w jednym odczycie
+
+Na jedną księgę często czeka kilka zadań i każde czyta ją osobno. Z włączoną opcją **Więcej pytań w jednym odczycie**
+agent, czytając księgę, zadaje także pytania z innych czekających zadań dotyczących tej samej księgi i tych samych lat.
+Opcja jest wyłączona, dopóki nie włączy jej człowiek.
+
+- **Co zmienia włączenie** (pilnuje kod):
+  - zanim agent zacznie czytać księgę, strom pokazuje mu najwyżej **4** kolejne zadania dotyczące tej samej księgi
+    i lat, w kolejności kolejki. Agent pisze do nich pytania albo czyta tylko dla swojego zadania;
+  - nie pokazuje zadań przekazanych, odłożonych, czekających na człowieka, weryfikacyjnych, rozpoczętych w innej sesji
+    ani tych, dla których skany są już przeczytane;
+  - każde zadanie dostaje własny wynik wyszukiwania, tylko dla skanów, przy których czytelnik odpowiedział na jego
+    pytanie. Skan bez odpowiedzi jest dla tego zadania nieprzeczytany, a nie „nic nie znaleziono”;
+  - zadanie się przez to nie zamyka, a kolejność kolejki się nie zmienia. Gdy przyjdzie jego kolej, agent widzi
+    w zleceniu, co już dla niego przeczytano, nie czyta tego ponownie z tym samym pytaniem i sprawdza znalezisko na
+    skanie. Do tego czasu znalezisko nie jest źródłem.
+- **Przykład:** agent szuka w księdze chrztów 1820–1824 dzieci Josefa Horáka. Na tę samą księgę czeka zadanie, by
+  znaleźć chrzest Anny Vlkovej około roku 1822. Czytelnik przechodzi skany raz i oba zadania mają swój wynik.
+- **Co to daje:** kolejne zadania mają wynik wcześniej, a czytelnik czasem znajduje coś więcej.
+- **Ile to kosztuje:** odczyt z czterema dodatkowymi pytaniami jest droższy o około jedną szóstą i trwa dłużej (w próbie
+  partia 127 s zamiast 90 s). Łącznie oszczędza to niewiele albo nic. Limit czasu czytelnika ([R8.3.4](#R8.3.4)) jest
+  z każdym dodatkowym pytaniem o jedną dziesiątą dłuższy.
+- **Kiedy się tego nie używa:** ślepy odczyt i drugi czytelnik, odczyt wycinka, czytanie do znalezienia
+  ([R8.3.5](#R8.3.5)), **Odczyt dokumentu** ([R8.8](#R8.8)) i czytanie, które agent wykonuje własnymi subagentami
+  bez `strom read`. Te mają zawsze jedno pytanie.
+- **Z czym to wypróbowano:** jedna próba na 60 skanach z dwóch ksiąg, tylko z agentem Claude, model Opus 5.6, dokładność
+  medium. Główne pytanie znalazło to samo co przy osobnym odczycie, dodatkowe pytania 45 z 47 wcześniejszych znalezisk
+  (pozostałe dwa czytelnik wypisał, ale nie uznał ich za odpowiedź). Z innym agentem, modelem lub dokładnością nie było
+  to wypróbowane; opcja o tym mówi, ale można ją włączyć.
+- **Obsługa:** włącza tylko człowiek na komputerze z badaniem, agent nie. Wyłączyć można w każdej chwili, także ze
+  sparowanego telefonu.
+  - aplikacja: **Badanie → Więcej → Badanie dla tego drzewa…**, pod grupą **Drugi czytający skany**; dotyczy tego
+    drzewa;
+  - terminal: menu ustawień, **Drugi czytelnik skanów**, **Więcej pytań w jednym odczycie**, albo `strom config set
+    read.together on --for-tree` (wyłączenie `off`; bez `--for-tree` dla wszystkich badań na komputerze);
+  - agent dodaje pytanie przełącznikiem `--also "T0012: <pytanie>"`, tylko dla swojego zadania czyta z `--alone`.
+    Odpowiedzi pokazuje `strom readings`.
+- **Obowiązuje od:** badanie nowsze niż 1.47.0; opcja w aplikacji nowszej niż 3.42.0
+
+<!-- zdroj: research:6502c8ee, 9f1e4245, 1840322b src/core/together.ts (TOGETHER_MAX 4, TOGETHER_TRIED, togetherTasks, recordAlso, alongSaid), src/commands/read.ts (--also, --alone, alone()), src/core/reader.ts (alsoPrompt, READER_ALSO_SHARE 0,1), src/commands/setup.ts togetherDecision, src/core/device-allow.ts settings.read-together, src/cli/menu-settings.ts togetherStep · app:55ce9149 strings togetherTitle, togetherDesc, togetherUntried · dirigent:spec/212 P2, zkouska-3-vic-otazek.md -->
 
 <a id="R8.4"></a>
 ## R8.4 Samodostrajanie odczytu
