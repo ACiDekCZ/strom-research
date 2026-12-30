@@ -250,6 +250,9 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
       // the author or the archive of a source (spec 195 K5.2): edited, or taken off in the app
       : c.kind === "source.author" || c.kind === "source.archive"
       ? `ui.sync.${c.kind}${c.code === "gone" || c.gone ? ".gone" : ""}`
+      // a note of a source: a new one, written over, or taken off in the app
+      : c.kind === "source.note"
+      ? `ui.sync.source.note${c.code === "gone" || c.gone ? ".gone" : c.note ? "" : ".new"}`
       : c.kind === "place.coords" && !c.place?.was
       ? "ui.sync.place.located"
       : c.kind === "fact.part"
@@ -349,6 +352,8 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
         ? c.action === "pick" ? "ui.sync.do.pick" : `ui.sync.do.source.field${c.action === "user" ? ".user" : ""}`
       : (c.kind === "source.author" || c.kind === "source.archive") && c.code === "gone"
         ? "ui.sync.do.gone"
+      : c.kind === "source.note"
+        ? c.action === "pick" ? "ui.sync.do.pick" : c.note ? `ui.sync.do.source.field${c.action === "user" ? ".user" : ""}` : "ui.sync.do.source.note.new"
       : c.kind === "source.new" && c.reading?.ok
         ? `ui.sync.do.source.new.reading${c.reading.edited ? ".edited" : ""}`
       : c.kind.startsWith("source.") || c.kind === "fact.cite" || c.kind === "person.cite" || c.kind === "family.cite"
@@ -454,7 +459,7 @@ const GONE_SHOWN = 10;
  * each off there too (a note of a record or a fact, another name; a participant's note by its fact) — none, nothing said.
  */
 export function goneLines(items: readonly { kind: string; code?: string; person?: string; family?: string; noteN?: number; sourceId?: string; text?: string; was?: SFact; fact?: SFact; media?: { record?: string; fields?: string[] }; params?: Record<string, string> }[], lang: string, file: string, head: "ui.sync.gone" | "ui.sync.app.gone"): string[] {
-  const gone = items.filter((c) => c.code === "gone" && (c.kind === "note.gone" || c.kind === "fact.note" || c.kind === "fact.part.note" || c.kind === "name.gone" || c.kind === "source.changed" || c.kind === "media.edit" || c.kind === "story.gone" || c.kind === "source.author" || c.kind === "source.archive"));
+  const gone = items.filter((c) => c.code === "gone" && (c.kind === "note.gone" || c.kind === "fact.note" || c.kind === "fact.part.note" || c.kind === "name.gone" || c.kind === "source.changed" || c.kind === "media.edit" || c.kind === "story.gone" || c.kind === "source.author" || c.kind === "source.archive" || c.kind === "source.note"));
   if (!gone.length) return [];
   const reason = JSON.stringify(ui(lang, "ui.sync.gone.reason"));
   const quote = (s: string) => JSON.stringify(s);
@@ -470,6 +475,7 @@ export function goneLines(items: readonly { kind: string; code?: string; person?
     // a source's author taken off by "", its archive looked at (spec 195 K5.2)
     if (c.kind === "source.author") return `strom source edit ${c.params?.source ?? c.sourceId ?? "?"} --author ""`;
     if (c.kind === "source.archive") return `strom source show ${c.params?.source ?? c.sourceId ?? "?"}`;
+    if (c.kind === "source.note") return `strom note retract ${c.params?.source ?? c.sourceId ?? "?"} ${c.params?.note ?? c.noteN ?? "?"} --reason ${reason}`;
     // a file's title, kind or date taken off by "", its note taken back by its number
     if (c.kind === "media.edit") {
       const rec = c.params?.record ?? c.media?.record ?? "?";
@@ -480,7 +486,8 @@ export function goneLines(items: readonly { kind: string; code?: string; person?
     return `strom event edit ${event ?? "?"} --reason ${reason}  (strom person show ${owner})`;
   };
   // a record's notes move up a number as one is taken off: the higher first
-  const order = [...gone].sort((x, y) => (x.kind === "note.gone" && y.kind === "note.gone" && (x.person ?? x.family) === (y.person ?? y.family) ? Number(y.params?.note ?? y.noteN ?? 0) - Number(x.params?.note ?? x.noteN ?? 0) : 0));
+  const noted = (c: (typeof gone)[number]) => (c.kind === "note.gone" ? (c.person ?? c.family) : c.kind === "source.note" ? (c.params?.source ?? c.sourceId) : undefined);
+  const order = [...gone].sort((x, y) => (noted(x) && noted(x) === noted(y) ? Number(y.params?.note ?? y.noteN ?? 0) - Number(x.params?.note ?? x.noteN ?? 0) : 0));
   const commands = [...new Set(order.map(command))];
   return [
     ui(lang, head, { n: gone.length }),

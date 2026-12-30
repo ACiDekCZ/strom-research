@@ -666,6 +666,7 @@
   "test/cli/sync-source-author.test.ts": 3.1,
   "test/cli/sync-source-deleted.test.ts": 5.4,
   "test/cli/sync-source-page.test.ts": 4.2,
+  "test/cli/sync-source-note.test.ts": 6.1,
   "test/cli/sync-source-title.test.ts": 6.8,
   "test/cli/sync-split.test.ts": 1.4,
   "test/cli/sync-state-near.test.ts": 7.5,
