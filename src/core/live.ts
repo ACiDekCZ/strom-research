@@ -1921,6 +1921,7 @@ export interface LiveInfo {
  * language (found on Windows: a Czech sentence inside the English app).
  */
 const CODES = {
+  "ui.error.research.link": "research.link",
   "ui.sync.bridge.failed": "send.failed",
   "ui.sync.bridge.adopt": "adopt.failed",
   "ui.sync.bridge.large": "tree.large",
@@ -1974,6 +1975,7 @@ const REFUSED: Record<string, keyof typeof CODES> = {
   "tree.no-ids": "ui.sync.bridge.noids",
   "tree.empty": "ui.sync.bridge.empty",
   "tree.unreadable": "ui.sync.bridge.empty",
+  "research.link": "ui.error.research.link",
 };
 function said(lang: string, key: keyof typeof CODES, params: Record<string, string> = {}): { error: string; code: string; text: string; params?: Record<string, string> } {
   return { error: ui(lang, key, params), code: CODES[key], text: ui("en", key, params), ...(Object.keys(params).length ? { params } : {}) };
@@ -7774,7 +7776,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const keptAs = e instanceof StromError ? (e.details as { kept?: string } | undefined)?.kept : undefined;
         // no room on the disk (found on Mac: "ENOSPC: no space left on device, mkdir …/.strom/sync" as tree.refused)
         if (isDiskFull(e)) reply(507, { ...diskFullSaid(lang(), root), ...(keptAs ? { keptAs } : {}) });
-        else reply(400, { ...(key ? said(lang(), key) : { error: m, code: "tree.refused", text: m }), ...(keptAs ? { keptAs } : {}) });
+        else reply(400, { ...(key ? said(lang(), key, code === "research.link" ? ((e as StromError).params as Record<string, string>) : {}) : { error: m, code: "tree.refused", text: m }), ...(keptAs ? { keptAs } : {}) });
       }
     }));
   };
