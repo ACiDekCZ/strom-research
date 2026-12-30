@@ -120,7 +120,7 @@ done: 4 images, found on 1
 const answered = (text: string) => parseReport(text).map((f) => (f.also ?? []).map((a) => `${a.letter} ${a.result}`));
 
 // what a real reader (Claude, Opus 5.6) wrote over real scans with four questions, its names and places made up
-const real = fs.readFileSync(path.join(import.meta.dirname, "..", "fixtures", "readings", "also.md"), "utf8").replaceAll("\r\n", "\n");
+const real = fs.readFileSync(path.join(import.meta.dirname, "..", "fixtures", "also-report", "also.md"), "utf8").replaceAll("\r\n", "\n");
 
 test("the report of a real reader: each letter's answer, with what it wrote; the letter it left out is not there", () => {
   const f = parseReport(real);
