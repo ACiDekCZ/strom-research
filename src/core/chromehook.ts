@@ -252,7 +252,7 @@ function loopbackHost(host: string): boolean {
 }
 
 /** The browser's tabs as the hook last let them go: the agent's session and tab → the address and its host. */
-interface TabNote {
+export interface TabNote {
   url: string;
   host: string;
   at: number;
@@ -455,7 +455,7 @@ function keepTab(root: string, ev: ChromeEvent, url: string, host: string, now: 
  * Keep the addresses of tabs (each its own tab, else the event's): one of no host strom keeps (this computer's, a page of
  * the browser itself) forgets what the tab showed before — its page tools go by nothing known against them.
  */
-function keepTabs(root: string, ev: ChromeEvent, notes: { tab?: string; url: string; host?: string; work?: boolean; landed?: boolean }[], now: number): void {
+export function keepTabs(root: string, ev: ChromeEvent, notes: { tab?: string; url: string; host?: string; work?: boolean; landed?: boolean }[], now: number): void {
   if (!fs.existsSync(path.join(root, ".strom"))) return;
   const tabs = readTabs(root);
   for (const n of notes) {
@@ -476,7 +476,7 @@ export function navigateUrl(given: string): string {
 }
 
 /** The host a tab's address keeps (core/net.ts: no port), else nothing: a page of the browser itself, a file, this computer. */
-function keptHost(url: string): string | undefined {
+export function keptHost(url: string): string | undefined {
   try {
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol) || !u.hostname || loopbackHost(u.hostname)) return undefined;
@@ -501,7 +501,7 @@ function noteAppTabs(root: string, ev: ChromeEvent, now: number): void {
 }
 
 /** The hosts of the archives where the person's consent covers their whole work there (core/signed.ts): most often none. */
-function workHosts(env: Env): ((host: string) => boolean) | undefined {
+export function workHosts(env: Env): ((host: string) => boolean) | undefined {
   try {
     const hosts = Object.entries(loadArchives(env).archives).filter(([, r]) => coversWork(signedOf(r))).map(([h]) => h);
     return hosts.length ? (host) => hosts.some((h) => host === h || host.endsWith(`.${h}`)) : undefined;
@@ -536,10 +536,10 @@ function noteWorkTabs(root: string, ev: ChromeEvent, env: Env, now: number): voi
   if (notes.length) keepTabs(root, ev, notes, now);
 }
 
-const bareHost = (host: string): string => host.replace(/^www\./u, "");
+export const bareHost = (host: string): string => host.replace(/^www\./u, "");
 
 /** Whether the agent's browser goes nowhere on this page: refused, forbidden, by hand only. */
-const shut = (g: WebGate): boolean => !g.allow && (g.why === "refused" || g.why === "forbidden" || g.why === "browser");
+export const shut = (g: WebGate): boolean => !g.allow && (g.why === "refused" || g.why === "forbidden" || g.why === "browser");
 
 /**
  * After a navigate of Claude in Chrome its answer lists the tabs: where the page asked for sent this tab on to another
@@ -562,7 +562,7 @@ function noteLanded(root: string, ev: ChromeEvent, env: Env, now: number): void 
 }
 
 /** What strom lets the agent's browser do at a page now, for the session's task. */
-function gateAt(root: string, env: Env, url: string, ev: ChromeEvent, now: number) {
+export function gateAt(root: string, env: Env, url: string, ev: ChromeEvent, now: number) {
   const tree = Tree.open(root, env);
   const settings = new Settings(env, {});
   const session = currentSession(tree, env);

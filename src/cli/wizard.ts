@@ -582,7 +582,7 @@ async function useExisting(ctx: Context, lang: string, from: string, to: string)
 }
 
 /**
- * The ChatGPT app chosen in the setup: its browser strom does not watch (ChatGPT's cloud, no hook of the tree), and what
+ * The ChatGPT app chosen in the setup: when strom watches its browser (in the tree's folder here, its hooks confirmed), and what
  * the person can do in ChatGPT's own dialog — said once here and in strom doctor, never at each conversation (spec 062 K6.2).
  */
 export function chatgptAppSaid(lang: string): string {

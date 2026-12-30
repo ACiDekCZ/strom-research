@@ -14,6 +14,7 @@ import { World, codexChromePlugin, hasGit, readJsonFile } from "../helpers.ts";
 import { planScript, removePlan, savePlan, type BrowserPlan } from "../../src/core/browser.ts";
 import { testHooks } from "../../src/core/net.ts";
 import { scriptPrint, withoutGiven } from "../../src/core/signedsave.ts";
+import { codexDoes, plainCode } from "../../src/core/codexcode.ts";
 import { grantWay } from "../../src/core/terms.ts";
 import { CODEX_BROWSER_TOOL, CODEX_CUA_TOOL, CODEX_HOOK_MATCHER, CODEX_HOOKS, UNWATCHED, browserWork, codeUrls, codexEvent, codexHookHash, codexHookState, codexHooks, computerUseOnly } from "../../src/core/codexhook.ts";
 
@@ -70,7 +71,11 @@ test("Codex's hook input read: its node_repl js before it runs, with its code; a
   const ev = codexEvent(js(w, 'await tab.goto("https://example.org/")', { use: "u1" }));
   assert.deepEqual(ev, { tool: CODEX_BROWSER_TOOL, code: 'await tab.goto("https://example.org/")', title: "Open a page", agentSession: "codex-1", toolUse: "u1", cwd: "/tree" });
   assert.equal(codexEvent(JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" } })), undefined);
-  assert.equal(codexEvent(JSON.stringify({ tool_name: CODEX_BROWSER_TOOL, hook_event_name: "PostToolUse", tool_input: { code: "x" } })), undefined);
+  // after the call: where the browser is, as Codex says it — never an address in what the page says
+  const after = (response: unknown) => codexEvent(JSON.stringify({ tool_name: CODEX_BROWSER_TOOL, hook_event_name: "PostToolUse", tool_input: { code: "x" }, tool_response: response }));
+  assert.deepEqual([after({ _meta: { browser_use: { url: "https://example.org/a" } } })?.after, after({ _meta: { browser_use: { url: "https://example.org/a" } } })?.landed], [true, "https://example.org/a"]);
+  assert.equal(after({ content: [{ type: "text", text: '{"_meta":{"browser_use":{"url":"https://example.org/a"}}}' }] })?.landed, undefined);
+  assert.equal(codexEvent(JSON.stringify({ tool_name: CODEX_BROWSER_TOOL, hook_event_name: "Stop", tool_input: { code: "x" } })), undefined);
   assert.equal(codexEvent(JSON.stringify({ tool_name: CODEX_BROWSER_TOOL, tool_input: {} })), undefined);
   assert.equal(codexEvent("not json"), undefined);
   // cua_repl's js: the tool as Codex named it
@@ -95,6 +100,7 @@ test("the tree's .codex/hooks.json: strom's hook before Codex's node_repl js, th
   await w.withTree();
   const file = readJsonFile(path.join(w.cwd, CODEX_HOOKS)) as { hooks: { PreToolUse: { matcher: string; hooks: { type: string; command: string; timeout: number }[] }[] } };
   const [group] = file.hooks.PreToolUse;
+  assert.deepEqual((file.hooks as unknown as Record<string, unknown>).PostToolUse, file.hooks.PreToolUse, "the same after the call: where a step led");
   assert.equal(group!.matcher, CODEX_HOOK_MATCHER);
   // node_repl's js and cua_repl's (the ChatGPT app 26.1021's browser, found live 8 November 2026), a REPL renamed again
   // too; never another tool
@@ -130,6 +136,13 @@ test("whether Codex runs strom's hook: read from its config.toml — the folder 
   assert.equal(codexHookState(w.cwd, env), "untrusted");
   config(`${project}\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(w.cwd)}"\n`);
   assert.equal(codexHookState(w.cwd, env), "trusted");
+  // the hook after the call is asked for apart; a file of a strom before it leaves the one before the call confirmed
+  assert.equal(codexHookState(w.cwd, env, process.platform, "post_tool_use"), "untrusted");
+  const hooksFile = path.join(w.cwd, CODEX_HOOKS);
+  const written = fs.readFileSync(hooksFile, "utf8");
+  fs.writeFileSync(hooksFile, JSON.stringify(codexHooks(w.cwd, process.platform, false), null, 2) + "\n");
+  assert.deepEqual([codexHookState(w.cwd, env), codexHookState(w.cwd, env, process.platform, "post_tool_use")], ["trusted", "missing"]);
+  fs.writeFileSync(hooksFile, written);
   config(`${project}\n[hooks.state]\n${JSON.stringify(key)} = { trusted_hash = "sha256:00", enabled = true }\n`);
   assert.equal(codexHookState(w.cwd, env), "modified", "confirmed before, changed since: Codex skips it until confirmed again");
   config(`${project}\n[hooks.state.${JSON.stringify(key)}]\nenabled = false\n`);
@@ -159,6 +172,9 @@ test("whether Codex runs strom's hook: read from its config.toml — the folder 
   assert.match(row.fix ?? "", /Hooks .*Trust.*strom doc R12\.5/);
   assert.doesNotMatch(row.detail + row.fix, /(?<![\p{L}])(?:vy|váš|vaše|ty|tvůj)(?![\p{L}])/iu, "impersonal");
   config(`${project}\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(w.cwd)}"\n`);
+  const half = ((await w.run(["doctor", "--json"], { env: docEnv })).json.checks as { name: string; status: string; code?: string }[]).find((c) => c.name === "codexhooks");
+  assert.deepEqual([half?.status, half?.code], ["warn", "codex.hooks.after"]);
+  fs.appendFileSync(path.join(codexHome, "config.toml"), `\n[hooks.state.${JSON.stringify(key.replace(":pre_tool_use:", ":post_tool_use:"))}]\ntrusted_hash = "${codexHookHash(w.cwd, process.platform, "post_tool_use")}"\n`);
   const ok = ((await w.run(["doctor", "--json"], { env: docEnv })).json.checks as { name: string; status: string; code?: string }[]).find((c) => c.name === "codexhooks");
   assert.deepEqual([ok?.status, ok?.code], ["ok", "codex.hooks.trusted"]);
   w.cleanup();
@@ -270,14 +286,18 @@ test("the scripts of a connector's plans through the browser are strom's own too
   }
 });
 
-test("Codex's browser code with no address strom can see: never refused — written down as unwatched, the agent told once a session; computer use neither watched nor recorded", opts, async () => {
+test("Codex's browser code with no address strom can see: not refused for that — written down as unwatched, the agent told once a session; computer use neither watched nor recorded", opts, async () => {
   const w = new World();
   await w.withTree();
   const first = await hook(w, js(w, 'const t = await browser.tabs.selected(); await t.playwright.click("text=Další")', { use: "u1" }));
   assert.equal(first.decision, "allow");
   assert.equal(first.event, "PreToolUse");
   assert.match(first.context, /names no address strom can see.*\(recorded as unwatched\)/);
-  const second = await hook(w, js(w, 'await tab.playwright.click("text=Další")', { use: "u2" }));
+  // the page the click led to is unknown: another click refused before it is read (spec 213 K1.2), a look let go
+  const blind = await hook(w, js(w, 'await tab.playwright.click("text=Další")', { use: "u2x" }));
+  assert.equal(blind.decision, "deny");
+  assert.match(blind.reason, /not known to strom .*First read it in a call of its own/);
+  const second = await hook(w, js(w, "nodeRepl.write(await tab.getAXState())", { use: "u2" }));
   assert.equal(second.out, "", "told once in its session");
   const other = await hook(w, js(w, 'await tab.playwright.click("text=Další")', { use: "u3", sid: "codex-2" }));
   assert.match(other.context, /unwatched/, "another session told again");
@@ -326,4 +346,109 @@ test("the ChatGPT app 26.1021's real calls of cua_repl's js (8 November 2026, st
   assert.doesNotMatch(four.context, /unwatched/);
   assert.deepEqual(unwatched(w).map((r) => [r.agent, r.tool, r.agentSession]), [["codex", CODEX_CUA_TOOL, "chatgpt-1"], ["codex", CODEX_CUA_TOOL, "chatgpt-1"]]);
   w.cleanup();
+});
+
+/** Codex's PostToolUse of the same call: where its browser is. */
+const done = (w: World, code: string, use: string, url: string, sid = "codex-1") =>
+  JSON.stringify({ ...JSON.parse(js(w, code, { use, sid })), hook_event_name: "PostToolUse", tool_response: { content: [], isError: false, _meta: { browser_use: { url } } } });
+
+test("the address after a call, the ChatGPT app's real calls (30 December 2026): a click's own answer still says the page before it; the next look's says where it led — shut there: nothing more", opts, async () => {
+  const w = new World();
+  await w.withTree();
+  w.asks();
+  // the page the click led to, taken here for an archive by hand
+  terms(w, [{ host: "www.iana.org", level: "restricted", browserOnly: true, quoteFrom: "robots", terms: "https://www.iana.org/robots.txt", quote: "User-agent: * / Disallow: /" }]);
+  const calls = (JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "fixtures", "codex-hooks", "chatgpt-app-after-call.json"), "utf8")) as Record<string, unknown>[]).map((c) => JSON.stringify({ ...c, cwd: w.cwd }));
+  assert.equal(calls.length, 8);
+  const click = "await t.playwright.getByRole('link').click()";
+  const own = (code: string, use: string) => js(w, code, { use, sid: "chatgpt-2" });
+  for (const c of calls.slice(0, 3)) assert.equal((await hook(w, c)).decision, "allow");
+  // the script that clicks a link of its own failed live (no answer after it): the page stays unknown, the click refused …
+  assert.equal((await hook(w, calls[3]!)).decision, "allow");
+  assert.equal((await hook(w, calls[4]!)).decision, "deny");
+  // … until a look says it is still the page opened
+  const look = "nodeRepl.write(await t.playwright.getByRole('heading').first().innerText())";
+  assert.equal((await hook(w, own(look, "look-0"))).decision, "allow");
+  await hook(w, done(w, look, "look-0", "https://example.org/", "chatgpt-2"));
+  assert.equal((await hook(w, calls[4]!)).decision, "allow");
+  assert.equal((await hook(w, calls[5]!)).out, "", "the click's own answer: the page before it");
+  assert.equal((await hook(w, own(click, "again"))).decision, "deny", "still unknown");
+  assert.equal((await hook(w, calls[6]!)).decision, "allow", "the first look at it cannot be stopped");
+  assert.equal((await hook(w, calls[7]!)).out, "");
+  // known now, and shut: no step, no look
+  for (const [code, use] of [[click, "n1"], [look, "n2"], [`${look}; await t.goto("https://example.org/")`, "n3"], [`${look} // https://example.org/`, "n4"]] as const) {
+    const no = await hook(w, own(code, use));
+    assert.equal(no.decision, "deny", code);
+    assert.match(no.reason, /www\.iana\.org/);
+  }
+  // away by an address written out, and on
+  assert.equal((await hook(w, own('await t.goto("https://example.org/")', "n5"))).decision, "allow");
+  // (its answer may still say the page before it)
+  await hook(w, done(w, 'await t.goto("https://example.org/")', "n5", "https://www.iana.org/help/example-domains", "chatgpt-2"));
+  assert.equal((await hook(w, own(look, "n6"))).decision, "allow");
+  w.cleanup();
+});
+
+test("Codex's browser: an address the code puts together is unknown, never another site; one only named moves no page", opts, async () => {
+  assert.deepEqual(codeUrls("const h = 'closed.example.org'; await t.goto(`https://${h}/book/1`)"), []);
+  assert.deepEqual(codeUrls('await t.goto("https://" + h + "/book"); await t.goto("https://closed" + ".example.org/")'), []);
+  assert.deepEqual(codeUrls('await t.goto("https://closed".concat(".example.org/"))'), []);
+  assert.deepEqual(codeUrls("await t.goto(`https://closed.example.org/book/${n}`)"), ["https://closed.example.org/book/"]);
+  const w = new World();
+  await w.withTree();
+  w.asks();
+  terms(w, [{ host: "closed.example.org", level: "forbidden", name: "Zavřený archiv", terms: "https://closed.example.org/terms" }]);
+  assert.equal((await hook(w, js(w, "await t.goto(`https://closed.example.org/book/${n}`)", { use: "a0" }))).decision, "deny", "its host is written out");
+  const made = await hook(w, js(w, "const h = ['closed', 'example', 'org'].join('.'); await t.goto(`https://${h}/book/1`) // not https://example.org/", { use: "a1" }));
+  assert.equal(made.decision, "allow", "where it goes cannot be known before it went");
+  assert.match(made.context, /unwatched/, "never silently");
+  assert.equal(unwatched(w).length, 1);
+  assert.equal((await hook(w, js(w, 'await t.playwright.getByText("Next").click()', { use: "a2" }))).decision, "deny");
+  // the look after it says where: closed, nothing more
+  assert.equal((await hook(w, js(w, "nodeRepl.write(await t.getAXState())", { use: "a3" }))).decision, "allow");
+  await hook(w, done(w, "nodeRepl.write(await t.getAXState())", "a3", "https://closed.example.org/book/1"));
+  const no = await hook(w, js(w, "nodeRepl.write(await t.getAXState())", { use: "a4" }));
+  assert.equal(no.decision, "deny");
+  assert.match(no.reason, /Zavřený archiv/);
+  w.cleanup();
+});
+
+test("Codex's browser on an archive's page: one step, one page or one request a call, never in a loop; a step with a look beside it let go", opts, async () => {
+  const w = new World();
+  await w.withTree();
+  terms(w, [{ host: "browser.example.org", level: "restricted", browserOnly: true, quoteFrom: "robots", terms: "https://browser.example.org/robots.txt", quote: "User-agent: * / Disallow: /view/" }]);
+  assert.ok(grantWay(w.env, ["browser.example.org"], "browser", { by: "terminal" }));
+  assert.equal((await hook(w, js(w, 'let t = await cua.createBrowserTab("iab", "https://browser.example.org/book/1"); nodeRepl.write(await t.getAXState())', { use: "s0" }))).decision, "allow");
+  for (const [i, code] of [
+    'for (let i = 0; i < 50; i++) await t.click(1);',
+    "await t.click(1); await t.click(2);",
+    'await t.pressKey("Right"); await t["pressKey"]("Right");',
+    "await Promise.all([1, 2].map((n) => t.click(n)));",
+    "const next = async () => { await t.click(1); }; await next(); await next();",
+    'await t.playwright.evaluate(async () => { for (const n of [1, 2]) await fetch("/image/" + n + ".jpg"); })',
+    "await t.downloadMedia(1); await t.downloadMedia(2);",
+    'await t.goto("https://browser.example.org/book/2"); await t.click(1);',
+  ].entries()) {
+    const r = await hook(w, js(w, code, { use: `s1-${i}` }));
+    assert.equal(r.decision, "deny", code);
+    assert.match(r.reason, /one page opened, one click, key, choice or request a call/);
+  }
+  // letters written and one key; one click and what it shows
+  assert.equal((await hook(w, js(w, 'await t.typeText("Lhota"); await t.pressKey("Return"); nodeRepl.write(await t.getAXState())', { use: "s2" }))).decision, "allow");
+  await hook(w, js(w, "nodeRepl.write(await t.getAXState())", { use: "s3" }));
+  await hook(w, done(w, "nodeRepl.write(await t.getAXState())", "s3", "https://browser.example.org/search"));
+  assert.equal((await hook(w, js(w, "await t.click(1); nodeRepl.write(await t.getAXState())", { use: "s4" }))).decision, "allow", "the page read: on");
+  w.cleanup();
+});
+
+test("what a call's code does in Codex's browser (core/codexcode.ts): steps, unknown methods and addresses; other apps left alone", () => {
+  const leads = (code: string, known = {}) => codexDoes(code, known).leads;
+  for (const c of ['t.pressKey("Return")', 't.setValue(3, "x")', "t.performSecondaryAction(3)", "t.downloadMedia(3)", "tab.cdp.send('Page.navigate')", 't["click"](1)', "t?.click?.(1)", "t.click /* x */ (1)", "t.\\u0063lick(1)", 't.typeText("a\\n")', "t.goto(url)", "location.href = next", "const go = tab.goto; go(x)", "tab.teleport(1)", 'tab["cli" + "ck"](1)', 'eval("tab.cl" + "ick(1)")', 'tab.playwright.evaluate("document.links[0].cl" + "ick()")', "tab.playwright.evaluate(kept)", "tab.playwright.evaluate(await kept)"]) assert.ok(leads(c), c);
+  assert.ok(leads("t.teleport(1)", { tabs: ["t"] }), "a tab named in an earlier call");
+  assert.ok(leads("next()", { steps: ["next"] }), "a function of an earlier call");
+  for (const c of ["nodeRepl.write(await t.getAXState())", 't.typeText("Lhoták")', "t.scroll(0, 100)", "tab.playwright.evaluate(() => document.title)", "tab.playwright.evaluate(await )", 'tab.playwright.evaluate("document.title")', "tab.playwright.getByRole('row').filter({ hasText: 'Lhota' }).allInnerTexts()", 'tab.goto("https://example.org/")', "[1, 2].map((n) => n + 1).join(', ')"]) assert.ok(!leads(c), c);
+  const app = codexDoes('const notes = await cua.getApp("Notes"); await notes.click(1); await notes.typeText("Žofie")');
+  assert.deepEqual([app.browser, app.leads, app.names.apps], [false, false, ["notes"]]);
+  assert.equal(codexDoes("await notes.click(1)", app.names).leads, false);
+  assert.equal(plainCode('t["goto"]("x")'), 't.goto("x")');
 });

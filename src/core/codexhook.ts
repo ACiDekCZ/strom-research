@@ -5,9 +5,9 @@
 // `strom net web --hook` before each call of any such REPL's `js` (CODEX_HOOK_MATCHER: a REPL renamed again is still
 // kept) — Codex runs a project's hooks once the person trusted the folder and confirmed the hooks in /hooks, the
 // person's step, never strom's: no trusted_hash written or passed, no --dangerously-bypass-hook-trust. That holds for
-// Codex in the terminal (codex, codex exec, strom run); the ChatGPT app since 26.1103 runs its turns through ChatGPT's
-// cloud and calls no hook of the project at all — its browser strom does not keep (core/browserhelp.ts
-// codexInChatgptApp, spec 062 P6). The hook answers:
+// Codex in the terminal (codex, codex exec, strom run) and for the ChatGPT app working in the research's folder on this
+// computer (its hooks called, the same confirmation: found live 30 December 2026, spec 213); a conversation in ChatGPT's
+// cloud or in another folder calls none. The hook answers:
 //
 //   - an address in the code or its title (a literal http(s) address: tab.goto("…"), cua.createBrowserTab("iab", "…"),
 //     browser.tabs.content({ urls }), agent.browsers.getForUrl("…")): the same decision as Claude in Chrome's navigate
@@ -20,6 +20,13 @@
 //     stands for it, as a tab's for Claude in Chrome's page tools (a host strom must leave alone refused); none known:
 //     nothing refused, the call written down as unwatched (.strom/metrics/unwatched.jsonl, counted in strom net web),
 //     and the agent told once in its session to name the address in tab.goto("…").
+//   - after a step (a click, a key, a value set, an address strom cannot read, a method it does not know) the page shown
+//     is unknown (spec 213 K1.2): the next step is refused until the page is read in a call of its own or opened by its
+//     address. After each call (PostToolUse) Codex says the browser's address (_meta.browser_use.url): the step's own
+//     call still says the one before, so only a call begun after it counts. A page of an archive shut to the agent's
+//     browser: nothing more of it, a look neither. No such answer (the call failed, the person has not confirmed the hook
+//     after the call): the page stays unknown.
+//   - an archive's page: one page opened, one step or one request a call, never in a loop (K1.3).
 //   - computer use (the code drives other apps, `sky.…`, without the browser): nothing — strom neither watches nor
 //     records it (Milan's decision, 6 November 2026).
 //
@@ -31,7 +38,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { codexConfigFile } from "../agents/effort.ts";
-import { answerChromeEvent, type ChromeEvent } from "./chromehook.ts";
+import { answerChromeEvent, bareHost, gateAt, keepTabs, keptHost, shut, tabOf, workHosts, type ChromeEvent } from "./chromehook.ts";
+import { codexDoes, plainCode, type CodexDoes, type CodexNames } from "./codexcode.ts";
+import { readJsonIfExists, writeJson } from "./json.ts";
 import { bridgeMarks, bridgeRefusal, reachesBridge } from "./bridgeguard.ts";
 import { appendMetric, metricsDir, metricsOn, webHost } from "./metrics.ts";
 import { currentSession } from "./session.ts";
@@ -67,11 +76,15 @@ export interface CodexEvent {
   agentSession?: string;
   toolUse?: string;
   cwd?: string;
+  /** After the call (PostToolUse). */
+  after?: true;
+  /** …where the browser is, as Codex says it (never the page's own words). */
+  landed?: string;
 }
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 
-/** The agent's hook event on stdin: a Codex REPL's `js` (node_repl, cua_repl) before it runs, else undefined. */
+/** The agent's hook event on stdin: a Codex REPL's `js` (node_repl, cua_repl) before it runs or after it did, else undefined. */
 export function codexEvent(text: string): CodexEvent | undefined {
   let j: Record<string, unknown>;
   try {
@@ -84,7 +97,7 @@ export function codexEvent(text: string): CodexEvent | undefined {
   const tool = str(j.tool_name);
   if (!tool || !CODEX_REPL_JS.test(tool)) return undefined;
   const event = (str(j.hook_event_name) ?? "PreToolUse").toLowerCase();
-  if (event !== "pretooluse") return undefined;
+  if (event !== "pretooluse" && event !== "posttooluse") return undefined;
   const input = (j.tool_input ?? {}) as Record<string, unknown>;
   const code = typeof input.code === "string" ? input.code : undefined;
   if (!code) return undefined;
@@ -97,14 +110,29 @@ export function codexEvent(text: string): CodexEvent | undefined {
   if (use) ev.toolUse = use;
   const cwd = str(j.cwd);
   if (cwd) ev.cwd = cwd;
+  if (event === "posttooluse") {
+    ev.after = true;
+    const of = (v: unknown, k: string): unknown => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>)[k] : undefined);
+    const url = str(of(of(of(j.tool_response, "_meta"), "browser_use"), "url"));
+    if (url) ev.landed = url;
+  }
   return ev;
 }
 
-/** The literal http(s) addresses in a text, each once, in order (never `\b` or `[a-z]`: any script). */
-export function codeUrls(text: string): string[] {
+/**
+ * The literal http(s) addresses in a text, each once, in order (never `\b` or `[a-z]`: any script). One whose host the
+ * code puts together (`https://${h}/…`, "https://" + h) is none; one whose path goes on so is known as far as written.
+ */
+export function codeUrls(given: string): string[] {
   const seen = new Set<string>();
-  for (const m of text.normalize("NFC").matchAll(/(?<![\p{L}\p{M}\p{N}])https?:\/\/[^\s'"`<>()[\]{}\\]+/giu)) {
-    const url = m[0].replace(/[.,;:!?]+$/u, "");
+  const text = given.normalize("NFC");
+  for (const m of text.matchAll(/(?<![\p{L}\p{M}\p{N}])https?:\/\/[^\s'"`<>()[\]{}\\]+/giu)) {
+    const rest = text.slice(m.index + m[0].length);
+    const templated = m[0].endsWith("$") && rest.startsWith("{");
+    const more = templated || /^["'`]\s*(?:\+|\.\s*concat)/u.test(rest);
+    // (the host itself not ended yet: what comes after it may make another of it)
+    if (more && !/^https?:\/\/[^/?#]+[/?#]/iu.test(m[0])) continue;
+    const url = (templated ? m[0].slice(0, -1) : m[0]).replace(/[.,;:!?]+$/u, "");
     try {
       new URL(url);
     } catch {
@@ -120,7 +148,7 @@ export function codeUrls(text: string): string[] {
  * (cua.createBrowserTab, a tab kept in a variable of its own name: exampleTab.getAXState()).
  */
 const BROWSER_WORK =
-  /\.\s*(?:goto|getForUrl|expectNavigation|reload|back|forward|playwright|dom_cua|cua|screenshot|domSnapshot|content|click|fill|evaluate|locator|createBrowserTab|getAXState)\s*[.(]|(?<![\p{L}\p{N}_$])(?:browser|browsers|tab|tabs|page)\s*\.|[\p{L}\p{N}_$](?:Tab|Tabs|Page|Browser)\s*\.|location\s*\.\s*(?:href|assign|replace)|window\s*\.\s*open\s*\(/u;
+  /\.\s*(?:goto|getForUrl|expectNavigation|reload|back|forward|playwright|dom_cua|cua|screenshot|domSnapshot|content|click|fill|evaluate|locator|createBrowserTab|getTab|getAXState|getAXStateAndScreenshot|getScreenshot|pressKey|typeText|setValue|paste|performSecondaryAction|selectText|downloadMedia|capabilities|cdp)\s*[.(]|(?<![\p{L}\p{N}_$])(?:browser|browsers|tab|tabs|page)\s*\.|[\p{L}\p{N}_$](?:Tab|Tabs|Page|Browser)\s*\.|location\s*\.\s*(?:href|assign|replace)|window\s*\.\s*open\s*\(/u;
 /** Computer use: the code drives other apps (`sky.click`, `sky.type_text`…). */
 const COMPUTER_USE = /(?<![\p{L}\p{N}_$])sky\s*\./u;
 
@@ -146,6 +174,72 @@ function loopback(url: string): boolean {
 const UNWATCHED_HINT =
   "strom: this browser code names no address strom can see, so strom cannot keep the archives' rules for it (recorded as unwatched). Open each page of an archive by its address written out in the call itself — tab.goto(\"https://…\") — one page at a time; never click through a series of an archive's pages.";
 
+/** What strom keeps of an agent's session in Codex's browser: whether the page it shows is known. */
+interface CodexNote {
+  at: number;
+  /** Since a step (or a page of an address not readable) the page shown is unknown. */
+  unsure?: true;
+  /** The calls begun after it that only looked: the answer of one says the page. */
+  looks?: string[];
+  /** The last call that opened a page by its address, and the host shown before it. */
+  opened?: { use?: string; from?: string };
+  /** The names the session gave things in the REPL (they last from call to call). */
+  names?: CodexNames;
+}
+
+export const CODEX_PAGES = "codex-pages.json";
+const PAGE_KEEP_MS = 24 * 3600_000;
+const PAGES_MAX = 100;
+
+function readPages(root: string): Record<string, CodexNote> {
+  try {
+    const v = readJsonIfExists<Record<string, CodexNote>>(path.join(metricsDir(root), CODEX_PAGES));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+function keepPage(root: string, session: string, note: CodexNote): void {
+  if (!fs.existsSync(path.join(root, ".strom"))) return;
+  const all = { ...readPages(root), [session]: note };
+  const kept = Object.entries(all)
+    .filter(([, n]) => typeof n?.at === "number" && note.at - n.at < PAGE_KEEP_MS)
+    .sort((x, y) => y[1].at - x[1].at)
+    .slice(0, PAGES_MAX);
+  writeJson(path.join(metricsDir(root), CODEX_PAGES), Object.fromEntries(kept));
+}
+
+const UNSURE =
+  "strom: the page your browser shows is not known to strom — the last step (a click, a key, an address made up in the code) may have led to another site. First read it in a call of its own (tab.getAXState(), no step in it), or open the page by its address written out: tab.goto(\"https://…\"). Still refused after reading: the person has not confirmed strom's hook after the call in Codex yet (/hooks) — then go on by addresses only.";
+const ONE_STEP =
+  "a page of an archive: one page opened, one click, key, choice or request a call, never in a loop or a function of your own — the next in a call of its own (reading the page beside it is fine). Images: strom media save T… --image <n>.";
+
+/** After a call: the page Codex says the browser shows, kept where strom may trust it. */
+function afterCodex(root: string, ev: CodexEvent, page: ChromeEvent, env: Env, now: number): void {
+  const url = ev.landed;
+  if (!url || !ev.toolUse) return;
+  const key = ev.agentSession ?? "-";
+  const state = readPages(root)[key];
+  const host = keptHost(url);
+  if (state?.unsure) {
+    // the step's own answer still says the page before it: only a look begun after it tells
+    if (!state.looks?.includes(ev.toolUse)) return;
+    const { unsure: _unsure, looks: _looks, ...rest } = state;
+    if (host) keepTabs(root, page, [{ url, host, landed: shut(gateAt(root, env, url, page, now).g), work: !!workHosts(env)?.(host) }], now);
+    else keepTabs(root, page, [{ url }], now);
+    keepPage(root, key, { ...rest, at: now });
+    return;
+  }
+  const known = tabOf(root, page);
+  if (!host || (known && bareHost(known.host) === bareHost(host))) return;
+  // (a page just opened may not have come yet: its answer says the one before)
+  if (state?.opened?.use === ev.toolUse && state.opened.from && bareHost(state.opened.from) === bareHost(host)) return;
+  const { g } = gateAt(root, env, url, page, now);
+  // the page opened sent the tab on by itself: only ever shuts (core/chromehook.ts noteLanded)
+  if (shut(g) && !g.level?.signed) keepTabs(root, page, [{ url, host, landed: true }], now);
+}
+
 /**
  * The hook's work for one call of a Codex REPL's `js` (see the top). Throws on anything unexpected (the command lets
  * the call go then).
@@ -153,53 +247,100 @@ const UNWATCHED_HINT =
 export async function answerCodexEvent(ev: CodexEvent, o: { env: Env; cwd: string; now?: () => number; sleep?: (ms: number) => Promise<void> }): Promise<WebAnswer> {
   const root = findTreeUpwards(ev.cwd && path.isAbsolute(ev.cwd) ? ev.cwd : o.cwd);
   if (!root) return {};
-  const text = ev.title ? `${ev.code}\n${ev.title}` : ev.code;
-  // computer use: neither watched nor recorded
-  if (computerUseOnly(ev.code)) return {};
-  // the bridge is the person's: its address, its secret, its notes — whatever the code does with them
-  const why = reachesBridge(text, bridgeMarks(root));
-  if (why) return { decision: "deny", reason: bridgeRefusal(why) };
+  const now = o.now ?? Date.now;
   const base = { tool: ev.tool, codex: true as const, ...(ev.agentSession ? { agentSession: ev.agentSession } : {}), ...(ev.cwd ? { cwd: ev.cwd } : {}) };
-  const opts = { env: o.env, cwd: o.cwd, ...(o.now ? { now: o.now } : {}), ...(o.sleep ? { sleep: o.sleep } : {}) };
+  // the page of the session's last address let through: kept off a host strom must leave alone, as a tab's page tools
+  const page: ChromeEvent = { ...base, name: "javascript_tool", code: ev.code, ...(ev.toolUse ? { toolUse: ev.toolUse } : {}) };
+  if (ev.after) {
+    afterCodex(root, ev, page, o.env, now());
+    return {};
+  }
+  const key = ev.agentSession ?? "-";
+  const state = readPages(root)[key];
+  const text = ev.title ? `${ev.code}\n${ev.title}` : ev.code;
   const own = withoutGiven(root, ev.code);
+  const does = codexDoes(own, state?.names);
+  const works = does.browser || browserWork(does.code);
+  const names = JSON.stringify(does.names) === JSON.stringify(state?.names ?? {}) ? undefined : does.names;
+  // computer use: neither watched nor recorded (its names alone kept: an app's click is no page's)
+  if (computerUseOnly(ev.code) && !works) return {};
+  // the bridge is the person's: its address, its secret, its notes — whatever the code does with them
+  const why = reachesBridge(text, bridgeMarks(root)) ?? reachesBridge(plainCode(ev.code), bridgeMarks(root));
+  if (why) return { decision: "deny", reason: bridgeRefusal(why) };
+  const opts = { env: o.env, cwd: o.cwd, ...(o.now ? { now: o.now } : {}), ...(o.sleep ? { sleep: o.sleep } : {}) };
   const urls = codeUrls(ev.title ? `${own}\n${ev.title}` : own).filter((u) => webHost(u) && !loopback(u));
-  if (urls.length) {
+  const known = tabOf(root, page);
+  if (urls.length || works) {
+    const tree = Tree.open(root, o.env);
+    const shared = new Settings(o.env, {}).shared()?.value;
+    const levelOf = (url: string) => browserGate({ env: o.env, tree, url, shared, agent: "codex" }).level;
     // several pages of archives at once (browser.tabs.content({ urls }) opens them all together): one at a time
     if (urls.length > 1) {
-      const tree = Tree.open(root, o.env);
-      const shared = new Settings(o.env, {}).shared()?.value;
-      const archives = urls.filter((url) => browserGate({ env: o.env, tree, url, shared, agent: "codex" }).level);
+      const archives = urls.filter(levelOf);
       if (archives.length > 1)
         return {
           decision: "deny",
           reason: `strom: ${archives.length} pages of archives in one call — one page at a time: tab.goto("<one address>"), the next in a call of its own (an archive's pace). ${[...new Set(archives.map((u) => new URL(u).hostname))].join(", ")}`,
         };
     }
-    for (const [i, url] of urls.entries()) {
-      const chrome: ChromeEvent = { ...base, name: "navigate", url, code: ev.code, ...(ev.toolUse ? { toolUse: i ? `${ev.toolUse}#${i}` : ev.toolUse } : {}) };
-      const a = await answerChromeEvent(chrome, opts);
-      // Codex takes no question from a hook: what strom would ask the person is refused here
-      if (a.decision === "ask")
-        return {
-          decision: "deny",
-          reason: `strom: past the requests to ${new URL(url).hostname} a session may make through your web tools — Codex cannot put strom's question to the person, so nothing more goes to it in this session through the browser. The rest through strom fetch with the site's connector (strom connector new <site> --url https://<host>/).`,
-        };
-      if (a.decision === "deny") return a;
+    // a page strom does not know (a step led from it, another tab turned to): nothing done there before it is read
+    if (does.actsFirst && works && (state?.unsure || does.turns)) return { decision: "deny", reason: UNSURE };
+    // an archive's page: one thing a call (one the person signed for: its own rule, core/signedsave.ts)
+    const here = known && (does.actsFirst || !does.opens) ? levelOf(known.url) : undefined;
+    const levels = [here, ...urls.map(levelOf)].filter((l) => l !== undefined);
+    if (levels.length && works) {
+      if (levels.some((l) => l.signed) ? !!does.unknown && !/^(?:cdp|capabilities|\p{L}*CDPSession)$/u.test(does.unknown) : does.opens + does.steps + does.requests > 1 || does.loop)
+        return { decision: "deny", reason: `strom: ${levels.some((l) => l.signed) ? `${does.unknown} — not known to strom, so not on ` : ""}${ONE_STEP}` };
     }
+  }
+  // what the call does at the page shown now, before (or without) a page opened by its address
+  if (works && urls.length && (!does.opens || does.leadsFirst || (does.worksFirst && (known?.landed || state?.unsure)))) {
+    const a = await answerChromeEvent(page, opts);
+    if (a.decision) return a;
+  }
+  // (the page the call ends at goes last: it is the one kept)
+  const last = does.page === undefined ? undefined : codeUrls(does.page)[0];
+  for (const [i, url] of [...urls.filter((u) => u !== last), ...urls.filter((u) => u === last)].entries()) {
+    const chrome: ChromeEvent = { ...base, name: "navigate", url, code: ev.code, ...(ev.toolUse ? { toolUse: i ? `${ev.toolUse}#${i}` : ev.toolUse } : {}) };
+    const a = await answerChromeEvent(chrome, opts);
+    // Codex takes no question from a hook: what strom would ask the person is refused here
+    if (a.decision === "ask")
+      return {
+        decision: "deny",
+        reason: `strom: past the requests to ${new URL(url).hostname} a session may make through your web tools — Codex cannot put strom's question to the person, so nothing more goes to it in this session through the browser. The rest through strom fetch with the site's connector (strom connector new <site> --url https://<host>/).`,
+      };
+    if (a.decision === "deny") return a;
+  }
+  // an address only named (a link looked for, a note) moves no page: the tab stays where it was
+  if (urls.length && !does.opens) keepTabs(root, page, [known ?? { url: "" }], now());
+  if (!works) {
+    if (names) keepPage(root, key, { ...state, names, at: now() });
     return {};
   }
-  if (!browserWork(ev.code)) return {};
-  // a page of the session's last address let through: kept off a host strom must leave alone, as a tab's page tools
-  const page: ChromeEvent = { ...base, name: "javascript_tool", code: ev.code, ...(ev.toolUse ? { toolUse: ev.toolUse } : {}) };
-  const a = await answerChromeEvent(page, opts);
-  if (a.decision) return a;
-  // nothing strom can see an address in: never refused — written down as unwatched, the agent told once in its session
+  if (!urls.length) {
+    const a = await answerChromeEvent(page, opts);
+    if (a.decision) return a;
+  }
+  keepPage(root, key, nextNote(state, does, ev.toolUse, known?.host, now()));
+  // nothing strom can see an address in: never refused for that — written down as unwatched, the agent told once in its session
+  if (urls.length && does.opens && !does.unnamed) return {};
   const tree = Tree.open(root, o.env);
   if (!metricsOn(tree)) return {};
   const first = !ev.agentSession || !unwatchedOf(root, { agentSession: ev.agentSession }).total;
   const session = currentSession(tree, o.env);
   appendMetric(root, UNWATCHED, { agent: "codex", tool: ev.tool, ...(session ? { session: session.id } : {}), ...(ev.agentSession ? { agentSession: ev.agentSession } : {}), ...(ev.toolUse ? { toolUse: ev.toolUse } : {}) });
   return first ? { context: UNWATCHED_HINT, event: "PreToolUse" } : {};
+}
+
+/** What strom knows of the page once this call is let go. */
+function nextNote(state: CodexNote | undefined, does: CodexDoes, use: string | undefined, from: string | undefined, at: number): CodexNote {
+  const names = Object.keys(does.names).length ? { names: does.names } : {};
+  if (does.opensWritten) return { at, opened: { ...(use ? { use } : {}), ...(from ? { from } : {}) }, ...names };
+  if (does.leads) return { at, unsure: true, ...names };
+  // another tab turned to: whose page, this call's own answer says (nothing led on from it)
+  if (does.turns) return { at, unsure: true, looks: use ? [use] : [], ...names };
+  if (state?.unsure) return { at, unsure: true, looks: [...(state.looks ?? []), ...(use ? [use] : [])].slice(-20), ...names };
+  return { at, ...(state?.opened ? { opened: state.opened } : {}), ...names };
 }
 
 /** The unwatched calls of a session (a strom session, or the agent's own id of one). */
@@ -232,14 +373,19 @@ export function codexHookCommand(root: string, platform: NodeJS.Platform = proce
 /**
  * The tree's .codex/hooks.json: strom's hook before the `js` of Codex's REPLs (node_repl, cua_repl). Kept the same byte for byte while nothing of
  * it changes — each change makes Codex ask the person to confirm the hooks again. No statusMessage (it is part of what
- * the person confirms).
+ * the person confirms). Codex asks for each hook apart: the one after the call (since 213) leaves the one before it
+ * confirmed as it was. `after` false: the file as a strom before it wrote it.
  */
-export function codexHooks(root: string, platform: NodeJS.Platform = process.platform): Record<string, unknown> {
+export function codexHooks(root: string, platform: NodeJS.Platform = process.platform, after = true): Record<string, unknown> {
+  const group = { matcher: CODEX_HOOK_MATCHER, hooks: [{ type: "command", command: codexHookCommand(root, platform), timeout: WEB_HOOK_TIMEOUT_S }] };
   return {
     description: "strom: the archives' rules before Codex's browser (strom net web --hook)",
-    hooks: { PreToolUse: [{ matcher: CODEX_HOOK_MATCHER, hooks: [{ type: "command", command: codexHookCommand(root, platform), timeout: WEB_HOOK_TIMEOUT_S }] }] },
+    hooks: { PreToolUse: [group], ...(after ? { PostToolUse: [group] } : {}) },
   };
 }
+
+/** The two moments of a call strom's hook runs at, as Codex keeps them: before it, after it. */
+export type CodexHookEvent = "pre_tool_use" | "post_tool_use";
 
 /** A value of JSON with its objects' keys sorted (serde_json's sort_all_objects), compact. */
 function sortedJson(v: unknown): string {
@@ -257,8 +403,8 @@ function sortedJson(v: unknown): string {
  * config/src/fingerprint.rs version_for_toml): SHA-256 of the normalized declaration — the event, the matcher, the one
  * handler (its command for this system, its timeout, async) — as JSON with sorted keys.
  */
-export function codexHookHash(root: string, platform: NodeJS.Platform = process.platform): string {
-  const identity = { event_name: "pre_tool_use", matcher: CODEX_HOOK_MATCHER, hooks: [{ type: "command", command: codexHookCommand(root, platform), timeout: WEB_HOOK_TIMEOUT_S, async: false }] };
+export function codexHookHash(root: string, platform: NodeJS.Platform = process.platform, event: CodexHookEvent = "pre_tool_use"): string {
+  const identity = { event_name: event, matcher: CODEX_HOOK_MATCHER, hooks: [{ type: "command", command: codexHookCommand(root, platform), timeout: WEB_HOOK_TIMEOUT_S, async: false }] };
   return `sha256:${crypto.createHash("sha256").update(sortedJson(identity)).digest("hex")}`;
 }
 
@@ -271,14 +417,17 @@ export function codexHookHash(root: string, platform: NodeJS.Platform = process.
  */
 export type CodexHookState = "trusted" | "modified" | "untrusted" | "disabled" | "off" | "folder" | "missing";
 
-export function codexHookState(root: string, env: Env, platform: NodeJS.Platform = process.platform): CodexHookState {
+/** `event`: strom's hook before the call (the rules themselves, by default), or the one after it (where a step led). */
+export function codexHookState(root: string, env: Env, platform: NodeJS.Platform = process.platform, event: CodexHookEvent = "pre_tool_use"): CodexHookState {
   let file: string;
   try {
     file = fs.readFileSync(path.join(root, CODEX_HOOKS), "utf8");
   } catch {
     return "missing";
   }
-  if (file !== JSON.stringify(codexHooks(root, platform), null, 2) + "\n") return "missing";
+  const as = (after: boolean) => file === JSON.stringify(codexHooks(root, platform, after), null, 2) + "\n";
+  // (a file of a strom before the hook after the call: the one before it holds as ever)
+  if (!as(true) && !(event === "pre_tool_use" && as(false))) return "missing";
   const config = readCodexToml(env);
   if (config.features.get("hooks") === "false" || config.features.get("codex_hooks") === "false") return "off";
   const dirs = [root];
@@ -290,9 +439,9 @@ export function codexHookState(root: string, env: Env, platform: NodeJS.Platform
   }
   // a folder Codex was told not to trust: its project layer (the hook file with it) is not read
   if (dirs.some((d) => config.projects.get(d) === "untrusted") || !dirs.some((d) => config.projects.get(d) === "trusted")) return "folder";
-  const states = dirs.map((d) => config.hooks.get(`${path.join(d, CODEX_HOOKS)}:pre_tool_use:0:0`)).filter((s) => s !== undefined);
+  const states = dirs.map((d) => config.hooks.get(`${path.join(d, CODEX_HOOKS)}:${event}:0:0`)).filter((s) => s !== undefined);
   if (states.some((s) => s!.enabled === "false")) return "disabled";
-  const hash = codexHookHash(root, platform);
+  const hash = codexHookHash(root, platform, event);
   if (states.some((s) => s!.trusted === hash)) return "trusted";
   return states.some((s) => s!.trusted) ? "modified" : "untrusted";
 }

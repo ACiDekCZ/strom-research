@@ -120,9 +120,11 @@ the researcher; \`strom\` is your only way to read and change the research.
     browser plugin has its skill in the terminal, strom watches by the
     addresses your code names: write each page's address out
     in the call (\`tab.goto("https://…")\`), one page at a time;
-    code with none strom records as unwatched. The ChatGPT app's browser
-    runs through ChatGPT's cloud, where strom's hooks do not run: strom does
-    not watch it. That one and any other agent's browser or computer use
+    code with none strom records as unwatched. After a click the page is
+    unknown: read it in a call of its own before the next step. The ChatGPT
+    app in the tree's folder is watched the same way (its cloud is not), yet
+    it saves no images there and strom does not recommend it for an
+    archive. Any other agent's browser or computer use
     (Antigravity's, the desktop apps' computer use, a browser's MCP) strom
     does not see and does not recommend (\`strom doc R12\`): never
     of your own accord — those built-in browsers neither — to an archive only

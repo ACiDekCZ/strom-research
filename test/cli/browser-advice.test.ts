@@ -158,10 +158,10 @@ test("strom doctor and the bridge's /status: the archives of the tree only a per
     // the desktop apps' browser and computer use: what strom watches of each, never recommended, nothing said off (4 languages)
     w.agentsHere("opencode");
     for (const [lang, said] of [
-      ["en", /built-in browser of the Claude app strom watches like Claude in Chrome, yet does not recommend it; computer use of the Claude app strom does not watch; the browser of the ChatGPT \(Codex\) app strom does not watch \(it runs through ChatGPT's cloud; ChatGPT decides on the sites itself\); Codex in the terminal: its browser strom watches by the addresses its code names, once strom's hooks are confirmed in Codex and its browser plugin has its skill in the terminal; computer use strom does not watch; the OpenCode app: a browser or computer use, if it has them, strom does not watch {2}\(strom doc R12\.1, R12\.10\)/],
-      ["cs", /vestavěný prohlížeč aplikace Claude strom hlídá jako Claude in Chrome, ale nedoporučuje ho; computer use aplikace Claude strom nehlídá; prohlížeč aplikace ChatGPT \(Codex\) strom nehlídá \(běží přes cloud ChatGPT, o webech rozhoduje ChatGPT sám\); Codex v terminálu: jeho prohlížeč strom hlídá podle adres v jeho kódu, jakmile jsou hooky stromu v Codexu potvrzené a plugin prohlížeče má v terminálu svůj skill;/],
-      ["de", /eingebauten Browser der App Claude überwacht strom wie Claude in Chrome, empfiehlt ihn aber nicht; Computer Use der App Claude überwacht strom nicht; den Browser der App ChatGPT \(Codex\) überwacht strom nicht \(er läuft über die Cloud von ChatGPT/],
-      ["pl", /wbudowanej przeglądarki aplikacji Claude strom pilnuje jak Claude in Chrome, ale jej nie poleca; computer use aplikacji Claude strom nie pilnuje; przeglądarki aplikacji ChatGPT \(Codex\) strom nie pilnuje \(działa przez chmurę ChatGPT/],
+      ["en", /built-in browser of the Claude app strom watches like Claude in Chrome, yet does not recommend it; computer use of the Claude app strom does not watch; Codex's browser strom watches by the addresses its code names, once strom's hooks are confirmed in Codex: in the ChatGPT \(Codex\) app when it works in the family tree's folder on this computer \(not a conversation in ChatGPT's cloud\), in the terminal when its browser plugin has its skill there; computer use strom does not watch; the OpenCode app: a browser or computer use, if it has them, strom does not watch {2}\(strom doc R12\.1, R12\.10\)/],
+      ["cs", /vestavěný prohlížeč aplikace Claude strom hlídá jako Claude in Chrome, ale nedoporučuje ho; computer use aplikace Claude strom nehlídá; prohlížeč Codexu strom hlídá podle adres v jeho kódu, jakmile jsou hooky stromu v Codexu potvrzené: v aplikaci ChatGPT \(Codex\), když pracuje ve složce rodokmenu na tomto počítači \(ne konverzace v cloudu ChatGPT\), v terminálu, když tam má plugin prohlížeče svůj skill;/],
+      ["de", /eingebauten Browser der App Claude überwacht strom wie Claude in Chrome, empfiehlt ihn aber nicht; Computer Use der App Claude überwacht strom nicht; den Browser von Codex überwacht strom anhand der Adressen in seinem Code/],
+      ["pl", /wbudowanej przeglądarki aplikacji Claude strom pilnuje jak Claude in Chrome, ale jej nie poleca; computer use aplikacji Claude strom nie pilnuje; przeglądarki Codexa strom pilnuje według adresów w jego kodzie/],
     ] as const) {
       const all = (await w.run(["doctor", "--json"], { env: { STROM_LANG: lang } })).json.checks as { name: string; status: string; detail: string }[];
       const desk = all.filter((c) => c.name === "desktop");
@@ -310,7 +310,7 @@ test("1130: Codex in the terminal, its hooks confirmed, gets its browser only wi
   }
 });
 
-test("the ChatGPT app chosen: its browser runs through ChatGPT's cloud and calls no hook of the tree — never kept, though strom's hooks are confirmed; told to the agent (brief) and the person (strom doctor, setup) in four languages; Codex in the terminal and a Codex strom starts kept as before", { skip: !hasGit || process.platform === "win32" }, async () => {
+test("the ChatGPT app chosen: its browser watched by strom's hooks in the tree's folder once confirmed (spec 213 K1.5), never a way to an archive's images; told to the agent (brief) and the person (strom doctor, setup) in four languages; Codex in the terminal and a Codex strom starts kept as before", { skip: !hasGit || process.platform === "win32" }, async () => {
   const w = new World();
   const tree = await mzaTree(w);
   try {
@@ -342,49 +342,49 @@ test("the ChatGPT app chosen: its browser runs through ChatGPT's cloud and calls
     // the agent: its browser is not watched, archives only through the person; its fetch at such an archive refused
     assert.match((await check(w, BOOK, codex)).reason, /strom does not keep your browser or computer use/);
     const b = (await w.ok(["brief", "T1"])).out;
-    assert.match(b, /your browser: strom does not keep your browser or computer use \(no hook of strom's before a page\) and does not recommend them: not of your own accord for /);
+    assert.match(b, /your browser: strom does not keep your browser or computer use \(in the ChatGPT app strom's hook only watches the pages your code names, and no image is saved through it\) and does not recommend them: not of your own accord for /);
     assert.doesNotMatch(b, /your browser: through your browser/);
     // the person: a warning (never an error) with the advice for ChatGPT's dialog; the hooks' row is Codex in the terminal's
     for (const [lang, browser, advice, hooks] of [
-      ["en", /strom does not watch its browser \(it runs through ChatGPT's cloud\)/, /“cloud browser” dialog for an archive with restrictions: “Deny”; allowing access to all relevant sites never \(strom doc R12\)/, "Codex's hooks (Codex in the terminal)"],
-      ["cs", /prohlížeč strom nehlídá \(běží přes cloud ChatGPT\), o webech rozhoduje dialog ChatGPT/, /„cloudový prohlížeč“ k archivu s omezením zvolit „Zamítnout“; „Povolit přístup ke všem relevantním webům“ nevolit \(strom doc R12\)/, "hooky Codexu (Codex v terminálu)"],
-      ["de", /ihren Browser überwacht strom nicht/, /Zugriff auf alle relevanten Websites nie erlauben \(strom doc R12\)/, "Hooks von Codex (Codex im Terminal)"],
-      ["pl", /przeglądarki strom nie pilnuje/, /nigdy nie zezwalać na dostęp do wszystkich odpowiednich stron \(strom doc R12\)/, "hooki Codexa (Codex w terminalu)"],
+      ["en", /^strom watches its browser .* family tree's folder on this computer and strom's hooks are confirmed in Codex; a conversation in ChatGPT's cloud .* not watch/, /“cloud browser” dialog for an archive with restrictions: “Deny”; allowing access to all relevant sites never \(strom doc R12\)/, "Codex's hooks (browser)"],
+      ["cs", /^prohlížeč strom hlídá .* ve složce rodokmenu na tomto počítači .* v cloudu ChatGPT .* nehlídá/, /„cloudový prohlížeč“ k archivu s omezením zvolit „Zamítnout“; „Povolit přístup ke všem relevantním webům“ nevolit \(strom doc R12\)/, "hooky Codexu (prohlížeč)"],
+      ["de", /^ihren Browser überwacht strom anhand/, /Zugriff auf alle relevanten Websites nie erlauben \(strom doc R12\)/, "Hooks von Codex (Browser)"],
+      ["pl", /^przeglądarki strom pilnuje według/, /nigdy nie zezwalać na dostęp do wszystkich odpowiednich stron \(strom doc R12\)/, "hooki Codexa (przeglądarka)"],
     ] as const) {
       const r = await w.run(["doctor", "--json"], { env: { STROM_LANG: lang } });
       const all = r.json.checks as { name: string; label: string; status: string; detail: string; fix?: string; code?: string }[];
       const app = all.filter((c) => c.name === "chatgptapp");
       assert.ok(app.length === 1 && app[0]!.status === "warn" && app[0]!.code === "chatgpt.app.browser" && browser.test(app[0]!.detail) && advice.test(app[0]!.fix ?? ""), `${lang}: ${JSON.stringify(app)}`);
       const hk = all.filter((c) => c.name === "codexhooks");
-      assert.ok(hk.length === 1 && hk[0]!.label === hooks && hk[0]!.status === "ok", `${lang}: ${JSON.stringify(hk)}`);
+      assert.ok(hk.length === 1 && hk[0]!.label === hooks && hk[0]!.status === "warn" && hk[0]!.code === "codex.hooks.after", `${lang}: ${JSON.stringify(hk)}`);
       assert.ok(!all.some((c) => c.name === "browser" && /the agent saves the images itself through the browser|snímky uloží agent sám/.test(c.detail)), `${lang}: the confirmed hooks not said as watching`);
       assert.ok(!all.some((c) => c.name === "chatgptapp" && c.status === "fail"));
     }
-    // the hooks not confirmed (never, or changed since): the way to confirm them is Codex's in the terminal alone — the
-    // ChatGPT app's browser never calls the hook, so its dialog is never named (spec 062 K6.3)
+    // the hooks not confirmed (never, or changed since): both ways to confirm them, one confirmation for both (spec 213 K1.5)
     const hookState = (trusted?: string) =>
       fs.writeFileSync(path.join(home, "config.toml"), `[projects.${JSON.stringify(tree)}]\ntrust_level = "trusted"\n${trusted === undefined ? "" : `\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${trusted}"\n`}${codexChromePlugin(home)}`);
     const hookRow = async (lang: string) => ((await w.run(["doctor", "--json"], { env: { STROM_LANG: lang } })).json.checks as { name: string; label: string; status: string; fix?: string; code?: string }[]).filter((c) => c.name === "codexhooks");
-    const appHooks = /Settings › Hooks|Nastavení › Hooks|Einstellungen › Hooks|Ustawienia › Hooks|ChatGPT/;
     for (const [state, trusted] of [["untrusted", undefined], ["modified", "0000000000000000"]] as const) {
       hookState(trusted);
-      for (const [lang, how] of [["en", "codex in the family tree's folder → Review hooks (/hooks) → the hook “strom” → Trust"], ["cs", "codex ve složce rodokmenu → Review hooks (/hooks) → hook „strom“ → Trust"], ["de", /^codex im Ordner des Stammbaums → Review hooks \(\/hooks\)/], ["pl", "codex w folderze drzewa → Review hooks (/hooks) → hook „strom” → Trust"]] as const) {
+      for (const [lang, how] of [["en", /Settings › Hooks .*terminal: codex/], ["cs", /Nastavení › Hooks .*terminál: codex/], ["de", /Einstellungen › Hooks .*Terminal: codex/], ["pl", /Ustawienia › Hooks .*terminal: codex/]] as const) {
         const hk = await hookRow(lang);
         assert.ok(hk.length === 1 && hk[0]!.status === "warn" && hk[0]!.code === `codex.hooks.${state}`, `${state} ${lang}: ${JSON.stringify(hk)}`);
-        const fix = hk[0]!.fix ?? "";
-        if (typeof how === "string") assert.equal(fix, `${how}  (strom doc R12.5)`, `${state} ${lang}`);
-        else assert.match(fix, how, `${state} ${lang}: ${fix}`);
-        assert.doesNotMatch(fix, appHooks, `${state} ${lang}: the app's dialog never named`);
+        assert.match(hk[0]!.fix ?? "", how, `${state} ${lang}`);
       }
     }
+    // both hooks confirmed: nothing to warn of
     hookState(codexHookHash(tree));
-    // the setup's summary (spec 062 K6.3): with the ChatGPT app only the app's line, never the hooks' line — in four languages
+    fs.appendFileSync(path.join(home, "config.toml"), `\n[hooks.state.${JSON.stringify(key.replace(":pre_tool_use:", ":post_tool_use:"))}]\ntrusted_hash = "${codexHookHash(tree, process.platform, "post_tool_use")}"\n`);
+    const both = (await w.run(["doctor", "--json"], { env: { STROM_LANG: "en" } })).json.checks as { name: string; status: string; code?: string }[];
+    assert.deepEqual(both.filter((c) => c.name === "chatgptapp" || c.name === "codexhooks").map((c) => [c.status, c.code]), [["ok", "chatgpt.app.browser"], ["ok", "codex.hooks.trusted"]]);
+    hookState(codexHookHash(tree));
+    // the setup's summary: with the ChatGPT app its line and the hooks' with both ways to confirm them — in four languages
     const hooksLine = /Codex: (strom's rules|pravidla stromu|die Regeln von strom|reguły stroma)/;
-    for (const [lang, app] of [["en", /The ChatGPT app: strom does not watch its browser/], ["cs", /Aplikace ChatGPT: prohlížeč strom nehlídá/], ["de", /App ChatGPT: ihren Browser überwacht strom nicht/], ["pl", /Aplikacja ChatGPT: przeglądarki strom nie pilnuje/]] as const) {
+    for (const [lang, app] of [["en", /The ChatGPT app: strom watches its browser/], ["cs", /Aplikace ChatGPT: prohlížeč strom hlídá/], ["de", /App ChatGPT: ihren Browser überwacht strom anhand/], ["pl", /Aplikacja ChatGPT: przeglądarki strom pilnuje/]] as const) {
       const out = (await w.ok(["setup", "--yes", "--agent", "codex", "--lang", lang])).out;
       assert.match(out, app, `${lang}: ${out}`);
-      assert.doesNotMatch(out, hooksLine, `${lang}: ${out}`);
-      assert.doesNotMatch(out, /Settings › Hooks|Nastavení › Hooks|Einstellungen › Hooks|Ustawienia › Hooks/, `${lang}: ${out}`);
+      assert.match(out, hooksLine, `${lang}: ${out}`);
+      assert.match(out, /Settings › Hooks|Nastavení › Hooks|Einstellungen › Hooks|Ustawienia › Hooks/, `${lang}: ${out}`);
     }
     // Codex in the terminal chosen: no such line, the hooks' row as before
     await w.ok(["config", "set", "agent.where", "terminal"]);

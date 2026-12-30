@@ -59,7 +59,9 @@ register({
     "Codex): the same hook reads the addresses written out in the code — tab.goto(\"https://…\"),\n" +
     "cua.createBrowserTab(\"iab\", \"https://…\") — and answers them as navigate (two archives' pages in one call refused:\n" +
     "one at a time); code with no address it can see is never refused, only recorded as unwatched (counted here).\n" +
-    "The ChatGPT app's browser runs through ChatGPT's cloud and calls no hook of the tree: strom does not keep it.\n" +
+    "After a click, a key or an address made up in the code the page is unknown to strom: the next step is refused until\n" +
+    "the page is read in a call of its own or opened by its address; on an archive's page one step a call, never in a loop.\n" +
+    "The ChatGPT app working in the tree's folder on this computer: the same, its hooks confirmed; its cloud calls no hook.\n" +
     "Codex's computer use strom neither watches nor records (strom doc R12.5).",
   options: [
     { name: "hook", type: "boolean", description: "read the agent's hook event (JSON) on stdin and answer it (the tree's settings run it)" },
@@ -172,7 +174,7 @@ function checkUrl(ctx: Context, url: string, browser = false) {
     const rest: WebGate = { ...g };
     delete rest.human;
     delete rest.blocked;
-    g = { ...rest, allow: false, why: "browser", reason: withoutBrowserReason(g.level, g.level.title ?? g.host, session?.task, book, otherWay(g.host, u.href, session?.task), runner) };
+    g = { ...rest, allow: false, why: "browser", reason: withoutBrowserReason(g.level, g.level.title ?? g.host, session?.task, book, otherWay(g.host, u.href, session?.task), runner, ctx.env) };
   }
   const ok = g.allow && !g.blocked;
   const search = knownSearch(u.hostname);

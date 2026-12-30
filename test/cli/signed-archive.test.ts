@@ -290,13 +290,14 @@ test("Codex's code that opens a page itself: strom's save alone with it, nothing
     const full = JSON.parse((await w.ok(["media", "save", "T1", "--image", "4", "--at", page(4), "--full", "--json"], { env: AGENT })).out);
     const script: string = (full.data ?? full).script;
     const go = `await tab.goto(${JSON.stringify(page(4))});`;
-    for (const more of [`await tab.getByText("Další").click();`, `await tab.keyboard.press("ArrowRight");`, `await tab.evaluate(() => fetch("/kniha/1/5.jpg"));`]) {
+    for (const more of [`await tab.getByText("Další").click();`, `await tab.keyboard.press("ArrowRight");`, `await tab.pressKey("Right");`, `await tab.typeText("5");`, `await tab.setValue(3, "5");`, `await tab.paste("5");`, `await tab.performSecondaryAction(3);`, `await tab.downloadMedia(3);`, `await tab.cdp.send("Page.reload");`, `await tab["click"](3);`, `await tab.teleport(3);`, `await tab.evaluate(() => fetch("/kniha/1/5.jpg"));`]) {
       const r = await js(`${go} ${more}`);
       assert.equal(r.ok, false, more);
-      assert.match(r.reason, /only opens the page of an image this task needs/);
+      assert.match(r.reason, more.includes("teleport") ? /teleport — not known to strom/ : /only opens the page of an image this task needs/);
     }
     assert.equal((await js(`await tab.goto(${JSON.stringify(page(5))});`)).ok, false);
     assert.ok((await js(go)).ok);
+    for (const alone of [`await tab.pressKey("Right");`, `await tab.downloadMedia(3);`]) assert.equal((await js(alone)).ok, false, alone);
     const r = await js(`await tab.evaluate(${script});`);
     assert.ok(r.ok, r.reason);
     assert.equal((await js(`await tab.evaluate(${script}); await tab.getByText("Další").click();`)).ok, false);

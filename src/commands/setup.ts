@@ -254,9 +254,9 @@ register({
       // its app here without its CLI: said in one line, nothing installed (--yes; the wizard and strom doctor --fix offer it)
       ...(cliGone ? ["", t("ui.setup.cli.apponly", { app: DESKTOP_APPS[agent]!.name, cli: PROFILES[agent]!.name })] : []),
       // Codex in the terminal: strom's rules before its browser wait for the person's confirmation in Codex (spec 062 K3.3);
-      // the ChatGPT app's browser calls no hook (the line below), so there only that is said (spec 062 K6.3)
-      ...(agent === "codex" && where !== "app" && installed.includes("codex") ? ["", t("ui.setup.codex.hooks", { how: t("ui.doc.codexhooks.how.terminal") })] : []),
-      // the ChatGPT app chosen: its browser strom does not watch, and what to do in ChatGPT's dialog (spec 062 K6.2)
+      // the ChatGPT app working in the tree's folder calls the same hooks, confirmed in either (spec 213 K1.5)
+      ...(agent === "codex" && installed.includes("codex") ? ["", t("ui.setup.codex.hooks", { how: t(where === "app" ? "ui.doc.codexhooks.how" : "ui.doc.codexhooks.how.terminal") })] : []),
+      // the ChatGPT app chosen: when strom watches its browser, and what to do in ChatGPT's dialog (spec 062 K6.2, 213 K1.5)
       ...(agent === "codex" && where === "app" ? ["", t("ui.setup.chatgpt", { browser: t("ui.doc.chatgptapp.browser"), advice: t("ui.doc.chatgptapp.advice") })] : []),
       "",
       ...(existing ? [...usedSaid(ctx, lang, existing), ""] : []),
@@ -735,13 +735,14 @@ function diagnoseInto(
   });
   // Codex's hooks: strom's rules before its browser run once the person confirms them in Codex (/hooks) — strom never
   // confirms them for the person (spec 062 K3.3); said with what to do (strom doc R12.5)
-  // The ChatGPT app chosen for the conversation: its browser runs through ChatGPT's cloud, no hook of the tree runs there —
-  // said as a warning (nothing of strom's mends it, nothing fails), with what the person can do in ChatGPT's own dialog;
-  // Codex's hooks then are Codex's in the terminal (strom run, codex in the folder) — named so, never as the app's
-  // watching (spec 062 K6.2, K6.3)
+  // The ChatGPT app chosen for the conversation: working in the tree's folder on this computer it calls strom's hooks as Codex
+  // in the terminal does, once confirmed (found live 30 December 2026, spec 213 K1.5); a conversation in ChatGPT's cloud
+  // calls none — said, with what the person can do in ChatGPT's own dialog; a warning until the hooks are confirmed
   const chatgptApp = step("chatgptapp", () => chosen === "codex" && found.includes("codex") && !ctx.archiveHere() && codexInChatgptApp(ctx.env));
   if (chatgptApp) {
-    add("chatgptapp", "warn", t("ui.doc.chatgptapp.browser"), t("ui.doc.chatgptapp.advice"));
+    const root = tree ? rootHere(ctx) : undefined;
+    const kept = !!root && (["pre_tool_use", "post_tool_use"] as const).every((e) => codexHookState(root, ctx.env, process.platform, e) === "trusted");
+    add("chatgptapp", kept ? "ok" : "warn", t("ui.doc.chatgptapp.browser"), t("ui.doc.chatgptapp.advice"));
     checks.at(-1)!.code = "chatgpt.app.browser";
   }
   step("codexhooks", () => {
@@ -752,12 +753,16 @@ function diagnoseInto(
       // chat, strom run, strom session start: agents/files.ts syncAgentFiles) — said so, not a warning; the command only
       // an option. Turned off in Codex or an untrusted folder stays a warning (nothing of strom's mends it).
       const fine = state === "trusted" || state === "disabled" || state === "missing";
-      // (the ChatGPT app chosen: its browser never calls the hook — the way to confirm it is Codex's in the terminal alone)
-      const how = chatgptApp ? "ui.doc.codexhooks.how.terminal" : "ui.doc.codexhooks.how";
-      const fix = state === "missing" ? "strom agents sync" : state === "untrusted" || state === "modified" ? `${t(how)}  (strom doc R12.5)` : "strom doc R12.5";
-      add("codexhooks", fine ? "ok" : "warn", t(`ui.doc.codexhooks.${state}` as UIKey), fine && state !== "missing" ? undefined : fix);
-      checks.at(-1)!.code = `codex.hooks.${state}`;
-      if (chatgptApp) checks.at(-1)!.label = t("ui.doc.codexhooks.terminal");
+      const fix = state === "missing" ? "strom agents sync" : state === "untrusted" || state === "modified" ? `${t("ui.doc.codexhooks.how")}  (strom doc R12.5)` : "strom doc R12.5";
+      // the hook after the call (since 213): Codex asks for it apart, the one before it holds meanwhile
+      const after = state === "trusted" ? codexHookState(codexRoot, ctx.env, process.platform, "post_tool_use") : undefined;
+      if (after === "untrusted" || after === "modified") {
+        add("codexhooks", "warn", t("ui.doc.codexhooks.after"), `${t("ui.doc.codexhooks.how")}  (strom doc R12.5)`);
+        checks.at(-1)!.code = "codex.hooks.after";
+      } else {
+        add("codexhooks", fine ? "ok" : "warn", t(`ui.doc.codexhooks.${state}` as UIKey), fine && state !== "missing" ? undefined : fix);
+        checks.at(-1)!.code = `codex.hooks.${state}`;
+      }
       // its hooks confirmed, yet Codex in the terminal drives its browser only with its browser plugin's skill (installed
       // by the ChatGPT app, the plugin may come without one): said, the images then saved by the person (strom doc R12.5)
       const skill = state === "trusted" && !chatgptApp ? codexBrowserSkill(ctx.env) : "skill";
