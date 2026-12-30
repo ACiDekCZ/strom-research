@@ -103,7 +103,12 @@ test("with nothing said: a house not researched is all of it; then only what cam
     assert.equal(own.code, 0);
     assert.equal(alive(w), undefined, "a source added opens no house (K4.1)");
     assert.equal(state(w, "cz-moravia:s1"), "new");
-    const fresh = await request(w);
+    // nothing said: what came and what was left at once, as the Strom app asks for it (K5.1, K5.4)
+    const both = planScope(open(w), [findHouse(open(w), "A0001")]);
+    assert.equal(both.scope!.kind, "chosen");
+    assert.deepEqual([...both.scope!.sources!].sort(), [part, closed, left, "cz-moravia:s1"].sort());
+    assert.deepEqual(planScope(open(w), [findHouse(open(w), "A0001")], { kind: "unpassed" }), both);
+    const fresh = await request(w, "--scope", "new");
     assert.equal(fresh.code, 0, fresh.err);
     assert.deepEqual(alive(w)!.scope, { kind: "new", sources: ["cz-moravia:s1"] });
     assert.deepEqual(fresh.json.scope, alive(w)!.scope);

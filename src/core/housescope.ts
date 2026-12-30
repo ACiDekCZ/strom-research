@@ -41,7 +41,7 @@ export interface HouseSourceState {
 
 /** What is asked for: nothing said — by the state of the house. */
 export interface HouseScopeAsk {
-  /** new, else rest: what nothing said takes one after the other; unpassed: both at once (spec 210 K5.1); all: every one again. */
+  /** new, rest: one of the two alone; unpassed: both at once (spec 210 K5.1), what nothing said takes too (K5.4); all: every one again. */
   kind?: "new" | "rest" | "unpassed" | "all";
   sources?: string[];
   people?: boolean;
@@ -255,8 +255,8 @@ export function sourceRef(all: { ref: string }[], said: string, where: string): 
 
 /**
  * The scope of a task of the history of houses asked for together (spec 210 K5.4, K5.5). Nothing said: a house not
- * researched yet — all of it, the house and its people; one researched — what came onto the list since, else what was
- * left, read in part or did not open, else nothing. Everything again is only ever the person's own choice.
+ * researched yet — all of it, the house and its people; one researched — what came onto the list since and what was
+ * left, read in part or did not open, both at once, else nothing. Everything again is only ever the person's own choice.
  */
 export function planScope(tree: Tree, rows: Row[], ask: HouseScopeAsk = {}): HouseScopePlan {
   const first = rows.some((r) => !sourcesGoneThrough(tree, r));
@@ -278,7 +278,7 @@ export function planScope(tree: Tree, rows: Row[], ask: HouseScopeAsk = {}): Hou
   const refs = (...states: SourceState[]) => [...new Set(all.filter((s) => states.includes(s.state)).map((s) => s.ref))];
   const scope = (kind: "new" | "rest" | "chosen", sources: string[]): HouseScopePlan => ({ scope: { kind, sources, ...(people ? { people } : {}) } });
   const fresh = refs("new");
-  if (ask.kind === "unpassed" && fresh.length) {
+  if ((ask.kind ?? "unpassed") === "unpassed" && fresh.length) {
     const both = refs("new", ...UNFINISHED);
     return scope(both.length > fresh.length ? "chosen" : "new", both);
   }
