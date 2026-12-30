@@ -365,6 +365,34 @@ function alsoAnswers(lines: string[], asked: readonly string[]): AlsoAnswer[] {
 }
 
 /**
+ * Where the answers to the questions of other tasks begin in a block whose reader left the line "also:" out and wrote
+ * them right after its fields (one batch of six of a real trial): -1 where it is not sure — not read then, never guessed.
+ * Sure: the last lines of the block, one for every letter asked, in their order, each once, each with one of the three
+ * words and nothing or a mark after it, no field of the block after them. A transcript may begin "A:" too; under
+ * "entries" one letter alone is taken for one.
+ */
+function bareAnswers(body: string[], asked: readonly string[]): number {
+  if (!asked.length || body.some((l) => FIELD.exec(l)?.[1]?.toLowerCase() === "also")) return -1;
+  let from = -1;
+  let next = 0;
+  let field: string | undefined;
+  for (const [i, line] of body.entries()) {
+    const m = LETTER.exec(line.trim());
+    const letter = m && (LIKE[m[1]!] ?? m[1]!);
+    if (m && letter && ALSO_LETTERS.some((l) => l === letter)) {
+      const sure = /^\**(?:found|nothing|unclear)\**\s*(?:$|[—–―:,.;(-])/iu.test(m[2]!.trim());
+      if (sure && letter === asked[0]) [from, next] = [i, 1];
+      else if (from >= 0 && sure && letter === asked[next]) next++;
+      else [from, next] = [-1, 0];
+      continue;
+    }
+    const key = FIELD.exec(line)?.[1]?.toLowerCase();
+    if (key && (FIELDS as readonly string[]).includes(key)) [from, next, field] = [-1, 0, key];
+  }
+  return from >= 0 && next === asked.length && (asked.length > 1 || field !== "entries") ? from : -1;
+}
+
+/**
  * Each image's block of a report ("## Image 114 · M0012" … "result: found"): its result, and what the reader
  * wrote of it — entries, what was illegible, how sure, the pages and gaps of the book. Reports written before
  * the fields pages/gaps/section existed read the same; a field a report lacks is simply absent.
@@ -383,7 +411,9 @@ export function parseReport(text: string): Finding[] {
     if (!id) continue;
     const fields = new Map<Field, string[]>();
     let at: Field | undefined;
-    for (const line of body) {
+    const bare = bareAnswers(body, asked);
+    for (const [i, line] of body.entries()) {
+      if (i === bare) fields.set((at = "also"), []);
       const m = FIELD.exec(line);
       const key = m?.[1]?.toLowerCase() as Field | undefined;
       if (m && key && known.includes(key)) {

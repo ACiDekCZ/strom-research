@@ -54,8 +54,8 @@ export function marksOf(text: string): ReportMarks {
 
 /**
  * The marks of every report in notes/readings, by its file's name, in the order of the names. Another reading of a report
- * (parseReport, saysNothing) or other marks: another name, or the old ones stay (reports-2: the field "also" of spec 212).
+ * (parseReport, saysNothing) or other marks: another name, or the old ones stay (reports-3: the answers of spec 212, also without their line "also:").
  */
 export function reportMarks(root: string, write = true): Map<string, ReportMarks> {
-  return takenOf(root, "reports-2", path.join(root, "notes", "readings"), ".md", marksOf, write);
+  return takenOf(root, "reports-3", path.join(root, "notes", "readings"), ".md", marksOf, write);
 }

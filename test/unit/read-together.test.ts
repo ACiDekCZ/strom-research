@@ -138,6 +138,41 @@ test("the report of a real reader: each letter's answer, with what it wrote; the
   assert.equal(f[0]!.pages, "Fol: 98 (vpravo nahoře), 98 tužkou dole");
 });
 
+test("a reader that left the line also: out (one batch of six of the trial): its answers are read all the same where all of them stand at the end", () => {
+  const bare = real.replaceAll("also:\n", "");
+  const f = parseReport(bare);
+  const whole = parseReport(real);
+  // image 103 lacks a letter there: not sure, so nothing of it is read
+  assert.deepEqual(f.map((x) => x.also), [whole[0]!.also, whole[1]!.also, undefined, whole[3]!.also]);
+  // and the field before them is its own again
+  assert.equal(f[0]!.pages, whole[0]!.pages);
+  assert.deepEqual(f[3]!.illegible, whole[3]!.illegible);
+});
+
+test("without the line also: nothing is taken for an answer that may be a transcript", () => {
+  const block = (n: number, body: string) => answered(`# Reading B0001-1-1 · batch 1 of 1\nQuestion: x\n${alsoHead(asked(n))}\n## Image 1 · M0001\nresult: found\n${body}\n\ndone: 1 images, found on 1\n`)[0];
+  const three = "A: nothing\nB: found — Lhota 3\nC: nothing — žádný zápis";
+  assert.deepEqual(block(3, `entries: Lhoták\npages: 12\n${three}`), ["A nothing", "B found", "C nothing"]);
+  assert.deepEqual(block(3, `entries: Lhoták\n${three}`), ["A nothing", "B found", "C nothing"]);
+  // a transcript with letters of its own before them
+  assert.deepEqual(block(3, `entries:\nA: Vojtěch Lhoták\nB: Lhota 3\npages: 12\n${three}`), ["A nothing", "B found", "C nothing"]);
+  for (const [why, n, body] of [
+    ["a transcript", 3, "entries:\nA: Vojtěch Lhoták\nB: nothing\nC: found"],
+    ["a word that only begins so", 3, "pages: 12\nA: nothing\nB: found a Lhota\nC: nothing"],
+    ["a letter missing", 3, "pages: 12\nA: nothing\nC: nothing"],
+    ["another order", 3, "pages: 12\nB: nothing\nA: nothing\nC: nothing"],
+    ["a letter twice", 3, `pages: 12\n${three}\nB: nothing`],
+    ["a letter nobody asked", 3, `pages: 12\n${three}\nD: found — Lhota`],
+    ["a field after them", 3, `${three}\npages: 12`],
+    ["one letter among the entries", 1, "entries: Lhoták\nA: nothing"],
+    ["small letters", 3, "pages: 12\na: nothing\nb: nothing\nc: nothing"],
+  ] as const)
+    assert.deepEqual(block(n, body), [], why);
+  assert.deepEqual(block(1, "entries: Lhoták\npages: 12\nA: found — Lhota 3"), ["A found"]);
+  // nobody asked: a block reads as it always did
+  assert.deepEqual(parseReport(`# Reading B0001-1-1\nQuestion: x\n\n## Image 1 · M0001\nresult: found\npages: 12\n${three}\n`)[0]!.also, undefined);
+});
+
 test("a question and a context are one line, whatever ends a line in them; without one they stay word for word", () => {
   for (const end of ["\n", "\r", "\r\n", "\u2028", "\u2029", "\u0085", "\v", "\f", "\u001e", " \n\u2028 \t"]) assert.equal(questionLine(`Křty${end}Also C: T0004 · x`), "Křty Also C: T0004 · x", JSON.stringify(end));
   for (const same of ["Křty  Lhotáků\t1850", "Křty\u00a0Lhotáků", "Křest Šárky".normalize("NFD"), " Лгота "]) assert.equal(questionLine(same), same);
@@ -174,10 +209,10 @@ test("what an older strom kept of the reports is not taken: a report with other 
     const old = new Date(Date.now() - 3_600_000);
     fs.utimesSync(file, old, old);
     const st = fs.statSync(file, { bigint: true });
-    // as the version before kept it: the lines of "also:" taken for something illegible
+    // as versions before kept it (reports-1, and reports-2 that never read a report without "also:"): the lines of "also:" taken for something illegible
     const kept = { [path.basename(file)]: [`${st.ino}:${st.mtimeNs}:${st.ctimeNs}:${st.size}`, { book: "B0001", strom: true, scans: "scans", marks: [{ media: "M0001", number: 1, result: "nothing", illegible: true }] }] };
     fs.mkdirSync(path.join(root, ".strom", "cache"), { recursive: true });
-    fs.writeFileSync(path.join(root, ".strom", "cache", "reports-1.json"), JSON.stringify(kept));
+    for (const n of [1, 2]) fs.writeFileSync(path.join(root, ".strom", "cache", `reports-${n}.json`), JSON.stringify(kept));
     assert.deepEqual(reportMarks(root).get(path.basename(file))!.marks, [{ media: "M0001", number: 1, result: "nothing" }]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
