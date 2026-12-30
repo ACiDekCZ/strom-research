@@ -2551,6 +2551,8 @@ register(
       }
       // both files current and nothing of the run at work once it says it ended
       await afterRun.settled();
+      // the tree for the app not written: the run ended with an error, thrown once all of it is put away
+      if (afterRun.failed) ended = false;
       releaseTurn();
       clearInterval(beating);
       clearInterval(watching);
@@ -2587,6 +2589,7 @@ register(
       leaveQueues();
       unpinShim(root);
     }
+    if (afterRun.failed) throw afterRun.failed;
     // What the research now waits for from the user who started it.
     const waiting = waitingLines(Tree.open(root, runEnv), { shared: ctx.settings.shared()?.value, display: (p) => ctx.display(p) });
     const reason = reasonOf();

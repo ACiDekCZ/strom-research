@@ -146,6 +146,11 @@ export class AfterRun {
   /** The job a thread could not do: done here, by the next that waits. */
   private undone: { job: AfterJob; said: (line: string) => void } | undefined;
   private threads = true;
+  /**
+   * Why the tree for the app is not as the research is (a full disk, a folder that cannot be written): the run says it
+   * at its end, as an error. Written after all by a later session's end: nothing to say.
+   */
+  failed: unknown;
 
   /** Begin a job, the one before done (settled). `said`: told how it went, once it is over. */
   async begin(job: AfterJob, said: (line: string) => void): Promise<void> {
@@ -162,8 +167,10 @@ export class AfterRun {
       const end = (d?: AfterDone, why?: string) => {
         if (over) return;
         over = true;
-        if (d) ok(d);
-        else {
+        if (d) {
+          if (job.app) this.failed = undefined;
+          ok(d);
+        } else {
           said(`its thread did not do what follows a session (${why ?? "?"}): done by the run itself`);
           this.threads = false;
           this.undone = { job, said };
@@ -187,17 +194,27 @@ export class AfterRun {
     });
   }
 
-  /** Until what was begun is done; what its thread could not do is done now. Never fails. */
+  /** Until what was begun is done; what its thread could not do is done now. Never fails itself: `failed` says it. */
   async settled(): Promise<void> {
     await this.at;
     const left = this.undone;
     this.undone = undefined;
     if (!left) return;
+    const { app, ...rest } = left.job;
     try {
-      doAfter(left.job);
+      if (app) {
+        doAfter({ ...rest, app, tidy: false });
+        this.failed = undefined;
+      }
     } catch (e) {
       // the file for the app stays owed (oweAppGed): the next run's start makes it
+      this.failed = e;
       left.said(`the tree for the app not written: ${(e as Error).message}`);
+    }
+    try {
+      doAfter(rest);
+    } catch {
+      // order is never a reason to fail
     }
   }
 }

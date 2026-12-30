@@ -2,13 +2,13 @@
 // the Strom app and .strom kept in order. Both held the next task up for tens of seconds on a long research. The files
 // are the same as when the run waited for them; a run that ends, is stopped or killed loses none. Made-up names only.
 
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { World, hasGit, until } from "../helpers.ts";
+import { World, hasGit, readJsonFile, until } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { Settings } from "../../src/core/config.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
@@ -86,6 +86,68 @@ test("a run whose thread cannot start does it itself, its log says so", opts, as
     const log = fs.readFileSync(path.join(w.cwd, ".strom", "runs", `${run.json.sessions[0].session}.log`), "utf8");
     assert.match(log, /its thread did not do what follows a session \(.+\): done by the run itself/u);
     current(w);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the tree for the app that cannot be written is said at the run's end and in its exit code; written after all by the next session, nothing is", opts, async () => {
+  const w = await research(["Křest Jana", "Oddavky rodičů", "Úmrtí děda"]);
+  w.env.STROM_LANG = "cs";
+  const write = fs.openSync;
+  /** No room on the disk for the tree for the app, the first `times` times it is written (here: not on a thread). */
+  const full = (times: number) => {
+    let left = times;
+    return mock.method(fs, "openSync", function (this: unknown, f: fs.PathLike, ...rest: unknown[]) {
+      if (String(f).includes("tree-strom.ged.") && left-- > 0) throw Object.assign(new Error(`ENOSPC: no space left on device, open '${String(f)}'`), { code: "ENOSPC", path: String(f), syscall: "open" });
+      return (write as (...a: unknown[]) => number).call(this, f, ...rest);
+    });
+  };
+  const env = { STROM_TEST_NO_AFTER_THREAD: "1" };
+  try {
+    let m = full(1);
+    try {
+      const run = await w.run(["run", "--agent", "script", "--max", "2", "--json"], { env });
+      assert.equal(m.mock.callCount() > 0, true);
+      assert.equal(run.code, 0, run.out + run.err);
+      current(w);
+    } finally {
+      m.mock.restore();
+    }
+    const before = appGed(w);
+    m = full(Infinity);
+    try {
+      const run = await w.run(["run", "--agent", "script", "--max", "1"], { env });
+      assert.equal(run.code, 1, run.out + run.err);
+      assert.match(run.err, /na disku se složkou .* není místo/u);
+      assert.match(run.out, /■ N\d+ /u, "the session itself is done");
+    } finally {
+      m.mock.restore();
+    }
+    // the file before whole, owed; its session committed; the run said to have ended with an error
+    assert.equal(appGed(w), before);
+    assert.equal(appGedOwed(w.cwd), true);
+    assert.equal(git(w, "status", "--porcelain").trim(), "");
+    const ends = fs.readdirSync(path.join(w.cwd, ".strom", "runs")).filter((f) => f.endsWith(".end.json")).map((f) => readJsonFile(path.join(w.cwd, ".strom", "runs", f)) as { at: string; why: string });
+    assert.equal(ends.sort((a, b) => a.at.localeCompare(b.at)).at(-1)!.why, "error");
+    // the next run, with nothing to do, makes it
+    await w.run(["run", "--agent", "script", "--max", "1"]);
+    current(w);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("another error of the tree for the app, on its thread: said the same way", opts, async () => {
+  const w = await research(["Křest Jana"]);
+  try {
+    // a folder in the place of the file
+    fs.mkdirSync(path.join(file(w, "tree-strom.ged"), "x"), { recursive: true });
+    const run = await w.run(["run", "--agent", "script", "--max", "1", "--json"]);
+    assert.equal(run.json.code, "fs.folder", run.out + run.err);
+    assert.notEqual(run.code, 0);
+    assert.match(run.out, /tree-strom\.ged/u);
+    assert.equal(appGedOwed(w.cwd), true);
   } finally {
     w.cleanup();
   }
