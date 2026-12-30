@@ -305,7 +305,8 @@ SEARCHING
   strom place add "<village>" --kind village --lat … --lon …   the places of the facts, on the Strom app's map —
                                        identify the place first (district, parish, today's name: of several
                                        villages of a name, the one the records mean); not sure: --unlocated "<why>".
-                                       session close and strom place list --off-map say which are still off it
+                                       strom place list --off-map says which are still off it (in a
+                                       conversation session close too)
   strom connector list                 connectors: they find books and fetch scans
   strom fetch <connector> --find "<place>" --years 1780-1850
   strom fetch <connector> <book> --images 40-69 --recordset B0001    registered as they come

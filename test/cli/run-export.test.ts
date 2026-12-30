@@ -9,6 +9,7 @@ import { opts, agent, world } from "./session.helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { startSession } from "../../src/core/session.ts";
 import { enterWorker } from "../../src/core/workers.ts";
+import type { Task } from "../../src/core/model.ts";
 
 test("session close inside a run at work leaves the export to the run; the run exports once", opts, async () => {
   const w = await world();
@@ -44,4 +45,36 @@ test("session close inside a run at work leaves the export to the run; the run e
   assert.equal(r.code, 0, r.out + r.err);
   assert.match(fs.readFileSync(ged, "utf8"), /2 DATE 25 JUN 1905/);
   w.cleanup();
+});
+
+test("the places off the map are said by the session close of a conversation, never of a run at work; what brings a waiting task back by both", opts, async () => {
+  const w = await world();
+  try {
+    await w.ok(["person", "add", "Žofie /Lhotáková/", "--born", "1850", "--born-place", "Horní Lhota"]);
+    await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]);
+    const task = (await w.ok(["task", "list", "--json"])).json.tasks.at(-1).id as string;
+    const close = async (worker: string, runner?: string): Promise<string> => {
+      const env = { STROM_WORKER: worker };
+      const leave = enterWorker(w.cwd, worker, "Script");
+      try {
+        const tree = Tree.open(w.cwd, { ...w.env, ...env });
+        const s = startSession(tree, { task: tree.get<Task>(task)!, ...(runner ? { runner } : {}) });
+        tree.commit(`${s.id} session started`);
+        await w.ok(["task", "wait", task, "--browser", "none"], { env });
+        return (await w.ok(["session", "close", s.id, "--summary", "nic", "--next", "dál"], { env })).out;
+      } finally {
+        leave();
+      }
+    };
+    const run = await close("run-1", "script");
+    assert.match(run, /exported by strom run/);
+    assert.doesNotMatch(run, /for the map|without coordinates|Horní Lhota/);
+    assert.match(run, new RegExp(`${task} waits for a connected browser`));
+    await w.ok(["task", "wake", task]);
+    const talk = await close("talk-1");
+    assert.match(talk, /· for the map — places of facts without coordinates \(\d+\):\n[\s\S]*Horní Lhota/);
+    assert.match(talk, new RegExp(`${task} waits for a connected browser`));
+  } finally {
+    w.cleanup();
+  }
 });
