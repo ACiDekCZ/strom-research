@@ -199,6 +199,8 @@ const DEVICE = [
   // agent's look at it, a person to decide the results
   "GET readers",
   "POST settings/second-reader {\"mode\":\"off\"}",
+  // more questions in one reading turned off (spec 212)
+  "POST settings/read-together {\"on\":false}",
   "GET handover/jobs/<job>",
   "GET handover/files/<sha>",
   "GET handover/files/<sha>/plan",
@@ -303,6 +305,8 @@ const COMPUTER = [
   // gone from the app's tree or missing in a file sent, decided whole (W-D, W-N-I…)
   // what would go to somebody or return, its texts, a file put aside by the computer's app, the agent to decide (spec 201)
   "POST settings/second-reader {\"mode\":\"smart\"}",
+  // …and more questions in one reading (spec 212): each reading then costs more
+  "POST settings/read-together {\"on\":true}",
   "POST lists/task {}",
   "POST waiting/W-D {\"do\":\"keep\"}",
   "POST waiting/W-D {\"do\":\"take\"}",

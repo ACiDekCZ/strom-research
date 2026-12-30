@@ -688,6 +688,7 @@ export const PHRASES = {
   "log.setting.name.houses.look": "House look",
   "log.setting.name.houses.privatePictures": "Pictures without a free licence, for private use",
   "log.setting.name.regions.auto": "Frames of people and houses proposed on photos",
+  "log.setting.name.read.together": "More questions in one reading",
   "log.setting.value.read.sourceTask.ask": "ask first",
   "log.setting.value.read.sourceTask.always": "a task at once",
   "log.setting.value.read.sourceTask.never": "only kept",

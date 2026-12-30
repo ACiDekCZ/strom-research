@@ -40,6 +40,8 @@ import { phoneState } from "../core/phone.ts";
 import { devicesList, devicesOn } from "../core/devices.ts";
 import { decideKey, DECIDES, handoverDecides, type DecideSource } from "../core/handoverdecide.ts";
 import { SECOND_MODES, secondChoices, secondReader, secondState } from "../core/secondreader.ts";
+import { TOGETHER_DOC, togetherTried } from "../core/together.ts";
+import { docLangOf, docUrl } from "../core/doc.ts";
 import { fixEnv, pendingCount, pendingFixes, quietCheck } from "../commands/fixchecks.ts";
 import { isArchive as archiveHere } from "../core/mode.ts";
 import { isAgent } from "../core/which.ts";
@@ -387,8 +389,11 @@ async function secondStep(ctx: Context, run: Run, lang: string, root: string): P
   const t = translator(lang);
   const now = secondReader(ctx.settings, root);
   const back = { back: t("ui.browse.back") };
-  const m = await ctx.choose(t("ui.second.pick"), SECOND_MODES.map((mode) => ({ label: t(`ui.second.choice.${mode}`) })), SECOND_MODES.indexOf(now.mode), back);
+  const together = ctx.settings.readTogether(Tree.open(root, ctx.env).config);
+  // more questions in one reading (spec 212): after them — the list of the settings itself is full, its numbers stay
+  const m = await ctx.choose(t("ui.second.pick"), [...SECOND_MODES.map((mode) => ({ label: t(`ui.second.choice.${mode}`) })), { label: t("ui.settings.together", { state: t(together ? "ui.settings.on" : "ui.settings.off") }) }], SECOND_MODES.indexOf(now.mode), back);
   if (m === undefined) return;
+  if (m === SECOND_MODES.length) return togetherStep(ctx, run, lang, root);
   const mode = SECOND_MODES[m]!;
   const where = now.from === "tree" ? ["--for-tree"] : [];
   if (mode === "off") return now.mode === "off" ? undefined : void (await run(["agents", "second", "off", ...where], true));
@@ -404,6 +409,20 @@ async function secondStep(ctx: Context, run: Run, lang: string, root: string): P
   const i = await ctx.choose(t("ui.second.model"), models.map((id) => ({ label: said(id) })), 0, back);
   if (i === undefined) return;
   await run(["agents", "second", mode, `--with=${agent.id}`, ...(models[i] === kept ? [] : [`--model=${models[i]}`]), ...where], true);
+}
+
+/**
+ * More questions in one reading of a book in this research (spec 212 P2): what it means, brings and costs said first,
+ * whether it was tried with this research's reader, where the documentation says all of it; then the person's yes to
+ * switch it (Enter: nothing changed). Written for this research (--for-tree).
+ */
+async function togetherStep(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
+  const t = translator(lang);
+  const tree = Tree.open(root, ctx.env);
+  const on = ctx.settings.readTogether(tree.config);
+  ctx.io.stdout([t("ui.together.about"), ...(togetherTried(tree, ctx.settings) ? [] : [t("ui.together.untried")]), docUrl(docLangOf(lang).lang, TOGETHER_DOC)].join("\n") + "\n");
+  if (!(await ctx.confirm(t(on ? "ui.together.off" : "ui.together.on"), false))) return;
+  await run(["config", "set", "read.together", on ? "off" : "on", "--for-tree"], true);
 }
 
 /**

@@ -164,6 +164,7 @@ const ALLOWED: Case[] = [
   ["POST", "settings/run", { confirm: "ask" }],
   // the second reader of the scans turned off, nothing else of it (spec 193)
   ["POST", "settings/second-reader", { mode: "off" }],
+  ["POST", "settings/read-together", { on: false }],
   // the tasks to look at again, all the agent decided of them
   ["GET", "review"],
   ["GET", "review/decided"],
@@ -268,6 +269,9 @@ const DENIED: [...Case, string][] = [
   ["POST", "settings/second-reader", { mode: "off", for: "all" }, "settings.second-reader"],
   ["POST", "settings/second-reader", { mode: "off", verify: "always" }, "settings.second-reader"],
   ["POST", "settings/second-reader", {}, "settings.second-reader"],
+  ["POST", "settings/read-together", { on: true }, "settings.read-together"],
+  ["POST", "settings/read-together", { on: false, more: 1 }, "settings.read-together"],
+  ["POST", "settings/read-together", {}, "settings.read-together"],
   ["GET", "readers/x", undefined, "readers"],
   ["POST", "readers", {}, "readers"],
   ["POST", "settings/other", { confirm: "ask" }, "settings"],

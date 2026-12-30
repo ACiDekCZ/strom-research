@@ -265,6 +265,8 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       if (n === 2 && (sub === "sort" || sub === "run")) return only(body?.confirm === "ask" && Object.keys(body).length === 1, `settings.${sub}`);
       // the second reader of the scans (spec 193): only turned off, what holds here ({"mode": "off"} and nothing else)
       if (n === 2 && sub === "second-reader") return only(body?.mode === "off" && Object.keys(body).length === 1, "settings.second-reader");
+      // more questions in one reading (spec 212): only turned off ({"on": false} and nothing else)
+      if (n === 2 && sub === "read-together") return only(body?.on === false && Object.keys(body).length === 1, "settings.read-together");
       // the default agent, model and effort (spec 181): the person's on the computer, as every setting
       // pictures for private use (spec 145 T15 V4, V7): the person's on the computer, as every setting
       // frames proposed when photos are sorted (spec 188 §9): the person's on the computer, as the intake's

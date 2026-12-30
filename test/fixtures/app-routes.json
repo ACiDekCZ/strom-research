@@ -272,6 +272,8 @@
   {"method": "GET", "route": "readers", "example": "readers"},
   {"method": "POST", "route": "settings/second-reader", "example": "settings/second-reader", "body": {"mode": "off"}},
   {"method": "POST", "route": "settings/second-reader", "example": "settings/second-reader", "body": {"mode": "smart"}},
+  {"method": "POST", "route": "settings/read-together", "example": "settings/read-together", "body": {"on": false}},
+  {"method": "POST", "route": "settings/read-together", "example": "settings/read-together", "body": {"on": true}},
   {"method": "POST", "route": "lists/task", "example": "lists/task", "body": {}},
   {"method": "POST", "route": "waiting/W-D", "example": "waiting/W-D", "body": {"do": "keep"}},
   {"method": "POST", "route": "waiting/W-D", "example": "waiting/W-D", "body": {"do": "take"}},
