@@ -68,7 +68,7 @@ export const wholeRecords = (): AnyRecord[] =>
       },
       ...notes,
     },
-    { ...base("Q0001", "search"), question: "Křest", task: "T0901", recordsets: ["B0901"], scope: {}, method: "page-by-page", result: "negative", findings: ["S0901"], by: "main", ...notes },
+    { ...base("Q0001", "search"), question: "Křest", task: "T0901", recordsets: ["B0901"], scope: {}, method: "page-by-page", result: "negative", findings: ["S0901"], by: "main", together: { reading: "1850-01-01-B0901-1-2", letter: "A" }, ...notes },
     { ...base("T0001", "task"), level: "link", priority: 3, what: "Křest", where: ["B0901"], why: "chybí", doneWhen: "nalezen", subject: ["P0001"], state: "open", origin: "user", listWork: "describe", model: "m", ...notes },
     {
       ...base("X0001", "conflict"), title: "Dvě data", subject: ["P0001"], fact: "BIRT", claims: [{ source: "S0901", value: "1850", sent: { input: "I0901" } }, { value: "1851" }], state: "open",
