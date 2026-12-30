@@ -309,7 +309,7 @@ function openConflicts(tree: Tree, p: Person): string[] {
 export function reviewProposals(tree: Tree, research: Research): ReviewProposal[] {
   if (research.direction !== "person") return [];
   const lang = tree.lang;
-  const tasks = tree.list<Task>("task").filter((t) => t.origin.startsWith("review:"));
+  const tasks = tree.list<Task>("task").filter((t) => t.origin.startsWith("review:") || t.origin.startsWith("descend:"));
   const reread = research.review?.reread;
   const readers = reread ? readersOf(tree) : undefined;
   const again = reread ? rereadsTaken(tree, reread) : undefined;
@@ -382,7 +382,8 @@ function gaps(tree: Tree, research: Research, p: Person, name: string, tasks: Ta
   const lang = tree.lang;
   const out: ReviewProposal[] = [];
   const gap = (kind: "marriage" | "death", about: string, place: string | undefined, books: RecordSet[], values: Record<string, string | number>) => {
-    const mine = tasks.filter((t) => t.origin === reviewOrigin(kind) && t.subject.includes(about));
+    // …also what a line of descendants raised for it by itself (core/descend.ts)
+    const mine = tasks.filter((t) => (t.origin === reviewOrigin(kind) || t.origin === `descend:${kind}`) && t.subject.includes(about));
     if (mine.some((t) => OPEN.has(t.state))) return;
     const tried = new Set(mine.filter((t) => t.level === "link").flatMap((t) => t.where));
     const fresh = books.filter((b) => !tried.has(b.id));

@@ -41,7 +41,8 @@ import { houseHidden } from "../core/houses.ts";
 import { censusHeld, censusProposal, forCensus } from "../core/census.ts";
 import { keepPlacesTask, PLACES_IDENTIFY_ORIGIN } from "../core/placeid.ts";
 import { appendLog, deniedStrom, prependPath, type AgentLimit } from "../runners/runner.ts";
-import { frontier } from "../core/frontier.ts";
+import { DESCEND_OPEN_MAX, descendants, descendProposals } from "../core/descend.ts";
+import { frontier, type FrontierItem } from "../core/frontier.ts";
 import { treeEdges, type Edge, type Island } from "../core/edge.ts";
 import { label, parentsOf, resolvePerson } from "../core/people.ts";
 import { storyProposals } from "../core/stories.ts";
@@ -154,6 +155,7 @@ export function researchProposals(tree: Tree, research: Research): { proposal: P
   if (isSmall(tree)) return out;
   if (!isArchive(tree)) for (const proposal of afterDeathProposals(tree, research)) out.push({ proposal, kind: "after-death" });
   for (const item of frontier(tree, research)) if (item.proposal) out.push({ proposal: { ...item.proposal, origin: "frontier" }, kind: "frontier" });
+  for (const proposal of descendProposals(tree, research)) out.push({ proposal, kind: "frontier" });
   for (const proposal of reviewProposals(tree, research)) out.push({ proposal, kind: "review" });
   if (new Settings(tree.env, {}).stories(tree.config).on) for (const proposal of storyProposals(tree, research)) out.push({ proposal: { ...proposal, origin: proposal.origin ?? "frontier" }, kind: "story" });
   return out;
@@ -612,7 +614,7 @@ register(
   },
   {
     path: ["frontier"],
-    summary: "The research frontier: who still lacks proven parents, and the tasks that would find them",
+    summary: "The research frontier: who still lacks proven parents — of a line of descendants whose marriage, further children or death is not recorded — and the tasks that would find them",
     group: "tasks",
     tree: true,
     writes: true,
@@ -636,7 +638,9 @@ register(
       }
       if (isSmall(tree))
         return { text: `no tasks are proposed here: the small research of a task handed over (${handedName(tree.config.handover!)}) — what is to be looked into as well: strom task add …`, data: { frontier: [], stories: [] } };
-      const items = frontier(tree, r);
+      // a line of descendants: what its people lack (core/descend.ts), of which --apply makes the nearest few at a time
+      const down = r.direction === "descendants";
+      const items: FrontierItem[] = down ? descendants(tree, r) : frontier(tree, r);
       const stories = ctx.settings.stories(tree.config).on ? storyProposals(tree, r) : [];
       const storyLine = stories.length ? `\nstories to write: ${stories.length} (${stories.map((p) => p.subject[0]).join(" ")}) → strom frontier --apply` : undefined;
       return {
@@ -656,10 +660,15 @@ register(
                         : "needs a birth year or place first",
                 ]),
               ),
-              items.some((i) => i.proposal) ? "\ncreate the proposed tasks: strom frontier --apply" : undefined,
+              items.some((i) => i.proposal) ? `\ncreate the proposed tasks: strom frontier --apply${down ? ` (at most ${DESCEND_OPEN_MAX} open at once, one for a person)` : ""}` : undefined,
               storyLine,
             )
-          : lines("the frontier is empty — every ancestor in scope has proven parents (or the research has no limits reached)", storyLine),
+          : lines(
+              down
+                ? "nothing to look for by itself — every descendant in scope has a marriage, children and a death recorded, may be alive, or no year and place is known"
+                : "the frontier is empty — every ancestor in scope has proven parents (or the research has no limits reached)",
+              storyLine,
+            ),
         data: { frontier: items.map((i) => ({ person: i.person.id, generation: i.generation, reason: i.reason, coveredBy: i.coveredBy, proposal: i.proposal, exhausted: i.exhausted })), stories },
       };
     },
@@ -1292,8 +1301,9 @@ register(
     "Runs of lines (--research G…): each line has at most one run — a second run of the same line is refused at once\n" +
     "(code run.line.held). A run of a line takes the tasks whose main line is its own (the line of the task, else the\n" +
     "narrowest active line of its people) and shared tasks (a common ancestor, help to another line) whose main line\n" +
-    "has no run; a run of the whole queue leaves every task of a line with a run of its own and keeps the work off the\n" +
-    "lines, history and places. At most run.parallel runs (default 3; conversations not counted) work in one tree:\n" +
+    "has no run; of the tasks about nobody (a house, a book, a place, history) those that serve its people. A run of the\n" +
+    "whole queue leaves every task of a line with a run of its own and keeps the rest: the work off the lines, and what\n" +
+    "serves none. At most run.parallel runs (default 3; conversations not counted) work in one tree:\n" +
     "one more is refused saying which work and how to stop them (code run.parallel); raising it is the person's alone.\n" +
     "A run of a line does not start beside a run of strom before 1.25 (code run.line.older).\n" +
     "What runs share on this computer (every research with the same shared folder): a plan limit one run meets holds\n" +
