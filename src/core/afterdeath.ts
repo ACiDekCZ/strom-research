@@ -10,10 +10,14 @@ import { displayName } from "./people.ts";
 import { dismissedLookup, EVENT_AFTER_DEATH, MARR_AFTER_DEATH } from "./quality.ts";
 import { phrase } from "./phrases.ts";
 import { update } from "./records.ts";
-import { researchPeople } from "./frontier.ts";
+import { linePeople } from "./frontier.ts";
+import { aboutPeople } from "./directions.ts";
+import { isHanded } from "./handover.ts";
+import { openSessions } from "./session.ts";
+import { isSmall } from "./smalltree.ts";
 import { altRecordOf, isExhumation } from "./labelkind.ts";
 import type { Citation, Event, Family, Person, Research, Task } from "./model.ts";
-import type { Tree } from "./tree.ts";
+import { now, type Tree } from "./tree.ts";
 
 /** Events that come after a death by their nature (as the Strom app leaves them out too). */
 const AFTER_BY_NATURE = new Set(["DEAT", "BURI", "CREM", "PROB", "WILL"]);
@@ -109,11 +113,12 @@ export function afterDeathProposals(tree: Tree, research: Research): Proposal[] 
   const found = afterDeath(tree);
   if (!found.length) return [];
   const taken = new Set(tree.list<Task>("task").filter((t) => t.origin === AFTER_DEATH_ORIGIN).flatMap((t) => t.where));
-  const scope = researchPeople(tree, research);
+  // the people of the line, of any kind: a line with none of them raises nothing, never the whole tree's
+  const scope = linePeople(tree, research);
   const lang = tree.lang;
   const out: Proposal[] = [];
   for (const a of found) {
-    if (scope.size && !scope.has(a.person)) continue;
+    if (!scope.has(a.person)) continue;
     if (taken.has(a.event.id)) continue;
     taken.add(a.event.id);
     const p = tree.get<Person>(a.person)!;
@@ -151,4 +156,47 @@ export function settleAfterDeath(tree: Tree): string[] {
     out.push(t.id);
   }
   return out;
+}
+
+/**
+ * The tasks of this kind a line of descendants or a question raised for people outside it (strom before 1.49 took such
+ * a line for the whole tree): open, at work in no session, none of the people they are about in the line.
+ */
+export function misplacedAfterDeath(tree: Tree): Task[] {
+  const tasks = tree.list<Task>("task").filter((t) => t.origin === AFTER_DEATH_ORIGIN && t.state === "open" && t.research && !t.retracted && !isHanded(t));
+  if (!tasks.length) return [];
+  const held = new Set(openSessions(tree).flatMap((s) => (s.task ? [s.task] : [])));
+  const lines = new Map<string, Map<string, number> | undefined>();
+  const peopleOf = (id: string) => {
+    if (!lines.has(id)) {
+      const r = tree.get<Research>(id);
+      lines.set(id, r?.type === "research" && (r.direction === "descendants" || r.direction === "question") ? linePeople(tree, r) : undefined);
+    }
+    return lines.get(id);
+  };
+  return tasks.filter((t) => {
+    const people = held.has(t.id) ? undefined : peopleOf(t.research!);
+    return !!people && !aboutPeople(tree, t.subject).some((p) => people.has(p));
+  });
+}
+
+/**
+ * Those tasks taken off the line, one operation: each stays open as it is and goes by the people it is about, like any
+ * task of no research. Nothing to take off, or the small research of a task handed over (its task goes back as it
+ * came): nothing written. Returns their IDs.
+ */
+export function releaseAfterDeath(tree: Tree): string[] {
+  if (isSmall(tree) || !misplacedAfterDeath(tree).length) return [];
+  return tree.withTreeLock(() => {
+    const tasks = misplacedAfterDeath(tree);
+    if (!tasks.length) return [];
+    const at = now();
+    const ids = tasks.map((t) => t.id);
+    tree.putMany(
+      tasks.map(({ research: _r, ...t }) => ({ ...t, updated: at }) as Task),
+      [],
+      { op: "task.edit", targets: ids, summary: `${tasks.map((t) => `${t.id} off ${t.research}`).join(", ")}: about nobody of that line` },
+    );
+    return ids;
+  });
 }

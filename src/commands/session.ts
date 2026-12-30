@@ -99,7 +99,7 @@ import { refuseInArchive, settleWaiting } from "../core/state.ts";
 import { resumeStoppedSaves } from "../core/retry.ts";
 import { settleConsentSaves } from "../core/signedsave.ts";
 import { isArchive } from "../core/mode.ts";
-import { afterDeathProposals, settleAfterDeath } from "../core/afterdeath.ts";
+import { afterDeathProposals, releaseAfterDeath, settleAfterDeath } from "../core/afterdeath.ts";
 import { usageOpt, webOpt } from "../core/metrics.ts";
 import { calibrationKey, viewModel } from "../core/viewsizes.ts";
 import { claudeLoggedIn, claudeLoginCommand } from "../core/claudedir.ts";
@@ -165,6 +165,8 @@ export function applyFrontier(tree: Tree, research: Research, opts: { verify?: b
   if (research.state !== "active" || isSmall(tree)) return [];
   // what the person marked no error since, or a date corrected: its task waiting is done first
   settleAfterDeath(tree);
+  // …and what an older strom raised in a line for people outside it goes off that line
+  releaseAfterDeath(tree);
   const ids = researchProposals(tree, research).map(({ proposal, kind }) => create<Task>(tree, "task", { ...proposal, state: "open" }, (id) => `+${id} task "${truncate(proposal.what, 60)}" (${kind})`).id);
   // the facts with their original cited, not yet verified against it: queued after the lines' work (core/verify.ts)
   if (opts.verify !== false) queueVerify(tree);
@@ -281,6 +283,8 @@ register(
       wakeSettled(tree, ctx.settings.shared()?.value);
       // …and what the person let the agent do at an archive by hand, or lets no more, since (core/signedwait.ts)
       followSigned(tree, ctx.settings.shared()?.value);
+      // a task an older strom raised in a line for a person outside it: off the line before its next task is taken
+      releaseAfterDeath(tree);
       const research = researchOf(tree, opts.research);
       // images the person saved for waiting tasks while no bridge ran: taken first, a task they complete back in the queue
       const taken = takeSaved(tree, ctx.settings.shared()?.value);
@@ -1675,6 +1679,8 @@ register(
         // images the person saved for waiting tasks (the bridge not running): registered, the tasks they complete back
         between.step("saved images");
         if (takeSaved(tree, ctx.settings.shared()?.value).length && tree.uncommitted().length) commitNow(tree, "Images saved for waiting tasks");
+        // tasks an older strom raised in a line for people outside it: off the line before its next task is taken
+        if (releaseAfterDeath(tree).length && tree.uncommitted().length) commitNow(tree, "Tasks about people outside their line taken off it");
         between.step("history tasks");
         raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
         between.step("house tasks");

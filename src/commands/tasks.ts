@@ -290,10 +290,11 @@ export function rankedQueue(tree: Tree, filter: { research?: string; level?: str
   const all = filter.research ? scopes(tree) : [];
   const scope = all.find((s) => s.research.id === filter.research);
   // one line's work: its own, about its people, or helping it (core/offline.ts) — never work off the lines
+  const mine = scope ? ofResearch(tree, scope.research) : undefined;
   const line = scope ? lineOf(tree, all) : undefined;
   const tasks = tree
     .list<Task>("task")
-    .filter((t) => !filter.research || isTheHanded(tree, t) || (scope ? ofResearch(tree, t, scope) || line!(t) === scope.research.id : t.research === filter.research))
+    .filter((t) => !filter.research || isTheHanded(tree, t) || (scope ? mine!(t) || line!(t) === scope.research.id : t.research === filter.research))
     .filter((t) => !filter.level || t.level === filter.level);
   return rankTasks(tree, tasks, filter.strategy, { storyTurn: filter.storyTurn, awake: filter.awake, history: filter.history });
 }
@@ -1280,8 +1281,7 @@ register(
       }
       if (book) {
         all = tasksOfBook(tree, book.id).filter((t) => !opts.state || opts.state === "all" || t.state === opts.state || (opts.state === "open" && t.state === "doing"));
-        const scope = research ? scopes(tree).find((s) => s.research.id === research) : undefined;
-        if (scope) all = all.filter((t) => ofResearch(tree, t, scope));
+        if (research) all = all.filter(ofResearch(tree, resolveResearch(tree, research)));
         if (opts.level) all = all.filter((t) => t.level === opts.level);
       } else if (opts["off-tree"]) all = tree.list<Task>("task").filter((t) => t.state === "open" && off(t) && (!opts.level || t.level === opts.level));
       else if (!opts.state) {
@@ -1293,8 +1293,7 @@ register(
         all = ranked.map((r) => r.task);
       } else {
         all = tree.list<Task>("task").filter((t) => opts.state === "all" || t.state === opts.state);
-        const scope = research ? scopes(tree).find((s) => s.research.id === research) : undefined;
-        if (scope) all = all.filter((t) => ofResearch(tree, t, scope));
+        if (research) all = all.filter(ofResearch(tree, resolveResearch(tree, research)));
         if (opts.level) all = all.filter((t) => t.level === opts.level);
       }
       if (opts.about) {
