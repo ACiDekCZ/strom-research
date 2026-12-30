@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
+import { hookPrint, loadHook } from "../../src/core/hooks.ts";
 
 const opts = { skip: !hasGit };
 
@@ -120,6 +121,14 @@ test("a hook is the user's: an agent neither turns it on nor off; a broken hook 
 
 test("strom hook test: the hook run now on the last operations saved, or on one named — and what it printed", opts, async () => {
   const w = await world(["person.*"]);
+  // not turned on: only the person tries it, never an agent
+  w.env.CLAUDECODE = "1";
+  const agent = await w.run(["hook", "test", "zapis", "--last", "3"]);
+  assert.equal(agent.code, 4);
+  assert.ok(!fs.existsSync(path.join(w.hook, "got.jsonl")), "nothing of it ran");
+  delete w.env.CLAUDECODE;
+  assert.equal((await w.run(["hook", "test", "zapis", "--last", "3"])).code, 4, "nor a command without a terminal");
+  await w.ok(["hook", "on", "zapis"], { tty: true, answers: ["y"] });
   const r = await w.ok(["hook", "test", "zapis", "--last", "3"]);
   assert.match(r.out, /zapis: \d operations? — ended well/);
   assert.match(r.out, /told of person\.add/);
@@ -128,5 +137,105 @@ test("strom hook test: the hook run now on the last operations saved, or on one 
   assert.match((await got(w, 2))[1]!.card, /Josef/);
   const none = await w.ok(["hook", "test", "zapis", "--op", "task.done"]);
   assert.match(none.out, /zapis wants none of these: task\.done/);
+  w.cleanup();
+});
+
+/** A save of a person's, and whether the hook heard of it. */
+async function heard(w: World & { hook: string }, name: string, env: Record<string, string> = {}): Promise<{ ran: boolean; out: string; notices: string[] }> {
+  const file = path.join(w.hook, "got.jsonl");
+  const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").length - 1 : 0;
+  const r = await w.ok(["person", "add", name, "--sex", "F", "--json"], { env });
+  const notices = (r.json.notices ?? []) as string[];
+  if (notices.length) await new Promise((res) => setTimeout(res, 700));
+  const lines = await got(w, notices.length ? before : before + 1);
+  return { ran: lines.length > before, out: r.out, notices };
+}
+
+test("a hook whose program, settings or manifest changed since the user turned it on is not started: strom says why and how to turn it on again (N4)", opts, async () => {
+  const w = await world(["person.add"]);
+  const at = (f: string) => path.join(w.hook, f);
+  fs.writeFileSync(at("config.json"), JSON.stringify({ kam: "Lhota" }));
+  await w.ok(["hook", "on", "zapis"], { tty: true, answers: ["y"] });
+  // what it writes as it works is no change of it
+  fs.writeFileSync(at("state.json"), "{}");
+  assert.equal((await heard(w, "Marie /Lhotáková/")).ran, true);
+  const program = fs.readFileSync(at("hook.ts"), "utf8");
+  const manifest = fs.readFileSync(at("hook.json"), "utf8");
+  const changes: [string, () => void, () => void][] = [
+    ["its program", () => fs.appendFileSync(at("hook.ts"), "\n// 山\n"), () => fs.writeFileSync(at("hook.ts"), program)],
+    ["its settings", () => fs.writeFileSync(at("config.json"), JSON.stringify({ kam: "Přední Lhota" })), () => fs.writeFileSync(at("config.json"), JSON.stringify({ kam: "Lhota" }))],
+    ["its manifest", () => fs.writeFileSync(at("hook.json"), manifest.replace("hook.ts", "./hook.ts")), () => fs.writeFileSync(at("hook.json"), manifest)],
+    ["a program beside it", () => fs.writeFileSync(at("přidaný.mjs"), ""), () => fs.rmSync(at("přidaný.mjs"))],
+  ];
+  for (const [what, change, back] of changes) {
+    change();
+    const r = await heard(w, "Anna /Lhotáková/");
+    assert.equal(r.ran, false, what);
+    assert.match(r.notices.join("\n"), /changed since it was turned on.*strom hook on zapis/u, what);
+    back();
+    // (the same as it was let run: it runs again by itself)
+    assert.equal((await heard(w, "Josefa /Lhotáková/")).ran, true, what);
+  }
+  // an agent hears of one change once, and turns it on no more than any other hook
+  fs.appendFileSync(at("hook.ts"), "\n// jinak\n");
+  assert.equal((await heard(w, "Rozálie /Lhotáková/", { CLAUDECODE: "1" })).notices.length, 1);
+  const second = await w.ok(["person", "add", "Barbora /Lhotáková/", "--sex", "F", "--json"], { env: { CLAUDECODE: "1" } });
+  assert.deepEqual(second.json.notices ?? [], []);
+  assert.equal((await w.run(["hook", "on", "zapis"], { env: { CLAUDECODE: "1" } })).code, 4);
+  assert.equal((await w.run(["hook", "test", "zapis"], { env: { CLAUDECODE: "1" } })).code, 4);
+  const list = await w.ok(["hook", "list", "--json"]);
+  assert.equal(list.json.hooks[0].changed, true);
+  assert.match((await w.ok(["hook", "list"])).out, /zapis ◀ changed/u);
+  // said no: as it was; said yes: it runs as it is now
+  await w.run(["hook", "on", "zapis"], { tty: true, answers: ["n"] });
+  assert.equal((await w.ok(["hook", "list", "--json"])).json.hooks[0].changed, true);
+  const on = await w.ok(["hook", "on", "zapis"], { tty: true, answers: ["y"] });
+  assert.match(on.out, /zapis: on/);
+  assert.equal((await heard(w, "Dorota /Lhotáková/")).ran, true);
+  w.cleanup();
+});
+
+test("a hook turned on by an older strom runs on after the update, taken as it is then; changed later it is not started (N4)", opts, async () => {
+  const w = await world(["person.add"]);
+  await w.ok(["hook", "on", "zapis"], { tty: true, answers: ["y"] });
+  const file = path.join(w.env.STROM_CONFIG_DIR!, "config.json");
+  const config = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.ok(config.hookPins.zapis.print);
+  delete config.hookPins; // as an older strom left it
+  fs.writeFileSync(file, JSON.stringify(config));
+  assert.equal((await heard(w, "Marie /Lhotáková/")).ran, true, "it never stops without a word");
+  assert.ok(JSON.parse(fs.readFileSync(file, "utf8")).hookPins.zapis.print);
+  fs.appendFileSync(path.join(w.hook, "hook.ts"), "\n// jinak\n");
+  assert.equal((await heard(w, "Anna /Lhotáková/")).ran, false);
+  // off: its fingerprint goes too
+  await w.ok(["hook", "off", "zapis"], { tty: true });
+  assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).hookPins, undefined);
+  w.cleanup();
+});
+
+test("what a hook's fingerprint holds: a file its command names elsewhere in the shared folder, a link by where it leads; not what it says it writes, nor strom's own files there (N4)", async () => {
+  const w = new World();
+  const shared = path.join(w.dir, "shared");
+  const dir = path.join(shared, "plugins", "hooks", "zapis");
+  fs.mkdirSync(path.join(dir, "cache"), { recursive: true });
+  fs.writeFileSync(path.join(shared, "společný.sh"), "echo 1");
+  fs.writeFileSync(path.join(dir, "hook.json"), JSON.stringify({ interface: 1, command: ["sh", "../../../společný.sh"], state: ["cache", "viděno.dat"] }));
+  const print = () => hookPrint(loadHook(shared, "zapis"), shared);
+  const first = print();
+  for (const f of ["cache/x.js", "viděno.dat", "hook.log", "zápis.jsonl"]) fs.writeFileSync(path.join(dir, f), "x");
+  fs.mkdirSync(path.join(dir, ".events"));
+  fs.writeFileSync(path.join(dir, ".events", "a.json"), "{}");
+  assert.equal(print(), first);
+  fs.writeFileSync(path.join(shared, "společný.sh"), "echo 2");
+  const second = print();
+  assert.notEqual(second, first);
+  const win = process.platform === "win32";
+  fs.mkdirSync(path.join(shared, "knihovna"));
+  fs.writeFileSync(path.join(shared, "knihovna", "a.mjs"), "1");
+  fs.symlinkSync(path.join(shared, "knihovna"), path.join(dir, "lib"), win ? "junction" : "dir");
+  const third = print();
+  assert.notEqual(third, second);
+  fs.writeFileSync(path.join(shared, "knihovna", "a.mjs"), "2");
+  assert.notEqual(print(), third);
   w.cleanup();
 });

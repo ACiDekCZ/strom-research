@@ -97,7 +97,7 @@ import { check } from "../core/check.ts";
 import { assertIntact, OTHER_KEY, verifyFull } from "../core/integrity.ts";
 import { ensurePluginsDir } from "../core/connector.ts";
 import { checkGate, ensureGatesDir } from "../core/gate.ts";
-import { ensureHooksDir } from "../core/hooks.ts";
+import { ensureHooksDir, hookState, listHooks } from "../core/hooks.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL, downloadsDir } from "../core/browser.ts";
 import { browserState, NO_BROWSER_ADVICE, treeBrowserArchives } from "../core/browserhelp.ts";
 import { browserFix, browserFixWords } from "../core/browserfix.ts";
@@ -776,6 +776,13 @@ function diagnoseInto(
   });
 
   // For a person: the shortcut on the desktop, the Strom app.
+  // a hook changed since the person turned it on: not started until they turn it on again (core/hooks.ts)
+  step("hooks", () => {
+    const shared = ctx.settings.config.hooks?.length ? ctx.settings.shared()?.value : undefined;
+    if (!shared) return;
+    for (const h of listHooks(shared).filter((h) => hookState(ctx.settings.config, h, shared) === "changed"))
+      add("hooks", "warn", t("ui.hooks.changed", { name: h.manifest.title ?? h.name }), `strom hook on ${h.name}`);
+  });
   step("shortcut", () => {
     const desktop = desktopDir(ctx.env);
     const shortcut = [`${shortcutName(lang)}.command`, `${shortcutName(lang)}.lnk`, `${shortcutName(lang)}.cmd`, "strom-research.desktop"].some((f) => fs.existsSync(path.join(desktop, f)));

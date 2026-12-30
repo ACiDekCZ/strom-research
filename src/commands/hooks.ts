@@ -12,7 +12,7 @@ import { readJsonLines } from "../core/json.ts";
 import type { Op } from "../core/tree.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "./session.ts";
-import { ensureHooksDir, forHook, HOOK_INTERFACE, hooksDir, listHooks, loadHook, runHookNow, type HookEvent } from "../core/hooks.ts";
+import { ensureHooksDir, forHook, HOOK_INTERFACE, hookPrint, hooksDir, hookState, listHooks, loadHook, pinHook, runHookNow, takeOverHooks, type HookEvent } from "../core/hooks.ts";
 
 function shared(ctx: Context): string {
   const s = ctx.settings.shared()?.value;
@@ -28,7 +28,10 @@ function shared(ctx: Context): string {
 async function setHook(ctx: Context, name: string, on: boolean) {
   const s = shared(ctx);
   const now = ctx.settings.config.hooks ?? [];
-  if (now.includes(name) === on) return { text: `${name}: ${on ? "on" : "off"} already`, data: { hook: name, on, hooks: now } };
+  // changed since it was turned on: turning it on again is the person's yes to it as it is now
+  const state = on && now.includes(name) ? hookState(ctx.settings.config, loadHook(s, name), s) : undefined;
+  if (state === "unpinned") takeOverHooks(ctx.env, s);
+  if (now.includes(name) === on && state !== "changed") return { text: `${name}: ${on ? "on" : "off"} already`, data: { hook: name, on, hooks: now } };
   // off: also a hook whose folder is gone or broken — it goes from the list all the same
   let hook: ReturnType<typeof loadHook> | undefined;
   try {
@@ -37,13 +40,18 @@ async function setHook(ctx: Context, name: string, on: boolean) {
     if (on) throw err;
   }
   const title = hook?.manifest.title ?? name;
+  // what is let run is what was there when the question was asked
+  const print = on && hook ? hookPrint(hook, s) : undefined;
   const question = on ? `Let the hook "${name}" be told of everything saved into your researches?` : `Stop telling the hook "${name}"?`;
-  const says = ui(ctx.uiLang(), on ? "ui.consent.hook.on" : "ui.consent.hook.off", { name: title });
+  const says = ui(ctx.uiLang(), state === "changed" ? "ui.consent.hook.again" : on ? "ui.consent.hook.on" : "ui.consent.hook.off", { name: title });
   if (!on) ctx.requireHuman(question, `strom hook off ${name}`, "hooks", says);
   else if (!(await ctx.requireHumanYes(question, `strom hook on ${name}`, "hooks", says))) return { text: ui(ctx.uiLang(), "ui.hook.kept", { name: title }), data: { hook: name, on: false, hooks: now }, exitCode: 1 };
+  if (print && hookPrint(loadHook(s, name), s) !== print)
+    throw new StromError(ui("en", "ui.error.hook.moved", { name }), { code: "hook.moved", params: { name }, hint: `strom hook on ${name}` });
   ctx.settings.reload();
   const next = on ? [...(ctx.settings.config.hooks ?? []).filter((h) => h !== name), name] : (ctx.settings.config.hooks ?? []).filter((h) => h !== name);
   ctx.settings.config.hooks = next.length ? next : undefined;
+  pinHook(ctx.settings.config, name, print);
   ctx.settings.save();
   return {
     text: on && hook ? `${name}: on — told of what is saved (${(hook.manifest.events ?? ["*"]).join(", ")}); its output: ${ctx.display(path.join(hook.dir, "hook.log"))}` : `${name}: off`,
@@ -69,19 +77,22 @@ register(
       const s = shared(ctx);
       const on = ctx.settings.config.hooks ?? [];
       const hooks = listHooks(s);
+      const state = new Map(hooks.map((h) => [h.name, hookState(ctx.settings.config, h, s)]));
+      const changed = hooks.filter((h) => state.get(h.name) === "changed");
       const lang = ctx.uiLang();
       return {
         text: lines(
           hooks.length
-            ? table(hooks.map((h) => [on.includes(h.name) ? `${h.name} ◀ on` : h.name, h.manifest.title ?? "", (h.manifest.events ?? ["*"]).join(" "), h.manifest.command.join(" ")]))
+            ? table(hooks.map((h) => [state.get(h.name) === "changed" ? `${h.name} ◀ changed` : on.includes(h.name) ? `${h.name} ◀ on` : h.name, h.manifest.title ?? "", (h.manifest.events ?? ["*"]).join(" "), h.manifest.command.join(" ")]))
             : ui(lang, "ui.hook.none"),
           on.length ? ui(lang, "ui.hook.on", { hooks: on.join(", ") }) : ui(lang, "ui.hook.unset"),
+          ...changed.map((h) => ui(lang, "ui.hook.changed", { name: h.manifest.title ?? h.name, command: `strom hook on ${h.name}` })),
           ui(lang, "ui.hook.folder", { folder: ctx.display(hooksDir(s)) }),
         ),
         data: {
           folder: hooksDir(s),
           on,
-          hooks: hooks.map((h) => ({ name: h.name, title: h.manifest.title, events: h.manifest.events ?? ["*"], command: h.manifest.command, dir: h.dir, on: on.includes(h.name) })),
+          hooks: hooks.map((h) => ({ name: h.name, title: h.manifest.title, events: h.manifest.events ?? ["*"], command: h.manifest.command, dir: h.dir, on: on.includes(h.name), ...(state.get(h.name) === "changed" ? { changed: true } : {}) })),
         },
       };
     },
@@ -124,6 +135,10 @@ register(
           ? [{ op: opts.op, targets: typeof opts.target === "string" ? [opts.target] : [], summary: `(a test of ${opts.op})`, at: new Date().toISOString(), by: "user" }]
           : lastOps(tree.root, n);
       const events = forHook(hook, all);
+      // one the user did not turn on as it is now is a program nobody let run: only the person tries it
+      const state = hookState(ctx.settings.config, hook, s);
+      if (events.length && (state === "off" || state === "changed"))
+        ctx.requireHuman(`Run the hook "${hook.name}" now, ${state === "off" ? "which is not turned on" : "which changed since it was turned on"}?`, `strom hook test ${hook.name}`, "hooks", ui(ctx.uiLang(), state === "off" ? "ui.consent.hook.test" : "ui.consent.hook.test.changed", { name: hook.manifest.title ?? hook.name }));
       if (!events.length)
         return {
           text: `${hook.name} wants none of these: ${[...new Set(all.map((e) => e.op))].join(", ") || "nothing saved yet"} (its events: ${(hook.manifest.events ?? ["*"]).join(", ")})`,

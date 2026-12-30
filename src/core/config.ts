@@ -107,6 +107,8 @@ export interface UserConfig {
   readApp?: string;
   /** Hooks told of what is saved into a research (plugins/hooks/<name>), turned on by the user. */
   hooks?: string[];
+  /** What each of them was when it was turned on (core/hooks.ts hookPrint): changed since, it is not started. `said`: the change said. */
+  hookPins?: Record<string, { print: string; said?: string }>;
   /** Model per tier, per agent, and its reasoning effort (model.effort): { claude: { vision: "opus" }, codex: { effort: "high" } }. */
   models?: Record<string, Partial<Record<Tier | "effort", string>>>;
   /** Size of the brief in tokens. */

@@ -41,7 +41,7 @@ import { settleCropsBack } from "../core/cropfix.ts";
 import { settleNotes } from "../core/notefix.ts";
 import { liveRunning, reviveLive, startLive } from "../core/live.ts";
 import { revivePhone } from "../core/phone.ts";
-import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
+import { fireHooks, HOOK_INTERFACE, saidChanged, takeOverHooks } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
@@ -401,13 +401,29 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       // which that sandbox writes — core/relay.ts)
       if (!ctx.settings.config.hooks?.length || env.STROM_HOOK || env[RELAYED_ENV]) return;
       // this strom on the hook's PATH: it reads more of what was saved (strom person card P0012)
-      fireHooks(ctx.settings.shared()?.value, ctx.settings.config.hooks, prependPath(env, shimDir(tree)), {
+      const shared = ctx.settings.shared()?.value;
+      // (turned on before strom kept their fingerprints: taken as they are, once)
+      if (shared && ctx.settings.config.hooks.some((h) => !ctx.settings.config.hookPins?.[h])) {
+        try {
+          takeOverHooks(env, shared);
+        } catch {
+          // settings not to be written here: the next time
+        }
+      }
+      const held = fireHooks(shared, ctx.settings.config, prependPath(env, shimDir(tree)), {
         interface: HOOK_INTERFACE,
         tree: { name: tree.config.name, id: tree.config.id, root: tree.root, lang: tree.lang },
         commit,
         at: new Date().toISOString(),
         events: ops.map((o) => ({ op: o.op, targets: o.targets, summary: o.summary, at: o.at, by: o.by, ...(o.reason ? { reason: o.reason } : {}) })),
       });
+      // changed since the user turned it on: not started, said under the command's output — to an agent once a change
+      const person = ctx.io.tty && !isAgent(env);
+      for (const h of held) {
+        const again = saidChanged(env, h, shared!);
+        const line = ui(person ? ctx.uiLang() : "en", "ui.hook.changed", { name: h.manifest.title ?? h.name, command: `strom hook on ${h.name}` });
+        if ((person || again) && !tree.notices.includes(line)) tree.notices.push(line);
+      }
     };
     // Started by the Strom app: remembered quietly (it is where the results go).
     if (env.STROM_APP) noticeStromApp(ctx.settings, env);
@@ -461,6 +477,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       try {
         // (read where the plugins folder is: nothing made on the disk before the setup makes it)
         const sharedNow = ctx.settings.shared()?.value;
+        if (sharedNow && ctx.settings.config.hooks?.length) takeOverHooks(env, sharedNow);
         takeOverConnectors(env, sharedNow && fs.existsSync(connectorsDir(sharedNow)) ? listConnectors(sharedNow, env) : [], last === undefined);
       } catch {
         // asked again at the first look at an archive
