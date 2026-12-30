@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.48.0
 
-*In Vorbereitung: die Betas bis 1.48.0-beta.4. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.48.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Häuser: die Quellen jedes Gebiets ermittelt die Forschung selbst:** Bei eingeschalteter *Hausgeschichte* ermittelt
   der Agent einmal, woraus sich die Geschichte der Häuser in jedem Gebiet schöpfen lässt, in dem Häuser erforscht werden
