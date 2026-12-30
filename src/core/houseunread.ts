@@ -47,9 +47,10 @@ function items(h: House): { list: UnreadClaim["list"]; item: string; label: stri
 /**
  * The claims of these houses (or municipalities' records) on a source with a web address nobody of the research read,
  * not named in their "gone through" yet — in the houses' order, each source of an item once. The history is read only
- * when a house cites such a source at all.
+ * when a house cites such a source at all (`readersNow`: who read each source, asked by one who goes house by house once
+ * for all of them — the history of a long research is tens of thousands of logs).
  */
-export function unreadWebClaims(tree: Tree, houses: (House | undefined)[]): UnreadClaim[] {
+export function unreadWebClaims(tree: Tree, houses: (House | undefined)[], readersNow: () => Map<string, Set<string>> = () => readersOf(tree)): UnreadClaim[] {
   const found: UnreadClaim[] = [];
   const sources = new Map<string, Source | undefined>();
   const sourceOf = (id: string) => (sources.has(id) ? sources.get(id) : sources.set(id, tree.get<Source>(id)).get(id));
@@ -75,7 +76,7 @@ export function unreadWebClaims(tree: Tree, houses: (House | undefined)[]): Unre
   }
   if (!found.length) return found;
   // read by a session of the research (its model, or one nobody recorded): not unread
-  const readers = readersOf(tree);
+  const readers = readersNow();
   return found.filter((c) => ![...(readers.get(c.source) ?? [])].some((who) => who !== "user"));
 }
 
