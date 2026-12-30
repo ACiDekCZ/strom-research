@@ -14,6 +14,7 @@ import { askTrouble, levelAt } from "../../src/core/archivetrouble.ts";
 import { loadSaves } from "../../src/core/browser.ts";
 import { treeBrowserArchives } from "../../src/core/browserhelp.ts";
 import { waitingFor } from "../../src/core/waiting.ts";
+import { hostState } from "../../src/core/net.ts";
 import { retryOf } from "../../src/core/retry.ts";
 
 let calls = 0;
@@ -139,15 +140,18 @@ test("signed: a person's pace between the pages and its pause after twenty in a 
     assert.ok(loadSaves(w.cwd).every((r) => r.consent && !r.batch));
     pace.pauses.length = 0;
     let opened = 0;
+    let last = 0;
     let held = "";
     for (let n = 10; n < 40 && !held; n++) {
       assert.equal((await save(w, n)).code, 0);
-      const at = Date.now() + pace.ahead;
       const r = await hook(w, "navigate", { url: page(n) });
       if (!r.ok) held = r.reason;
       else {
         opened++;
-        if (opened > 1) assert.ok(Date.now() + pace.ahead - at >= browserPace(w.env).minIntervalMs - 100, `image ${n}: ${Date.now() + pace.ahead - at} ms`);
+        // when strom let each page be opened, by its own record (what this computer took meanwhile is no matter)
+        const at = hostState(path.join(shared(w), "net"), new URL(page(n)).hostname).last!;
+        if (opened > 1) assert.ok(at - last >= browserPace(w.env).minIntervalMs, `image ${n}: ${at - last} ms`);
+        last = at;
         // (a navigate that ran)
         await hook(w, "navigate", { url: page(n) }, { event: "PostToolUse", response: "ok" });
       }

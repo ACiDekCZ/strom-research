@@ -188,6 +188,6 @@ test("media view: a PDF the user gave page by page (I0001:2) — a page of scans
   assert.match(noImage.err, /není obrázek/);
   const toAgent = await w.run(["media", "view", "I0003", "--json"], { env: { ...env, CLAUDECODE: "1" } });
   assert.match(toAgent.err + toAgent.out, /read\.type/);
-  assert.match(toAgent.err + toAgent.out, /no picture a reader reads \(JPEG, PNG, HEIC or PDF/);
+  assert.match(toAgent.err + toAgent.out, /no picture a reader reads \(JPEG, PNG, HEIC, WebP, TIFF, GIF, BMP or PDF/);
   w.cleanup();
 });
