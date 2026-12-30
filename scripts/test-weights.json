@@ -131,6 +131,7 @@
   "test/cli/devices-gateway.test.ts": 9,
   "test/cli/devices-manage.test.ts": 48.3,
   "test/cli/devices-media.test.ts": 12.6,
+  "test/cli/devices-second-part.test.ts": 25,
   "test/cli/devices-quiet.test.ts": 6.5,
   "test/cli/devices-via.test.ts": 12.9,
   "test/cli/diary-data.test.ts": 7.5,

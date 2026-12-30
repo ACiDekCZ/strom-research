@@ -969,7 +969,7 @@
 //   POST <token>/directions/suggest/<S-…>  {do: close|reopen}: strom research suggest S-… --close|--reopen — {suggest,
 //                          head, parent}; a branch closed is its answer keep (W-B-P… goes too), reopen forgets the closing.
 //                          400 suggest.body, 404 suggest.none (close: not suggested now; reopen: not closed, or not valid
-//                          now). Never a device's (403 device.computer-only)
+//                          now). A device's too (spec 157)
 //   POST <token>/directions/preview  the same body: nothing written — {ok, inside: [the wider lines it would be inside],
 //                          move: how many of their tasks would move} (move 0: nothing to ask; feature directions.move)
 //   POST <token>/directions/<G…>/gather/undo  strom research gather G… --undo: the line's last taking given back —
@@ -6627,7 +6627,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, placesUndo());
       return;
     }
-    // the person's own instruction as a task (spec 173), its changes undone as a whole — the person's, the computer's
+    // the person's own instruction as a task (spec 173), its changes undone as a whole — the person's
     if (req.method === "POST" && t === token && what === "tasks" && !sub) {
       writeFor(req, res, origin, instructionAdd());
       return;
