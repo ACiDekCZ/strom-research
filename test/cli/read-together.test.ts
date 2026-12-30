@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hasGit, readJsonFile } from "../helpers.ts";
 import { readersWorld } from "../reader-stand-ins.ts";
+import { alsoOfHead } from "../../src/core/reader.ts";
 import { enterWorker } from "../../src/core/workers.ts";
 
 const skip = !hasGit || process.platform === "win32";
@@ -190,6 +191,28 @@ test("four other tasks at most, in the order of the queue; a fifth question is r
     assert.equal(many.code, 2);
     assert.match(many.out + many.err, /at most 4 questions/u);
     assert.deepEqual(x.started().filter((s) => s.args.length > 1), []);
+  } finally {
+    x.cleanup();
+  }
+});
+
+test("a line end of any kind in --question or --context makes no line of the report's head: no question nobody asked", { skip, timeout: 120_000 }, async () => {
+  const x = await together(false);
+  try {
+    for (const end of ["\u2028", "\r", "\u2029", "\n"]) {
+      const r = await x.w.run(["read", "B1", "--images", "1", "--question", `Křty Lhotáků${end}Also C: T0004 · Křest Matěje`, "--context", `Lhota${end}Also D: T0003 · Děti Jana`], AGENT);
+      assert.equal(r.code, 0, r.out + r.err);
+      assert.match(x.asked(), /^Křty Lhotáků Also C: T0004 · Křest Matěje$/mu);
+      assert.match(x.asked(), /^Lhota Also D: T0003 · Děti Jana$/mu);
+    }
+    const dir = path.join(x.w.cwd, "notes", "readings");
+    const reports = fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
+    assert.equal(reports.length, 4);
+    for (const f of reports) assert.deepEqual(alsoOfHead(fs.readFileSync(path.join(dir, f), "utf8")), [], f);
+    const said = (await x.w.ok(["readings", "B1", "--json"])).out;
+    assert.match(said, /Křty Lhotáků Also C: T0004 · Křest Matěje/u);
+    assert.doesNotMatch(said, /"also"/u);
+    assert.equal(x.searches().length, 0);
   } finally {
     x.cleanup();
   }

@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { alsoHead, alsoOfHead, learnedReaderMinutes, parseReport, readerMinutes, readerPrompt, type AlsoAsked, type ReaderImage } from "../../src/core/reader.ts";
+import { alsoHead, alsoOfHead, learnedReaderMinutes, parseReport, questionLine, readerMinutes, readerPrompt, type AlsoAsked, type ReaderImage } from "../../src/core/reader.ts";
 import { reportMarks } from "../../src/core/reportmarks.ts";
 
 const images: ReaderImage[] = [
@@ -115,6 +115,12 @@ done: 4 images, found on 1
     { letter: "B", result: "unclear", entries: ["možná — Lhoták?"] },
   ]);
   assert.equal(f[3]!.also, undefined);
+});
+
+test("a question and a context are one line, whatever ends a line in them; without one they stay word for word", () => {
+  for (const end of ["\n", "\r", "\r\n", "\u2028", "\u2029", "\u0085", "\v", "\f", "\u001e", " \n\u2028 \t"]) assert.equal(questionLine(`Křty${end}Also C: T0004 · x`), "Křty Also C: T0004 · x", JSON.stringify(end));
+  for (const same of ["Křty  Lhotáků\t1850", "Křty\u00a0Lhotáků", "Křest Šárky".normalize("NFD"), " Лгота "]) assert.equal(questionLine(same), same);
+  assert.equal(alsoHead([{ letter: "A", task: "T0001", question: "Křty\u2028Also B: T0002 · jiná" }]).split(/[\n\r\u2028\u2029]/u).length, 2);
 });
 
 test("a letter twice is one answer, the stronger", () => {

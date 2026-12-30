@@ -137,9 +137,18 @@ export interface AlsoAnswer {
 /** The letters of the questions of other tasks, in their order. */
 export const ALSO_LETTERS = ["A", "B", "C", "D"] as const;
 
+/**
+ * A question or a context as one line: every end of a line a reader or a program knows (CR, U+2028, U+2029, NEL, …) and
+ * every control character a space — a line of its own would be one more line of the report's head ("Also C: …"). One
+ * without any of them stays word for word what it was, its spaces and tabs too.
+ */
+export function questionLine(text: string): string {
+  return text.replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, (run) => (/[^\t\p{Zs}\uFEFF]/u.test(run) ? " " : run));
+}
+
 /** The lines of a report's head for the questions of other tasks ("Also A: T0012 · <question>"), each with its end of line. */
 export function alsoHead(also: readonly AlsoAsked[]): string {
-  return also.map((a) => `Also ${a.letter}: ${a.task} · ${a.question.replace(/\s*\n\s*/g, " ")}\n`).join("");
+  return also.map((a) => `Also ${a.letter}: ${a.task} · ${questionLine(a.question).trim()}\n`).join("");
 }
 
 /** The questions of other tasks a report's head says it was asked. */
@@ -242,7 +251,7 @@ function alsoPrompt(also: readonly AlsoAsked[]): { field: string; which: string 
 "result" and "entries" stay about the question alone.
 
 THE OTHER QUESTIONS
-${also.map((a) => `${a.letter}: ${a.question.replace(/\s*\n\s*/g, " ")}`).join("\n")}
+${also.map((a) => `${a.letter}: ${questionLine(a.question).trim()}`).join("\n")}
 
 `,
   };

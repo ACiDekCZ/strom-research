@@ -19,7 +19,7 @@ import { cropOf, freshViews, halves, makeView, mediaOrient, parseCrop, readInHal
 import { IMAGE_MAX, IMAGE_MAX_LARGE } from "../agents/images.ts";
 import { viewSizesFor } from "../core/viewsizes.ts";
 import { currentSession } from "../core/session.ts";
-import { alsoHead, BATCH, BATCH_MAX, batches, NEXT_BLOCK, parseReport, READER_MINUTES_HELP, readerPrompt, readerSettings, readerStall, viewCount, withoutNextBlock, type AlsoAsked, type Finding, type ReaderImage } from "../core/reader.ts";
+import { alsoHead, BATCH, BATCH_MAX, batches, NEXT_BLOCK, parseReport, questionLine, READER_MINUTES_HELP, readerPrompt, readerSettings, readerStall, viewCount, withoutNextBlock, type AlsoAsked, type Finding, type ReaderImage } from "../core/reader.ts";
 import { exifOrientation, shownSize } from "../image/index.ts";
 import { fileToShown, shownToFile, turnsAcross } from "../image/image.ts";
 import { RUNNERS } from "../runners/index.ts";
@@ -378,7 +378,8 @@ register({
     const { args, images: imagesOpt } = joinedImages(typed, opts.images);
     // a blind reading asks for the entry whole: its question may be left out (a person running the reading an agent's
     // sandbox refused: 1211)
-    const question = typeof opts.question === "string" && opts.question.trim() ? opts.question.trim() : opts.blind ? BLIND_QUESTION : "";
+    const question = (typeof opts.question === "string" && questionLine(opts.question).trim()) || (opts.blind ? BLIND_QUESTION : "");
+    const contextSaid = typeof opts.context === "string" ? questionLine(opts.context) : undefined;
     if (!question) throw new UsageError("--question is required", { hint: "the whole question: what to look for, what counts as a find, which years and names (--blind alone: the entry transcribed whole)" });
     const all = tree.list<Media>("media");
     let also: AlsoAsked[] = []; // (questions of other tasks: spec 212)
@@ -743,14 +744,14 @@ register({
       fs.writeFileSync(settingsFile, JSON.stringify(readerSettings(seen, draft, permissionPath), null, 2));
       // a reading again of an earlier one (strom fixes run): its stem, one line
       const again = typeof opts.again === "string" ? opts.again.replace(/[\p{Cc}\s]+/gu, " ").trim() : "";
-      const context = typeof opts.context === "string" && opts.context.trim() ? `Context: ${opts.context.trim().replace(/\s*\n\s*/g, " ")}\n` : "";
+      const context = contextSaid?.trim() ? `Context: ${contextSaid.trim()}\n` : "";
       // a blind reading says so in its head: its "unclear" over a place the researcher looked at before is a check
-      const head = `# Reading ${label} · batch ${k + 1}${fetching ? "" : ` of ${groups.length}`}\nQuestion: ${question.replace(/\s*\n\s*/g, " ")}\n${alsoHead(also)}${context}${opts.blind ? "Blind: yes\n" : ""}${again ? `Again: ${again}\n` : ""}${readHead({ agent: agentId, model, effort, instead: secondSet && instead && who !== second ? insteadHead(secondSet, instead) : undefined, images: group.map(readOf) })}\n${NEXT_BLOCK}\n`;
+      const head = `# Reading ${label} · batch ${k + 1}${fetching ? "" : ` of ${groups.length}`}\nQuestion: ${question}\n${alsoHead(also)}${context}${opts.blind ? "Blind: yes\n" : ""}${again ? `Again: ${again}\n` : ""}${readHead({ agent: agentId, model, effort, instead: secondSet && instead && who !== second ? insteadHead(secondSet, instead) : undefined, images: group.map(readOf) })}\n${NEXT_BLOCK}\n`;
       writeFresh(tree.root, report, head);
       fs.writeFileSync(draft, head);
       const mirror = mirrorDraft(tree.root, draft, report);
       if (untilFound) atWork.set(k, draft);
-      const prompt = readerPrompt({ question, images: group, report: draft, lang: tree.lang, context: opts.context as string | undefined, blind: Boolean(opts.blind), ...(also.length ? { also } : {}) });
+      const prompt = readerPrompt({ question, images: group, report: draft, lang: tree.lang, context: contextSaid, blind: Boolean(opts.blind), ...(also.length ? { also } : {}) });
       progress(`▶ reader ${k + 1}${fetching ? "" : `/${groups.length}`}: ${counted(group.length, "image")} (${runs(group.map((g) => g.image ?? 0))})${views > group.length ? ` · ${views} views` : ""} · at most ${minutes} min${limit.from === "learned" ? " (earlier readers of this agent and model needed more)" : ""}`);
       const startedAt = Date.now();
       const { STROM_SESSION: _s, ...env } = ctx.env;
