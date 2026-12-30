@@ -7,6 +7,8 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.49.0
 
+*In preparation: the betas up to 1.49.0-beta.1. The section is complete with the release.*
+
 - **A phone, a tablet or another computer does more:** a paired device on the home network can now do nearly all that
   the Strom app does with a research on this computer: answer the questions of a send, add a file to a waiting task or
   an original to a person, have pages of a document read, approve a story, open a hypothesis again or argue with it,
