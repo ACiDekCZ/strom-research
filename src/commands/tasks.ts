@@ -1178,15 +1178,17 @@ register(
       const queue = rankedQueue(tree, { ...(research ? { research } : {}), ...(opts.level ? { level: String(opts.level) } : {}), strategy, ...(opts.history ? { history: true } : {}) }).filter((r) => !held.has(r.task.id));
       const first = queue[0];
       if (!first) {
-        const held = tree.list<Task>("task").filter(offTree(tree)).filter((t) => t.state === "open").length;
+        const unlinked = tree.list<Task>("task").filter(offTree(tree)).filter((t) => t.state === "open").length;
         // work whose archive is left alone for a while: it comes back by itself, nothing to add for it
         const later = asleepLines(tree);
-        const text = held
-          ? `no open task of the tree — ${held} wait about people nothing links to it yet (strom task list --off-tree): test the hypothesis that would join them, or ask the user`
+        const text = unlinked
+          ? `no open task of the tree — ${unlinked} wait about people nothing links to it yet (strom task list --off-tree): test the hypothesis that would join them, or ask the user`
           : later
             ? "no open task to work on now"
             : "no open tasks → strom research show <G…> to see what is missing, then strom task add";
-        return { text: lines(text, decisionLines(tree), later, neverLine(tree, ctx.settings.offLine(tree.config))), data: { task: null, offTree: held } };
+        // nothing of this line: what the common queue has besides (work of other lines, and about nobody of any)
+        const common = research ? rankedQueue(tree, { strategy }).filter((r) => !held.has(r.task.id)).length : 0;
+        return { text: lines(text, common ? `not of ${research}: ${common} open in the common queue → strom task next` : undefined, decisionLines(tree), later, neverLine(tree, ctx.settings.offLine(tree.config))), data: { task: null, offTree: unlinked } };
       }
       const t = first.task;
       return {

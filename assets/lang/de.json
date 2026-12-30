@@ -973,6 +973,7 @@
   "ui.run.stop.user": "von Hand angehalten",
   "ui.run.stop.time": "Zeitlimit",
   "ui.run.stop.empty": "keine offenen Aufgaben",
+  "ui.run.stop.empty.line": "keine offenen Aufgaben in {line} – in der gemeinsamen Warteschlange {common, plural, one {# Aufgabe} other {# Aufgaben}}",
   "ui.run.stop.asleep": "bis {at} nichts zu tun – die übrigen Aufgaben brauchen {host}, der gerade nicht antwortet",
   "ui.run.stop.web": "bis {at} nichts zu tun – die übrigen Aufgaben brauchen Seiten von {site}, deren Grenze für diesen Computer erreicht ist",
   "ui.run.stop.archive": "nichts weiter zu tun – die übrigen Aufgaben brauchen das Archiv {site}, das während der ganzen Wartezeit ({minutes} Min.) eine andere Sitzung nutzte",

@@ -58,13 +58,13 @@ async function lines(): Promise<World> {
 const queue = (tree: Tree, research: string) => taskQueue(tree, { research }).map((t) => t.id).sort();
 const raised = (tree: Tree, id: string) => researchProposals(tree, tree.get<Research>(id)!).filter((p) => p.kind === "after-death").map((p) => p.proposal.subject[0]);
 
-test("a line takes the tasks of its people and those about nobody: descendants, a question, ancestors, a person — in the queue, the list and the hand-over", opts, async () => {
+test("a line takes the tasks of its people and those about nobody that serve them (here: their place): descendants, a question, ancestors, a person — in the queue, the list and the hand-over", opts, async () => {
   const w = await lines();
   const want: Record<string, string[]> = {
     [DOWN]: [OF[JOSEF]!, OF[KAREL]!, NOBODY],
-    [QUESTION]: [OF[KAREL]!, NOBODY],
+    [QUESTION]: [OF[KAREL]!],
     [UP]: [OF[PYOTR]!, OF[VIT]!, NOBODY],
-    [ALONE]: [OF[MARIE]!, NOBODY],
+    [ALONE]: [OF[MARIE]!],
   };
   const tree = open(w);
   assert.equal(taskQueue(tree).length, 6, "the common queue has them all");
@@ -77,7 +77,7 @@ test("a line takes the tasks of its people and those about nobody: descendants, 
   // a review all of whose people are proven has nobody left: none of the tree's either
   const none = { ...tree.get<Research>(ALONE)!, review: { scope: "person" as const, people: [], unproven: true } };
   update<Research>(tree, ALONE, "research", () => none, { op: "research.edit", summary: `${ALONE} review` });
-  assert.deepEqual(queue(tree, ALONE), [NOBODY]);
+  assert.deepEqual(queue(tree, ALONE), []);
   w.cleanup();
 });
 

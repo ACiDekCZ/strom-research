@@ -973,6 +973,7 @@
   "ui.run.stop.user": "zatrzymano ręcznie",
   "ui.run.stop.time": "limit czasu",
   "ui.run.stop.empty": "brak otwartych zadań",
+  "ui.run.stop.empty.line": "brak otwartych zadań w {line} – we wspólnej kolejce {common, plural, one {# zadanie} few {# zadania} many {# zadań} other {# zadania}}",
   "ui.run.stop.asleep": "do {at} nie ma nic do zrobienia – pozostałe zadania potrzebują {host}, który teraz nie odpowiada",
   "ui.run.stop.web": "do {at} nie ma nic do zrobienia – pozostałe zadania potrzebują stron {site}, których limit dla tego komputera jest wyczerpany",
   "ui.run.stop.archive": "nic więcej do zrobienia – pozostałe zadania potrzebują archiwum {site}, którego przez cały czas oczekiwania ({minutes} min) używała inna sesja",

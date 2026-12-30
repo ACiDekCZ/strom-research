@@ -1486,7 +1486,7 @@ register(
     let preparing: string | undefined;
     // Why the run stopped in the user's words.
     const reasonOf = (): string =>
-      historyOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.history") : placesOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.places") : ui(lang, (stopCode === "model" && stopValues.agent === "codex" ? "ui.run.stop.model.codex" : `ui.run.stop.${stopCode}`) as UIKey, stopValues);
+      historyOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.history") : placesOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.places") : stopCode === "empty" && stopValues.common ? ui(lang, "ui.run.stop.empty.line", stopValues) : ui(lang, (stopCode === "model" && stopValues.agent === "codex" ? "ui.run.stop.model.codex" : `ui.run.stop.${stopCode}`) as UIKey, stopValues);
     // the task picked and not yet started when the run ends (a gate, the time, a limit): its end says it (A2)
     let nextUp: string | undefined;
     // The first Ctrl-C while a session works: it is asked to finish (the agent writes down what it found and closes
@@ -1888,6 +1888,12 @@ register(
             break;
           }
           stopCode = "empty";
+          // a line's tasks are done: how many there are of no line or of another one, for a run of the whole queue
+          if (research) {
+            const rest = lineRunFilter(tree, undefined, worker);
+            const common = taskQueue(tree, { strategy: ctx.settings.strategy(tree.config), ...RUN_TURNS }).filter((t) => !others.has(t.id) && rest(t)).length;
+            if (common) stopValues = { line: research.id, common };
+          }
           break;
         }
         // a task whose fetch in the background (this run's) is at work (taken up again, or named by the user): its

@@ -855,6 +855,7 @@ export const UI = {
   "ui.run.stop.user": "by hand",
   "ui.run.stop.time": "time limit",
   "ui.run.stop.empty": "no open tasks",
+  "ui.run.stop.empty.line": "no open tasks in {line} — {common, plural, one {# task} other {# tasks}} in the common queue",
   "ui.run.stop.asleep": "nothing to do until {at} — the tasks left need {host}, which is not answering now",
   "ui.run.stop.web": "nothing to do until {at} — the tasks left need pages of {site}, whose limit for this computer is used up",
   "ui.run.stop.archive": "nothing else to do — the tasks left need the archive {site}, which another session used through the whole wait ({minutes} min)",

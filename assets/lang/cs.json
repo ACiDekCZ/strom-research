@@ -973,6 +973,7 @@
   "ui.run.stop.user": "zastaveno ručně",
   "ui.run.stop.time": "časový limit",
   "ui.run.stop.empty": "žádné otevřené úkoly",
+  "ui.run.stop.empty.line": "žádné otevřené úkoly v {line} – ve společné frontě {common, plural, one {je # úkol} few {jsou # úkoly} many {je # úkolu} other {je # úkolů}}",
   "ui.run.stop.asleep": "do {at} není co dělat – zbylé úkoly potřebují {host}, který teď neodpovídá",
   "ui.run.stop.web": "do {at} není co dělat – zbylé úkoly potřebují stránky {site}, jejichž limit pro tento počítač je vyčerpaný",
   "ui.run.stop.archive": "nic dalšího k práci – zbylé úkoly potřebují archiv {site}, který celou dobu čekání ({minutes} min) používalo jiné sezení",

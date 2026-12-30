@@ -4,8 +4,8 @@
 // main line (core/offline.ts placer: its own unless ended, else the narrowest active line of its people). A run of line
 // G takes the tasks whose main line is G, and shared tasks whose main line has no run; never a task whose main line
 // another run holds (two lines meeting in a common ancestor: its question goes to one run, which sees its own work).
-// A run of the whole queue leaves every task of a line with a run of its own. Work off the lines, history and places,
-// and a task about nobody of no line stay the whole queue's. At most run.parallel runs work in a tree (default 3);
+// A run of the whole queue leaves every task of a line with a run of its own. Work off the lines and a task about
+// nobody (a house, a book, a place, history) that serves no line's people stay the whole queue's. At most run.parallel runs work in a tree (default 3);
 // conversations are not counted. Nothing in data/ changes: the locks are in .strom/.
 
 import fs from "node:fs";
@@ -14,6 +14,7 @@ import { acquireLock, liveHolder } from "./lock.ts";
 import { LockedError, UsageError } from "./errors.ts";
 import type { Task } from "./model.ts";
 import { aboutPeople, scopes } from "./directions.ts";
+import { onlyLine, servesLine } from "./linework.ts";
 import { placer } from "./offline.ts";
 import { enterWorker, runsAtWork, type Worker } from "./workers.ts";
 import { rememberLineAgent } from "./runstate.ts";
@@ -154,7 +155,7 @@ export function lineRunFilter(tree: Tree, research: string | undefined, own: str
   // nothing held by another run, and a run of the whole queue: everything as before
   if (!research && !others.size) return () => true;
   const lines = linesOfTasks(tree);
-  const memo = new Map<string, { lines: Set<string>; main?: string }>();
+  const memo = new Map<string, TaskLines>();
   const of = (t: Task) => {
     let m = memo.get(t.id);
     if (!m) memo.set(t.id, (m = lines(t)));
@@ -162,22 +163,34 @@ export function lineRunFilter(tree: Tree, research: string | undefined, own: str
   };
   if (!research) return (t) => ![...of(t).lines].some((g) => others.has(g));
   return (t) => {
-    const { lines, main } = of(t);
-    if (main === research) return true;
+    const { lines, main, only } = of(t);
+    if (main === research || only === research) return true;
     return lines.has(research) && !(main && others.has(main));
   };
 }
 
+/** The lines of a task (linesOfTasks), its main one, and the one line that may take it though it serves none. */
+export interface TaskLines {
+  lines: Set<string>;
+  main?: string;
+  only?: string;
+}
+
 /**
  * The lines of a task: its own, its main one (placer: the line it belongs to or helps), and every line its people are
- * in — none for work off the lines, history, places and a task about nobody of no line.
+ * in; of a task about nobody and of no line (a house, a book, a place, history) every line whose people it serves
+ * (core/linework.ts) — none for work off the lines and what serves no line. `only`: the tree's one line that has not
+ * ended may take a task about nobody that serves no line too, and the whole queue's run beside it as well.
  */
-export function linesOfTasks(tree: Tree): (t: Task) => { lines: Set<string>; main?: string } {
+export function linesOfTasks(tree: Tree): (t: Task) => TaskLines {
   const all = scopes(tree);
   const place = placer(tree, all);
+  const alone = onlyLine(tree);
+  const serving = all.filter((s) => !s.research.retracted).map((s) => ({ id: s.research.id, serves: servesLine(tree, s.research) }));
   return (t) => {
     const main = place(t).research;
     const about = aboutPeople(tree, t.subject);
+    if (!about.length && !t.research) return { lines: new Set(serving.filter((s) => s.serves(t)).map((s) => s.id)), ...(main ? { main } : {}), ...(alone ? { only: alone } : {}) };
     const lines = new Set<string>([...(t.research ? [t.research] : []), ...(main ? [main] : []), ...all.filter((s) => about.some((p) => s.people.has(p))).map((s) => s.research.id)]);
     return { lines, ...(main ? { main } : {}) };
   };

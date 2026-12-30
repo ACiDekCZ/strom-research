@@ -11,7 +11,7 @@ import type { Tree } from "./tree.ts";
 import type { Env } from "./paths.ts";
 import { DEFAULT_RUN_PARALLEL, RUN_PARALLEL_MAX, type Settings } from "./config.ts";
 import { agentsHere } from "./apps.ts";
-import { lineHolds, linesOfTasks } from "./linerun.ts";
+import { lineHolds, linesOfTasks, type TaskLines } from "./linerun.ts";
 import { endedRuns, lineAgents, readRunState, runStopAsked, type EndedRun, type RunStop } from "./runstate.ts";
 import { liveWorkers, runsAtWork, type Worker } from "./workers.ts";
 import { runModelName } from "./runchoice.ts";
@@ -127,8 +127,8 @@ export function runsNow(tree: Tree, settings: Settings, env: Env): RunsNow {
   const holds = lineHolds(root);
   const remembered = lineAgents(root);
   const old = atWork.some((w) => w.id === "run" && !w.version);
-  let lines: ((t: Task) => { lines: Set<string>; main?: string }) | undefined;
-  const memo = new Map<string, { lines: Set<string>; main?: string }>();
+  let lines: ((t: Task) => TaskLines) | undefined;
+  const memo = new Map<string, TaskLines>();
   const of = (t: Task) => {
     let m = memo.get(t.id);
     if (!m) memo.set(t.id, (m = (lines ??= linesOfTasks(tree))(t)));
@@ -158,8 +158,8 @@ export function runsNow(tree: Tree, settings: Settings, env: Env): RunsNow {
                 ? "limit"
                 : // what a run of the line would take: its own tasks, and the shared ones whose main line has no run
                   !ranked.some((t) => {
-                      const { lines: in_, main } = of(t);
-                      return main === r.id || (in_.has(r.id) && !(main && holds.has(main)));
+                      const { lines: in_, main, only } = of(t);
+                      return main === r.id || only === r.id || (in_.has(r.id) && !(main && holds.has(main)));
                     })
                   ? "empty"
                   : undefined;

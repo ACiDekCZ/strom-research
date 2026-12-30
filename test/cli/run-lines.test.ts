@@ -63,8 +63,9 @@ test("two lines' runs at once, a second run of a line refused, the whole queue b
   const again = await strom(w, ["run", "--agent", "script", "--research", "G0001", "--max", "1"]);
   assert.notEqual(again.code, 0);
   assert.match(again.err, /line G0001 has a run already: run-[^\s]+ \(since [^)]+\) — one run per line/u);
-  // the whole queue beside them: the line runs hold every task it has, so it finds nothing of theirs
-  await w.ok(["task", "add", "Kronika obce", "--level", "locate", "--where", "Lhota", "--why", "obec", "--done-when", "zápis"]);
+  // the whole queue beside them: the line runs hold every task it has, so it finds nothing of theirs — and takes one of
+  // a place where nobody of the lines was
+  await w.ok(["task", "add", "Kronika obce", "--level", "locate", "--where", "Horní Ves", "--why", "obec", "--done-when", "zápis"]);
   const g = strom(w, ["run", "--agent", "script", "--max", "1", "--json"]);
   await until(() => took(dir).length === 3);
   assert.ok(took(dir).some((f) => f.endsWith("-T0003")), `the whole queue took the task of no line: ${took(dir).join(" ")}`);
