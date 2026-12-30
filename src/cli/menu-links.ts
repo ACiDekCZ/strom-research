@@ -938,7 +938,10 @@ export async function fixesDo(ctx: Context, run: Run, lang: string, root: string
   // put back: only what rewrites keeps what it set right — shown first, then the person's question here (strom fixes
   // undo itself asks nothing more at a terminal); one that reads again is shown (nothing to put back)
   if (what === "undo") {
-    if ((await run(["fixes", "show", check.id])) !== 0 || check.remedy !== "rewrite" || !check.applied?.(tree)) return false;
+    // (a device's preview runs nothing: nothing to put back is what the terminal shows)
+    const back = check.remedy === "rewrite" && !!check.applied?.(tree);
+    if (!(ctx.devicePreview && back) && (await run(["fixes", "show", check.id])) !== 0) return false;
+    if (!back) return false;
     const t = translator(lang);
     if (!(await asks(ctx, lang, root, t("ui.link.what.fixes.undo", { name: t(`ui.fixes.${check.id}.name` as UIKey) }), undefined, false))) return false;
     return (await run(["fixes", "undo", check.id])) === 0;

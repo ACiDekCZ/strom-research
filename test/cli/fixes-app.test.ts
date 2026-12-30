@@ -195,3 +195,35 @@ test("the link fixes in the terminal: shown, set right only on the person's word
     w.cleanup();
   }
 });
+
+test("a fix by rules asked on a device of the home network (spec 157 U4): its yes sets right what it named, once; put back the same way; without a yes the terminal asks as ever", opts, async () => {
+  const w = new World();
+  try {
+    const id = await lhotaci(w);
+    const DEVICE = { STROM_FROM_DEVICE: "dv_abcdefghijklmnop", STROM_FROM_DEVICE_NAME: "Telefon Lhotáků", STROM_ISOLATED: "1", STROM_TERMINAL_TEST: "script" };
+    const place = () => owners(Tree.open(w.cwd, w.env)).flatMap((o) => o.events).map((e) => (e.place ?? "").normalize("NFC"));
+    const link = `strom-research://fixes?tree=${id}&id=street-places`;
+    const was = head(w);
+    for (const [query, right] of [["", true], ["&do=undo", false]] as const) {
+      const before = place();
+      // (a second window within a moment is refused: the first is long closed here)
+      fs.rmSync(path.join(w.cwd, ".strom", "open"), { recursive: true, force: true });
+      const asked = (await w.run(["link", "device", `--link=${link}${query}`, "--json"], { env: DEVICE })).json;
+      assert.deepEqual([asked.status, asked.answer.state], [200, "ask"], JSON.stringify(asked));
+      assert.deepEqual(place(), before, "asked, nothing written");
+      assert.equal((await w.run(["link", "device", `--link=${link}${query}`, `--yes=${asked.answer.yes}`, "--json"], { env: DEVICE })).json.answer.state, "started");
+      const open = await w.run(["link", "open", link + query], { tty: true, answers: [], env: { ...DEVICE, STROM_DEVICE_YES: asked.answer.yes } });
+      assert.match(open.out, /Telefon Lhotáků/u, open.out);
+      assert.equal(place().includes("Lhota, Dlouhá 12"), !right, open.out);
+      assert.equal(w.env.STROM_DEVICE_YES, undefined);
+    }
+    assert.notEqual(head(w), was);
+    await w.ok(["fixes", "reopen", "street-places"], { tty: true });
+    // the yes used up: asked at the terminal, Enter leaves it
+    const now = head(w);
+    await w.run(["link", "open", link], { tty: true, answers: [""], env: { ...DEVICE, STROM_DEVICE_YES: "AAAAAAAAAAAAAAAAAAAAAA" } });
+    assert.equal(head(w), now);
+  } finally {
+    w.cleanup();
+  }
+});

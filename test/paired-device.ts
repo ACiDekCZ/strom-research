@@ -38,11 +38,11 @@ function ask(method: string, url: string, body: string | Buffer | undefined, hea
 export interface PairedDevice {
   id: string;
   /** A request in the tunnel: what the gateway answered inside it (its status, its body as text and read). */
-  x(m: DeviceRequest["m"], p: string, b?: unknown, q?: DeviceRequest["q"]): Promise<{ status: number; body: any; text: string }>;
+  x(m: DeviceRequest["m"], p: string, b?: unknown, q?: DeviceRequest["q"], h?: Record<string, string>): Promise<{ status: number; body: any; text: string; headers: Record<string, string> }>;
   /** A file sent in sealed blocks (PUT /device/media/<sha>), its blocks from `from`+1 to `to`; what was answered inside. */
-  put(file: Buffer, o?: { meta?: Record<string, string>; from?: number; to?: number; size?: number; sha?: string }): Promise<{ status: number; body: any; text: string }>;
+  put(file: Buffer, o?: { meta?: Record<string, string>; from?: number; to?: number; size?: number; sha?: string }): Promise<{ status: number; body: any; text: string; headers: Record<string, string> }>;
   /** The request of such a file as a test sends it by itself: where, its headers and sealed body, how its answer opens. */
-  sealed(file: Buffer, o?: { meta?: Record<string, string>; from?: number; to?: number; size?: number; sha?: string }): { url: string; headers: Record<string, string>; body: Buffer; sha: string; read(answer: any): { status: number; body: any; text: string } };
+  sealed(file: Buffer, o?: { meta?: Record<string, string>; from?: number; to?: number; size?: number; sha?: string }): { url: string; headers: Record<string, string>; body: Buffer; sha: string; read(answer: any): { status: number; body: any; text: string; headers: Record<string, string> } };
   /** The stream followed: its events as they come. */
   follow(): Promise<{ events: StreamEvent[]; close: () => void }>;
 }
@@ -91,12 +91,12 @@ export async function pairDevice(url: string, origin: string, of?: string): Prom
   const tree = of ?? (said.trees[0] as { id: string }).id;
   const phone: PairedDevice = {
     id,
-    async x(m, p, b, q) {
-      const envelope = sealRequest(key, id, Date.now(), { tree, m, p, ...(q ? { q } : {}), ...(b !== undefined ? { b } : {}) } as DeviceRequest);
+    async x(m, p, b, q, h) {
+      const envelope = sealRequest(key, id, Date.now(), { tree, m, p, ...(q ? { q } : {}), ...(h ? { h } : {}), ...(b !== undefined ? { b } : {}) } as DeviceRequest);
       const inner = openResponse(key, id, envelope.n, await good(`device/x ${m} ${p}`, ask("POST", `${address}/device/x`, JSON.stringify(envelope), own)));
       if (!inner) throw new Error(`device/x ${m} ${p}: the answer does not open`);
       const text = responseBody(inner)?.toString("utf8") ?? "";
-      return { status: inner.s, text, body: /^\s*[[{]/.test(text) ? JSON.parse(text) : undefined };
+      return { status: inner.s, text, body: /^\s*[[{]/.test(text) ? JSON.parse(text) : undefined, headers: inner.h };
     },
     sealed(file, { meta = {}, from = 0, to, size = file.length, sha = crypto.createHash("sha256").update(file).digest("hex") } = {}) {
       const t = Date.now();
@@ -112,7 +112,7 @@ export async function pairDevice(url: string, origin: string, of?: string): Prom
           const inner = openResponse(key, id, n, answer);
           if (!inner) throw new Error(`device/media ${sha}: the answer does not open`);
           const text = responseBody(inner)?.toString("utf8") ?? "";
-          return { status: inner.s, text, body: /^\s*[[{]/.test(text) ? JSON.parse(text) : undefined };
+          return { status: inner.s, text, body: /^\s*[[{]/.test(text) ? JSON.parse(text) : undefined, headers: inner.h };
         },
       };
     },
