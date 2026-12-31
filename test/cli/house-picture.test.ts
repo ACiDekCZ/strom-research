@@ -248,6 +248,16 @@ test("the pictures asked to be taken in: the person's strom house picture and th
         const r = await request(`${url}/houses/picture`, "POST", body);
         assert.deepEqual([r.status, r.body.code, r.body.reasonCode], [code, why, reason], JSON.stringify([body, r.body]));
       }
+      // looked for at a house the research does not know: told before it is offered (GET /houses/<key>) as when it is asked,
+      // and no house, place or task is made of it
+      const all = () => (["house", "place", "task"] as const).map((x) => open(w).count(x));
+      const before = all();
+      for (const key of ["лгота|1", "lhota dolní|7a"]) {
+        const told = await request(`${url}/houses/${encodeURIComponent(key)}`);
+        const find = await request(`${url}/houses/picture`, "POST", { house: key, find: true });
+        assert.deepEqual([told.status, told.body.code, find.status, find.body.code], [404, "house.unknown", 404, "house.unknown"], JSON.stringify([told.body, find.body]));
+      }
+      assert.deepEqual(all(), before);
       // its picture taken in: refused as had
       await w.ok(["house", "add", "look-picture", h9, "--url", "https://example.org/wiki/Lhota_9.jpg", "--file", `${srv.base}/thumb/${encodeURIComponent("Lhota_č9.jpg")}`], AGENT);
       const has = await request(`${url}/houses/picture`, "POST", { house: h9 });
