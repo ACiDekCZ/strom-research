@@ -142,6 +142,31 @@ function ownFile(root: string, shared: string | undefined, rec: Input): string |
  * name and its original's hash).
  */
 export function servedCopy(root: string, shared: string | undefined, rec: Input): ServedCopy | undefined {
+  const copy = servedFile(root, shared, rec);
+  if (!copy || rec.working) return copy;
+  let bytes: Buffer;
+  try {
+    bytes = fs.readFileSync(copy.file);
+  } catch {
+    return undefined;
+  }
+  const dims = imageSize(bytes);
+  return { sha: copy.sha, mime: copy.mime, bytes: bytes.length, ...(dims ? dims : {}), file: copy.file };
+}
+
+/** The first bytes of a file: enough to say what kind of a picture it is. */
+function headOf(file: string): Buffer {
+  const fd = fs.openSync(file, "r");
+  try {
+    const head = Buffer.alloc(16);
+    return head.subarray(0, fs.readSync(fd, head, 0, head.length, 0));
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/** servedCopy without the size of the picture: its file is not read whole (of thousands of photos, the bridge's index). */
+function servedFile(root: string, shared: string | undefined, rec: Input): ServedCopy | undefined {
   if (rec.working) {
     const file = shared ? storedFile(shared, rec.working.sha, rec.working.mime) : undefined;
     if (file) return { sha: rec.working.sha, mime: rec.working.mime, bytes: rec.working.bytes, ...(rec.working.width ? { width: rec.working.width, height: rec.working.height! } : {}), file };
@@ -158,16 +183,12 @@ export function servedCopy(root: string, shared: string | undefined, rec: Input)
   }
   if (size > SHOWN_MAX_BYTES) return undefined;
   if (rec.mime && !SHOWN.has(rec.mime.toLowerCase())) return undefined;
-  let bytes: Buffer;
   try {
-    bytes = fs.readFileSync(file);
+    const mime = MIME_OF_FORMAT[formatOf(headOf(file))];
+    return mime ? { sha: rec.sha, mime, bytes: size, file } : undefined;
   } catch {
     return undefined;
   }
-  const mime = MIME_OF_FORMAT[formatOf(bytes)];
-  if (!mime) return undefined;
-  const dims = imageSize(bytes);
-  return { sha: rec.sha, mime, bytes: bytes.length, ...(dims ? dims : {}), file };
 }
 
 /** The records of the material (data/inputs), read as they are on disk. */
@@ -211,7 +232,7 @@ export function treeMediaFile(root: string, shared: string | undefined, sha: str
     const pending: Input[] = [];
     for (const rec of inputsOf(root)) {
       if (!inTree(rec)) continue;
-      const copy = servedCopy(root, shared, rec);
+      const copy = servedFile(root, shared, rec);
       if (copy) index.set(copy.sha, { file: copy.file, mime: copy.mime });
       else pending.push(rec);
     }
@@ -221,7 +242,7 @@ export function treeMediaFile(root: string, shared: string | undefined, sha: str
   if (hit || !had.pending.length) return hit;
   const still: Input[] = [];
   for (const rec of had.pending) {
-    const copy = servedCopy(root, shared, rec);
+    const copy = servedFile(root, shared, rec);
     if (copy) had.index.set(copy.sha, { file: copy.file, mime: copy.mime });
     else still.push(rec);
   }

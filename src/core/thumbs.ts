@@ -6,15 +6,17 @@
 // else has none (the app shows the kind's icon). The original is never changed: the previews are a cache in
 // .strom/thumbs/, by the file's content, made when the app asks (a file that had none before gets one the next time it
 // is asked; strom tidy keeps the cache within limits). Made by a strom of its own (strom media thumb), so the bridge
-// answers others meanwhile.
+// answers others meanwhile. The photos of the tree itself (GET <token>/image/<sha>?thumb=<px>, POST <token>/images) have
+// theirs from here too, thousands at a time: made on the bridge's threads (core/livethumbs.ts).
 
 import fs from "node:fs";
 import path from "node:path";
+import { threadId } from "node:worker_threads";
 import { StromError } from "./errors.ts";
 import type { Env } from "./paths.ts";
 import { pictureToReadable, readableFile } from "./readable.ts";
 import { resize, toRgb, upright, type RawImage } from "../image/image.ts";
-import { decodePicture, encodeImage, exifOrientationOf, formatOf, pictureKind } from "../image/index.ts";
+import { decodeImage, decodePicture, encodeImage, exifOrientationOf, formatOf, imageSize, pictureKind } from "../image/index.ts";
 import { TiffError } from "../image/tiff.ts";
 import { writeInto } from "./inside.ts";
 
@@ -47,11 +49,37 @@ export function cachedThumb(root: string, sha: string, px: number): string | und
 const DECODED = new Set(["jpeg", "png", "gif", "bmp", "tiff"]);
 
 /**
+ * A picture decoded for a preview of `px`, and its full size: a JPEG at the smallest of its sizes (1/8, 1/4, 1/2) the
+ * preview is still not larger than — a photo ten times faster than whole. Not larger than the preview, only a smaller
+ * one wanted: undefined, not decoded where its size is told by its header.
+ */
+function forPreview(bytes: Uint8Array, px: number, onlySmaller: boolean): { img: RawImage; width: number; height: number } | undefined {
+  const known = imageSize(bytes);
+  if (onlySmaller && known && Math.max(known.width, known.height) <= px) return undefined;
+  const full = formatOf(bytes) === "jpeg" ? known : undefined;
+  if (!full) {
+    const img = decodePicture(bytes);
+    return { img, width: img.width, height: img.height };
+  }
+  const longer = Math.max(full.width, full.height);
+  return { img: decodeImage(bytes, { reduce: ([8, 4, 2] as const).find((r) => longer / r >= px) ?? 1 }), ...full };
+}
+
+/**
  * The preview of a file (its content `sha`) made and kept: its path. Throws a StromError `thumb.type` when it is no
  * picture strom makes a preview of here (a document, sound; HEIC, a PDF, a WebP or a TIFF this computer cannot convert),
  * `thumb.failed` when the picture cannot be read.
  */
 export function makeThumb(root: string, file: string, sha: string, px: number, env: Env): string {
+  return thumbOf(root, file, sha, px, env, false)!;
+}
+
+/** makeThumb of a picture larger than the preview; one that is not has none (undefined): the picture itself is as small. */
+export function makeSmaller(root: string, file: string, sha: string, px: number, env: Env): string | undefined {
+  return thumbOf(root, file, sha, px, env, true);
+}
+
+function thumbOf(root: string, file: string, sha: string, px: number, env: Env, onlySmaller: boolean): string | undefined {
   const have = cachedThumb(root, sha, px);
   if (have) return have;
   const head = Buffer.alloc(32);
@@ -64,7 +92,7 @@ export function makeThumb(root: string, file: string, sha: string, px: number, e
   const f = pictureKind(head);
   const name = path.basename(file);
   if (!DECODED.has(f) && f !== "heic" && f !== "pdf" && f !== "webp") throw new StromError(`${name}: no preview of ${f === "unknown" ? "this kind of file" : f.toUpperCase()} here`, { code: "thumb.type", params: { kind: f } });
-  const work = path.join(root, ".strom", "thumbs", `.convert-${process.pid}-${sha.slice(0, 12)}`);
+  const work = path.join(root, ".strom", "thumbs", `.convert-${process.pid}-${threadId}-${sha.slice(0, 12)}`);
   // a picture the system converts (a WebP; a TIFF strom does not read): its JPEG or PNG
   const converted = (kind: "webp" | "tiff"): string => {
     fs.mkdirSync(work, { recursive: true });
@@ -89,16 +117,18 @@ export function makeThumb(root: string, file: string, sha: string, px: number, e
       }
     } else if (f === "webp") source = converted("webp");
     let bytes = new Uint8Array(fs.readFileSync(source));
-    let img: RawImage;
+    let of: ReturnType<typeof forPreview>;
     try {
-      img = decodePicture(bytes);
+      of = forPreview(bytes, px, onlySmaller);
     } catch (e) {
       if (!(f === "tiff" && e instanceof TiffError)) throw e;
       bytes = new Uint8Array(fs.readFileSync(converted("tiff")));
-      img = decodePicture(bytes);
+      of = forPreview(bytes, px, onlySmaller);
     }
-    const scale = Math.min(1, px / Math.max(img.width, img.height));
-    const small = resize(img, Math.max(1, Math.round(img.width * scale)), Math.max(1, Math.round(img.height * scale)));
+    if (!of) return undefined;
+    const scale = Math.min(1, px / Math.max(of.width, of.height));
+    if (onlySmaller && scale === 1) return undefined;
+    const small = resize(of.img, Math.max(1, Math.round(of.width * scale)), Math.max(1, Math.round(of.height * scale)));
     out = encodeImage(toRgb(upright(small, formatOf(bytes) === "jpeg" ? exifOrientationOf(bytes) : undefined)), "jpeg", 82);
   } catch (e) {
     if (e instanceof StromError) throw e;
@@ -108,7 +138,7 @@ export function makeThumb(root: string, file: string, sha: string, px: number, e
   }
   const to = thumbPath(root, sha, px);
   fs.mkdirSync(path.dirname(to), { recursive: true });
-  const part = `${to}.${process.pid}.part`;
+  const part = `${to}.${process.pid}-${threadId}.part`;
   writeInto(part, out);
   try {
     fs.renameSync(part, to);

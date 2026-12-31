@@ -185,13 +185,20 @@
 //   GET <token>/image/<sha256>   one image the file names by reference: the JPEG (a file of the app's tree, media=app:
 //                          its working copy from the shared store, of its type), Cache-Control private, a year, immutable,
 //                          ETag its hash (If-None-Match: 304); never made because it is asked for — 404 image.unknown
-//                          (the app takes the file with its images in it), 400 image.sha
+//                          (the app takes the file with its images in it), 400 image.sha.
+//                          ?thumb=128|256|512 (feature ged.imageThumbs, spec 160): its small preview, a JPEG whose longer
+//                          side is that (core/thumbs.ts, made at the first ask on a thread, kept in .strom/thumbs), with
+//                          X-Strom-Thumb: <px> and an ETag of its own. An image no larger than that, or one no preview can
+//                          be made of here, comes whole as without it — no X-Strom-Thumb; never an error for that. 400
+//                          thumb.size, 503 thumb.busy (too many waiting, + Retry-After)
 //   POST <token>/images    several: {"images": [sha256…]} (1–IMAGES_AT_ONCE) → {images: [{sha, mime, bytes, data (base64)}],
 //                          missing: [not here], more: [not in this answer, its size reached: asked again]}; read only,
 //                          with its Content-Length (one cut short is no answer), never packed (base64 of JPEGs packs
 //                          little and slowly: the app waits longer for a packed one); 400 images.body. Of the files of
 //                          the app's tree only the working copies of records in the tree — never another file of the
-//                          shared store (missing)
+//                          shared store (missing). With "thumb": 128|256|512 (feature ged.imageThumbs) each as its small
+//                          preview, `thumb` at it saying so (none: the image whole, as ?thumb= above); those not made
+//                          within a few seconds in `more` (made meanwhile: asked again); 400 thumb.size
 //   GET <token>/images.ged the same as tree.ged (the address an older strom gave)
 //   GET <token>/log        what the research saved, newest first (each commit: when, what, for which task;
 //                          text: its lines as the user reads them, kinds: what each is about, sources: the S… each
@@ -1744,6 +1751,8 @@ import { censusHeldCount, censusHidden } from "./census.ts";
 import { kindCounts, kindMatches, parseKnownKinds, parseTaskKind, TASK_KINDS, taskKind, type TaskKind } from "./taskkind.ts";
 import { findAsk } from "./find.ts";
 import { Finder } from "./livefind.ts";
+import { imageSize } from "../image/index.ts";
+import { LiveThumbs } from "./livethumbs.ts";
 import { archiveRow, forHouse, houseByRef, houseIndex, houseKeyOfTask, houseRows, housesRev, houseView, listRow, researchHouses, type HouseIndex, type HouseRow } from "./houses.ts";
 import { liveReread, noContradiction, rereadRefusal, yearsOk } from "./housereread.ts";
 import { regionsBridge, regionsNow, regionSourcesOf, REGIONS_MAX } from "./houseregions.ts";
@@ -1788,6 +1797,10 @@ const GEDS_KEPT = 2;
 export const IMAGES_AT_ONCE = 500;
 /** …and an answer holds at most so many bytes of them (the rest asked again: `more`). */
 export const IMAGES_ANSWER_BYTES = 8 * 1024 * 1024;
+/** The previews asked at once (POST /images {"thumb"}) are waited for so long, one at least; the rest is `more`. */
+const IMAGE_THUMBS_MS = 3000;
+/** So many previews of images asked one by one may wait. */
+const IMAGE_THUMBS_WAITING = 1000;
 /** An image by its hash never changes: the browser keeps it a year (it is private: the bridge's address is secret). */
 const IMAGE_CACHE = "private, max-age=31536000, immutable";
 /**
@@ -3237,6 +3250,10 @@ function gzipped(bytes: Uint8Array, level: number): Promise<Buffer> {
   return new Promise((resolve, reject) => zlib.gzip(bytes, { level }, (e, out) => (e ? reject(e) : resolve(out))));
 }
 
+/** A size a small preview is made in (core/thumbs.ts). */
+const isThumbSize = (px: unknown): px is number => (THUMB_SIZES as readonly unknown[]).includes(px);
+const THUMB_SIZE_SAID = `thumb: ${THUMB_SIZES.join("|")} (the longer side in pixels)`;
+
 /** How the tree's file is asked to carry its images: ?images=ref by reference (spec 071), anything else in it as always. */
 function imagesAsked(req: Pick<http.IncomingMessage, "url">): GedImages {
   return new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("images") === "ref" ? "ref" : "data";
@@ -3274,7 +3291,7 @@ const DELETED_MAX = 2000;
 /** The most of a body of POST /material/save: 500 files with their titles and people. */
 export const MATERIAL_SAVE_BODY_MAX = 4 * 1024 * 1024;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "task.review.decided", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.lookTask", "house.researched", "house.reread", "house.regions", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "archives.sign.scope", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device", "decide.app", "house.sources", "house.request.scope", "house.request.scope.link"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "task.review.decided", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.lookTask", "house.researched", "house.reread", "house.regions", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "archives.sign.scope", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device", "decide.app", "house.sources", "house.request.scope", "house.request.scope.link", "ged.imageThumbs"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -5553,6 +5570,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   onRecentWorkedOut(root, () => keeper.keepAgain());
   // GET /find on a thread of its own, its index kept while the app searches (core/livefind.ts)
   const finder = new Finder({ root, env, note: (text) => noteLive(root, text) });
+  // the small previews of the tree's photos (GET /image/<sha>?thumb=, POST /images), made on threads (core/livethumbs.ts)
+  const thumbMaker = new LiveThumbs({ root, env, note: (text) => noteLive(root, text) });
   // What /status says that moves by itself and no file of the research tells (K063: never made again for it): set anew
   // at each ask — the phone's server, the links, the room left for originals (once it moved by more than FREE_SLACK),
   // the last 24 hours (worked out here in the background, git alone) — the text made again only when one says otherwise.
@@ -5926,18 +5945,52 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * the app takes the whole file instead).
    */
   const giveImage = async (req: http.IncomingMessage, res: http.ServerResponse, sha: string): Promise<void> => {
-    const json = (code: number, body: unknown) => void res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
+    const json = (code: number, body: unknown) => void res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(code === 503 ? { "Retry-After": "2" } : {}) }).end(JSON.stringify(body));
     if (!IMAGE_SHA.test(sha)) return json(400, refusal("/image/<sha256>: the 64 hex of an image the tree's file names (2 FILE strom-image:…)", "image.sha", { sha: sha.slice(0, 64) }));
     const tag = `"${sha}"`;
-    const headers = { "Cache-Control": IMAGE_CACHE, ETag: tag, "Access-Control-Expose-Headers": "ETag" };
+    const headers: Record<string, string> = { "Cache-Control": IMAGE_CACHE, ETag: tag, "Access-Control-Expose-Headers": "ETag" };
+    const asked = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("thumb");
+    if (asked !== null && !isThumbSize(Number(asked))) return json(400, refusal(THUMB_SIZE_SAID, "thumb.size"));
     // a file of the app's tree (spec 108): its working copy in the shared store, only of a record in the tree
     const own = treeMediaFile(root, new Settings(env, {}).shared()?.value, sha);
+    if (asked !== null) {
+      const px = Number(asked);
+      const file = imageHere(sha, own);
+      if (file) {
+        const small = { ...headers, ETag: `"${sha}-${px}"`, "X-Strom-Thumb": asked, "Access-Control-Expose-Headers": "ETag, X-Strom-Thumb" };
+        if (tagMatches(req, small.ETag)) return void res.writeHead(304, small).end();
+        let bytes = await smallImage(sha, px);
+        if (!bytes) {
+          if (thumbMaker.waiting >= IMAGE_THUMBS_WAITING) return json(503, { ...refusal("too many previews asked at once — ask again in a moment", "thumb.busy"), retry: 2 });
+          if (await thumbMaker.ask({ file, sha, px }, { now: true, gone: () => res.destroyed })) bytes = await smallImage(sha, px);
+          if (res.destroyed) return;
+        }
+        if (bytes) return void res.writeHead(200, { "Content-Type": IMAGE_MIME, "Content-Length": String(bytes.length), ...small }).end(bytes);
+      }
+      // given whole: it is no larger, or none can be made of it here (one may be later: not kept a year under this address)
+      headers["Cache-Control"] = "private, max-age=86400";
+    }
     // the browser has it (its name is its content): nothing read
     if (tagMatches(req, tag) && (own || fs.existsSync(imageFile(root, sha)))) return void res.writeHead(304, headers).end();
     const got = (await readImage(root, sha)) ?? (own ? await readTreeMedia(own.file, sha) : undefined);
     if (!got) return json(404, refusal(`no image ${sha} here: the tree's file with its images in it (/tree.ged without ?images=ref) has them all`, "image.unknown", { sha }));
     const mime = own && !fs.existsSync(imageFile(root, sha)) ? own.mime : IMAGE_MIME;
     res.writeHead(200, { "Content-Type": mime, "Content-Length": String(got.length), ...headers }).end(got);
+  };
+  /** The file of an image the bridge gives by its hash: an excerpt's kept, else one of the app's tree. */
+  const imageHere = (sha: string, own: { file: string } | undefined): string | undefined => {
+    const excerpt = imageFile(root, sha);
+    return fs.existsSync(excerpt) ? excerpt : own?.file;
+  };
+  /**
+   * The small preview of an image kept already — none when it is smaller than asked for: the image is as small itself (a
+   * preview the list of the material had made of it).
+   */
+  const smallImage = async (sha: string, px: number): Promise<Buffer | undefined> => {
+    const file = cachedThumb(root, sha, px);
+    const bytes = file ? await fs.promises.readFile(file).catch(() => undefined) : undefined;
+    const size = bytes && imageSize(bytes);
+    return size && Math.max(size.width, size.height) >= px ? bytes : undefined;
   };
   /** The bytes of a file of the app's tree, only when they still give its hash. */
   const readTreeMedia = async (file: string, sha: string): Promise<Buffer | undefined> => {
@@ -5969,17 +6022,23 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const bad = () => json(400, refusal(`the body: {"images": ["<sha256>", …]}, 1 to ${IMAGES_AT_ONCE} of them`, "images.body", { max: String(IMAGES_AT_ONCE) }));
     if (size > max) return bad();
     let asked: unknown;
+    let thumb: unknown;
     try {
-      asked = (JSON.parse(Buffer.concat(chunks).toString("utf8")) as { images?: unknown } | null)?.images;
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { images?: unknown; thumb?: unknown } | null;
+      asked = body?.images;
+      thumb = body?.thumb;
     } catch {
       return bad();
     }
     if (!Array.isArray(asked) || !asked.length || asked.length > IMAGES_AT_ONCE || asked.some((x) => typeof x !== "string" || !IMAGE_SHA.test(x.toLowerCase()))) return bad();
+    if (thumb !== undefined && !isThumbSize(thumb)) return json(400, refusal(THUMB_SIZE_SAID, "thumb.size"));
     const shas = [...new Set((asked as string[]).map((x) => x.toLowerCase()))];
     const cap = Number(env.STROM_LIVE_IMAGES_BYTES ?? IMAGES_ANSWER_BYTES);
     const shared = new Settings(env, {}).shared()?.value;
-    const images: { sha: string; mime: string; bytes: number; data: string }[] = [];
+    const images: { sha: string; mime: string; bytes: number; data: string; thumb?: number }[] = [];
     const missing: string[] = [];
+    // their small previews (spec 160): those not kept yet made on the threads, waited for a few seconds (one at least)
+    const later = thumb === undefined ? undefined : await thumbsOf(shas, shared, thumb, () => res.destroyed && !res.writableEnded);
     const more: string[] = [];
     let held = 0;
     for (const sha of shas) {
@@ -5987,13 +6046,18 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (res.destroyed) return;
       // a file of the app's tree (spec 108): its working copy in the shared store, only of a record in the tree
       const own = treeMediaFile(root, shared, sha);
+      if (later?.has(sha)) {
+        more.push(sha);
+        continue;
+      }
       if (images.length && held >= cap) {
         // the answer full: only whether it is here (the next answer reads it whole, and says missing one gone since)
         if (own || (await fs.promises.stat(imageFile(root, sha)).then(() => true, () => false))) more.push(sha);
         else missing.push(sha);
         continue;
       }
-      const excerpt = await readImage(root, sha);
+      const small = thumb !== undefined && (own || fs.existsSync(imageFile(root, sha))) ? await smallImage(sha, thumb) : undefined;
+      const excerpt = small ?? (await readImage(root, sha));
       const bytes = excerpt ?? (own ? await readTreeMedia(own.file, sha) : undefined);
       if (!bytes) {
         missing.push(sha);
@@ -6006,11 +6070,32 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         continue;
       }
       held += bytes.length;
-      images.push({ sha, mime: excerpt || !own ? IMAGE_MIME : own.mime, bytes: bytes.length, data: bytes.toString("base64") });
+      images.push({ sha, mime: excerpt || !own ? IMAGE_MIME : own.mime, bytes: bytes.length, data: bytes.toString("base64"), ...(small ? { thumb: thumb as number } : {}) });
     }
     // never packed, though the app takes it: base64 of JPEGs packs about a quarter, slower to pack than to send
     // (the app waited for its answers; the slim tree.ged is packed still)
     json(200, { images, missing, more });
+  };
+
+  /**
+   * The previews of several images made (those kept already, or not here, not waited for): the hashes of those not made
+   * yet after IMAGE_THUMBS_MS (one at least made, so an ask always brings something) — made meanwhile, asked again.
+   */
+  const thumbsOf = async (shas: readonly string[], shared: string | undefined, px: number, gone: () => boolean): Promise<Set<string>> => {
+    const later = new Set<string>();
+    const jobs: { file: string; sha: string; px: number }[] = [];
+    for (const sha of shas) {
+      const file = imageHere(sha, treeMediaFile(root, shared, sha));
+      if (file && !cachedThumb(root, sha, px)) jobs.push({ file, sha, px });
+    }
+    if (!jobs.length) return later;
+    for (const j of jobs) later.add(j.sha);
+    const waits = jobs.map((j) => thumbMaker.ask(j, { gone }).then(() => void later.delete(j.sha)));
+    let timer: NodeJS.Timeout | undefined;
+    const patience = new Promise<void>((r) => (timer = setTimeout(r, Number(env.STROM_LIVE_IMAGE_THUMBS_MS ?? IMAGE_THUMBS_MS))));
+    await Promise.race([Promise.all(waits), Promise.all([patience, later.size === shas.length ? Promise.race(waits) : undefined])]);
+    clearTimeout(timer);
+    return later;
   };
 
   /**
@@ -6742,7 +6827,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const known = tree ? (knownOriginal(tree, shared, sha) ?? workingCopyOf(tree, shared, sha)) : undefined;
         const json = (code: number, body: Record<string, unknown>) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
         const thumb = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("thumb");
-        if (thumb !== null && !(THUMB_SIZES as readonly number[]).includes(Number(thumb))) json(400, refusal(`?thumb=${THUMB_SIZES.join("|")} (the longer side in pixels)`, "thumb.size"));
+        if (thumb !== null && !isThumbSize(Number(thumb))) json(400, refusal(THUMB_SIZE_SAID, "thumb.size"));
         // queued (PUT with Prefer: respond-async), not written yet: the research has it in a moment
         else if (!known) json(404, { known: null, ...(tree && queuedShas(root).has(sha) ? { queued: true } : {}) });
         else if (thumb !== null) giveThumb(req, res, known, sha, Number(thumb));
@@ -14365,6 +14450,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         endWork();
         keeper.end();
         finder.end();
+        thumbMaker.end();
         inbox.end();
         // the queue's files wait for the next bridge; the warm writer ends once what it writes is written
         media.end();
