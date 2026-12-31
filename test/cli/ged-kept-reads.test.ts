@@ -36,7 +36,11 @@ test("tree.ged with what was read kept: the same bytes as read whole, not read a
     await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0003"], PERSON);
     await w.ok(["source", "add", "Kniha usedlíků 東京", "--kind", "other", "--date", "1900"], PERSON);
     await w.ok(["event", "add", "P0001", "EVEN", "--label", "Prodej pole", "--date", "23 DEC 1900", "--cite", "S0001", "--locator", "fol. 5", "--with", "witness:Jan Lhota (soused)"], PERSON);
-    const build = () => buildGed({ root: w.cwd, env: w.env, head: headOf(w.cwd) ?? "", version: "3.40.0", links: [], budgetMs: 0 }).bytes.toString("utf8");
+    // (when the file was made stands in it to a second, and the clock runs on: left out)
+    const build = () =>
+      buildGed({ root: w.cwd, env: w.env, head: headOf(w.cwd) ?? "", version: "3.40.0", links: [], budgetMs: 0 })
+        .bytes.toString("utf8")
+        .replace(/^1 _STROM_ASOF .*$/mu, "1 _STROM_ASOF");
 
     // (settled before and after: what the build keeps beside the research, of the files as they are then)
     const past = new Date(Date.now() - 60_000);
