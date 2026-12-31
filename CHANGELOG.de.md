@@ -47,14 +47,15 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Eigene Hooks nur so, wie sie eingeschaltet wurden:** Ändern sich die Dateien eines Hooks, startet strom ihn nicht,
   sagt warum, und ein Mensch schaltet ihn mit `strom hook on <Name>` wieder ein. Bereits eingeschaltete Hooks laufen so
   weiter, wie sie sind. Einen Hook, der nicht eingeschaltet ist, kann nur ein Mensch ausprobieren.
-- **Kleinere Änderungen und Korrekturen:** Die in der Strom-App bearbeitete Notiz einer Quelle kommt jetzt in die
-  Forschung, `strom sync undo` nimmt die Änderung zurück, und wurde die Notiz auch in der Forschung geändert, wählt ein
-  Mensch zwischen beiden. Beim erneuten Lesen einer Quelle aus einem auf der Seite liegenden Foto sah der Leser eine
-  andere Stelle der Seite, und der Ausschnitt eines HEIC-Fotos wurde stillschweigend weggelassen; beides ist behoben.
-  Ein Ordner in der Forschung, der durch eine nach außen führende Verknüpfung ersetzt wurde, wird mit einer Erklärung
-  abgelehnt; eine Forschung, die als Ganzes auf einem anderen Laufwerk liegt, funktioniert weiter. `strom house request`
-  nimmt die neuen und die unfertigen Quellen auf einmal, und ein Schritt von Hand verschwindet, sobald seine Seite
-  gelesen ist.
+- **Kleinere Änderungen und Korrekturen:** Fotos des Stammbaums, die ein verbundenes Telefon noch nicht geladen hat,
+  werden nach einer Aktualisierung von strom weiter geladen; bisher meldete das Telefon sie als fehlend. Die in der
+  Strom-App bearbeitete Notiz einer Quelle kommt jetzt in die Forschung, `strom sync undo` nimmt die Änderung zurück,
+  und wurde die Notiz auch in der Forschung geändert, wählt ein Mensch zwischen beiden. Beim erneuten Lesen einer Quelle
+  aus einem auf der Seite liegenden Foto sah der Leser eine andere Stelle der Seite, und der Ausschnitt eines HEIC-Fotos
+  wurde stillschweigend weggelassen; beides ist behoben. Ein Ordner in der Forschung, der durch eine nach außen führende
+  Verknüpfung ersetzt wurde, wird mit einer Erklärung abgelehnt; eine Forschung, die als Ganzes auf einem anderen
+  Laufwerk liegt, funktioniert weiter. `strom house request` nimmt die neuen und die unfertigen Quellen auf einmal, und
+  ein Schritt von Hand verschwindet, sobald seine Seite gelesen ist.
 
 ## 1.48.0
 

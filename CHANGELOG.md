@@ -43,12 +43,14 @@ The changes of each version in short. The full notes and the install lines are o
 - **Own hooks only as they were turned on:** when the files of a hook change, strom does not start it, says why, and a
   person turns it on again with `strom hook on <name>`. Hooks already on go on as they are. A hook that is not on can be
   tried only by a person.
-- **Smaller changes and fixes:** a source's note edited in the Strom app now comes to the research, `strom sync undo`
-  takes it back, and when it was changed in the research too, a person chooses between the two. A source read again from
-  a photo lying on its side showed the reader another place of the page, and the excerpt of a HEIC photo was left out
-  without a word; both are put right. A folder inside a research replaced by a link leading out of it is refused with an
-  explanation; a research that is on another disk as a whole works as before. `strom house request` takes the new
-  sources and the unfinished ones at once, and a step by hand goes away once its page has been read.
+- **Smaller changes and fixes:** photos of the family tree that a connected phone has not loaded yet go on loading after
+  an update of strom; until now the phone said they were missing. A source's note edited in the Strom app now comes to
+  the research, `strom sync undo` takes it back, and when it was changed in the research too, a person chooses between
+  the two. A source read again from a photo lying on its side showed the reader another place of the page, and the
+  excerpt of a HEIC photo was left out without a word; both are put right. A folder inside a research replaced by a link
+  leading out of it is refused with an explanation; a research that is on another disk as a whole works as before.
+  `strom house request` takes the new sources and the unfinished ones at once, and a step by hand goes away once its
+  page has been read.
 
 ## 1.48.0
 

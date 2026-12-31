@@ -39,11 +39,13 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Vlastní hooky jen tak, jak byly zapnuté:** když se soubory hooku změní, strom ho nespustí, řekne proč a člověk ho
   zapne znovu příkazem `strom hook on <jméno>`. Už zapnuté hooky běží dál tak, jak jsou. Hook, který zapnutý není, může
   vyzkoušet jen člověk.
-- **Menší změny a opravy:** poznámka pramene upravená v aplikaci Strom se nově přenese do výzkumu, `strom sync undo` ji
-  vrátí, a když se mezitím změnila i ve výzkumu, vybírá mezi oběma člověk. Opětovné čtení pramene z fotky ležící na boku
-  ukazovalo čtenáři jiné místo stránky a výřez u fotky HEIC se tiše vynechal; obojí je opravené. Složka uvnitř výzkumu
-  nahrazená odkazem, který vede ven, se odmítne s vysvětlením; výzkum, který je na jiném disku celý, funguje dál. `strom
-  house request` bere nové i nedokončené prameny najednou a ruční krok zmizí, jakmile se jeho stránka přečte.
+- **Menší změny a opravy:** fotky rodokmenu, které připojený telefon ještě nestihl načíst, se po aktualizaci stromu
+  načítají dál; dosud je telefon hlásil jako chybějící. Poznámka pramene upravená v aplikaci Strom se nově přenese do
+  výzkumu, `strom sync undo` ji vrátí, a když se mezitím změnila i ve výzkumu, vybírá mezi oběma člověk. Opětovné čtení
+  pramene z fotky ležící na boku ukazovalo čtenáři jiné místo stránky a výřez u fotky HEIC se tiše vynechal; obojí je
+  opravené. Složka uvnitř výzkumu nahrazená odkazem, který vede ven, se odmítne s vysvětlením; výzkum, který je na jiném
+  disku celý, funguje dál. `strom house request` bere nové i nedokončené prameny najednou a ruční krok zmizí, jakmile se
+  jeho stránka přečte.
 
 ## 1.48.0
 

@@ -43,12 +43,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Własne hooki tylko w postaci, w jakiej je włączono:** gdy pliki hooka się zmienią, strom go nie uruchamia, podaje
   dlaczego, a człowiek włącza go ponownie poleceniem `strom hook on <nazwa>`. Już włączone hooki działają dalej w
   obecnej postaci. Hook, który nie jest włączony, może wypróbować tylko człowiek.
-- **Mniejsze zmiany i poprawki:** notatka źródła zmieniona w aplikacji Strom trafia teraz do badania, `strom sync undo`
-  ją cofa, a gdy zmieniła się także w badaniu, wyboru między nimi dokonuje człowiek. Ponowne czytanie źródła ze zdjęcia
-  leżącego na boku pokazywało czytelnikowi inne miejsce strony, a wycinek zdjęcia HEIC był po cichu pomijany; jedno i
-  drugie jest poprawione. Folder wewnątrz badania zastąpiony dowiązaniem prowadzącym na zewnątrz zostaje odrzucony z
-  wyjaśnieniem; badanie, które w całości jest na innym dysku, działa dalej. `strom house request` bierze nowe i
-  niedokończone źródła naraz, a krok ręczny znika, gdy jego strona zostanie przeczytana.
+- **Mniejsze zmiany i poprawki:** zdjęcia drzewa, których połączony telefon nie zdążył jeszcze wczytać, wczytują się
+  dalej po aktualizacji stroma; dotąd telefon zgłaszał je jako brakujące. Notatka źródła zmieniona w aplikacji Strom
+  trafia teraz do badania, `strom sync undo` ją cofa, a gdy zmieniła się także w badaniu, wyboru między nimi dokonuje
+  człowiek. Ponowne czytanie źródła ze zdjęcia leżącego na boku pokazywało czytelnikowi inne miejsce strony, a wycinek
+  zdjęcia HEIC był po cichu pomijany; jedno i drugie jest poprawione. Folder wewnątrz badania zastąpiony dowiązaniem
+  prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem; badanie, które w całości jest na innym dysku, działa dalej.
+  `strom house request` bierze nowe i niedokończone źródła naraz, a krok ręczny znika, gdy jego strona zostanie
+  przeczytana.
 
 ## 1.48.0
 
