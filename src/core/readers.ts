@@ -9,7 +9,7 @@
 
 import { createHash } from "node:crypto";
 import type { Event, Name, Source, TreeConfig, UserReading } from "./model.ts";
-import type { Tree } from "./tree.ts";
+import type { Op, Tree } from "./tree.ts";
 import type { Env } from "./paths.ts";
 import { isAgent } from "./which.ts";
 
@@ -109,21 +109,35 @@ const BULK_RUN = 5;
  */
 export function bulkWrites(tree: Pick<Tree, "readOpLogs">): Set<string> {
   const out = new Set<string>();
-  for (const log of tree.readOpLogs()) {
-    const mine = log.filter((o) => o.by === "user").sort((a, b) => a.at.localeCompare(b.at));
-    let run: typeof mine = [];
-    const close = () => {
-      if (run.length >= BULK_RUN || run.some((o) => o.op.endsWith(".import"))) for (const o of run) out.add(o.sig);
-      run = [];
-    };
-    for (const o of mine) {
-      const last = run.at(-1);
-      if (last && Date.parse(o.at) - Date.parse(last.at) > BULK_GAP_MS) close();
-      run.push(o);
-    }
-    close();
-  }
+  for (const log of tree.readOpLogs()) bulkIn(log, out);
   return out;
+}
+
+/** Those of one log (bulkWrites). */
+function bulkIn(log: readonly Op[], out = new Set<string>()): Set<string> {
+  const mine = log.filter((o) => o.by === "user").sort((a, b) => a.at.localeCompare(b.at));
+  let run: typeof mine = [];
+  const close = () => {
+    if (run.length >= BULK_RUN || run.some((o) => o.op.endsWith(".import"))) for (const o of run) out.add(o.sig);
+    run = [];
+  };
+  for (const o of mine) {
+    const last = run.at(-1);
+    if (last && Date.parse(o.at) - Date.parse(last.at) > BULK_GAP_MS) close();
+    run.push(o);
+  }
+  close();
+  return out;
+}
+
+/** The writes of a source by a person's own command (none of bulkWrites), from their own file (Tree.opsPicked). */
+export function personSourceWrites(tree: Pick<Tree, "opsPicked">): Op[] {
+  return tree.opsPicked("person-source-writes-1", (log) => {
+    const mine = log.filter((o) => o.by === "user" && (o.op === "source.add" || o.op === "source.edit"));
+    if (!mine.length) return [];
+    const bulk = bulkIn(log);
+    return mine.filter((o) => !bulk.has(o.sig));
+  });
 }
 
 /**

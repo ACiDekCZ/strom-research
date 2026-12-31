@@ -57,7 +57,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Laufwerk liegt, funktioniert weiter. `strom house request` nimmt die neuen und die unfertigen Quellen auf einmal, und
   ein Schritt von Hand verschwindet, sobald seine Seite gelesen ist. Eine Forschungslinie hat eine Notiz für sich selbst,
   geschrieben in der Strom-App oder im Terminal (`strom research edit <G…> --own-note`): kein Agent liest sie, und sie
-  verlässt die Forschung nie.
+  verlässt die Forschung nie. `strom doctor` und die Suche nach dem, was eine ältere Version falsch geschrieben hat, sind
+  bei einer großen Forschung schneller.
 
 ## 1.48.0
 

@@ -46,7 +46,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   opravené. Složka uvnitř výzkumu nahrazená odkazem, který vede ven, se odmítne s vysvětlením; výzkum, který je na jiném
   disku celý, funguje dál. `strom house request` bere nové i nedokončené prameny najednou a ruční krok zmizí, jakmile se
   jeho stránka přečte. Linie výzkumu má poznámku pro sebe, psanou v aplikaci Strom nebo v terminálu
-  (`strom research edit <G…> --own-note`): agent ji nečte a výzkum ji nikam nepošle.
+  (`strom research edit <G…> --own-note`): agent ji nečte a výzkum ji nikam nepošle. `strom doctor` a hledání
+  toho, co starší verze zapsala špatně, jsou u velkého výzkumu rychlejší.
 
 ## 1.48.0
 

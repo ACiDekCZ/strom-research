@@ -58,6 +58,12 @@ const IMAGE_WAKE = /^(T\p{N}+) wake: images of (B\p{N}+) arrived$/u;
 /** The wake's note of a task that waited for images (awaits): woken by its own book — right then and now. */
 const WAITED_FOR_IMAGES = /^\p{N}+ images? of (B\p{N}+) registered \(it waited for images /u;
 
+/** The wakes by images alone, from their own file (Tree.opsKept): the whole history is hundreds of megabytes. */
+const imageWakes = (tree: Tree): Op[] => tree.opsKept("image-wakes-1", (o) => o.op === "task.wake" && IMAGE_WAKE.test(o.summary));
+
+/** The last wake by images of the task's own among these, the book whose images woke it. */
+const lastWake = (ops: Op[], task: string): number => ops.findLastIndex((o) => o.op === "task.wake" && IMAGE_WAKE.exec(o.summary)?.[1] === task);
+
 /** Why images of `book` should not have woken the task as it is now, or nothing when they should. */
 function wrongWake(t: Task, book: string): WokenWhy | undefined {
   if (t.awaitsCheck) return "check";
@@ -71,25 +77,40 @@ export function wokenWaitFixes(tree: Tree): WokenWaitFindings {
   // only a wake by images keeps what it waited on (any other change takes it away): nothing else needs the history read
   const candidates = tree.list<Task>("task").filter((t) => (t.state === "open" || t.state === "doing") && !t.retracted && (t.awaitsCheck || t.waitingOn));
   if (!candidates.length) return out;
-  const ids = new Set(candidates.map((t) => t.id));
-  const opsOf = new Map<string, Op[]>();
-  for (const o of tree.readOps())
-    for (const id of o.targets)
-      if (ids.has(id)) {
-        const list = opsOf.get(id) ?? [];
-        list.push(o);
-        opsOf.set(id, list);
-      }
-  for (const t of candidates.sort((a, b) => idOrder(a.id, b.id))) {
-    const ops = (opsOf.get(t.id) ?? []).sort((a, b) => a.at.localeCompare(b.at));
-    const wakeAt = ops.findLastIndex((o) => o.op === "task.wake" && IMAGE_WAKE.exec(o.summary)?.[1] === t.id);
-    if (wakeAt < 0) continue;
-    const wake = ops[wakeAt]!;
-    const book = IMAGE_WAKE.exec(wake.summary)![2]!;
+  /** The operations of these tasks, each task's by when they were written. */
+  const byTask = (ops: Op[], ids: ReadonlySet<string>): Map<string, Op[]> => {
+    const of = new Map<string, Op[]>();
+    for (const o of ops)
+      for (const id of o.targets)
+        if (ids.has(id)) {
+          const list = of.get(id) ?? [];
+          list.push(o);
+          of.set(id, list);
+        }
+    for (const list of of.values()) list.sort((a, b) => a.at.localeCompare(b.at));
+    return of;
+  };
+  // the wakes first, which of them was wrong: the whole history is read only for a task one of them is
+  const wakesOf = byTask(imageWakes(tree), new Set(candidates.map((t) => t.id)));
+  const wrong = new Map<string, { book: string; why: WokenWhy }>();
+  for (const t of candidates) {
+    const wakes = wakesOf.get(t.id) ?? [];
+    const at = lastWake(wakes, t.id);
+    if (at < 0) continue;
+    const book = IMAGE_WAKE.exec(wakes[at]!.summary)![2]!;
     // a task that waited for images of that book: woken by it, right
     if (t.notes.some((n) => WAITED_FOR_IMAGES.exec(n.text)?.[1] === book)) continue;
     const why = wrongWake(t, book);
-    if (!why) continue;
+    if (why) wrong.set(t.id, { book, why });
+  }
+  if (!wrong.size) return out;
+  const opsOf = byTask(tree.readOps(), new Set(wrong.keys()));
+  for (const t of candidates.filter((c) => wrong.has(c.id)).sort((a, b) => idOrder(a.id, b.id))) {
+    const { book, why } = wrong.get(t.id)!;
+    const ops = opsOf.get(t.id) ?? [];
+    const wakeAt = lastWake(ops, t.id);
+    if (wakeAt < 0) continue;
+    const wake = ops[wakeAt]!;
     if (wakeAt < ops.length - 1 || t.state !== "open") {
       out.left.push({ task: t.id, what: t.what, subject: [...t.subject], recordset: book, why });
       continue;

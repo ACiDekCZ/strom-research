@@ -52,7 +52,7 @@ The changes of each version in short. The full notes and the install lines are o
   `strom house request` takes the new sources and the unfinished ones at once, and a step by hand goes away once its
   page has been read. A line of research has a note for oneself, written in
   the Strom app or in the terminal (`strom research edit <G…> --own-note`): no agent reads it and it never leaves the
-  research.
+  research. `strom doctor` and the look for what an older version left wrong are faster on a large research.
 
 ## 1.48.0
 

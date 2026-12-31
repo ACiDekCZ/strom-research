@@ -53,8 +53,7 @@ export interface SharperWaitFix {
 /** When each task began to wait: its awaits.since, else its last task.wait (and who wrote it). */
 function lastWaits(tree: Tree, ids: ReadonlySet<string>): Map<string, { at: number; by: string }> {
   const out = new Map<string, { at: number; by: string }>();
-  for (const o of tree.readOps()) {
-    if (o.op !== "task.wait") continue;
+  for (const o of tree.opsKept("task-waits-1", (x) => x.op === "task.wait")) {
     for (const id of o.targets) if (ids.has(id)) out.set(id, { at: Date.parse(o.at), by: o.by });
   }
   return out;

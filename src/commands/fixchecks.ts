@@ -23,7 +23,7 @@ import { stromLauncher } from "../core/self.ts";
 import type { Env } from "../core/paths.ts";
 import { median, readJournal } from "../core/readstats.ts";
 import { metricsDir } from "../core/metrics.ts";
-import { runGit } from "../core/git.ts";
+import { headCommit, runGit } from "../core/git.ts";
 import { READER_MS_MAX, readExpectDefault } from "../core/live-read.ts";
 import { foldText } from "../core/text.ts";
 import { loadReadings, type Block, type Reading } from "./readings.ts";
@@ -136,6 +136,8 @@ export interface FixFindings {
 export interface FixEnv {
   shared: string | undefined;
   reader?: { agent: string; model: string | undefined };
+  /** The research's readings, read once for all the checks of one look (fixStates). */
+  readings?: () => Reading[];
 }
 
 /** The agent and model of strom read's readers here now, and the shared folder. */
@@ -237,15 +239,41 @@ export function unclearOf(b: Pick<Finding, "entries" | "illegible" | "text">): n
   return (b.text.match(/\[\?\]/gu)?.length ?? 0) + (b.illegible?.length ?? 0);
 }
 
-/** When each report under notes/readings came into the research (git), by its file name — asked once, only when needed. */
-function addedTimes(root: string): Map<string, number> {
+/**
+ * When each report under notes/readings came into the research (git), by its file name — asked once, only when needed.
+ * Kept with the commit it was told at (.strom/cache/readings-added.json) and only the commits since asked for: the whole
+ * history of a long research takes git ten seconds and more, after every commit again. A history written anew (that commit
+ * no more in it) is asked for whole.
+ */
+export function addedTimes(tree: Pick<Tree, "root" | "dryRun">): Map<string, number> {
+  const { root } = tree;
+  const file = path.join(root, ".strom", "cache", "readings-added.json");
+  const now = headCommit(root);
+  let kept: { v: number; head: string; times: Record<string, number> } | undefined;
+  try {
+    const k = readJsonIfExists<NonNullable<typeof kept>>(file);
+    if (k?.v === 1 && /^[0-9a-f]{40,64}$/u.test(k.head) && k.times && typeof k.times === "object" && Object.values(k.times).every(Number.isFinite)) kept = k;
+  } catch {
+    // unreadable: the whole history asked for
+  }
+  if (kept && kept.head === now) return new Map(Object.entries(kept.times));
+  if (kept && (!now || runGit(root, ["merge-base", "--is-ancestor", kept.head, now]).status !== 0)) kept = undefined;
+  const r = runGit(root, ["log", "--diff-filter=A", "--format=@%cI", "--name-only", ...(kept ? [`${kept.head}..${now}`] : now ? [now] : []), "--", "notes/readings"]);
+  if (r.status !== 0) return new Map();
   const out = new Map<string, number>();
-  const r = runGit(root, ["log", "--diff-filter=A", "--format=@%cI", "--name-only", "--", "notes/readings"]);
-  if (r.status !== 0) return out;
   let t = NaN;
   for (const line of r.stdout.split("\n")) {
     if (line.startsWith("@")) t = Date.parse(line.slice(1));
+    // (newest first: a report added twice is as old as its first time)
     else if (line.trim() && Number.isFinite(t)) out.set(path.basename(line.trim(), ".md"), t);
+  }
+  for (const [name, at] of Object.entries(kept?.times ?? {})) out.set(name, at);
+  if (now && !tree.dryRun) {
+    try {
+      writeFileAtomic(file, JSON.stringify({ v: 1, head: now, times: Object.fromEntries(out) }));
+    } catch {
+      // a read-only folder: the file is only a help
+    }
   }
   return out;
 }
@@ -293,7 +321,7 @@ function blindReducedDetect(tree: Tree, env: FixEnv): FixFindings {
   const media = tree.list<Media>("media");
   const byId = new Map(media.map((m) => [m.id, m]));
   const sources = tree.list<Source>("source").filter((s) => !s.retracted);
-  const readings = loadReadings(tree);
+  const readings = env.readings?.() ?? loadReadings(tree);
   // when each reading began (its readers, this computer)
   const began = new Map<string, number>();
   const capOf = new Map<string, number>();
@@ -334,7 +362,7 @@ function blindReducedDetect(tree: Tree, env: FixEnv): FixFindings {
   const timeOf = (r: Reading): number | undefined => {
     const b = began.get(r.stem);
     if (b !== undefined) return b;
-    added ??= addedTimes(tree.root);
+    added ??= addedTimes(tree);
     const times = r.reports.map((n) => added!.get(n)).filter((t): t is number => t !== undefined);
     return times.length ? Math.min(...times) : undefined;
   };
@@ -692,6 +720,9 @@ function newModelDetect(tree: Tree, env: FixEnv): FixFindings {
   };
   const media = tree.list<Media>("media").filter((m) => !m.retracted);
   const byId = new Map(media.map((m) => [m.id, m]));
+  // the whole images by their book and number, the first of each
+  const whole = new Map<string, Media>();
+  for (const m of media) if (!m.part && m.image !== undefined && !whole.has(`${m.recordset}|${m.image}`)) whole.set(`${m.recordset}|${m.image}`, m);
   const sources = tree.list<Source>("source").filter((s) => !s.retracted);
   const confirmed = new Set(sources.map((s) => s.reading).filter((r): r is string => !!r));
   const { conflicted, direct, facts } = useOf(tree);
@@ -705,7 +736,7 @@ function newModelDetect(tree: Tree, env: FixEnv): FixFindings {
   const noteNow = (k: string, t: number) => readNow.set(k, [...(readNow.get(k) ?? []), t]);
 
   // strom read: each image of each reading
-  const readings = loadReadings(tree);
+  const readings = env.readings?.() ?? loadReadings(tree);
   // a fix's own readings again: held against the earlier ones by its task, never offered again
   const byFix = fixReadings(tree, readings);
   const imagesOf = new Map<string, { r: Reading; t: number; blocks: Block[]; key: string }[]>();
@@ -716,7 +747,7 @@ function newModelDetect(tree: Tree, env: FixEnv): FixFindings {
     const at = Number.isFinite(t) ? new Date(t).toISOString() : undefined;
     const byImage = new Map<string, Block[]>();
     for (const b of r.blocks) {
-      const m = (b.media ? byId.get(b.media) : undefined) ?? media.find((x) => !x.part && x.recordset === b.recordset && b.num !== undefined && x.image === b.num);
+      const m = (b.media ? byId.get(b.media) : undefined) ?? (b.num !== undefined ? whole.get(`${b.recordset}|${b.num}`) : undefined);
       if (m) byImage.set(m.id, [...(byImage.get(m.id) ?? []), b]);
     }
     for (const [id, blocks] of byImage) {
@@ -1340,8 +1371,11 @@ export function decisionChange(id: string, decision: FixDecision["decision"] | u
 /** (`keep` false: what waits not kept — a research nothing may be written to, its backup not made.) */
 export function fixStates(tree: Tree, env: FixEnv, o: { keep?: boolean; checks?: readonly FixCheck[] } = {}): FixState[] {
   const before = fixesStamp(tree, env);
+  // the readings read once for all the checks of this look (every report of the research)
+  let readings: Reading[] | undefined;
+  const here: FixEnv = { ...env, readings: () => (readings ??= loadReadings(tree)) };
   const states = (o.checks ?? checksHere(tree)).map((check) => {
-    const found = check.detect(tree, env);
+    const found = check.detect(tree, here);
     const key = decisionKeyOf(tree, check, env);
     const decision = decisionOf(tree.config, key);
     const state: FixStateName = decision?.decision === "declined" ? "declined" : foundCount(found) ? "pending" : decision ? "fixed" : "nothing";

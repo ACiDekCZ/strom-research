@@ -1399,7 +1399,8 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
         try {
           got = await carry(bridge, { ...r, p: checked.path }, body, device);
         } catch (e) {
-          note(`a request of the device ${device.id} not carried to the bridge: ${(e as Error).message}`);
+          // which one (its path alone, never what it asks with): a slow answer is looked for by it
+          note(`a request of the device ${device.id} (${r.m} ${checked.path.slice(0, 120)}) not carried to the bridge: ${(e as Error).message}`);
           const failed = json(502, refusal("the research's bridge did not answer", "bridge.down"));
           // (a bridge not reached took nothing; one that stopped answering may have written)
           return (e as NodeJS.ErrnoException).code === "ECONNREFUSED" ? failed : { ...failed, unsure: true };

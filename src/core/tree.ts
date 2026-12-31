@@ -1364,6 +1364,11 @@ export class Tree {
    * its version: another filter, another name.
    */
   opsKept(name: string, keep: (op: Op) => boolean): Op[] {
+    return this.opsPicked(name, (log) => log.filter(keep));
+  }
+
+  /** opsKept where one operation alone does not tell (a run of many in its log): `pick` takes a whole log's, in its order. */
+  opsPicked(name: string, pick: (log: Op[]) => Op[]): Op[] {
     const file = path.join(this.root, ".strom", "cache", `ops-${name}.json`);
     let stored: Record<string, { size: number; mtimeNs: string; ops: Op[] }> = {};
     try {
@@ -1403,7 +1408,7 @@ export class Tree {
         out.push(...held.ops);
         continue;
       }
-      const ops = opsOfFile(f).filter(keep);
+      const ops = pick(opsOfFile(f));
       out.push(...ops);
       changed = true;
       // kept only as read whole (opsOfFile keeps it only when it did not change while it was read)

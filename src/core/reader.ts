@@ -322,8 +322,19 @@ const FIELD = /^\s*(?:[-*]\s+)?\**(\p{L}+)\**\s*:\**\s*(.*)$/u;
 const NONE = new Set(["none", "nothing", "no", "na", "n", "nil", "nic", "zadne", "zadny", "zadna", "neni", "nichts", "kein", "keine", "keiner", "keines", "brak", "nie", "nema", "nemam", "нет", "ничего", "немає", "нема", "ninguno", "nada", "aucun", "rien", "nessuno", "niente"]);
 const LEGIBLE = /^(?:(?:all|everything|fully|vse|vsechno|alles|komplett|uplne|wszystko|все)\s+)?(?:(?:is|je|ist|jest)\s+)?(?:gut\s+)?(?:legible|readable|citelne|citelny|lesbar|czytelne|читаемо|разборчиво)$/u;
 
+/**
+ * Five words and more: neither of the two (NONE goes with at most four, LEGIBLE has at most four) — told without folding
+ * the text, which costs seconds over all the reports of a long research.
+ */
+const FIVE_WORDS = /^[^\p{L}\p{N}\u0300-\u036f]*(?:[\p{L}\p{N}][\p{L}\p{N}\u0300-\u036f]*[^\p{L}\p{N}\u0300-\u036f]+){4}[\p{L}\p{N}]/u;
+
 /** A value that says nothing: "—", "none", "nic", "all legible", "none — everything legible". */
 export function saysNothing(v: string): boolean {
+  return !FIVE_WORDS.test(v) && saysNothingFolded(v);
+}
+
+/** saysNothing told from the folded text alone. */
+export function saysNothingFolded(v: string): boolean {
   const folded = foldText(v).replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim();
   if (!folded) return true;
   const words = folded.split(" ");

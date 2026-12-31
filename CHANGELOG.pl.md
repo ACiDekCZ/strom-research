@@ -52,6 +52,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   `strom house request` bierze nowe i niedokończone źródła naraz, a krok ręczny znika, gdy jego strona zostanie
   przeczytana. Linia badań ma notatkę dla siebie, pisaną w aplikacji Strom albo
   w terminalu (`strom research edit <G…> --own-note`): agent jej nie czyta i nigdy nie opuszcza badania.
+  `strom doctor` i szukanie tego, co starsza wersja zapisała źle, są w dużym badaniu szybsze.
 
 ## 1.48.0
 
