@@ -184,15 +184,17 @@
 //                          event ged on /events says the same as a making starts and ends ({building, …}).
 //   GET <token>/image/<sha256>   one image the file names by reference: the JPEG (a file of the app's tree, media=app:
 //                          its working copy from the shared store, of its type), Cache-Control private, a year, immutable,
-//                          ETag its hash (If-None-Match: 304); never made because it is asked for — 404 image.unknown
-//                          (the app takes the file with its images in it), 400 image.sha.
+//                          ETag its hash (If-None-Match: 304); 404 image.unknown: no file for the app names it (the app
+//                          takes the file with its images in it), 503 image.making (+ Retry-After): one not here though a
+//                          file may name it, the tree's file made again for it (once for all who ask), 400 image.sha.
 //                          ?thumb=128|256|512 (feature ged.imageThumbs, spec 160): its small preview, a JPEG whose longer
 //                          side is that (core/thumbs.ts, made at the first ask on a thread, kept in .strom/thumbs), with
 //                          X-Strom-Thumb: <px> and an ETag of its own. An image no larger than that, or one no preview can
 //                          be made of here, comes whole as without it — no X-Strom-Thumb; never an error for that. 400
 //                          thumb.size, 503 thumb.busy (too many waiting, + Retry-After)
 //   POST <token>/images    several: {"images": [sha256…]} (1–IMAGES_AT_ONCE) → {images: [{sha, mime, bytes, data (base64)}],
-//                          missing: [not here], more: [not in this answer, its size reached: asked again]}; read only,
+//                          missing: [not here], more: [not in this answer, its size reached, or not here and the
+//                          tree's file made again for them now (waited for a few seconds): asked again]}; read only,
 //                          with its Content-Length (one cut short is no answer), never packed (base64 of JPEGs packs
 //                          little and slowly: the app waits longer for a packed one); 400 images.body. Of the files of
 //                          the app's tree only the working copies of records in the tree — never another file of the
@@ -1799,6 +1801,10 @@ export const IMAGES_AT_ONCE = 500;
 export const IMAGES_ANSWER_BYTES = 8 * 1024 * 1024;
 /** The previews asked at once (POST /images {"thumb"}) are waited for so long, one at least; the rest is `more`. */
 const IMAGE_THUMBS_MS = 3000;
+/** Images asked for that are not here are waited for so long while the tree's file is made again (the app itself waits a minute); then `more`. */
+const IMAGES_AGAIN_MS = 5000;
+/** The tree's file made again for its images: after one that failed, or that brought all it names, not sooner than this. */
+const IMAGES_AGAIN_REST_MS = 30_000;
 /** So many previews of images asked one by one may wait. */
 const IMAGE_THUMBS_WAITING = 1000;
 /** An image by its hash never changes: the browser keeps it a year (it is private: the bridge's address is secret). */
@@ -5848,13 +5854,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   // the time new images are made for (STROM_LIVE_IMAGES_MS: tests, a file with its images left for later)
   const imagesMs = Number(env.STROM_LIVE_IMAGES_MS ?? LIVE_IMAGES_MS);
-  const makeGed = async (version: string | undefined, images: GedImages = "data", media = false): Promise<GedMade> => {
+  // `again`: that one is made anew though the research did not change (images it names, or left for later, are asked for)
+  const makeGed = async (version: string | undefined, images: GedImages = "data", media = false, again?: GedMade): Promise<GedMade> => {
     for (;;) {
       const h = headHere();
       const { offered, variant } = variantOf(version, images, media);
       // made again for another version of the app (two windows, two versions: each gets what it reads)
       const kept = geds.get(variant);
-      if (kept && kept.head === h) {
+      if (kept && kept.head === h && kept !== again) {
         madeFor.set(kept, variant);
         return kept;
       }
@@ -5866,7 +5873,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       }
       if (!making) {
         const job = async () => {
-          const stored = await storedGed(root, env, variant, h);
+          const stored = again?.head === h ? undefined : await storedGed(root, env, variant, h);
           if (stored) {
             madeFor.set(stored, variant);
             return stored;
@@ -5910,6 +5917,59 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return making.done;
     }
   };
+  // the tree's files made again for their images: when, and whether it brought more of those left for later
+  const madeAgain = new WeakMap<GedMade, { at: number; more: boolean }>();
+  let againFailed = 0;
+  const imageGone = (sha: string): boolean => !fs.existsSync(imageFile(root, sha));
+  const leftForLater = (made: GedMade): number => made.left.sources.filter((x) => x.omitted.why === "later").length;
+  /**
+   * Images the app asks for that are not here, brought back: the tree's file for that app made when none is of the head
+   * now, or made again when the one there is names them (.strom/cache removed) or left some for later — on its thread,
+   * once for all who ask, only while `wanted` says somebody waits. It ends when they are here or the file has them not.
+   */
+  const bringImages = async (shas: readonly string[], version: string | undefined, wanted: () => boolean): Promise<void> => {
+    // the file as the app follows it; not known (a bridge just started): with the tree's files, as the app asks for it
+    const follows = gedFollow ? !!gedFollow.media : true;
+    const h = headHere();
+    const media = [follows, !follows].find((m) => geds.get(variantOf(version, "ref", m).variant)?.head === h) ?? follows;
+    let made = await makeGed(version, "ref", media);
+    while (wanted()) {
+      const gone = shas.filter(imageGone);
+      if (!gone.length) return;
+      const was = madeAgain.get(made);
+      const names = made.images?.length ? new Set(made.images) : undefined;
+      const rested = !was || Date.now() - was.at >= IMAGES_AGAIN_REST_MS;
+      const left = leftForLater(made);
+      if (!(rested && gone.some((sha) => names?.has(sha))) && !(left && (rested || was.more))) return;
+      const now = await makeGed(version, "ref", media, made);
+      if (now !== made && !madeAgain.has(now)) madeAgain.set(now, { at: Date.now(), more: leftForLater(now) < left });
+      made = now;
+    }
+  };
+  /**
+   * Of the images asked for, those to ask for again: not here now, the tree's file being made for them (bringImages).
+   * Waited for a few seconds, not at all when the answer has others to give (`some`). None: what is not here now is
+   * not to be had (found 2026-12-31: an app loading the photos of a file from before an update was told they were
+   * missing for good).
+   */
+  const imagesAgain = async (shas: readonly string[], version: string | undefined, some: boolean, gone: () => boolean): Promise<Set<string>> => {
+    if (!shas.length || Date.now() - againFailed < IMAGES_AGAIN_REST_MS) return new Set();
+    let waits = true;
+    let timer: NodeJS.Timeout | undefined;
+    const patience = new Promise<"later">((r) => (timer = setTimeout(() => r("later"), some ? 0 : Number(env.STROM_LIVE_IMAGES_WAIT_MS ?? IMAGES_AGAIN_MS))));
+    const brought = bringImages(shas, version, () => waits && !gone()).then(
+      () => "done" as const,
+      (e) => {
+        if (Date.now() - againFailed >= IMAGES_AGAIN_REST_MS) noteLive(root, `the tree's file not made for its images: ${errorText(e)}`);
+        againFailed = Date.now();
+        return "done" as const;
+      },
+    );
+    const how = await Promise.race([brought, patience]);
+    waits = false;
+    clearTimeout(timer);
+    return new Set(how === "later" ? shas.filter(imageGone) : []);
+  };
   /**
    * The tree asked with ?stale=1 (feature ged.stale): the last one made of its variant at once, though the research
    * changed since — X-Strom-Head its head, X-Strom-Stale: 1 and X-Strom-Head-Now the head now; the tree of the head now
@@ -5939,12 +5999,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 
   /**
    * One image of the tree's file by its hash (GET /image/<sha256>, spec 071): its JPEG as kept when a file was made
-   * with it (core/liveimages.ts) — never made because it is asked for — or a file of the app's tree (spec 108, media=app):
+   * with it (core/liveimages.ts), the file made again for one that is gone (imagesAgain), or a file of the app's tree (spec 108, media=app):
    * the working copy of a record in the tree from the shared store, of its own type (core/treemedia.ts). Unchanging (its content is its name): kept by
    * the browser for a year, ETag its hash (If-None-Match: 304). Refused: 400 image.sha, 404 image.unknown (not here:
-   * the app takes the whole file instead).
+   * the app takes the whole file instead), 503 image.making (the file being made for it: asked again).
    */
-  const giveImage = async (req: http.IncomingMessage, res: http.ServerResponse, sha: string): Promise<void> => {
+  const giveImage = async (req: http.IncomingMessage, res: http.ServerResponse, sha: string, version: string | undefined): Promise<void> => {
     const json = (code: number, body: unknown) => void res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(code === 503 ? { "Retry-After": "2" } : {}) }).end(JSON.stringify(body));
     if (!IMAGE_SHA.test(sha)) return json(400, refusal("/image/<sha256>: the 64 hex of an image the tree's file names (2 FILE strom-image:…)", "image.sha", { sha: sha.slice(0, 64) }));
     const tag = `"${sha}"`;
@@ -5953,6 +6013,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (asked !== null && !isThumbSize(Number(asked))) return json(400, refusal(THUMB_SIZE_SAID, "thumb.size"));
     // a file of the app's tree (spec 108): its working copy in the shared store, only of a record in the tree
     const own = treeMediaFile(root, new Settings(env, {}).shared()?.value, sha);
+    if (!own && imageGone(sha)) {
+      const again = await imagesAgain([sha], version, false, () => res.destroyed);
+      if (res.destroyed) return;
+      if (again.size) return json(503, { ...refusal("the tree's file is being made for this image — ask again in a moment", "image.making"), retry: 2 });
+    }
     if (asked !== null) {
       const px = Number(asked);
       const file = imageHere(sha, own);
@@ -6002,11 +6067,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * Several images of the tree's file by their hashes (POST /images {"images": [sha256…]}, spec 071): read only. Each
    * given whole as base64 with its hash, kind and size, in the order asked, until the answer holds IMAGES_ANSWER_BYTES
    * of them (one at least); those beyond in `more` (asked again), those not here in `missing` (the app takes the whole
-   * file for them). The answer has its length: one cut short is never taken as whole; it is never packed (gzip). Refused: 400 images.body (not
+   * file for them) — or in `more` too while the tree's file is made for them (imagesAgain). The answer has its length:
+   * one cut short is never taken as whole; it is never packed (gzip). Refused: 400 images.body (not
    * {"images": [64 hex…]}, none, more than IMAGES_AT_ONCE). The files of the app's tree (spec 108) too, each of its own
    * type: only the working copies of records in the tree, never another file of the shared store.
    */
-  const giveImages = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+  const giveImages = async (req: http.IncomingMessage, res: http.ServerResponse, version: string | undefined) => {
     const json = (code: number, body: unknown) => {
       if (res.headersSent) return;
       const text = JSON.stringify(body);
@@ -6037,8 +6103,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const shared = new Settings(env, {}).shared()?.value;
     const images: { sha: string; mime: string; bytes: number; data: string; thumb?: number }[] = [];
     const missing: string[] = [];
+    // those not here: brought back when a file of the tree has them
+    const lost = shas.filter((sha) => imageGone(sha) && !treeMediaFile(root, shared, sha));
+    const again = await imagesAgain(lost, version, lost.length < shas.length, () => res.destroyed);
     // their small previews (spec 160): those not kept yet made on the threads, waited for a few seconds (one at least)
-    const later = thumb === undefined ? undefined : await thumbsOf(shas, shared, thumb, () => res.destroyed && !res.writableEnded);
+    const here = again.size ? shas.filter((sha) => !again.has(sha)) : shas;
+    const later = thumb === undefined || !here.length ? undefined : await thumbsOf(here, shared, thumb, () => res.destroyed && !res.writableEnded);
     const more: string[] = [];
     let held = 0;
     for (const sha of shas) {
@@ -6046,7 +6116,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (res.destroyed) return;
       // a file of the app's tree (spec 108): its working copy in the shared store, only of a record in the tree
       const own = treeMediaFile(root, shared, sha);
-      if (later?.has(sha)) {
+      if (again.has(sha) || later?.has(sha)) {
         more.push(sha);
         continue;
       }
@@ -6772,9 +6842,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, experimentsWrite());
       return;
     }
-    // the images of the tree's file by their hashes, several at once (read only: nothing written, nothing made)
+    // the images of the tree's file by their hashes, several at once (read only: nothing of the research written)
     if (req.method === "POST" && t === token && what === "images" && !sub) {
-      giveImages(req, res).catch((e) => failed(req, res, e));
+      giveImages(req, res, version).catch((e) => failed(req, res, e));
       return;
     }
     if ((req.method === "GET" || req.method === "POST" || ((req.method === "DELETE" || req.method === "PUT") && sub === "devices" && devicesOn(env))) && t === token && what === "phone") {
@@ -7311,7 +7381,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // a tree for the app being made (feature ged.building): at once, nothing made or waited for
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(gedState()));
       } else if (what === "image" && sub && !act) {
-        giveImage(req, res, decoded(sub).toLowerCase()).catch((e) => failed(req, res, e));
+        giveImage(req, res, decoded(sub).toLowerCase(), version).catch((e) => failed(req, res, e));
       } else if (what === "events") {
         statusVersion = version;
         // its hello waited for whatever it takes (nothing to say meanwhile; the stream has no patience of its own)

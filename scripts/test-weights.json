@@ -360,6 +360,7 @@
   "test/cli/live-holds.test.ts": 7.6,
   "test/cli/live-idle.test.ts": 5.4,
   "test/cli/live-image-thumbs.test.ts": 13.4,
+  "test/cli/live-images-again.test.ts": 12,
   "test/cli/live-images-ref.test.ts": 11.1,
   "test/cli/live-left.test.ts": 11.9,
   "test/cli/live-main-person.test.ts": 6.6,

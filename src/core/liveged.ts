@@ -316,9 +316,58 @@ async function writeWhole(file: string, data: string | Uint8Array): Promise<void
   await fs.promises.rename(part, file);
 }
 
+/** A file kept on disk by its stamp: whose strom made it (none: not whole), when, whether it names its images. */
+interface Stored {
+  name: string;
+  strom: string | undefined;
+  at: number;
+  images: boolean;
+}
+
+/** The files kept on disk, each by its stamp (`but`: one left out). */
+async function storedStamps(dir: string, but?: string): Promise<Stored[]> {
+  const out: Stored[] = [];
+  let files: string[];
+  try {
+    files = await fs.promises.readdir(dir);
+  } catch {
+    return out;
+  }
+  for (const f of files) {
+    const name = /^([0-9a-f]{16})\.json$/.exec(f)?.[1];
+    if (!name || name === but) continue;
+    try {
+      const file = path.join(dir, f);
+      const was = JSON.parse(await fs.promises.readFile(file, "utf8")) as GedStamp;
+      out.push({ name, strom: (JSON.parse(was.variant) as { strom?: string }).strom, at: (await fs.promises.stat(file)).mtimeMs, images: !!was.images });
+    } catch {
+      out.push({ name, strom: undefined, at: -1, images: false });
+    }
+  }
+  return out;
+}
+
+/**
+ * The files of another strom to be removed, and whether this strom has a file with its images by reference of its own
+ * (`now`: the one just made is). Until it has, the newest such file of another strom stays with the images it names: an
+ * app that has that file loads its images from here still — a research that did not change gives it no reason to ask
+ * for a new file, and the images removed at an update were never to be had again (found 2026-12-31: 2397 photos of a
+ * phone). At most one set of images more is kept so.
+ */
+function ofOthers(stored: readonly Stored[], now = false): { gone: string[]; own: boolean } {
+  const own = now || stored.some((x) => x.strom === VERSION && x.images);
+  const others = stored.filter((x) => x.strom !== VERSION);
+  const held = own ? undefined : others.filter((x) => x.images).sort((a, b) => b.at - a.at)[0];
+  return { gone: others.filter((x) => x !== held).map((x) => x.name), own };
+}
+
+const dropStored = async (dir: string, name: string): Promise<void> => {
+  for (const ext of ["json", "ged"]) await fs.promises.rm(path.join(dir, `${name}.${ext}`), { force: true });
+};
+
 /**
  * The file made kept on disk for its variant (written whole: the file first, then its stamp); the other variants beyond
- * the newest STORED_VARIANTS, and those of another strom, go.
+ * the newest STORED_VARIANTS, and those of another strom (ofOthers), go.
  */
 export async function storeGed(root: string, variant: string, made: GedMade): Promise<void> {
   const dir = gedStoreDir(root);
@@ -336,27 +385,17 @@ export async function storeGed(root: string, variant: string, made: GedMade): Pr
   await writeWhole(path.join(dir, `${name}.ged`), made.bytes);
   await writeWhole(path.join(dir, `${name}.json`), JSON.stringify(stamp));
   // the variants kept: this one and the newest others of this strom
-  const others: { name: string; at: number }[] = [];
-  for (const f of await fs.promises.readdir(dir)) {
-    const m = /^([0-9a-f]{16})\.json$/.exec(f);
-    if (!m || m[1] === name) continue;
-    try {
-      const was = JSON.parse(await fs.promises.readFile(path.join(dir, f), "utf8")) as GedStamp;
-      const strom = (JSON.parse(was.variant) as { strom?: string }).strom;
-      others.push({ name: m[1]!, at: strom === VERSION ? (await fs.promises.stat(path.join(dir, f))).mtimeMs : -1 });
-    } catch {
-      others.push({ name: m[1]!, at: -1 });
-    }
-  }
-  others.sort((a, b) => b.at - a.at);
-  for (const o of others.filter((o, i) => o.at < 0 || i >= STORED_VARIANTS - 1)) for (const ext of ["json", "ged"]) await fs.promises.rm(path.join(dir, `${o.name}.${ext}`), { force: true });
+  const stored = await storedStamps(dir, name);
+  const { gone, own } = ofOthers(stored, !!made.images);
+  const older = stored.filter((x) => x.strom === VERSION).sort((a, b) => b.at - a.at).slice(STORED_VARIANTS - 1);
+  for (const x of [...gone, ...older.map((x) => x.name)]) await dropStored(dir, x);
   // a part left by a bridge that ended under it
   for (const f of await fs.promises.readdir(dir)) if (f.endsWith(".part")) {
     const at = (await fs.promises.stat(path.join(dir, f)).catch(() => undefined))?.mtimeMs;
     if (at !== undefined && Date.now() - at > 3600_000) await fs.promises.rm(path.join(dir, f), { force: true });
   }
   // the images no kept file names any more (and not named within the hour) go
-  await sweepImages(root, await keptImages(root));
+  if (own) await sweepImages(root, await keptImages(root));
 }
 
 /** The hashes of the images the files kept on disk name (those with the images by reference). */
@@ -408,27 +447,15 @@ export async function gedSizeKnown(root: string): Promise<{ bytes: number; head:
   return best ? { bytes: best.bytes, head: best.head } : undefined;
 }
 
-/** The files kept on disk by another strom (its bridge gone, never given again): removed — and the images none names. */
+/**
+ * The files kept on disk by another strom (its bridge gone, never given again): removed, and the images none names —
+ * but the last one with its images by reference, and the images, only once this strom has such a file (ofOthers).
+ */
 export async function tidyStoredGeds(root: string): Promise<void> {
   const dir = gedStoreDir(root);
-  let files: string[];
-  try {
-    files = await fs.promises.readdir(dir);
-  } catch {
-    files = [];
-  }
-  for (const f of files) {
-    const m = /^([0-9a-f]{16})\.json$/.exec(f);
-    if (!m) continue;
-    let strom: string | undefined;
-    try {
-      strom = (JSON.parse((JSON.parse(await fs.promises.readFile(path.join(dir, f), "utf8")) as GedStamp).variant) as { strom?: string }).strom;
-    } catch {
-      // not whole: removed
-    }
-    if (strom !== VERSION) for (const ext of ["json", "ged"]) await fs.promises.rm(path.join(dir, `${m[1]}.${ext}`), { force: true });
-  }
-  await sweepImages(root, await keptImages(root));
+  const { gone, own } = ofOthers(await storedStamps(dir));
+  for (const x of gone) await dropStored(dir, x);
+  if (own) await sweepImages(root, await keptImages(root));
 }
 
 /**
