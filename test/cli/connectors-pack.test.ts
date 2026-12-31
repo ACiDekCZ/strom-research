@@ -16,6 +16,7 @@ import http from "node:http";
 import { spawnSync } from "node:child_process";
 import type { AddressInfo } from "node:net";
 import { World, hasGit, fakeConnector, pluginDir, readJsonFile } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { testHooks, DEFAULT_PACE, REFUSED_FOREVER } from "../../src/core/net.ts";
 import { encodeJpeg } from "../../src/image/jpeg-encode.ts";
 import { decodeJpeg } from "../../src/image/jpeg-decode.ts";
@@ -215,8 +216,12 @@ test("the pace of a host: strom's pause and no cap made up — the user's own, s
   await a.close();
 });
 
-test("a refusal (403) stops the run and leaves the archive alone — until the user lifts it", opts, async () => {
+test("a refusal (403) stops the run and leaves the archive alone — until the user lifts it", opts, async (t) => {
+  // a date of another year is written with its year: the same year whenever this runs
+  const clock = fixedClock();
+  t.after(clock.stop);
   const { w, a } = await world();
+  Object.assign(w.env, clock.env);
   const r = await w.run(["fetch", "zkusebni", "zakazana", "--images", "1-5"]);
   assert.equal(r.code, 1);
   assert.match(r.out, /stopped: .*403/);
@@ -243,8 +248,12 @@ test("a refusal (403) stops the run and leaves the archive alone — until the u
   await a.close();
 });
 
-test("strom consents speaks the research language — each host, archive, level and pace in Czech and German, English as before, --json the same", opts, async () => {
+test("strom consents speaks the research language — each host, archive, level and pace in Czech and German, English as before, --json the same", opts, async (t) => {
+  // a date of another year is written with its year: the same year whenever this runs
+  const clock = fixedClock();
+  t.after(clock.stop);
   const { w, a } = await world();
+  Object.assign(w.env, clock.env);
   await w.ok(["allow", "host", "127.0.0.1", "--pace", "0.5", "--per-hour", "3000"], { tty: true, answers: ["y"] });
   assert.equal((await w.run(["fetch", "zkusebni", "zakazana", "--images", "1"])).code, 1, "a refusal (403): left alone for a day");
   const english = /consents: (on|off)|connectors run|refused us|left alone|at least|apart|an hour|hosts \(automated|archives \(what|the service's pace|take back|\(none\)|  allowed  /;
@@ -292,8 +301,12 @@ test("strom consents speaks the research language — each host, archive, level 
   await a.close();
 });
 
-test("strom consents: every kind of refusal said once — why, its details in one parenthesis, what strom does — never \"us\", a slowdown and a pace with the language's decimal comma", opts, async () => {
+test("strom consents: every kind of refusal said once — why, its details in one parenthesis, what strom does — never \"us\", a slowdown and a pace with the language's decimal comma", opts, async (t) => {
+  // a date of another year is written with its year: the same year whenever this runs
+  const clock = fixedClock();
+  t.after(clock.stop);
   const w = new World();
+  Object.assign(w.env, clock.env);
   await w.withTree();
   const day = Date.now() + 20 * 3600_000;
   const states: Record<string, Record<string, unknown>> = {
