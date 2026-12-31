@@ -245,7 +245,7 @@ export function setHouseStory(tree: Tree, id: string, input: HouseStoryInput): H
     const strange = facts.filter((f) => !known.has(f));
     if (strange.length)
       throw new UsageError(`not a fact of the house ${id}: ${strange.join(", ")}`, {
-        hint: `its items (n…, e…, h…, r…) and the facts of the tree's people in it (E…): strom house show ${id}`,
+        hint: `leave them out of --fact (what is told of others may stay in the text): a house's are its items (n…, e…, h…, r…) and the facts of the tree's people in it (E…): strom house show ${id}`,
         code: "story.house.fact",
         params: { house: id, facts: strange.join(", ") },
       });

@@ -166,6 +166,7 @@ test("on demand below the threshold; written from the house's facts, a draft, ap
     const strange = await w.run(["story", "set", h14, "--text", "Dům.", "--fact", "E9999"], AGENT);
     assert.notEqual(strange.code, 0);
     assert.match(strange.err, /not a fact of the house/u);
+    assert.match(strange.err, /leave them out of --fact \(what is told of others may stay in the text\)/u);
     // no --history for a house
     const hist = await w.run(["story", "set", h14, "--text", "Dům.", "--history", "E0001"], AGENT);
     assert.notEqual(hist.code, 0);

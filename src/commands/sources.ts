@@ -348,7 +348,7 @@ register(
     summary: "List sources (filter by text, kind, recordset)",
     group: "sources",
     tree: true, quotes: true,
-    args: [{ name: "filter", description: "text in title, locator, folio, image or transcript", mistaken: ["find", "search", "text"] }],
+    args: [{ name: "filter", description: "text in title, locator, folio, image or transcript", mistaken: ["find", "search", "text", "match"] }],
     options: [
       { name: "kind", type: "string", value: "<kind>", description: "only this kind" },
       { name: "recordset", type: "string", value: "<B…>", description: "only from this recordset" },
@@ -716,7 +716,7 @@ register(
     summary: "Books and collections known in this tree",
     group: "sources",
     tree: true, quotes: true,
-    args: [{ name: "filter", description: "text in title, place or call number", mistaken: ["find", "search", "text"] }],
+    args: [{ name: "filter", description: "text in title, place or call number", mistaken: ["find", "search", "text", "match"] }],
     options: [
       { name: "place", type: "string", value: "<name>", description: "only the books of this place (diacritics optional)", readAs: ["parish"] },
       { name: "kind", type: "string", value: "<kind>", description: "only the books holding this kind of record (baptism, marriage, burial…)" },

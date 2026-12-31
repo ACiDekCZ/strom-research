@@ -329,7 +329,7 @@ type Token = { kind: "positional"; index: number; value: string } | { kind: "opt
  * --found S0214`); anything else is never guessed: the error then shows the line as it is meant (values with spaces
  * quoted, a repeatable option once per value). A command's arguments are never taken into an option.
  */
-function foldSurplus(def: CommandDef, defs: OptionDef[], tokens: Token[], values: Input["opts"], positionals: string[]): { values: Input["opts"]; positionals: string[]; fix?: string } {
+function foldSurplus(def: CommandDef, defs: OptionDef[], tokens: Token[], values: Input["opts"], positionals: string[]): { values: Input["opts"]; positionals: string[]; fix?: string; each?: string[] } {
   const declared = def.args ?? [];
   if (declared.some((a) => a.variadic) || positionals.length <= declared.length || tokens.some((t) => t.kind === "option-terminator")) return { values, positionals };
   const required = declared.filter((a) => a.required).length;
@@ -377,8 +377,10 @@ function foldSurplus(def: CommandDef, defs: OptionDef[], tokens: Token[], values
   }
   // the line as it is meant: each ID its own option, words after an option of text its value, the command's last
   // argument the words of one run (a title, a question) — when that leaves the arguments it takes
+  // (several records' IDs where one goes: never one value in quotes — the line once for each, "each")
   let left = free.length;
   const parts: string[] = [];
+  let each: { at: number; ids: string[] } | undefined;
   for (const u of units) {
     if (u.raw) {
       const value = u.value === undefined ? undefined : [u.value, ...u.join].join(" ");
@@ -389,11 +391,17 @@ function foldSurplus(def: CommandDef, defs: OptionDef[], tokens: Token[], values
     // one run of words, more than the arguments it may be: its last words one value
     const keep = Math.max(0, declared.length - (left - u.free.length) - 1);
     if (left > declared.length && u.free.length > keep + 1) {
-      parts.push(...u.free.slice(0, keep).map(shellArg), shellArg(u.free.slice(keep).join(" ")));
+      const words = u.free.slice(keep);
+      parts.push(...u.free.slice(0, keep).map(shellArg), shellArg(words.join(" ")));
+      if (words.every(isRecordRef)) each = { at: parts.length - 1, ids: words };
       left -= u.free.length - keep - 1;
     } else parts.push(...u.free.map(shellArg));
   }
   if (left < required || left > declared.length) return { values, positionals };
+  if (each) {
+    const { at, ids: one } = each;
+    return { values, positionals, each: one.map((id) => [...def.path, ...parts.map((p, i) => (i === at ? id : p))].join(" ")) };
+  }
   return { values, positionals, fix: [...def.path, ...parts].join(" ") };
 }
 
@@ -439,7 +447,7 @@ function withNegativeValues(defs: OptionDef[], rest: string[]): string[] {
 }
 
 /** Parse options strictly; Node's messages are replaced by short ones with suggestions. */
-export function parseOptions(def: CommandDef, rest: string[], program = "strom"): { values: Input["opts"]; positionals: string[]; fix?: string; seq?: Typed[]; readAs?: string[] } {
+export function parseOptions(def: CommandDef, rest: string[], program = "strom"): { values: Input["opts"]; positionals: string[]; fix?: string; each?: string[]; seq?: Typed[]; readAs?: string[] } {
   const defs: OptionDef[] = optionsOf(def);
   const read = withReadAs(def, defs, withBareValues(defs, withNegativeValues(defs, withOptionAliases(defs, rest))));
   rest = read.rest;
@@ -480,6 +488,9 @@ export function parseOptions(def: CommandDef, rest: string[], program = "strom")
           hint: `a status is a fact's (E…) or a name's (P…), never a family's: strom cite E…|P… S… --status probable|proven, strom event edit E… --status …`,
           code: "option.unknown", hintCode: "option.unknown.status", params: { opt, cmd, options: own.join(" "), path: def.path.join(" ") }, usage,
         });
+      // what another command does (--place of strom person list): that one
+      const line = Object.hasOwn(def.elsewhere ?? {}, opt.replace(/^-+/u, "")) ? def.elsewhere![opt.replace(/^-+/u, "")]! : undefined;
+      if (line) throw new UsageError(`unknown option ${opt} for ${cmd}`, { hint: `another command: ${line}`, code: "option.unknown", hintCode: "option.unknown.elsewhere", params: { opt, cmd, options: own.join(" "), path: def.path.join(" "), line }, usage });
       // a name agents type meaning another option (--timeout for --minutes): that one, with what it takes
       // (several of them: each, what it takes and is — strom search add --about: its task, the surnames looked for)
       const meant = optionsOf(def).filter((o) => o.mistaken?.includes(opt.replace(/^-+/u, "")));
@@ -547,8 +558,11 @@ export function severalRecords(def: CommandDef, args: string[]): boolean {
   return RECORD_SHOWS.has(def.path.join(" ")) && args.length > 1 && args.every(isRecordRef);
 }
 
-/** Required and surplus positional arguments; `fix`: the line as it is meant (parseOptions), said under a surplus one. */
-export function checkArgs(def: CommandDef, args: string[], fix?: string, program = "strom", opts: Input["opts"] = {}): void {
+/**
+ * Required and surplus positional arguments; `fix`: the line as it is meant (parseOptions), said under a surplus one;
+ * `each`: the lines instead, one of each record, where one record goes.
+ */
+export function checkArgs(def: CommandDef, args: string[], fix?: string, program = "strom", opts: Input["opts"] = {}, each?: string[]): void {
   const declared = def.args ?? [];
   const required = declared.filter((a) => a.required && !a.unless?.some((o) => opts[o] !== undefined && opts[o] !== false));
   if (args.length < required.length) {
@@ -567,6 +581,10 @@ export function checkArgs(def: CommandDef, args: string[], fix?: string, program
         params: { arg: extra, cmd: def.path.join(" "), line },
         usage: usageOf(def),
       });
+    }
+    if (each?.length) {
+      const line = each.map((l) => `${program ? `${program} ` : ""}${l}`).join(program ? " && " : " · ");
+      throw new UsageError(`unexpected argument "${extra}"`, { hint: `one at a time: ${line}`, code: "arg.extra", hintCode: "arg.extra.each", params: { arg: extra, cmd: def.path.join(" "), line }, usage: usageOf(def) });
     }
     const line = fix ? `${program ? `${program} ` : ""}${fix}` : undefined;
     throw new UsageError(`unexpected argument "${extra}"`, {

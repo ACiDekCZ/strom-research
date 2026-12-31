@@ -664,7 +664,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     const args = parsed.positionals;
     // several IDs to a show command of one record (person show P0001 P0002): each shown in turn, as strom show does
     const shows = severalRecords(def, args) ? match(["show"])?.def : undefined;
-    if (!shows) checkArgs(def, args, parsed.fix, own, parsed.values);
+    if (!shows) checkArgs(def, args, parsed.fix, own, parsed.values, parsed.each);
 
     const work = async (): Promise<Result> => {
       // Never write on top of data that was changed outside strom.

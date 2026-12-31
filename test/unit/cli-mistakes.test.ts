@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "../../src/commands/index.ts";
-import { parseOptions, resolveCommand } from "../../src/cli/execute.ts";
-import { match } from "../../src/cli/registry.ts";
+import { checkArgs, parseOptions, resolveCommand } from "../../src/cli/execute.ts";
+import { commands, match } from "../../src/cli/registry.ts";
 import { UsageError } from "../../src/core/errors.ts";
 
 /** The error a line gives: its message and hint. */
@@ -75,4 +75,38 @@ test("a negative number after an option that takes a value is its value, never a
   // a word after "--" stays as typed; an option that takes no value is not given one
   assert.deepEqual(parseOptions(def("media", "view"), ["B1:3", "--", "-90"]).positionals, ["B1:3", "-90"]);
   assert.match(mistake(() => parseOptions(def("media", "view"), ["B1:3", "--grey", "-90"])).message, /-9|unknown option/);
+});
+
+test("what agents typed and the advice did not help (runs of 30 December): an advice that works, or the option taken", () => {
+  // several records where one goes: the line once for each, never their IDs as one value in quotes
+  const several = (path: string[], line: string[]) => {
+    const p = parseOptions(def(...path), line);
+    return mistake(() => checkArgs(def(...path), p.positionals, p.fix, "strom", p.values, p.each));
+  };
+  assert.equal(several(["person", "card"], ["P0001", "P0002"]).hint, "one at a time: strom person card P0001 && strom person card P0002");
+  assert.equal(several(["readings"], ["B0001", "B0002", "--match", "Lhoták Jan"]).hint, 'one at a time: strom readings B0001 --match "Lhoták Jan" && strom readings B0002 --match "Lhoták Jan"');
+  // words stay one value
+  assert.equal(several(["person", "card"], ["Jan", "Lhoták"]).hint, 'as meant: strom person card "Jan Lhoták"');
+  assert.equal(several(["person", "card"], ["Јован", "Лхотак"]).hint, 'as meant: strom person card "Јован Лхотак"');
+  // the same thing by another name: taken, and said
+  const about = parseOptions(def("task", "list"), ["--person", "P0001"]);
+  assert.equal(about.values.about, "P0001");
+  assert.deepEqual(about.readAs, ["(--person read as --about)"]);
+  assert.equal(parseOptions(def("task", "list"), ["--recordset", "B0001"]).values.book, "B0001");
+  // what another command does: that one
+  const other = (path: string[], line: string[]) => mistake(() => parseOptions(def(...path), line)).hint;
+  assert.equal(other(["person", "list"], ["--place", "Lhota"]), 'another command: strom query --place "<name>"');
+  assert.equal(other(["person", "edit"], ["P0001", "--note", "x"]), 'another command: strom note add <P…> "<text>"');
+  assert.equal(other(["query"], ["--name", "Jan Lhoták"]), 'another command: strom query --surname "<surname>" · strom person list "<name>"');
+  assert.equal(other(["source", "list"], ["--match", "křest"]), "strom source list <filter>");
+  assert.equal(other(["recordset", "list"], ["--search", "Lhota"]), "strom recordset list <filter>");
+  // every such advice names a command there is, with options it has
+  for (const c of commands())
+    for (const line of Object.values(c.elsewhere ?? {}))
+      for (const one of line.split(" · ")) {
+        const words = one.replace(/<[^>]*>/gu, "x").replace(/"/gu, "").split(" ").slice(1);
+        const r = resolveCommand(words);
+        const p = parseOptions(r.def, r.rest);
+        checkArgs(r.def, p.positionals, p.fix);
+      }
 });

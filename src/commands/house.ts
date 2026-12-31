@@ -1693,7 +1693,7 @@ register(
     ['strom house add unknown A0001 --text "<who held the house from 1856 to 1858?>"', 'strom house add unknown A0001 --look --text "<no picture of the house; the indication sketch only by hand>"', 'strom house add unknown A0001 --against p3 --source S0002 --text "<the land register has the family here in 1795>"'],
     (ctx, tree, h, opts) => {
       if (opt(opts.against)) return addAgainst(ctx, tree, h, opts);
-      if (opt(opts.source) || opt(opts.years)) throw new UsageError("--source and --years go with --against", { code: "house.body", hint: "strom help house add unknown" });
+      if (opt(opts.source) || opt(opts.years)) throw new UsageError("--source and --years go with --against", { code: "house.body", hint: "a question without --against: --text alone, the source's ID (S…) in its words — or what was gone through and is contradicted: --against <p…>" });
       const q = opt(opts.question) ? normId(opt(opts.question)!, "task") : undefined;
       if (q && !tree.get<Task>(q)) throw new UsageError(`no task ${q}`, { code: "house.body" });
       const { id } = addHouseItem(tree, h.id, "unknown", { text: text(opts.text, "text", 1000), ...(q ? { question: q } : {}), ...(opts.look === true ? { about: "look" as const } : {}), origin: originOf(ctx, tree, opts).origin }, "not known");
