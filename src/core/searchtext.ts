@@ -1,9 +1,10 @@
 // The text of a record a full-text search reads (strom find; strom query counts the people who have a word only there).
 
 import type { AnyRecord } from "./model.ts";
+import { OWN_NOTE } from "./ownnote.ts";
 
-/** What was taken back or replaced (spec 016): kept for the history, never searched — at any depth of a record. */
-const NOT_SEARCHED = new Set(["retractedNames", "retractedNotes", "retractedStories", "edits", "noteEdits"]);
+/** What was taken back or replaced (spec 016), kept for the history, and the person's own note of a line: never searched — at any depth of a record. */
+const NOT_SEARCHED = new Set(["retractedNames", "retractedNotes", "retractedStories", "edits", "noteEdits", OWN_NOTE]);
 
 /** One text of a record and the field it stands in (strom find says where it found a word: name, note, story…). */
 export interface SearchField {

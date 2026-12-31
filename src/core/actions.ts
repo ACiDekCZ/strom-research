@@ -617,6 +617,8 @@ export interface ResearchInput {
   question?: string | undefined;
   priority?: number | undefined;
   note?: string | undefined;
+  /** The person's own note of the line, never an agent's to read (core/ownnote.ts). */
+  ownNote?: string | undefined;
   /** The suggestion of a line it was started from (S-A-P…, S-B-P…; spec 183): said in the record of the operation only. */
   suggestion?: string | undefined;
 }
@@ -649,6 +651,7 @@ export function addResearch(tree: Tree, input: ResearchInput): Research {
     if (input.before) limits.before = input.before;
     if (Object.keys(limits).length) r.limits = limits;
     if (input.question?.trim()) r.question = input.question.trim();
+    if (input.ownNote) r.ownNote = input.ownNote;
     const op = { op: "research.add", targets: [r.id, input.focus], summary: `+${r.id} research "${r.name}"${input.suggestion ? ` (suggestion ${input.suggestion})` : ""}` };
     // the new line goes last in the order of work; lines of an older strom without a place get theirs as they stand
     const unplaced = existing.some((x) => x.order === undefined);

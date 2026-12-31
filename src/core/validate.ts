@@ -371,6 +371,7 @@ function checkResearch(r: Partial<Research>, out: Problem[]): void {
   if (isObj(r.review) && r.review.people !== undefined && (!Array.isArray(r.review.people) || !r.review.people.every((x) => str(x))))
     out.push({ path: "review.people", message: "must be a list of person IDs" });
   if (isObj(r.review) && r.review.unproven !== undefined && typeof r.review.unproven !== "boolean") out.push({ path: "review.unproven", message: "must be true or false" });
+  if (r.ownNote !== undefined && !str(r.ownNote)) out.push({ path: "ownNote", message: "must be a text" });
   checkNotes(r.notes, "notes", out);
 }
 

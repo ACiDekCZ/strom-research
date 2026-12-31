@@ -55,7 +55,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   wurde stillschweigend weggelassen; beides ist behoben. Ein Ordner in der Forschung, der durch eine nach außen führende
   Verknüpfung ersetzt wurde, wird mit einer Erklärung abgelehnt; eine Forschung, die als Ganzes auf einem anderen
   Laufwerk liegt, funktioniert weiter. `strom house request` nimmt die neuen und die unfertigen Quellen auf einmal, und
-  ein Schritt von Hand verschwindet, sobald seine Seite gelesen ist.
+  ein Schritt von Hand verschwindet, sobald seine Seite gelesen ist. Eine Forschungslinie hat eine Notiz für sich selbst,
+  geschrieben in der Strom-App oder im Terminal (`strom research edit <G…> --own-note`): kein Agent liest sie, und sie
+  verlässt die Forschung nie.
 
 ## 1.48.0
 

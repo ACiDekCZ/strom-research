@@ -50,7 +50,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   zdjęcia HEIC był po cichu pomijany; jedno i drugie jest poprawione. Folder wewnątrz badania zastąpiony dowiązaniem
   prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem; badanie, które w całości jest na innym dysku, działa dalej.
   `strom house request` bierze nowe i niedokończone źródła naraz, a krok ręczny znika, gdy jego strona zostanie
-  przeczytana.
+  przeczytana. Linia badań ma notatkę dla siebie, pisaną w aplikacji Strom albo
+  w terminalu (`strom research edit <G…> --own-note`): agent jej nie czyta i nigdy nie opuszcza badania.
 
 ## 1.48.0
 

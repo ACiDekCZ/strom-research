@@ -316,16 +316,18 @@ async function directions(ctx: Context, run: Run, lang: string, root: string): P
 /** A direction changed: its name, its question, a limit, why it waits — one at a time, Enter or 0 changes nothing. */
 async function editDirection(ctx: Context, run: Run, lang: string, root: string, r: Research): Promise<void> {
   const t = translator(lang);
-  type Field = "name" | "question" | "generations" | "before" | "reason";
+  type Field = "name" | "question" | "generations" | "before" | "reason" | "own-note";
   const fields: { key: string; field: Field }[] = [
     { key: "1", field: "name" },
     ...(r.direction === "question" ? [{ key: "2", field: "question" as const }] : []),
     ...(r.direction !== "person" ? [{ key: "3", field: "generations" as const }] : []),
     ...(r.direction === "ancestors" ? [{ key: "4", field: "before" as const }] : []),
     ...(r.state === "paused" ? [{ key: "5", field: "reason" as const }] : []),
+    { key: "6", field: "own-note" },
   ];
+  const noted = r.ownNote?.replace(/\s+/gu, " ") ?? "";
   const now = (f: Field): string =>
-    f === "name" ? r.name : f === "question" ? (r.question ?? "") : f === "generations" ? String(r.limits?.generations ?? t("ui.dirs.edit.nolimit")) : f === "before" ? String(r.limits?.before ?? t("ui.dirs.edit.nolimit")) : "";
+    f === "own-note" ? ([...noted].length > 60 ? `${[...noted].slice(0, 59).join("")}…` : noted) || t("ui.dirs.edit.own-note.no") : f === "name" ? r.name : f === "question" ? (r.question ?? "") : f === "generations" ? String(r.limits?.generations ?? t("ui.dirs.edit.nolimit")) : f === "before" ? String(r.limits?.before ?? t("ui.dirs.edit.nolimit")) : "";
   const f = await ctx.choose(t("ui.dirs.edit.what", { name: r.name }), fields.map((x) => ({ key: x.key, label: t(`ui.dirs.edit.${x.field}` as UIKey, { now: now(x.field) }) })), 0, { back: t("ui.browse.back") });
   if (f === undefined) return;
   const field = fields[f]!.field;
@@ -345,6 +347,16 @@ async function editDirection(ctx: Context, run: Run, lang: string, root: string,
       }
     }
   } else {
+    if (field === "own-note" && r.ownNote) {
+      // the whole of it, then another one or none
+      ctx.io.stdout(`${r.ownNote}\n`);
+      const how = await ctx.choose(t("ui.dirs.edit.own-note.how"), [{ label: t("ui.dirs.edit.own-note.write") }, { label: t("ui.dirs.edit.own-note.off") }], 0, { back: t("ui.browse.back") });
+      if (how === undefined) return;
+      if (how === 1) {
+        if ((await run(["research", "edit", r.id, "--own-note="], true)) === 0) ctx.io.stdout(t("ui.dirs.edited", { name: r.name }) + "\n");
+        return;
+      }
+    }
     value = (await ctx.ask(t(`ui.dirs.edit.${field}.ask` as UIKey))).trim().replace(/\s+/gu, " ");
     if (!value || value === "0") return;
   }

@@ -26,6 +26,7 @@ import { costPartial, sessionCost } from "../core/session.ts";
 import { gather, gatherable, ungather } from "../core/gather.ts";
 import { closedSuggestions, closeSuggestion, suggestKey, suggestNow, SuggestNone, type ClosedSuggestion, type SuggestItem } from "../core/suggest.ts";
 import { headOf } from "../core/stamp.ts";
+import { OWN_NOTE_MAX, ownNoteOf } from "../core/ownnote.ts";
 import { humanDay } from "../cli/human.ts";
 import { idOrder } from "../core/idorder.ts";
 import { refuseInSmall } from "../core/smalltree.ts";
@@ -57,6 +58,18 @@ function researchLine(tree: Tree, r: Research): string[] {
 }
 
 /** Writing to the directions is refused where nobody researches (an archive, a research waiting for its agent). */
+/**
+ * The person's own note of a line as given (--own-note): undefined — not given; null — taken off (an empty one). Never
+ * an agent's to write: it would have to know it (core/ownnote.ts).
+ */
+function ownNoteGiven(ctx: Context, value: unknown, set: string): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (isAgent(ctx.env)) ctx.requireHuman("Write the user's own note of the line? It is for their eyes only: the Strom app, or their own terminal", set, "research.ownNote", undefined, { window: false });
+  const text = ownNoteOf(String(value));
+  if (text && [...text].length > OWN_NOTE_MAX) throw new UsageError(`--own-note: at most ${OWN_NOTE_MAX} characters`, { code: "directions.body" });
+  return text ?? null;
+}
+
 function refuseLines(ctx: Context, tree: Tree, what: string): void {
   refuseInArchive(tree, what, detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value);
 }
@@ -107,6 +120,7 @@ register(
       { name: "question", type: "string", value: "<text>", description: "the research question (direction question)" },
       { name: "priority", type: "string", value: "1-5", description: "priority among researches (default 3)" },
       { name: "note", type: "string", value: "<text>", description: "what the user told you (short)" },
+      { name: "own-note", type: "string", value: "<text>", description: "the user's own note of the line, never told to an agent (the user's terminal or the Strom app only)" },
       { name: "branch", type: "string", value: "<B-…>", description: "a line for a branch off the lines (strom offline list): its tasks go with the new line" },
       { name: "move-tasks", type: "boolean", description: "inside a wider line: move its open tasks about this line's people only here" },
       { name: "keep-tasks", type: "boolean", description: "inside a wider line: leave its tasks there, nothing asked" },
@@ -123,6 +137,7 @@ register(
       refuseInArchive(tree, "strom research new", detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value);
       if (!opts.person === !opts["new-person"]) throw new UsageError("give exactly one of --person <who> or --new-person <name>");
       if (opts["move-tasks"] && opts["keep-tasks"]) throw new UsageError("give at most one of --move-tasks or --keep-tasks");
+      const ownNote = ownNoteGiven(ctx, opts["own-note"], 'strom research new … --own-note "<text>"');
       let focus: Person;
       if (opts["new-person"]) {
         checkStreetPlace(tree, opts["born-place"] as string | undefined, undefined, "--born-place");
@@ -146,6 +161,7 @@ register(
         question: opts.question as string | undefined,
         priority: int(opts.priority, "priority"),
         note: opts.note as string | undefined,
+        ownNote: ownNote ?? undefined,
         // the suggestion it came from: its key as strom writes it, else nothing (a stale or unknown one never refuses)
         suggestion: typeof opts.suggestion === "string" ? suggestKey(opts.suggestion) : undefined,
       });
@@ -257,7 +273,7 @@ register(
   })),
   {
     path: ["research", "edit"],
-    summary: "Change a research direction: its name, question or limits; why it is paused",
+    summary: "Change a research direction: its name, question or limits; why it is paused; the user's own note",
     group: "research",
     tree: true,
     writes: true,
@@ -273,6 +289,7 @@ register(
       { name: "generations", type: "string", value: "<n>|none", description: "stop after n generations; none = no limit" },
       { name: "before", type: "string", value: "<year>|none", description: "stop at people born before this year; none = no limit" },
       { name: "reason", type: "string", value: "<text>", description: "why it is paused (a paused direction; kept as a note)" },
+      { name: "own-note", type: "string", value: "<text>", description: 'the user\'s own note, never told to an agent; "" takes it off (the user\'s terminal or the Strom app only)' },
     ],
     examples: ['strom research edit G0001 --name "Předci Josefa"', "strom research edit G0001 --generations 6 --before none"],
     run(ctx, { args, opts }) {
@@ -297,9 +314,10 @@ register(
       const generations = limit(opts.generations, "generations");
       const before = limit(opts.before, "before");
       const reason = text(opts.reason, "reason");
+      const ownNote = ownNoteGiven(ctx, opts["own-note"], `strom research edit ${r.id} --own-note "<text>"`);
       if (question !== undefined && r.direction !== "question") throw new UsageError(`${r.id} is not a question direction: no question to change`, { hint: `strom research show ${r.id}` });
       if (reason !== undefined && r.state !== "paused") throw new UsageError(`${r.id} is not paused: --reason says why a paused direction waits`, { hint: `strom research pause ${r.id} --reason "<why>"` });
-      if ([name, question, generations, before, reason].every((x) => x === undefined))
+      if ([name, question, generations, before, reason, ownNote].every((x) => x === undefined))
         throw new UsageError("nothing to change", { hint: `strom research edit ${r.id} --name "<name>" | --question "<text>" | --generations <n>|none | --before <year>|none | --reason "<why>"` });
       const limits = { ...(r.limits ?? {}) };
       if (generations === null) delete limits.generations;
@@ -307,11 +325,12 @@ register(
       if (before === null) delete limits.before;
       else if (before !== undefined) limits.before = before;
       const limitsMoved = (r.limits?.generations ?? null) !== (limits.generations ?? null) || (r.limits?.before ?? null) !== (limits.before ?? null);
-      const changed = limitsMoved || (name !== undefined && name !== r.name) || (question !== undefined && question !== r.question) || reason !== undefined;
+      const noted = ownNote !== undefined && (ownNote ?? undefined) !== r.ownNote;
+      const changed = noted || limitsMoved || (name !== undefined && name !== r.name) || (question !== undefined && question !== r.question) || reason !== undefined;
       const places = orderNumbers(tree.list<Research>("research"));
       if (!changed) return { text: `${r.id} has that already`, data: { research: { ...r, order: places.get(r.id)! }, changed: false } };
       const before0 = limitsMoved ? belonging(tree, r.id) : new Set<string>();
-      const what = [name !== undefined && name !== r.name ? "name" : "", question !== undefined && question !== r.question ? "question" : "", limitsMoved ? "limits" : "", reason ? "reason" : ""].filter(Boolean).join(", ");
+      const what = [name !== undefined && name !== r.name ? "name" : "", question !== undefined && question !== r.question ? "question" : "", limitsMoved ? "limits" : "", reason ? "reason" : "", noted ? "own note" : ""].filter(Boolean).join(", ");
       const next = update<Research>(
         tree,
         r.id,
@@ -320,6 +339,8 @@ register(
           const y: Research = { ...x, ...(name !== undefined ? { name } : {}), ...(question !== undefined ? { question } : {}) };
           if (Object.keys(limits).length) y.limits = limits;
           else delete y.limits;
+          if (ownNote) y.ownNote = ownNote;
+          else if (ownNote === null) delete y.ownNote;
           if (reason) y.notes = [...x.notes, { text: `paused: ${reason}`, at: new Date().toISOString(), by: tree.actor }];
           return y;
         },
@@ -470,6 +491,8 @@ register(
         `${r.id} ${r.name}  [${r.state}]  ${places.get(r.id)}. of ${places.size} in the order of work`,
         `goal   ${r.direction}${r.question ? `: ${r.question}` : ""} of ${focus ? label(focus) : r.focus}${limits ? ` (${limits})` : ""}`,
         ...r.notes.map((n) => `note   ${n.text}`),
+        // the person's own, in their terminal only
+        ...(r.ownNote && !isAgent(ctx.env) ? [`own note (no agent is told it)   ${r.ownNote.replace(/\n/gu, "\n       ")}`] : []),
         "",
         down ? "known descendants by generation" : "known ancestors by generation",
         table(

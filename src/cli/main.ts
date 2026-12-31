@@ -69,6 +69,7 @@ import { placeholders, UI, ui, type UIKey } from "./ui.ts";
 import { catalog, localized, placeholdersOf, sayCommandAs } from "../core/phrases.ts";
 import "../commands/index.ts";
 import { noteCommand } from "../core/cmdlog.ts";
+import { withoutOwnNote } from "../core/ownnote.ts";
 import { settleAgentHooks } from "../agents/files.ts";
 import { Masker, maskKey } from "../core/redact.ts";
 import { userHome } from "../core/paths.ts";
@@ -88,7 +89,8 @@ function toJson(value: unknown): string {
 }
 
 function print(io: IO, ctx: Context | undefined, result: Result): void {
-  if (ctx?.json) io.stdout(toJson(result.data ?? { text: result.text }));
+  // what the person wrote for themselves is in no output an agent reads
+  if (ctx?.json) io.stdout(isAgent(ctx.env) ? withoutOwnNote(toJson(result.data ?? { text: result.text }).trimEnd()) + "\n" : toJson(result.data ?? { text: result.text }));
   else if (result.text) io.stdout(result.text.endsWith("\n") ? result.text : result.text + "\n");
 }
 

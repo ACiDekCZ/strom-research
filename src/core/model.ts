@@ -537,6 +537,8 @@ export interface Research extends BaseRecord {
   review?: { scope: (typeof REVIEW_SCOPES)[number]; reread?: string; people?: string[]; unproven?: boolean };
   question?: string;
   parent?: string;
+  /** What the person wrote of the line for themselves: never told to an agent, never out of this research (core/ownnote.ts). */
+  ownNote?: string;
   notes: Note[];
 }
 

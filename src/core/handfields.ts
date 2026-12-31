@@ -126,6 +126,8 @@ export const FIELDS = {
     ...BASE, direction: "+", focus: "+", limits: { generations: "+", before: "+" }, question: "T",
     name: "R:id", state: "R:active", priority: "R:middle", stateSince: "R:cut", order: "R:cut", parent: "R:cut",
     review: "V", notes: "V",
+    // the person's own, for their eyes only
+    ownNote: "-",
   } satisfies Fields<Research>,
   source: {
     ...BASE, kind: "+", recordset: "+", repository: "+", input: "+", date: "T", language: "+", information: "+", form: "+", accessed: "+",
