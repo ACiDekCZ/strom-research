@@ -51,7 +51,7 @@ import { eventMarksOf, gedcomRole, participantRole, roleWord } from "./roles.ts"
 import { LABELS, labels, type LabelKey } from "../gedcom/labels.ts";
 import { eventName, humanDate, humanDay } from "../cli/human.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
-import { APP_WORDS, appNotedLine, heldByApp, isExhumation, kindOfLabel } from "./labelkind.ts";
+import { APP_WORDS, type AppNoted, appNotedLine, heldByApp, isExhumation, kindOfLabel } from "./labelkind.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { jsonPrivacyOf, privacyOf } from "../gedcom/privacy.ts";
 import * as git from "./git.ts";
@@ -921,16 +921,16 @@ function behindLine(line: string, lines: readonly string[]): string | undefined 
 }
 
 /** What the user wrote behind a line the app made of a fact it has no field for (appNotedLine), on the same line. */
-function behindNoted(line: string, noted: (l: string) => boolean): string | undefined {
+export function behindNoted(line: string, noted: Pick<AppNoted, "upTo">): string | undefined {
   const l = noteLine(line);
-  for (let i = l.length - 1; i > 2; i--) {
-    if (/[\p{L}\p{M}\p{N}]/u.test(l[i]!) && /[\p{L}\p{M}\p{N}]/u.test(l[i - 1]!)) continue;
-    // (its name alone is no such line to write behind: a changed day is the user's line, whole)
-    if (!/[^:]: \S/u.test(l.slice(0, i)) || !noted(l.slice(0, i))) continue;
-    const behind = l.slice(i).replace(/^[\s.,;]+/u, "");
-    return !/^[·:]/u.test(behind) && wordsOf(behind).length ? behind : undefined;
-  }
-  return undefined;
+  // (its name alone is no such line to write behind: a changed day is the user's line, whole)
+  const named = /(?<=[^:]): \S/u.exec(l);
+  if (!named) return undefined;
+  const inWord = (i: number) => /[\p{L}\p{M}\p{N}]/u.test(l[i]!) && /[\p{L}\p{M}\p{N}]/u.test(l[i - 1]!);
+  const at = noted.upTo(l, (i) => i >= named.index + 3 && i < l.length && !inWord(i));
+  if (at === undefined) return undefined;
+  const behind = l.slice(at).replace(/^[\s.,;]+/u, "");
+  return !/^[·:]/u.test(behind) && wordsOf(behind).length ? behind : undefined;
 }
 
 /** A line of a note as compared: NFC, its spaces one (the app joins what GEDCOM splits). */
@@ -6222,7 +6222,8 @@ function planned(
     // said already, in the app's shape: its words the research's, and in the research's order
     // (or a line the app made of a fact it has no field for: "Retirement: before 29 Jun 1952", in any of its languages)
     let noted0: ReturnType<typeof appNotedLine> | undefined;
-    const noted = (text: string) => (noted0 ??= appNotedLine(facts))(text);
+    const appNoted = () => (noted0 ??= appNotedLine(facts));
+    const noted = (text: string) => appNoted()(text);
     const known = (text: string) => noted(text) || (knownNote(text, words()) && inClauses(text));
     // what the research says, and what the app was given (the base: a copy older than the research's edit is no edit)
     const exactly = new Set(said.flatMap((t) => t.split(/\n+/)).map(noteLine).filter(Boolean));
@@ -6311,7 +6312,7 @@ function planned(
       });
       const take = fresh.length > 0 && !known(fresh.join("\n"));
       // behind a fact's note the app keeps in this one ("Birth: …"): what the user wrote behind it alone
-      const out = lines.flatMap((line) => (own.has(line) ? [line] : take && fresh.includes(line) ? [(behindLine(line, factLines) ?? behindNoted(line, noted))?.normalize("NFC") ?? line] : []));
+      const out = lines.flatMap((line) => (own.has(line) ? [line] : take && fresh.includes(line) ? [(behindLine(line, factLines) ?? behindNoted(line, appNoted()))?.normalize("NFC") ?? line] : []));
       if (out.length) push({ kind: "note.new", action: "add", ...owner, text: out.join("\n") });
     }
     // a line edited in the app is the edit's, not gone
