@@ -48,8 +48,8 @@ import { fireHooks, HOOK_INTERFACE, saidChanged, takeOverHooks } from "../core/h
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
-import { takenBackSaid } from "./takenback.ts";
-import { takenBackHere } from "../core/unfinished.ts";
+import { takenBackSaid, underWay } from "./takenback.ts";
+import { takenBackHere, unfinishedFile } from "../core/unfinished.ts";
 import { followMainPerson, mainPersonLine, mainPersonTold } from "../core/mainperson.ts";
 import { owedAfterWrite } from "../core/secondowed.ts";
 import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
@@ -766,7 +766,13 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       // a write another strom ended on the way left, as this one found it
       const here = ctx.current();
       const cut = here && takenBackHere(here.root);
-      if (cut && !ctx.dryRun) notices.push(takenBackSaid(cut, ctx.io.tty && !isAgent(env) ? here.lang : "en"));
+      const words = ctx.io.tty && !isAgent(env) ? here?.lang ?? "en" : "en";
+      if (here && writes && !blocked && !cut && !ctx.dryRun && fs.existsSync(unfinishedFile(here.root))) {
+        // it could not be taken back before this write: it waits still, said as strom status says it
+        const waits = underWay(here.root, () => here.key, words);
+        if (waits?.held) notices.push(`${waits.text}\n${waits.hint}`);
+      }
+      if (cut && !ctx.dryRun) notices.push(takenBackSaid(cut, words));
       if (notices.length) {
         result.text = result.text ? `${result.text.replace(/\n+$/, "")}\n${notices.join("\n")}` : notices.join("\n");
         if (result.data && typeof result.data === "object" && !Array.isArray(result.data)) result.data = { ...(result.data as object), notices: [...notices] };

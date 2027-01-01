@@ -1733,7 +1733,7 @@ import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
 import { placeOfWork } from "./workplace.ts";
 import { notDownloaded, settleCut, settleNotesBack } from "./integrity.ts";
-import { takenBackHere, unfinishedFile } from "./unfinished.ts";
+import { takenBackHere, unfinishedFile, unfinishedState } from "./unfinished.ts";
 import fs from "node:fs";
 import zlib from "node:zlib";
 import os from "node:os";
@@ -3345,6 +3345,9 @@ const PORTRAIT_REFUSED: Record<string, number> = { "house.body": 400, "house.amb
 
 /** So many deletions one answer names (POST /waiting/W-D). */
 const DELETED_MAX = 2000;
+
+/** How long the bridge leaves a write that ended on the way and cannot be taken back now before it tries again. */
+const ENDED_AGAIN_MS = 30_000;
 
 /** The most of a body of POST /material/save: 500 files with their titles and people. */
 export const MATERIAL_SAVE_BODY_MAX = 4 * 1024 * 1024;
@@ -5825,15 +5828,23 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   // what the app sends now (its body still coming, its answer not given): a bridge asked to end waits for it
   let incoming = 0;
   /** A write ended by force (this bridge's own writer, a command in a terminal) taken back before anything of it is given. */
-  const settleEnded = () => {
-    if (!fs.existsSync(unfinishedFile(root))) return;
-    settleCut(() => Tree.open(root, env));
+  const settleEnded = (asked = false) => {
+    if (!fs.existsSync(unfinishedFile(root))) return void (waits = undefined);
+    // (one that cannot be taken back now: looked at again a while later, never at each thing the app asks)
+    if (asked && waits && Date.now() - waits.at < ENDED_AGAIN_MS) return;
+    let tree: Tree | undefined;
+    settleCut(() => (tree = Tree.open(root, env)));
     const cut = takenBackHere(root);
-    if (cut) noteLive(root, cut.back ? `a write that ended on the way taken back (${path.basename(cut.file)})` : `a write that ended on the way left as it is, later work stands on it (${path.basename(cut.file)})`);
+    const file = path.basename(cut?.file ?? "its file not known");
+    if (cut) noteLive(root, cut.back ? `a write that ended on the way taken back (${file})` : cut.unread ? `the note of a write that ended on the way cannot be read, nothing of it waits: put by (${file})` : `a write that ended on the way left as it is, later work stands on it (${file})`);
+    const held = tree && unfinishedState(root, () => tree!.key)?.held;
+    if (held && held.why !== waits?.why) noteLive(root, `a write that ended on the way cannot be taken back now (${held.why}${held.records ? `: ${held.records.slice(0, 20).join(", ")}` : ""})`);
+    waits = held && { at: Date.now(), why: held.why };
   };
+  let waits: { at: number; why: string } | undefined;
   settleEnded();
   const server = http.createServer((req, res) => {
-    settleEnded();
+    settleEnded(true);
     if (req.method === "POST" || req.method === "PUT") {
       told(req, res);
       incoming++;
@@ -7717,7 +7728,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // — and so is a send whose writer was ended by force: nothing of it stays, it is written again from the start
       const cut = code === null;
       if (cut) settleEnded();
-      const busy = code === EXIT.locked || cut;
+      // — and one over a large write git does not let take back right now: taken back once git is there again
+      const noGit = data.code === "sync.unfinished" && data.params?.why === "git";
+      const busy = code === EXIT.locked || cut || noGit;
       const done = () => {
         clock.writing = false;
         noteSend(clock);
@@ -7761,12 +7774,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (!answered) reply(200, { ok: true, changes: 0, file: path.basename(sent.file), inbox: false, head: headHere(), conflicts: [], intake: sent.intake, ...(data.appNotWritten?.length ? { notWritten: data.appNotWritten } : {}), ...(data.waiting?.length ? { waiting: data.waiting } : {}), ...(data.keptByDecision?.length ? { keptByDecision: data.keptByDecision } : {}), ...(data.missing ? { missing: data.missing } : {}) });
         return done();
       }
-      if (code !== 0) noteLive(root, `the send ${sent.intake} was not written (${cut ? "its strom ended by force" : `exit ${code}`}${busy ? `${cut ? "" : ", the research busy"}: tried again later` : ""}): ${why}`);
+      if (code !== 0) noteLive(root, `the send ${sent.intake} was not written (${cut ? "its strom ended by force" : `exit ${code}`}${busy ? `${cut ? "" : noGit ? ", git not answering" : ", the research busy"}: tried again later` : ""}): ${why}`);
       // the same file as a sync before (sent again unchanged): nothing new, the input it was then only named
       else noteLive(root, `the send ${sent.intake} ${data.input && data.changes?.length ? `written: ${data.input}` : `brought nothing new${data.input ? ` (the same as ${data.input})` : ""}`}${data.skipped?.length ? `, ${counted(data.skipped.length, "change")} left out` : ""}`);
       if (code !== 0) {
         const r = failReceived(root, sent.intake, pathless(why, data.params?.name), busy, { code: data.code, params: data.params });
-        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `${cut ? "its strom was ended" : "the research was busy"} ${RETRIES} times: ${pathless(why, data.params?.name)}`, false);
+        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `${cut ? "its strom was ended" : noGit ? "git did not answer" : "the research was busy"} ${RETRIES} times: ${pathless(why, data.params?.name)}`, false, noGit ? { code: data.code, params: data.params } : undefined);
       }
       if (!answered) {
         if (code === 0) {

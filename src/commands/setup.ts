@@ -533,14 +533,14 @@ function diagnoseInto(
       let history = 0;
       const much: string[] = [];
       const wrong: string[] = [];
-      const cuts: { text: string; ended: boolean }[] = [];
+      const cuts: { text: string; ended: boolean; hint?: string | undefined }[] = [];
       for (const k of trees) {
         // the history: how much it takes; a check of it that found something wrong (packing it: core/history.ts)
         progress("disk", k.name);
         const size = timed("doctor.history", () => gitSize(k.root));
         history += size ? size.loose + size.packed : 0;
-        const cut = underWay(k.root, lang);
-        if (cut) cuts.push({ text: `${said(k.name)}: ${cut.text}`, ended: cut.state === "ended" });
+        const cut = underWay(k.root, () => Tree.open(k.root, ctx.env).key, lang);
+        if (cut) cuts.push({ text: `${said(k.name)}: ${cut.text}`, ended: cut.state === "ended", hint: cut.hint });
         const last = lastCompacted(k.root);
         if (last && !last.ok) wrong.push(t("ui.doc.history.wrong", { name: said(k.name), error: last.error ?? "" }));
         try {
@@ -560,7 +560,7 @@ function diagnoseInto(
       }
       // a warning, never a repair: tidying takes the person's yes (strom tidy, the menu's settings → maintenance → disk space)
       if (trees.length) add("disk", much.length ? "warn" : "ok", much.length ? much.join(" · ") : t("ui.doc.disk.ok", { size: mb(beside, lang) }), much.length ? t("ui.doc.disk.fix") : undefined);
-      if (cuts.length) add("unfinished", cuts.some((c) => c.ended) ? "warn" : "ok", cuts.map((c) => c.text).join(" · "), cuts.some((c) => c.ended) ? "strom check" : undefined);
+      if (cuts.length) add("unfinished", cuts.some((c) => c.ended) ? "warn" : "ok", cuts.map((c) => c.text).join(" · "), cuts.find((c) => c.hint)?.hint ?? (cuts.some((c) => c.ended) ? "strom check" : undefined));
       if (trees.length) add("history", wrong.length ? "warn" : "ok", wrong.length ? wrong.join(" · ") : t("ui.doc.history.ok", { size: mb(history, lang) }));
       return trees.length > 0;
     });

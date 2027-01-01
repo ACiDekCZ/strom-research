@@ -15,6 +15,7 @@
 // - what strom repair removed or replaced the person puts back (strom repair undo <stamp>): one sealed operation names
 //   each record put back, nothing in the folder is deleted.
 
+import { takeBack, unfinishedFile } from "./unfinished.ts";
 import fs from "node:fs";
 import path from "node:path";
 import * as git from "./git.ts";
@@ -311,6 +312,8 @@ export function finishLeftWork(tree: Tree): LeftWork {
   // a commit git refuses (its index locked by a git at work) stops strom repair: the sealed work is never returned to
   // the sealed state for it
   const commit = tree.commit(LEFT_WORK_MESSAGE, snap.changes.map((c) => c.path));
+  // a large write that ended on the way and could not be taken back: saved with it as it was, its note waits for nothing more
+  if (commit && fs.existsSync(unfinishedFile(tree.root))) takeBack(tree.root, tree.key);
   return { lock, ...(commit ? { commit } : {}), files: commit ? snap.changes.length : 0, unstaged: snap.leftovers.length };
 }
 

@@ -711,6 +711,8 @@ export function verifyFull(tree: Tree, o: { trust?: Buffer[] } = {}): Integrity 
  */
 export function writableUnasked(tree: Tree): boolean {
   if (!tree.key) return false;
+  // a large write that ended on the way and could not be taken back yet waits there unsaved: never saved unasked
+  if (fs.existsSync(unfinishedFile(tree.root))) return false;
   try {
     const snap = snapshot(tree);
     // what an interrupted write left in git's index: out of it first, or no write (its commit would hold it)

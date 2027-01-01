@@ -37,7 +37,7 @@ import { compareVersions } from "./semver.ts";
 import { ofFolder } from "./remembered.ts";
 import { isResearch, keepOwnFolders, writeInto } from "./inside.ts";
 import { addAll } from "./longlists.ts";
-import { beginUnfinished, noteUnfinished, takeBack, unfinishedFile } from "./unfinished.ts";
+import { beginUnfinished, heldError, noteUnfinished, takeBack, unfinishedFile, type Held } from "./unfinished.ts";
 
 export const TREE_FILE = "strom.json";
 /** The code of a write refused because the research is sealed on another computer (CLI, the bridge: 409). */
@@ -445,10 +445,17 @@ export class Tree {
   begin(file: string, dirty: readonly git.Change[]): void {
     if (this.dryRun || this.begun) return;
     if (this.lockDepth === 0) throw new StromError("internal: begin() outside withTreeLock()");
+    // one that ended before it waits still, with no way to put it back now: written over, its note would be lost and its people twice here
+    if (this.cutHeld && fs.existsSync(unfinishedFile(this.root))) throw heldError(this.cutHeld.why);
     beginUnfinished(this.root, file);
     this.begun = { dirty: new Set(dirty.map((c) => c.path)) };
     // its operations in logs of its own: what was written before it stays when it is taken back
     this.opsNow.clear();
+  }
+
+  /** A file the write begun keeps beside the records (the document in inputs/), named before it is written: what it is to hold. */
+  keeps(file: string, text: string): void {
+    if (this.begun) noteUnfinished(this.root, { file: this.relative(file), sha: sha256(text) });
   }
 
   /** Every record of the write begun is written: only its commit is to come. */
@@ -471,13 +478,21 @@ export class Tree {
     }
   }
 
+  /** A write ended on the way this command could not take back (its note's time then), and why. */
+  private cutHeld: { at: number; why: Held } | undefined;
+
   /** What a write ended on the way left is put back before anything is read or written (begin) — the same way a cut one is brought to its end. */
   private takeBackCut(): void {
-    if (this.dryRun || !fs.existsSync(unfinishedFile(this.root))) return;
+    if (this.dryRun) return;
+    const note = fs.statSync(unfinishedFile(this.root), { throwIfNoEntry: false });
+    if (!note) return void (this.cutHeld = undefined);
+    // (a command that locks by parts: what it could not take back at its first lock is not looked at again at each)
+    if (this.cutHeld?.at === note.mtimeMs) return;
     const key = this.key;
     if (!key) return; // another computer's seal: the person adopts it first
     const was = takeBack(this.root, key);
-    if (!was?.back) return;
+    this.cutHeld = was && "why" in was ? { at: note.mtimeMs, why: was } : undefined;
+    if (!was || !("back" in was) || !was.back) return;
     for (const k of Object.keys(this.config)) delete (this.config as unknown as Record<string, unknown>)[k];
     Object.assign(this.config, readJson<TreeConfig>(path.join(this.root, TREE_FILE)));
   }

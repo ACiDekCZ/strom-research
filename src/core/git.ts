@@ -541,6 +541,13 @@ export function isRepo(dir: string): boolean {
   return r.status === 0 && r.stdout.trim() === "true";
 }
 
+/** Whether git at work in this folder takes the folder's own history — never one of a folder above it (its .git gone for a while, or empty). */
+export function hasOwnRepo(dir: string): boolean {
+  if (!fs.existsSync(path.join(dir, ".git"))) return false;
+  const r = runGit(dir, ["rev-parse", "--show-prefix"]);
+  return r.status === 0 && r.stdout.trim() === "";
+}
+
 export function initRepo(dir: string): void {
   git(dir, ["init", "-q"]);
   // Stable behaviour on every platform and with non-ASCII file names — written at once, not a git each.
@@ -973,12 +980,49 @@ export function blobsAt(dir: string, rev: string, folders: string[]): ReadonlyMa
   return out;
 }
 
+/**
+ * Every path a commit has in these folders, with its object — for what must know for sure that a file was not there:
+ * undefined where git cannot say all of it (no git, another repository above, the commit or a folder's tree missing).
+ */
+export function listedAt(dir: string, commit: string, folders: string[]): ReadonlyMap<string, string> | undefined {
+  if (!COMMIT_HASH.test(commit)) return undefined;
+  const r = runGit(dir, ["ls-tree", "-r", "-z", commit, "--", ...folders]);
+  if (r.status !== 0) return undefined;
+  const out = new Map<string, string>();
+  for (const line of r.stdout.split("\0")) {
+    if (!line) continue;
+    const m = /^\d{6} [a-z]+ ([0-9a-f]+)\t(.+)$/su.exec(line);
+    if (!m) return undefined;
+    out.set(m[2]!, m[1]!);
+  }
+  return out;
+}
+
+/** The name git gives a content, in a repository of SHA-1 or of SHA-256: by the length of a name of it. */
+export const objectName = (bytes: Buffer, like: string): string =>
+  crypto.createHash(like.length === 64 ? "sha256" : "sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+
+/** The texts of these objects; none for one git did not give, or gave otherwise than its name says (missing, damaged). */
+export function textsOf(dir: string, objects: readonly string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  let rest = [...new Set(objects)];
+  // (git ends at a damaged one, those after it not answered: asked again without it — so many times, then they are not given)
+  for (let round = 0; rest.length && round < 50; round++) {
+    const got = catBatch(dir, rest);
+    got.forEach((text, i) => {
+      if (text !== undefined && objectName(Buffer.from(text), rest[i]!) === rest[i]) out.set(rest[i]!, text);
+    });
+    rest = rest.slice(Math.max(1, got.length));
+  }
+  return out;
+}
+
 /** One file at each of these revisions (none where it is not), in one git process. */
 export function showAtRevs(dir: string, file: string, revs: string[]): (string | undefined)[] {
   return catBatch(dir, revs.map((rev) => `${rev}:${file.replace(/\\/g, "/")}`));
 }
 
-/** The objects named ("<rev>:<path>"), in their order; none where git has none. */
+/** The objects named ("<rev>:<path>"), in their order; none where git has none. Fewer than asked for: git ended on the way (a damaged object). */
 function catBatch(dir: string, specs: string[]): (string | undefined)[] {
   const out: (string | undefined)[] = [];
   if (specs.length === 0) return out;
@@ -1000,6 +1044,7 @@ function catBatch(dir: string, specs: string[]): (string | undefined)[] {
   let pos = 0;
   for (let i = 0; i < specs.length; i++) {
     const nl = buf.indexOf(10, pos);
+    if (nl < 0) break;
     const header = buf.subarray(pos, nl).toString("utf8");
     pos = nl + 1;
     if (header.endsWith(" missing") || header.endsWith(" ambiguous")) {

@@ -38,6 +38,7 @@ import { settleProposals } from "../core/proposalsettle.ts";
 import { idOrder } from "../core/idorder.ts";
 import type { WritePhase } from "../core/writeclock.ts";
 import { writeInto } from "../core/inside.ts";
+import { writeFileAtomic } from "../core/json.ts";
 
 /**
  * What was written, line by line (the operations' summaries, in English — for an agent or a script); a person at the
@@ -542,6 +543,13 @@ function heldAfterPlan(file: string | undefined): void {
   while (fs.existsSync(file) && Date.now() < until) Atomics.wait(pause, 0, 0, 50);
 }
 
+/** Where a document taken in is kept in inputs/: under its input's ID — beside a copy of that name somebody keeps there (one changed by hand, its write taken back), never over it. */
+function freeCopy(root: string, id: string, name: string): string {
+  let rel = `inputs/${id}-${name}`;
+  for (let n = 2; fs.existsSync(path.join(root, rel)); n++) rel = `inputs/${id}-${n}-${name}`;
+  return rel;
+}
+
 /** At most this many people (and couples) listed by name in strom sync as-import's preview, each list apart. */
 const AS_IMPORT_SHOWN = 40;
 
@@ -785,7 +793,7 @@ register(
         // large as it is without them; in UTF-8, as strom keeps every text: its header says so (a Windows program's
         // CHAR ANSI would be wrong now)
         const keptText = !fromApp ? withoutImages(treeFileKept(file)) : undefined;
-        const stored = keptText !== undefined && Buffer.byteLength(keptText) <= MAX_IN_TREE ? `inputs/${id}-${safeFolderName(path.basename(file))}` : undefined;
+        const stored = keptText !== undefined && Buffer.byteLength(keptText) <= MAX_IN_TREE ? freeCopy(tree.root, id, safeFolderName(path.basename(file))) : undefined;
         const made = create<SyncInput>(
           tree,
           "input",
@@ -796,7 +804,8 @@ register(
         if (stored) {
           tree.remember(path.join(tree.root, stored));
           fs.mkdirSync(path.join(tree.root, "inputs"), { recursive: true });
-          writeInto(path.join(tree.root, stored), keptText!);
+          tree.keeps(path.join(tree.root, stored), keptText!);
+          writeFileAtomic(path.join(tree.root, stored), keptText!);
         }
         const day = humanDay(now(), lang);
         // the app's sends of one day: one source (each sync its own input and commit)
