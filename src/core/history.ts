@@ -57,11 +57,15 @@ const stateFile = (root: string) => path.join(root, ".strom", "compact.json");
 
 export function lastCompacted(root: string): Compacted | undefined {
   try {
-    return JSON.parse(fs.readFileSync(stateFile(root), "utf8")) as Compacted;
+    const last = JSON.parse(fs.readFileSync(stateFile(root), "utf8")) as Compacted;
+    return !last.ok && last.stage === "gc" && gcAtWork(last.error ?? "") ? undefined : last; // (written so by a strom of before)
   } catch {
     return undefined;
   }
 }
+
+/** What git says when its own packing (gc --auto, started by a commit) is under way: nothing is wrong, it does the same work. */
+const gcAtWork = (said: string) => /gc is already running/u.test(said);
 
 const atWork = (root: string) => liveWorkers(root).length > 0 || runsAtWork(root).length > 0;
 
@@ -294,6 +298,10 @@ export function compactHistory(tree: Tree, env: Env, opts: { now?: boolean } = {
       const after = now ? now.loose + now.packed : total;
       if (gc.status !== 0) {
         const error = (gc.stderr || gc.stdout).trim().split("\n").slice(0, 3).join(" · ") || `git gc: ${gc.status}`;
+        if (gcAtWork(error)) {
+          said("history not packed: git is packing it by itself — nothing wrong, packed another time");
+          return { done: false, why: "busy" };
+        }
         say({ at, ok: false, before: total, after, error, stage: "gc" }, `history not packed: ${error}`);
         return { done: false, why: "gc", error };
       }
