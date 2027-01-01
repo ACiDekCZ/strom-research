@@ -101,6 +101,8 @@ test("task sent --date: the day kept as given, shown and counted from it; put ri
 
 test("the day around midnight, in any time zone: today is this computer's day (tomorrow refused though UTC is there already), a day given is the same day on every clock, a request marked at 23:30 is of that day", opts, async () => {
   const tz = process.env.TZ;
+  // (a day is written without its year only in that year)
+  const clock = fixedClock(new Date(2026, 10, 27, 12).getTime());
   try {
     for (const zone of ["Europe/Prague", "America/Los_Angeles", "Pacific/Auckland", "Asia/Kolkata"]) {
       process.env.TZ = zone;
@@ -128,6 +130,7 @@ test("the day around midnight, in any time zone: today is this computer's day (t
       assert.equal(typedDay("31. 2. 2026", late), undefined);
     }
   } finally {
+    clock.stop();
     if (tz === undefined) delete process.env.TZ;
     else process.env.TZ = tz;
   }
