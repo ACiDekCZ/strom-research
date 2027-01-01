@@ -95,12 +95,27 @@ function readSealed(tree: Tree, file: string, most: number): Buffer | undefined 
   }
 }
 
+/**
+ * The folders of the pictures are the account's alone (0700), as what is in them: also those made before by a strom
+ * that left them open to others (755), and the one its lock made. Nothing there, a link, Windows: left as it is.
+ */
+export function ownPortraits(root: string): void {
+  if (process.platform === "win32") return;
+  for (const dir of [dirOf(root), path.join(dirOf(root), "img")]) {
+    const st = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (!st?.isDirectory() || !(st.mode & 0o077)) continue;
+    keepInside(dir);
+    fs.chmodSync(dir, 0o700);
+  }
+}
+
 /** Written whole or not at all: aside first, then under its name. */
 function writeSealed(tree: Tree, file: string, plain: Uint8Array): void {
   const nonce = newNonce();
   const aside = `${file}.${process.pid}.tmp`;
   keepInside(file);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  ownPortraits(tree.root);
   try {
     writeInto(aside, Buffer.concat([nonce, seal(keyOf(tree.key!), nonce, aadOf(tree, file), plain)]), { mode: 0o600 });
     fs.renameSync(aside, file);

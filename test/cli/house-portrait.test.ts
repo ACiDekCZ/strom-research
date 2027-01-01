@@ -106,6 +106,22 @@ test("a clock ahead counts as now; at most so many earlier ones, and no image no
   }
 });
 
+test("the folders of the pictures are the account's alone: made so, and those an older strom left open closed by the next picture and by the bridge as it starts", opts, async (t) => {
+  const { w, give } = await village(t);
+  t.after(() => w.run(["live", "stop"]));
+  const dirs = [path.join(w.cwd, ".strom", "portraits"), path.join(w.cwd, ".strom", "portraits", "img")];
+  const modes = () => dirs.map((d) => (fs.statSync(d).mode & 0o777).toString(8));
+  const open = () => dirs.forEach((d) => fs.chmodSync(d, 0o755));
+  give({ portrait: url(A), source: FREE });
+  assert.deepEqual(modes(), ["700", "700"]);
+  open();
+  give({ portrait: url(B), source: FREE });
+  assert.deepEqual(modes(), ["700", "700"], "the next picture");
+  open();
+  await w.ok(["live", "start", "--json"]);
+  assert.deepEqual(modes(), ["700", "700"], "the bridge started");
+});
+
 test("what is taken: a JPEG of its size chosen by the person; anything else refused and nothing kept", opts, async (t) => {
   const { w, give } = await village(t);
   const png = url(jpeg(20, 20), "png");

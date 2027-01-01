@@ -1884,7 +1884,7 @@ import { autoTidy } from "./tidy.ts";
 import { askPhoneOn, endPhoneLater, pairCode, pairUrl, phoneConfig, phoneProbe, phoneRunning, phoneState, phoneSummary, phoneTestPortRefused, phoneTestYesHint, removePhone, restorePhone, revivePhone, stopPhone, type PairedPhone } from "./phone.ts";
 import { qrSvg } from "./qr.ts";
 import { handoverRoutes } from "./live-handover.ts";
-import { PORTRAIT_BODY_MAX, portraitBytes, portraitList, takePortrait } from "./houseportraits.ts";
+import { ownPortraits, PORTRAIT_BODY_MAX, portraitBytes, portraitList, takePortrait } from "./houseportraits.ts";
 import { hereRoutes } from "./live-here.ts";
 import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow, devicePairShown, devicePairUrl, deviceRows, devicesList, devicesOn, hostOf, removeDevice, renameDevice, restoreDevice, type Device, type DeviceRow } from "./devices.ts";
 import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionKnown, noteDeviceAppVersion } from "./deviceapp.ts";
@@ -5406,6 +5406,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (done) noteLive(root, `crops of the portraits put back that a send of the app took off all at once: ${counted(done.persons.length, "person")} (${done.persons.join(", ")})${done.backup ? `; backed up first: ${done.backup.path}` : ""}`);
   } catch (e) {
     noteLive(root, `the crops a send of the app took off not put back now: ${errorText(e)}`);
+  }
+  // the folders of the houses' pictures made open to the other accounts of this computer (1.49.0-beta): closed
+  try {
+    ownPortraits(root);
+  } catch (e) {
+    noteLive(root, `the folders of the houses' pictures not closed to other accounts now: ${errorText(e)}`);
   }
   // the phone connection on and its server gone (the computer started again): started again beside the bridge
   try {
