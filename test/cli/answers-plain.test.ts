@@ -26,9 +26,35 @@ test("a sentence without the paths of this computer: names, addresses and the re
     ['"C:\\Uživatelé\\Jan Lhoták\\strom.json" held', '"…" held'],
     ['no person "/Lhoták/" nor \'/Lhoták/ ml.\'', 'no person "/Lhoták/" nor \'/Lhoták/ ml.\''],
     [`PUT lists/l-1, https://archiv.example${home}/x`, `PUT lists/l-1, https://archiv.example${home}/x`],
-    [`${os.tmpdir()}ová/x`, `${os.tmpdir()}ová/x`],
+    // (beside the folder known, another one of this computer)
+    [`${os.tmpdir()}ová/x`, "…"],
+    // out of quotes, a space in it: whole, as far as a name goes
+    [`no folder ${path.join(home, "Strom research", "Rodina Lhotákova")}`, "no folder …"],
+    [`no folder ${path.join(home, "Strom research", "Rodina Lhotákova")} — make one`, "no folder … — make one"],
+    [`${path.join(home, "Strom research", "můj strom.ged")} is there already`, "… is there already"],
+    [`${path.join(home, "Strom research", "Лгота")} is a link`, "… is a link"],
+    [`no folder ${home} here, 1750/51`, "no folder … here, 1750/51"],
+    ["no file /srv/Lhota/a b (2)/strom (2).json (ENOENT)", "no file … (ENOENT)"],
+    ["no file /srv/Lhota, Čechy/kniha 1750/51.jpg: 1750/51", "no file …: 1750/51"],
+    // beside the home: another disk, Windows, a server
+    ["the disk of /Volumes/Zaloha Lhota/Strom research/Lhotákovi – uvolnit", "the disk of … – uvolnit"],
+    ["/Volumes/Jan's disk/strom.json: not read", "…: not read"],
+    ["open '/Volumes/Jan's disk/strom.json'", "open '…'"],
+    ["copied from /Volumes/a b/c d to /srv/Lhota 2/x, twice", "copied from … to …, twice"],
+    ["held: D:\\Rodina Lhotákova\\Strom research\\data.json, again", "held: …, again"],
+    ["held: D:/Rodina Lhotákova/Strom", "held: …"],
+    ["no \\\\nas\\rodina Lhotákova\\strom.json here", "no … here"],
+    ["(file:///Volumes/Zaloha%20Lhota/x.ts:12:3)", "(…:12:3)"],
+    ["where=/Volumes/Zaloha/Lhota.", "where=…."],
+    ["/Volumes/Zaloha Lhota/Rodina".normalize("NFD"), "…"],
+    // no path of this computer
+    ["1750/51, 3/4 and a/b, km / h", "1750/51, 3/4 and a/b, km / h"],
+    ["https://archiv.example/Volumes/a b/c, strom-research://run/x?a=/srv/b/c", "https://archiv.example/Volumes/a b/c, strom-research://run/x?a=/srv/b/c"],
+    ["the plan of GET /history/align, PUT /media/<sha256>", "the plan of GET /history/align, PUT /media/<sha256>"],
+    ["Jan /Lhoták/ 1750/51, Marie /z Lhoty/ a /Лгота/", "Jan /Lhoták/ 1750/51, Marie /z Lhoty/ a /Лгота/"],
+    ["in data/persons/P0001.json", "in data/persons/P0001.json"],
   ] as const)
-    assert.equal(pathless(said), want);
+    assert.equal(pathless(said), want, said);
   assert.equal(refusal(`no folder ${home}`, "x").text, "no folder …");
 });
 

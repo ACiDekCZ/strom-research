@@ -488,7 +488,7 @@ export async function storedGed(root: string, env: Env, variant: string, head?: 
  */
 export function excerptAnswer(ask: ExcerptAsk): Answer {
   const { root, env, version, id, clip } = ask;
-  if (!/^S\d{1,9}$/.test(id)) return { code: 400, body: refusal("/excerpt/S… (a source of the research)", "source.id", { source: id.slice(0, 32) }) };
+  if (!/^S\d{1,9}$/.test(id)) return { code: 400, body: refusal("GET /excerpt/S… (a source of the research)", "source.id", { source: id.slice(0, 32) }) };
   if (clip !== undefined && clip !== INPUT_MARK && !/^c[0-9a-f]{10}$/.test(clip)) return { code: 400, body: refusal("?clip=<the excerpt's mark, _STROM_CLIP>", "excerpt.mark", { clip: clip.slice(0, 32) }) };
   const tree = Tree.open(root, env);
   const s = tree.get<Source>(id);
