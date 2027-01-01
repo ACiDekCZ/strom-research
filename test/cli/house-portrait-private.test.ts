@@ -90,6 +90,8 @@ test("private pictures of a house are in no file that leaves the research: every
     await chosen(b);
     await b.w.ok(["task", "return", "--out", at("vysledek.zip")], { ...tty, cwd: b.root });
 
+    // (the bridge ended first: it writes its own files aside and renames them)
+    await a.w.ok(["live", "stop"], { cwd: a.root });
     const all = [...files(out), ...files(path.join(a.root, "output")), ...files(path.join(a.root, "data")), ...files(path.join(a.root, ".git"))];
     assert.ok(all.length > 30, String(all.length));
     const bad = all.flatMap((f) => inside(path.relative(a.w.dir, f), fs.readFileSync(f), a.w.dir).flatMap(([n, x]) => found(x).map((m) => `${n}: ${m}`)));
@@ -125,6 +127,7 @@ test("an agent is shown none of them: no command, no brief, no log, and .strom h
       assert.deepEqual([p, found(Buffer.from(JSON.stringify(r.json)))], [p, []]);
     }
     // every file beside the research: the pictures are there, sealed; nothing else tells of them
+    await a.w.ok(["live", "stop"], { cwd: a.root }); // (it writes its own files aside and renames them)
     const beside = files(path.join(a.root, ".strom"));
     assert.equal(beside.filter((f) => f.includes(`${path.sep}portraits${path.sep}img${path.sep}`)).length, 2);
     // (their names are their hashes; what is in them is not read)

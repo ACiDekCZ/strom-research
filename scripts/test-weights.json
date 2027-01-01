@@ -283,6 +283,8 @@
   "test/cli/house-people.test.ts": 14.3,
   "test/cli/house-picture.test.ts": 10.7,
   "test/cli/house-point-again.test.ts": 1.9,
+  "test/cli/house-portrait-private.test.ts": 16,
+  "test/cli/house-portrait.test.ts": 20,
   "test/cli/house-regions-cut.test.ts": 22.8,
   "test/cli/house-regions-handed.test.ts": 5.3,
   "test/cli/house-regions-join.test.ts": 6.3,

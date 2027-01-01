@@ -1405,7 +1405,7 @@
 //                          earlier; without at (nobody knows when): only where nothing was ever chosen. → {applied: current |
 //                          earlier | same, entry, rev}. 400 house.body | portrait.auto (an automatic one) | portrait.image
 //                          (no JPEG), 404 house.unknown | portrait.unknown (restore: not kept any more), 409 portrait.no-key
-//                          | seal.foreign, 413 portrait.large, 423 locked, 503 research.busy (+ Retry-After), 507 disk.full.
+//                          | research.link, 413 portrait.large, 423 locked, 503 research.busy (+ Retry-After), 507 disk.full.
 //                          In an archive too.
 //   GET <token>/houses/portraits  {rev, portraits: [{house (its key now), id?, rev, at | null, source, private?: true,
 //                          portrait {sha, bytes, width, height}, photo?, top?, earlier: [the same, at most 5]}]}; taken off:
