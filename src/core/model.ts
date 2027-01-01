@@ -2490,6 +2490,11 @@ export interface Session extends BaseRecord {
   from?: { name: string; handover: string; seq: number; written?: ResultWritten; by?: "agent"; review?: { agent: number; human: number }; tasks?: string[] };
   /** Closed by strom, not by its agent: stopped by the user, its run or conversation gone, the agent quit. */
   endedBy?: "user" | "run" | "chat" | "agent";
+  /**
+   * It ended with images its agent's browser was to save and did not (core/saveagain.ts) — no idle session of its task:
+   * "tried", or "unopened" when none of their pages opened. Optional: an older strom keeps it and counts the session.
+   */
+  unsaved?: "tried" | "unopened";
   started: string;
   ended?: string;
   summary?: string;

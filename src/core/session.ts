@@ -33,6 +33,7 @@ import { clearSessionWait, permissionWait, waitingForDecision } from "./archivew
 import { clearBrowserNext } from "./browsernext.ts";
 import { forgetLeftAlone } from "./leftalone.ts";
 import { endedNote } from "./endednote.ts";
+import { endedSessions, unsavedSaid } from "./idlesessions.ts";
 import { Settings } from "./config.ts";
 import { agentSaveWait, savesLie } from "./ownsave.ts";
 import { afterUnsaved, askHeld, forgetUnsaved, type AfterUnsaved } from "./saveagain.ts";
@@ -681,6 +682,7 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
   if (!input.interrupted && (!input.summary.trim() || !input.next.trim()))
     throw new UsageError("closing needs --summary and --next", { hint: 'e.g. --summary "found the baptism, parents Josef and Marie" --next "marriage of Josef ~1898 in B0002"' });
   let asks: { id: string; x: AfterUnsaved; shared: string | undefined } | undefined;
+  let unsaved: Session["unsaved"];
   const closed = tree.withTreeLock(() => {
     s = tree.get<Session>(s.id) ?? s;
     const task = s.task ? tree.get<Task>(s.task) : undefined;
@@ -708,10 +710,13 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
       // (given under the person's consent to the archive's images that holds no more: theirs to save by hand)
       consentSavesByHand(tree);
       const own = agentSaveWait(tree, task);
+      // (no idle session of its task, whatever becomes of it: core/idlesessions.ts)
+      if (own) unsaved = "tried";
       if (own && !savesLie(own, task, { shared: settings.shared()?.value, downloads: settings.downloads() })) {
         const images = runs(own.missing);
-        const x = afterUnsaved(tree, task, own, { steps: settings.saveAgainMinutes(), now: Date.now(), since: Date.parse(s.started) });
-        const note = makeNote(tree, endedNote(input.interrupted ? "interrupted" : "closed", s.id, `image ${images} of ${own.recordset} still to be saved through the browser (strom media save) — nothing came${x.how === "later" ? `; tried again at ${x.until}` : x.how === "hand" ? `: ${x.tries} tries since ${x.since}, the person's now` : ""}`));
+        const x = afterUnsaved(tree, task, own, { steps: settings.saveAgainMinutes(), now: Date.now(), since: Date.parse(s.started), unopened: endedSessions(tree, task.id)[0]?.unsaved === "unopened" });
+        if (x.unopened) unsaved = "unopened";
+        const note = makeNote(tree, endedNote(input.interrupted ? "interrupted" : "closed", s.id, `${unsavedSaid(images, own.recordset)}${x.how === "later" ? `; tried again at ${x.until}` : x.how === "hand" ? `: ${x.tries} tries since ${x.since}, the person's now` : ""}`));
         const at = now();
         tree.put({ ...onceDone(x.task), notes: [...task.notes, note], updated: at } as Task, {
           op: x.how === "hand" ? "task.wait" : x.how === "later" ? "task.park" : "task.continue",
@@ -735,6 +740,7 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
       ...(input.metrics ? { metrics: input.metrics } : {}),
       // asked to finish by the user (strom session finish): theirs, and a run stops after it
       ...(input.endedBy ? { endedBy: input.endedBy } : finishAsked(tree.root, s.id) && !finishByLimit(tree.root, s.id) ? { endedBy: "user" as const } : {}),
+      ...(unsaved ? { unsaved } : {}),
     };
     tree.put(closed, { op: "session.close", targets: [s.id], summary: `${s.id} ${closed.state}: ${(input.summary || "no summary").slice(0, 80)}` });
     // what it took over from the person at an archive that lets it no more: theirs by hand again (core/signedwait.ts)

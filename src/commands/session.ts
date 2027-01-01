@@ -52,6 +52,8 @@ import { againSaid, finishTask, nextAgain, nextAwake, offTreeLine, taskQueue, wa
 import { heldSaves, takenLines, takeWaiting, type TakenFolder } from "./media.ts";
 import { clockUp } from "../core/net.ts";
 import { retryAt } from "../core/putoff.ts";
+import { endedOutside, endedSessions, idleParkReason, idleSessions, MAX_IDLE_SESSIONS, sessionWrites, stillUnsaved } from "../core/idlesessions.ts";
+import { afterIdle } from "../core/saveagain.ts";
 import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../core/webfull.ts";
 import { resolveResearch } from "./research.ts";
 import { AFTER_SESSION_MS, gedFile, unreadableLines, writeGedcoms, writeTreeGed } from "./output.ts";
@@ -1117,9 +1119,6 @@ const MAX_UNPREPARED = 3;
 /** What is the person's to answer, or a passing lock of the tree: never a fault of one task's brief. */
 const notOfTask = (e: unknown): boolean => e instanceof NeedsConsentError || e instanceof NeedsInputError || e instanceof Cancelled || e instanceof InputEnded || e instanceof LockedError;
 
-/** Sessions in a row that worked on a task without writing anything to the research before it is parked. */
-const MAX_IDLE_SESSIONS = 2;
-
 /** strom run --tasks: the most tasks one run settles. */
 export const TASKS_MAX = 100;
 
@@ -1152,47 +1151,6 @@ function touchedWaits(tree: Tree, s: Session, also: string[], shared: string | u
   return out;
 }
 
-/** How many research writes a session made (bookkeeping of sessions and tasks does not count). */
-function sessionWrites(tree: Tree, sessionId: string): number {
-  let n = 0;
-  for (const line of opsLogsOf(tree.dataDir, sessionId).flatMap((file) => fs.readFileSync(file, "utf8").split("\n"))) {
-    const op = /"op":"([^"]+)"/.exec(line)?.[1];
-    if (op && !op.startsWith("session.") && !op.startsWith("task.")) n++;
-  }
-  return n;
-}
-
-/** Sessions ended from outside: not the agent's failure to make progress. */
-const BY_USER = "stopped by the user";
-const RUN_GONE = "the run stopped before the session ended (interrupted, or the computer went down)";
-
-/** The last sessions on a task that ended without a single research write, newest first. */
-function idleSessions(tree: Tree, taskId: string): number {
-  // the sessions whose fetch in the background is at work: their images come — nothing recorded yet is no failure (1207)
-  const fetching = new Set(activeFetches(tree.root).filter((f) => f.background && f.session).map((f) => f.session!));
-  const handed = Object.values(browserNext(tree.root, taskId)?.hosts ?? {}).map((h) => h.by);
-  const sessions = tree
-    .list<Session>("session")
-    .filter((x) => x.task === taskId && x.state !== "open")
-    .sort((a, b) => (b.ended ?? b.updated).localeCompare(a.ended ?? a.updated));
-  let n = 0;
-  for (const x of sessions) {
-    if (sessionWrites(tree, x.id) > 0) break;
-    // Ended from outside (the user, the run gone) is no failure of the agent; the English summaries are of older sessions.
-    if (x.endedBy === "user" || x.endedBy === "run" || x.endedBy === "chat" || x.summary === BY_USER || x.summary === RUN_GONE) continue;
-    // strom itself kept from the agent (its permissions, its sandbox): the run's stop says it, the task waits as it was
-    if ((x.metrics?.stromDenied ?? 0) > 0) continue;
-    // cut off by the plan's limit: no failure of the agent (a run under a gate waits for it, K036)
-    if (x.metrics?.limit) continue;
-    // it started a fetch in the background that is at work: its images still come (an archive's limit, 1207)
-    if (fetching.has(x.id)) continue;
-    // it had no browser and handed the task over to one that has it (core/browsernext.ts)
-    if (handed.includes(x.id)) continue;
-    n++;
-  }
-  return n;
-}
-
 /**
  * Sessions in a row on a task in which strom was refused to the agent (its permissions, its sandbox) and nothing was
  * recorded, before the task is parked and the run goes on with the next one (K031: Codex's sandbox on Windows kept
@@ -1208,13 +1166,9 @@ const MAX_DENIED_SESSIONS = 3;
  * its count again, one passing refusal never parks it at once (K031).
  */
 function deniedSessions(tree: Tree, taskId: string): number {
-  const sessions = tree
-    .list<Session>("session")
-    .filter((x) => x.task === taskId && x.state !== "open")
-    .sort((a, b) => (b.ended ?? b.updated).localeCompare(a.ended ?? a.updated));
   const row: Session[] = [];
-  for (const x of sessions) {
-    if (x.endedBy === "user" || x.endedBy === "run" || x.endedBy === "chat" || x.summary === BY_USER || x.summary === RUN_GONE) continue;
+  for (const x of endedSessions(tree, taskId)) {
+    if (endedOutside(x)) continue;
     if ((x.metrics?.stromDenied ?? 0) === 0 || sessionWrites(tree, x.id) > 0) break;
     row.push(x);
   }
@@ -1710,6 +1664,8 @@ register(
         // images the person saved for waiting tasks (the bridge not running): registered, the tasks they complete back
         between.step("saved images");
         if (takeSaved(tree, ctx.settings.shared()?.value).length && tree.uncommitted().length) commitNow(tree, "Images saved for waiting tasks");
+        // a download its session left running that stopped since: a try that saved nothing (core/saveagain.ts)
+        if (!firstSession) resumeStoppedSaves(tree, Date.now(), { taken: true });
         // tasks an older strom raised in a line for people outside it: off the line before its next task is taken
         if (releaseAfterDeath(tree).length && tree.uncommitted().length) commitNow(tree, "Tasks about people outside their line taken off it");
         between.step("history tasks");
@@ -2420,7 +2376,10 @@ register(
             (codexSandbox
               ? ". Codex's sandbox lets strom out only as a command of its own (the research's rules in .codex/rules/strom.rules, renewed by strom agents sync); on Windows .git stays closed inside it. Codex at the level without the sandbox, or another agent, is a choice in strom's settings"
               : "");
-          update<Task>(after, task.id, "task", (t) => ({ ...t, state: "parked", parkedReason: why, parkedFor: "denied" }), {
+          // its images still to be saved through the browser: back by itself at their next time, until those are gone
+          const images = stillUnsaved(after, back!);
+          const again = images ? afterIdle(after, back!, images, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() }) : undefined;
+          update<Task>(after, task.id, "task", (t) => ({ ...t, state: "parked", parkedReason: why, parkedFor: "denied", ...(again?.how === "later" ? { parkedUntil: again.task.parkedUntil, postponed: again.task.postponed } : {}) }), {
             op: "task.park",
             summary: `${task.id} park: ${refusedRow} sessions strom was refused in`,
             reason: why,
@@ -2429,10 +2388,21 @@ register(
           if (codexSandbox) out(ui(lang, "ui.run.parked.denied.codex"));
         }
         const idle = back && back.state === "open" && !parkDenied ? idleSessions(after, task.id) : 0;
-        if (idle >= MAX_IDLE_SESSIONS) {
-          const why = `${idle} sessions in a row recorded nothing for it — needs a look (strom task show ${task.id})`;
-          // its images wait for the person's decision about an archive: said, so the decision wakes it
-          const decision = permissionWait(after, back!, undefined, { queue: true });
+        // its images wait for the person's decision about an archive: said, so the decision wakes it
+        const decision = idle >= MAX_IDLE_SESSIONS ? permissionWait(after, back!, undefined, { queue: true }) : undefined;
+        // images its browser did not save are still to come: put aside by their times alone, back by itself (core/saveagain.ts)
+        const images = idle >= MAX_IDLE_SESSIONS && !decision ? stillUnsaved(after, back!) : undefined;
+        if (images) {
+          const x = afterIdle(after, back!, images, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() });
+          const why = x.how === "hand" ? x.task.waitingOn! : x.task.parkedReason!;
+          update<Task>(after, task.id, "task", () => x.task, {
+            op: x.how === "hand" ? "task.wait" : "task.park",
+            summary: x.how === "hand" ? `${task.id} wait: images ${images.images} of ${images.recordset} not saved through the browser in ${x.tries} tries` : `${task.id} put aside until ${x.until}: images ${images.images} of ${images.recordset} not saved through the browser (tries: ${x.tries})`,
+            reason: `${idle} sessions in a row recorded nothing for it`,
+          });
+          out(`  · ${task.id}: ${why}`);
+        } else if (idle >= MAX_IDLE_SESSIONS) {
+          const why = idleParkReason(idle, task.id);
           update<Task>(after, task.id, "task", ({ parkedFor: _f, ...t }) => ({ ...t, state: "parked", parkedReason: why, ...(decision ? { awaitsPermission: decision } : {}) }), {
             op: "task.park",
             summary: `${task.id} park: ${idle} sessions without a result`,

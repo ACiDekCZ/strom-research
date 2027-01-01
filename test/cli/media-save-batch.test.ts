@@ -211,6 +211,48 @@ for (const [what, answer, kind] of [
     }
   });
 
+for (const status of [401, 403, 429, 451] as const)
+  test(`the archive's answer ${status} to an image saved alone and to one of a batch: the same pause, the same question, the same words, the task left the same`, opts, async () => {
+    const seen: unknown[] = [];
+    for (const alone of [true, false]) {
+      const { w } = await research();
+      try {
+        let said: string | undefined;
+        if (alone) {
+          await w.ok(["media", "save", "T1", "--image", "3", "--at", PAGE(3)], { env: CLAUDE });
+          await hook(w, "navigate", { url: PAGE(3), tabId: 7 }, "n1");
+          const one = await hook(w, "javascript_tool", { action: "javascript_exec", text: saveCall("T0001", 3), tabId: 7 }, "j1");
+          said = await hookAfter(w, String(one.updatedInput?.text), `strom-result 3:${status}`, "j1");
+          // never told to go to that page once more
+          const look = await w.ok(["media", "add", "--inbox", "--waiting"], { env: CLAUDE });
+          assert.doesNotMatch(look.out, /Navigate to its page once more/u, look.out);
+        } else {
+          await begun(w);
+          const g = await call(w, "b0");
+          said = await hookAfter(w, String(g.updatedInput?.text), `strom-batch over 2:200:41234 3:${status} — the archive answered HTTP ${status}`, "b0");
+        }
+        const hours = ((netState(w).blockedUntil ?? 0) - Date.now()) / 3600_000;
+        const f = path.join(w.env.STROM_CONFIG_DIR!, "archives.json");
+        const asked = ((JSON.parse(fs.readFileSync(f, "utf8")) as { pending?: { trouble?: { kind: string; status?: number }; tasks?: { task: string }[]; choices?: string[] }[] }).pending ?? []).filter((p) => p.trouble);
+        await w.ok(["session", "close", "--summary", "x", "--next", "y"], { env: CLAUDE });
+        const t = (await w.ok(["task", "show", "T1", "--json"])).json.task;
+        seen.push({
+          said: String(said).replace(/\d{1,2}:\d{2}(?::\d{2})?/gu, "…"),
+          hours: Math.round(hours),
+          asked: asked.map((p) => [p.trouble!.kind, p.trouble!.status, p.choices, p.tasks?.map((x) => x.task)]),
+          task: [t.state, t.awaitsPermission?.hosts],
+        });
+      } finally {
+        w.cleanup();
+      }
+    }
+    assert.deepEqual(seen[0], seen[1]);
+    const one = seen[0] as { said: string; hours: number; asked: unknown[] };
+    assert.match(one.said, /^strom: genbaza\.pl stopped your browser at image 3 .*then tell the user, and go on with other work — never try another way$/u);
+    assert.equal(one.hours, status === 429 ? 1 : 24);
+    assert.equal(one.asked.length, status === 429 ? 0 : 1);
+  });
+
 test("K6.4: the archive's refusal in a batch (HTTP 429) stops everything — the host left alone (the browser too), the slots not used given back, the next call refused; never another way", opts, async () => {
   const { w } = await research();
   try {

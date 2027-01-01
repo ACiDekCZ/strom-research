@@ -23,6 +23,9 @@ test("a download is found again: its name, or the browser's copy of it, composed
   assert.deepEqual(findDownload(dir, base), { others: [] });
   fs.writeFileSync(path.join(dir, `${base}.jpg.crdownload`), "x");
   assert.deepEqual(findDownload(dir, base), { others: [], unfinished: true });
+  // one not written to for minutes has stopped: nothing on its way, and it is left there
+  assert.deepEqual(findDownload(dir, base, Date.now() + 5 * 60_000), { others: [] });
+  assert.ok(fs.existsSync(path.join(dir, `${base}.jpg.crdownload`)));
   const nfd = path.join(dir, `${base}.jpg`.normalize("NFD"));
   fs.writeFileSync(nfd, "x");
   const older = Date.now() / 1000 - 60;

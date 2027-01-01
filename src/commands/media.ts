@@ -43,7 +43,7 @@ import { pdfScans } from "../image/pdf.ts";
 import { readableFile } from "../core/readable.ts";
 import { countUnknownAfterSave, liveBook } from "../core/books.ts";
 import { CROP_MAX_AREA, HELD_AFTER_MS, PLAN_TTL_MS, TAKEN_KEEP_MS, allSaves, answersKept, findDownload, givenBeforeAnswers, heldBack, loadPlans, loadSaves, neverRan, noteLater, noteSave, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, waitFileBase, type SaveRecord } from "../core/browser.ts";
-import { bookOn, browserGate, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
+import { bookOn, browserGate, hostBlocked, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
 import { allows, autoReason, browserPace, pauseSigned, pendingQuestions, settleSigned, troubleOver } from "../core/terms.ts";
 import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, batchLeft, giveBatch, loadBatch, type BatchState } from "../core/browserbatch.ts";
 import { atArgs, hasMark, markError, markOf, pageOf as pageAt } from "../core/imageat.ts";
@@ -64,6 +64,7 @@ import { saveNeverOpened } from "../core/ownsave.ts";
 import { lastTabOn, pageShownSince, wholeScripts } from "../core/chromehook.ts";
 import { sayDefaultWay } from "./archives.ts";
 import { settleDownloadsAsked } from "../core/archivewait.ts";
+import { clockUp } from "../core/net.ts";
 import { askTrouble, browserMissing, levelAt, refusalOf, troubleSaid } from "../core/archivetrouble.ts";
 import { consentSavesByHand, scriptPrint } from "../core/signedsave.ts";
 import { copyInto, writeInto } from "../core/inside.ts";
@@ -545,7 +546,7 @@ export function downloadsBeingWritten(tree: Tree, downloads: string, now = Date.
       // a finished file of it that settled: it is there — a partial one beside it is not waited for
       if (files.some((f) => !f.partial && now - f.at >= SETTLE_MS)) continue;
       // a download that has not grown for a long while: stopped, not being written
-      const busy = files.filter((f) => (f.partial ? now - f.at < STALLED_MS : now - f.at < SETTLE_MS));
+      const busy = files.filter((f) => (f.partial ? Math.abs(now - f.at) < STALLED_MS : now - f.at < SETTLE_MS));
       if (busy.length) out.push({ task: w.task, n, name: busy[0]!.name });
     }
   }
@@ -2601,9 +2602,12 @@ register(
           const left = batch?.left.filter((i) => missing.includes(i.n)) ?? [];
           if (left.length)
             ownLines.push(`⚠ the batch of ${own.task} is not over: image${left.length > 1 ? "s" : ""} ${runs(left.map((i) => i.n))} not saved yet — go on with it: ${batchGoesOn(ctx, tree, own.task, left[0]!.url)}, then this command.`);
+          // the archive stopped the browser there (a refusal, slow down, its check): no page of its once more now
+          const dir = unsaved.length ? netDirOf(shared, tree) : undefined;
+          const alone = (host: string) => hostBlocked(dir, host, Date.now())?.until;
           for (const r of unsaved)
             ownLines.push(
-              `⚠ image ${r.n} (${own.task}): ${r.answer ? `its script saved nothing — it answered "${r.answer.said ?? ""}"` : noAnswer(r) || neverRan(r, saves) ? "its script never ran (no answer of it came): its tab was gone, or its call was never made" : "nothing of it came, and what its script answered is not known (given by the strom before)"}. Navigate to its page once more, exactly as strom media save gave it, then its call again${unsaved.length > 1 ? " (each of them in turn)" : ""}, then this command; answered so again: leave it and close the session once nothing else is left — strom puts the task aside and tries it again by itself, nothing for the user to do.`,
+              `⚠ image ${r.n} (${own.task}): ${r.answer ? `its script saved nothing — it answered "${r.answer.said ?? ""}"` : noAnswer(r) || neverRan(r, saves) ? "its script never ran (no answer of it came): its tab was gone, or its call was never made" : "nothing of it came, and what its script answered is not known (given by the strom before)"}. ${alone(r.host) ? `strom leaves ${r.host} alone until ${clockUp(alone(r.host)!)}: never its page or its call again before, nor another way — tell the user, and go on with other work.` : `Navigate to its page once more, exactly as strom media save gave it, then its call again${unsaved.length > 1 ? " (each of them in turn)" : ""}, then this command; answered so again: leave it and close the session once nothing else is left — strom puts the task aside and tries it again by itself, nothing for the user to do.`}`,
             );
         }
         const heldMine = held.filter((h) => !mine || h.task === mine);

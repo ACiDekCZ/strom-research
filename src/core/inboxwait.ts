@@ -38,6 +38,8 @@ import { runs } from "../cli/format.ts";
 import { entriesOf, sheetNamed, type Entries } from "./scannames.ts";
 import { settlesAt } from "./inboxsettle.ts";
 import { scanMemo, scannedFiles, scannedNames, statOf } from "./inboxscan.ts";
+import { DOWNLOADING, STALLED_MS } from "./downloading.ts";
+export { DOWNLOADING, STALLED_MS };
 import { allSaves, type SaveRecord } from "./browser.ts";
 
 /** A file not written for this long has settled: it may be taken. */
@@ -149,12 +151,6 @@ export function unsettled(files: string[], now = Date.now()): string[] {
   });
 }
 
-/** A browser's download not finished yet: Chrome's .crdownload, Firefox's .part, Safari's .download (a folder), a .tmp. */
-export const DOWNLOADING = /\.(?:crdownload|part|partial|download|tmp)$/iu;
-
-/** A download not written to for this long has stopped (a browser's failed or paused download): not waited for. */
-export const STALLED_MS = 60_000;
-
 /**
  * The downloads a browser is still writing into a folder (DOWNLOADING; Safari's is a folder, its file inside): those
  * written to within STALLED_MS — one stopped long ago holds nothing back. Their names.
@@ -175,7 +171,7 @@ export function downloadsIn(dir: string, now = Date.now()): string[] {
       let at = st.mtimeMs;
       // a bundle (Safari): what is written is inside it
       if (st.dir) for (const f of collectFiles([p])) at = Math.max(at, statOf(f)?.mtimeMs ?? at);
-      return now - at < STALLED_MS;
+      return Math.abs(now - at) < STALLED_MS;
     } catch {
       return false;
     }

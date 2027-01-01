@@ -35,7 +35,11 @@ const scan = (n: number) => path.join(import.meta.dirname, "..", "fixtures", "im
 
 type Save = { n: number; task: string; at: number; answer?: { saved: boolean; said?: string; at: number }; held?: boolean; taken?: number };
 
-/** A research with one book of an archive only the browser goes to, one task on it, on a clock that can be moved on. */
+/**
+ * A research with one book of an archive only the browser goes to, one task on it, on a clock that can be moved on.
+ * `from`: where the clock begins — an operation's time never goes back in one process, so a test that compares one with
+ * a session's own time begins after where the others got.
+ */
 async function lab(f: (x: {
   w: World;
   tree: () => Tree;
@@ -51,9 +55,9 @@ async function lab(f: (x: {
   /** What the person is asked or told to do about T1, anywhere. */
   persons: () => string[];
   queued: () => boolean;
-}) => Promise<void>): Promise<void> {
+}) => Promise<void>, from?: number): Promise<void> {
   const w = new World();
-  let clock = fixedClock();
+  let clock = fixedClock(from);
   Object.assign(w.env, clock.env);
   try {
     await w.withTree("Lhotákovi");
@@ -314,3 +318,203 @@ test("the bridge: a task put aside over its images is in the queue's put-aside o
     await w.ok(["task", "drop", "T1", "--reason", "není třeba"]);
     assert.equal(task().postponed, undefined);
   }));
+
+// ── sessions with nothing recorded, and a file left half downloaded ─────────
+
+/** strom run's agent: `script` is its session (`strom(...args)` runs strom in it). */
+function runner(w: World, script = ""): void {
+  const agent = path.join(w.dir, "agent.mjs");
+  const cli = path.join(import.meta.dirname, "..", "..", "src", "cli.ts");
+  fs.writeFileSync(
+    agent,
+    `import { spawnSync } from "node:child_process";
+const strom = (...args) => {
+  const r = spawnSync(process.execPath, [${JSON.stringify(cli)}, ...args], { encoding: "utf8", env: { ...process.env, ...${JSON.stringify(AGENT)} } });
+  if (r.status) { console.error(r.stdout + r.stderr); process.exit(3); }
+};
+${script}
+console.log(JSON.stringify({ type: "result", result: "ok" }));
+`,
+  );
+  Object.assign(w.env, { STROM_RUNNER_SCRIPT: agent });
+}
+const SAVES = `strom("media", "save", "T1", "--image", "5", "--at", ${JSON.stringify(PAGE(5))});`;
+const idle = async (w: World) => {
+  await w.ok(["session", "start", "T1"], { env: AGENT });
+  await w.ok(["session", "close", "--summary", "nic", "--next", "dál", "--continue"], { env: AGENT });
+};
+const once = async (w: World) => (await w.run(["run", "--agent", "script", "--max", "1", "--json"])).json;
+const IDLE = /sessions in a row recorded nothing/u;
+
+test("a session with nothing recorded before one whose image was not saved: the task goes by its images' times alone, never parked with no time it comes back at — to the person only after all of them", opts, () =>
+  lab(async ({ w, task, later, persons, queued }) => {
+    runner(w, SAVES);
+    await idle(w);
+    await once(w);
+    assert.equal(task().state, "open", `once more at once: ${task().parkedReason}`);
+    for (const [i, hours] of [1, 6, 24].entries()) {
+      await once(w);
+      const t = task();
+      assert.equal(t.state, "parked", `try ${i + 1}`);
+      assert.doesNotMatch(t.parkedReason!, IDLE);
+      assert.equal(t.postponed?.tries, i + 1);
+      assert.ok(Math.abs(Date.parse(t.postponed!.until!) - (Date.now() + hours * H)) < 2 * MIN, `${hours} h`);
+      assert.deepEqual(persons(), []);
+      later(hours * H + MIN);
+      assert.ok(queued());
+    }
+    await once(w);
+    assert.equal(task().state, "waiting");
+    assert.match(task().waitingOn!, /pokusů: 4/u);
+  }));
+
+test("the other order and by turns (image not saved, nothing recorded, image not saved): the session with its image not saved is counted among the idle ones neither then nor later", opts, () =>
+  lab(async ({ w, tree, task, later, tries, queued }) => {
+    runner(w);
+    await tries();
+    assert.equal(tree().list<Session>("session").at(-1)!.unsaved, "tried");
+    await once(w); // the only idle one
+    assert.equal(task().state, "open", task().parkedReason);
+    await tries();
+    assert.equal(task().postponed?.tries, 1);
+    later(H + MIN);
+    assert.ok(queued());
+    // the second idle one: its images are still to come, so their next time — not the park without one
+    await once(w);
+    const t = task();
+    assert.equal(t.state, "parked");
+    assert.doesNotMatch(t.parkedReason!, IDLE);
+    assert.equal(t.postponed?.tries, 2);
+    assert.ok(Date.parse(t.postponed!.until!) > Date.now() + 5 * H);
+    later(6 * H + MIN);
+    assert.ok(queued());
+  }));
+
+test("two sessions with nothing recorded and no image to be saved: parked for a look, as ever", opts, () =>
+  lab(async ({ w, task, later, queued }) => {
+    runner(w);
+    await idle(w);
+    await once(w);
+    const t = task();
+    assert.equal(t.state, "parked");
+    assert.match(t.parkedReason!, IDLE);
+    assert.equal(t.parkedUntil, undefined);
+    assert.equal(t.postponed, undefined);
+    later(48 * H);
+    assert.deepEqual(resumeStoppedSaves(Tree.open(w.cwd, w.env)), []);
+    assert.equal(queued(), false);
+  }));
+
+test("parked so by an older strom: back in the queue where it recorded the images not saved, once; without that record left as it is", opts, () =>
+  lab(async ({ w, tree, task, tries, queued }) => {
+    /** As an older strom left T1: parked over its idle sessions, its sessions without what this one says of them. */
+    const older = () => {
+      const t = tree();
+      for (const s of t.list<Session>("session").filter((x) => x.unsaved)) {
+        const { unsaved: _u, ...rest } = s;
+        t.put(rest as Session, { op: "session.close", targets: [s.id], summary: "as older" });
+      }
+      const { postponed: _p, parkedUntil: _n, ...rest } = task();
+      t.put({ ...rest, state: "parked", parkedReason: "2 sessions in a row recorded nothing for it — needs a look (strom task show T0001)" } as Task, { op: "task.park", targets: ["T0001"], summary: "as older" });
+      t.commit("as older");
+    };
+    await idle(w);
+    older();
+    assert.deepEqual(resumeStoppedSaves(tree()), [], "nothing recorded of images: not guessed");
+    assert.equal(task().state, "parked");
+    await w.ok(["task", "wake", "T1"]);
+    await tries();
+    older();
+    assert.deepEqual(resumeStoppedSaves(tree()), ["T0001"]);
+    assert.equal(task().state, "open");
+    assert.equal(task().postponed?.images, "5");
+    assert.ok(queued());
+    assert.deepEqual(resumeStoppedSaves(tree()), [], "once");
+    // a park of the person's own stays
+    await w.ok(["task", "park", "T1", "--reason", "až na jaře"]);
+    assert.deepEqual(resumeStoppedSaves(tree()), []);
+    assert.equal(task().state, "parked");
+  }));
+
+/** The image's file half downloaded, last written to `ago` ms ago. */
+const half = (w: World, ago: number): string => {
+  const id = (readJsonFile(path.join(w.cwd, "strom.json")) as { id: string }).id;
+  const file = path.join(w.dir, "Stažené soubory", `${waitFileBase(id, "T0001", 5)}.jpg.crdownload`);
+  fs.writeFileSync(file, "půlka");
+  const at = new Date(Date.now() - ago);
+  fs.utimesSync(file, at, at);
+  return file;
+};
+
+test("a file left half downloaded long ago is no download on its way: each try counts by the table, the file is left where it is", opts, () =>
+  lab(async ({ w, task, later, tries, persons }) => {
+    let file = "";
+    const left = () => void (file = half(w, 10 * MIN));
+    await tries("5", left);
+    assert.equal(task().state, "open");
+    for (const [i, hours] of [1, 6, 24].entries()) {
+      await tries("5", left);
+      assert.equal(task().state, "parked", `try ${i + 1}`);
+      assert.equal(task().postponed?.tries, i + 1);
+      later(hours * H + MIN);
+    }
+    await tries("5", left);
+    assert.equal(task().state, "waiting");
+    assert.ok(persons().length);
+    assert.equal(fs.readFileSync(file, "utf8"), "půlka", "never deleted");
+  }));
+
+test("a download running now is waited for — neither put aside nor tried again meanwhile; once it stopped, it is a try that saved nothing", opts, () =>
+  lab(async ({ w, tree, task, later, tries }) => {
+    await tries();
+    await tries("5", () => void half(w, 0));
+    assert.equal(task().state, "waiting");
+    half(w, 0);
+    assert.deepEqual(resumeStoppedSaves(tree()), [], "still running");
+    assert.equal(task().state, "waiting");
+    later(3 * MIN);
+    resumeStoppedSaves(tree());
+    assert.equal(task().state, "parked");
+    assert.equal(task().postponed?.tries, 1);
+  }));
+
+test("strom run: a download its session left running that stopped since is a try that saved nothing in the same run", opts, () =>
+  lab(async ({ w, tree, task, tries }) => {
+    await w.ok(["task", "add", "Jiný úkol", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T2
+    await tries();
+    await tries("5", () => void half(w, 0));
+    assert.equal(task().state, "waiting");
+    half(w, 0);
+    // the session of the other task outlives the download
+    const file = half(w, 0);
+    runner(w, `import fs from "node:fs";\nconst at = new Date(Date.now() - 600000);\nfs.utimesSync(${JSON.stringify(file)}, at, at);`);
+    await w.run(["run", "--agent", "script", "--max", "2", "--json"]);
+    assert.equal(tree().get<Task>("T0002")!.type, "task");
+    assert.equal(task().state, "parked");
+    assert.equal(task().postponed?.tries, 1);
+    assert.ok(fs.existsSync(file));
+  }));
+
+test("strom refused to the agent three sessions in a row on a task with images to be saved: parked for it, and back by itself at their next time", { skip: !hasGit || process.platform === "win32" }, () =>
+  lab(async ({ w, task, later, tries, queued }) => {
+    await tries();
+    await tries();
+    later(H + MIN);
+    const bin = path.join(w.dir, "bin");
+    fs.mkdirSync(bin, { recursive: true });
+    const events = [
+      { type: "thread.started", thread_id: "t" },
+      { type: "item.completed", item: { type: "command_execution", command: `"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'strom.cmd session close --done x'`, aggregated_output: "error: no permission to write into .git — run this strom command outside the agent's sandbox", exit_code: 1, status: "failed" } },
+      { type: "turn.completed", usage: { input_tokens: 100, cached_input_tokens: 0, output_tokens: 9 } },
+    ];
+    fs.writeFileSync(path.join(bin, "codex"), `#!/bin/sh\ncat > /dev/null\ncat <<'EOT'\n${events.map((e) => JSON.stringify(e)).join("\n")}\nEOT\n`, { mode: 0o755 });
+    w.env.PATH = `${bin}:${w.env.PATH ?? process.env.PATH}`;
+    for (let i = 0; i < 3; i++) await w.run(["run", "--agent", "codex", "--max", "1", "--json"]);
+    const t = task();
+    assert.equal(t.state, "parked");
+    assert.equal(t.parkedFor, "denied");
+    assert.equal(t.postponed?.tries, 2);
+    assert.ok(t.parkedUntil);
+    later(6 * H + MIN);
+    assert.ok(queued());
+  }, Date.parse("2026-12-10T12:00:00Z")));

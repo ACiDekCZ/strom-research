@@ -19,6 +19,7 @@ import { actsAsArchive } from "./state.ts";
 import { firstUrlIn, taskUrlOf, waitKindOf, waitPhaseOf, type WaitGroup } from "./waitkind.ts";
 import { agentSaveWait, savesLie } from "./ownsave.ts";
 import { afterUnsaved, askHeld, forgetUnsaved, type AfterUnsaved } from "./saveagain.ts";
+import { parkedIdle, stillUnsaved } from "./idlesessions.ts";
 import { settleDownloadsAsked } from "./archivewait.ts";
 import { allSaves, type SaveRecord } from "./browser.ts";
 import { isArchive } from "./mode.ts";
@@ -103,18 +104,22 @@ function viaConnector(tree: Tree, c: RetryCache, url: string | undefined): boole
  * time limit, a computer switched off; the browser held the files back): the agent's own work, nothing the person
  * decides or allows — back in the queue for the agent starting now, or put aside until their next try (core/saveagain.ts),
  * the person's only once every try saved nothing. Waits of an older strom too (its "to be allowed in the browser" of an
- * image never tried again). At the start of a session, a run and the bridge, and once strom was updated. Committed.
+ * image never tried again), and what an older strom parked over its idle sessions with no time it comes back at, where
+ * it recorded such images (core/idlesessions.ts). A download running now is waited for. At the start of a session, a run
+ * and the bridge, and once strom was updated; between the sessions of a run (`taken`) files that lie there are left to
+ * what takes them. Committed.
  */
-export function resumeStoppedSaves(tree: Tree, now = Date.now()): string[] {
+export function resumeStoppedSaves(tree: Tree, now = Date.now(), o: { taken?: boolean } = {}): string[] {
   if (isArchive(tree) || tree.dryRun || !tree.key) return [];
   const mayBe = (t: Task) => t.state === "waiting" && !!t.awaits && !t.proposal && !t.awaitsCheck && !isHanded(t);
-  const waiting = tree.list<Task>("task").filter(mayBe);
-  if (!waiting.length) return [];
-  const saves = allSaves(tree.root);
-  if (!saves.length) return [];
+  const mayBeParked = (t: Task) => parkedIdle(t) && !t.proposal && !t.retracted && !isHanded(t);
+  const tasks = tree.list<Task>("task");
+  const waiting = tasks.filter(mayBe);
+  const saves = waiting.length ? allSaves(tree.root) : [];
   let holders: Map<string, HeldByView> | undefined;
-  const stopped = waiting.filter((t) => !!agentSaveWait(tree, t, saves) && !(holders ??= heldTasks(tree)).has(t.id));
-  if (!stopped.length) return [];
+  const stopped = saves.length ? waiting.filter((t) => !!agentSaveWait(tree, t, saves) && !(holders ??= heldTasks(tree)).has(t.id)) : [];
+  const parked = o.taken ? [] : tasks.filter((t) => mayBeParked(t) && !!stillUnsaved(tree, t));
+  if (!stopped.length && !parked.length) return [];
   const settings = new Settings(tree.env, {});
   const shared = settings.shared()?.value;
   const back: string[] = [];
@@ -126,7 +131,9 @@ export function resumeStoppedSaves(tree: Tree, now = Date.now()): string[] {
       const t = tree.get<Task>(id);
       const own = t && mayBe(t) ? agentSaveWait(tree, t) : undefined;
       if (!t || !own) continue;
-      const x = afterUnsaved(tree, t, own, { steps: settings.saveAgainMinutes(), now, from: Math.max(...own.saves.map((r) => r.at)), uncounted: savesLie(own, t, { shared, downloads: settings.downloads() }) });
+      const lie = savesLie(own, t, { shared, downloads: settings.downloads(), now });
+      if (lie === "running" || (lie && o.taken)) continue;
+      const x = afterUnsaved(tree, t, own, { steps: settings.saveAgainMinutes(), now, from: Math.max(...own.saves.map((r) => r.at)), uncounted: !!lie });
       const text = x.how === "open" ? phrase(tree.lang, "retry.note.resumed") : x.how === "later" ? x.task.parkedReason! : x.task.waitingOn!;
       tree.put({ ...x.task, ...(x.how === "open" ? { queueAt: { do: "next", at } } : {}), notes: [...t.notes, { text, at, by: tree.actor }], updated: at } as Task, {
         op: x.how === "open" ? "task.wake" : x.how === "later" ? "task.park" : "task.wait",
@@ -135,6 +142,19 @@ export function resumeStoppedSaves(tree: Tree, now = Date.now()): string[] {
         reason: own.held.length ? "the browser held the files back" : "the agent's session ended while its browser was saving",
       });
       if (x.held) asks.push({ id, x });
+      back.push(id);
+    }
+    for (const id of parked.map((t) => t.id)) {
+      const t = tree.get<Task>(id);
+      const images = t && mayBeParked(t) ? stillUnsaved(tree, t) : undefined;
+      if (!t || !images) continue;
+      const { parkedReason: _r, ...rest } = t;
+      tree.put({ ...rest, state: "open", postponed: images, queueAt: { do: "next", at }, notes: [...t.notes, { text: phrase(tree.lang, "retry.note.resumed"), at, by: tree.actor }], updated: at } as Task, {
+        op: "task.wake",
+        targets: [id],
+        summary: `${id} back in the queue: images ${images.images} of ${images.recordset} still to be saved through the agent's browser (it was parked with no time it comes back at)`,
+        reason: "its images were not saved through the agent's browser",
+      });
       back.push(id);
     }
     if (!back.length) return;

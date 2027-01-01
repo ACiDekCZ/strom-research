@@ -17,13 +17,16 @@ import { consentOver } from "./signedsave.ts";
 import { phrase } from "./phrases.ts";
 
 /**
- * Images a waiting task waits for that lie here already, or are on their way: a file of the agent's browser in the
- * downloads folder (or one being written), any file in the task's own folder — to be taken, never saved once more.
+ * Images a waiting task waits for that are on their way (`running`: the browser writes one into the downloads folder
+ * now) or lie here already (`here`: a file of the agent's browser in the downloads folder, any file in the task's own
+ * folder) — to be taken, never saved once more. A download that stopped (core/downloading.ts) is neither.
  */
-export function savesLie(own: AgentSaveWait, t: Task, o: { shared: string | undefined; downloads: string | undefined }): boolean {
-  if (o.downloads && own.saves.some((r) => { const d = findDownload(o.downloads!, r.file); return !!d.file || !!d.unfinished; })) return true;
+export function savesLie(own: AgentSaveWait, t: Task, o: { shared: string | undefined; downloads: string | undefined; now?: number }): "running" | "here" | undefined {
+  const files = o.downloads ? own.saves.map((r) => findDownload(o.downloads!, r.file, o.now)) : [];
+  if (files.some((d) => d.unfinished && !d.file)) return "running";
+  if (files.some((d) => d.file)) return "here";
   const dir = o.shared && t.awaits?.folder ? path.join(o.shared, "inbox", t.awaits.folder) : undefined;
-  return !!dir && fs.existsSync(dir) && folderFiles(dir).length > 0;
+  return dir && fs.existsSync(dir) && folderFiles(dir).length > 0 ? "here" : undefined;
 }
 
 /**

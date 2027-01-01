@@ -337,7 +337,17 @@ export function parseBatchAnswer(s: string): { kind?: "working" | "over" | "lost
 /** An answer that stops everything at the host (K6.4): its refusal, slow down, busy, its check, a login. */
 export function stopOf(r: BatchResult): number | "check" | "login" | undefined {
   if (r.stop) return r.stop;
-  return r.status !== undefined && [401, 403, 429, 503].includes(r.status) ? r.status : undefined;
+  return r.status !== undefined && [401, 403, 429, 451, 503].includes(r.status) ? r.status : undefined;
+}
+
+/**
+ * The archive stopped the agent's browser at an image (stopOf), in a batch or saved alone: the host left alone,
+ * `stopped` told (the one question for the person), and what the agent is told.
+ */
+export function hostStopped(c: { netDir: string | undefined; now: number; stopped?: (host: string, what: number | "check" | "login") => void }, host: string, n: number, what: number | "check" | "login", why: string): string {
+  const said = c.netDir ? browserStopped(c.netDir, host, what, () => c.now) : undefined;
+  c.stopped?.(host, what);
+  return `${host} stopped your browser at image ${n} (${why}) — ${said ? `${said}; ` : ""}nothing goes there meanwhile, through your browser either. strom media add --inbox --waiting takes what came; then tell the user, and go on with other work — never try another way`;
 }
 
 /**
@@ -863,9 +873,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   // what stopped it at the archive, first of all (K6.4): a refusal, slow down, busy, its check, a login stop everything
   const stop = fresh.map((r) => ({ r, what: stopOf(r) })).find((x) => x.what !== undefined);
   if (stop) {
-    const said = browserStopped(c.netDir, st.host, stop.what!, () => c.now);
-    c.stopped?.(st.host, stop.what!);
-    return done("stop", `${st.host} stopped your browser at image ${stop.r.n} (${a.why ?? "its answer"}) — ${said}; nothing goes there meanwhile, through your browser either. strom media add --inbox --waiting takes what came; then tell the user, and go on with other work — never try another way`);
+    return done("stop", hostStopped(c, st.host, stop.r.n, stop.what!, a.why ?? "its answer"));
   }
   // strom's word came before the call (held back, refused): the plan stopped in the tab — what it saved kept, the rest said
   if (st.over && (a.kind === "over" || a.kind === "done")) return done(st.over.why, st.over.said);

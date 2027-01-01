@@ -65,7 +65,7 @@ import { browserGate, type WebGate } from "./webgate.ts";
 import { wakeBrowserWaits } from "./browserwait.ts";
 import { loadSaves, markedSaveScript, noteNoAnswers, noteSaveAnswer, parseSaveCall, savedCallScript } from "./browser.ts";
 import { phrase } from "./phrases.ts";
-import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, batchStarting, parseBatchCall, type BatchHookContext } from "./browserbatch.ts";
+import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, batchStarting, hostStopped, parseBatchCall, stopOf, type BatchHookContext } from "./browserbatch.ts";
 import { browserPace, loadArchives } from "./terms.ts";
 import { netDirOf } from "./webgate.ts";
 import { registeredImages } from "./inboxwait.ts";
@@ -726,10 +726,17 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     }
     try {
       const rec = noteSaveAnswer(root, { script: ev.text, answer: ev.answer, tabUrl: tabOf(root, ev)?.url, at: now(), same: samePage });
-      // at an archive by hand whose images the person's consent opens: refused there, it stops at once
-      const no = rec?.consent ? /strom-result\s+\d{1,6}:(401|403)(?!\d)/u.exec(ev.answer)?.[1] : undefined;
-      if (rec && no && stoppedThere(root, o.env, rec.task, rec.host, Number(no)))
+      // the archive's own answer instead of the image: what stops a batch stops here too (core/browserbatch.ts stopOf)
+      const status = rec ? /strom-result\s+\d{1,6}:(\d{3})(?!\d)/u.exec(ev.answer)?.[1] : undefined;
+      const no = rec && status ? stopOf({ n: rec.n, status: Number(status) }) : undefined;
+      if (rec && no !== undefined) {
+        let byHand = false;
+        const netDir = netDirOf(new Settings(o.env, {}).shared()?.value, Tree.open(root, o.env));
+        const said = hostStopped({ netDir, now: now(), stopped: (host, what) => void (byHand = stoppedThere(root, o.env, rec.task, host, what)) }, rec.host, rec.n, no, `the archive answered HTTP ${no}`);
+        if (!byHand) return { context: `strom: ${said}`, event: "PostToolUse" };
+        // at an archive by hand whose images the person's consent opens: refused there, it stops at once
         return { context: `strom: ${rec.host} refused (${no}) — stop there, never another way and never its page again: ${rec.task} waits for its images saved by the person now. Go on with other work.`, event: "PostToolUse" };
+      }
     } catch {
       // not kept: the image is said as before (held back once its page was shown)
     }
@@ -875,11 +882,11 @@ function notUnderConsent(root: string, env: Env, url: string, ev: ChromeEvent, n
  * refusal that stopped the person's consent to its images (core/signedsave.ts) — nothing asked, by hand from now on.
  */
 function stoppedThere(root: string, env: Env, task: string, host: string, what: number | "check" | "login"): boolean {
-  const kind = what === "check" || what === "login" ? what : what === 401 || what === 403 ? "refused" : undefined;
+  const kind = what === "check" || what === "login" ? what : what === 401 || what === 403 || what === 451 ? "refused" : undefined;
   if (!kind) return false;
   try {
     const tree = Tree.open(root, env);
-    if (kind === "refused" && refusedUnderConsent(tree, env, host, what === 401 ? "401 Unauthorized" : "403 Forbidden")) return true;
+    if (kind === "refused" && refusedUnderConsent(tree, env, host, what === 401 ? "401 Unauthorized" : what === 451 ? "451 Unavailable For Legal Reasons" : "403 Forbidden")) return true;
     const shared = new Settings(env, {}).shared()?.value;
     const a = levelAt(tree, `https://${host}/`, shared);
     const netDir = netDirOf(shared, tree);

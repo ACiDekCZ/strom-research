@@ -478,6 +478,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     strom: S(),
     from: { t: "any" },
     endedBy: S({ enum: ["user", "run", "chat", "agent"] }),
+    unsaved: S({ enum: ["tried", "unopened"] }),
     started: S({ req: true }),
     ended: S(),
     summary: S({ max: 2000 }),

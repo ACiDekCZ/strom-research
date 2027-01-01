@@ -13,6 +13,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { downloadsFolder, userHome, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
+import { beingWritten, DOWNLOADING } from "./downloading.ts";
 import type { Region } from "./model.ts";
 
 /** The longest one script waits between its images: a browser tool call must end in time. */
@@ -395,14 +396,13 @@ export function parseResult(s: string): ScriptResult[] {
   return out;
 }
 
-const UNFINISHED = /\.(crdownload|part|download|tmp)$/i;
-
 /**
  * The downloaded file of a planned name: "<base>.jpg", or "<base> (1).jpg" when the
  * browser had one of that name already — the newest. Names are compared composed
- * (a folder may give them back decomposed); the path is the folder's own.
+ * (a folder may give them back decomposed); the path is the folder's own. `unfinished`: one of it is being written now —
+ * a part of it left there by a download that stopped is none (core/downloading.ts).
  */
-export function findDownload(dir: string, base: string): { file?: string; others: string[]; unfinished?: boolean } {
+export function findDownload(dir: string, base: string, now = Date.now()): { file?: string; others: string[]; unfinished?: boolean } {
   let names: string[];
   try {
     names = fs.readdirSync(dir);
@@ -417,8 +417,8 @@ export function findDownload(dir: string, base: string): { file?: string; others
   for (const name of names) {
     const nfc = name.normalize("NFC");
     if (!nfc.startsWith(want)) continue;
-    if (UNFINISHED.test(nfc)) {
-      unfinished = true;
+    if (DOWNLOADING.test(nfc)) {
+      unfinished ||= beingWritten(path.join(dir, name), now);
       continue;
     }
     if (!re.test(nfc)) continue;

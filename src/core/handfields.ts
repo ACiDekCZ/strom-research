@@ -194,7 +194,7 @@ export const FIELDS = {
   } satisfies Fields<Input>,
   session: {
     ...BASE, task: "V", research: "V", state: "V", started: "V", ended: "V", summary: "V", next: "V",
-    runner: "-", worker: "-", agent: "-", model: "-", effort: "-", device: "-", strom: "-", from: "-", endedBy: "-", metrics: "-", notes: "-",
+    runner: "-", worker: "-", agent: "-", model: "-", effort: "-", device: "-", strom: "-", from: "-", endedBy: "-", unsaved: "-", metrics: "-", notes: "-",
   } satisfies Fields<Session>,
   media: {
     ...BASE, sha: "+", mime: "+", size: "+", width: "+", height: "+", recordset: "+", image: "+", part: REGION, page: "W", accessed: "+",
