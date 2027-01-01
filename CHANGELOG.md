@@ -55,7 +55,9 @@ The changes of each version in short. The full notes and the install lines are o
   app or in the terminal (`strom research edit <G…> --own-note "<text>"`): no agent reads it, and it goes neither into a
   GEDCOM file nor with a task handed over. `strom doctor` and the look for what an older version left wrong are faster
   on a large research. `strom source add` now names a source the research already has of the same book, kind, date and
-  page.
+  page. A very long note of a person no longer holds up a send from the Strom app. Error messages on a paired device no
+  longer show paths of folders on the computer; instead of the research's folder, such as when the disk is full, they
+  say only its name.
 
 ## 1.48.0
 

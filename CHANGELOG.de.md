@@ -62,7 +62,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   <G…> --own-note "<Text>"`): Kein Agent liest sie, und sie gelangt weder in eine GEDCOM-Datei noch zu einer übergebenen
   Aufgabe. `strom doctor` und die Suche nach dem, was eine ältere Version falsch geschrieben hat, sind bei einer großen
   Forschung schneller. `strom source add` nennt jetzt eine Quelle, die die Forschung aus demselben Buch, derselben Art,
-  demselben Datum und derselben Seite schon hat.
+  demselben Datum und derselben Seite schon hat. Eine sehr lange Notiz einer Person hält das Senden der Änderungen aus
+  der Strom-App nicht mehr auf. Fehlermeldungen auf einem verbundenen Gerät zeigen keine Pfade zu Ordnern des Computers
+  mehr; statt des Ordners der Forschung, etwa bei vollem Datenträger, nennen sie nur ihren Namen.
 
 ## 1.48.0
 

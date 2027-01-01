@@ -55,7 +55,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   dlaczego powstała (`strom research edit <G…> --own-note "<tekst>"`): agent jej nie czyta i nie trafia ona ani do pliku
   GEDCOM, ani do przekazanego zadania. `strom doctor` i szukanie tego, co starsza wersja zapisała źle, są w dużym
   badaniu szybsze. `strom source add` wskazuje teraz źródło, które badanie już ma z tej samej księgi, tego samego
-  rodzaju, daty i strony.
+  rodzaju, daty i strony. Bardzo długa notatka osoby nie wstrzymuje już wysyłania zmian z aplikacji Strom. Komunikaty o
+  błędach na sparowanym urządzeniu nie pokazują już ścieżek do folderów na komputerze; zamiast folderu badania, na
+  przykład przy pełnym dysku, podają tylko jego nazwę.
 
 ## 1.48.0
 
