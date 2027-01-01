@@ -602,6 +602,7 @@ function computerPaths(root: string, env: Env): string[] {
     const s = new Settings(env, {});
     add(s.trees()?.value);
     add(s.shared()?.value);
+    for (const extra of s.config.extraTrees ?? []) add(extra);
   } catch {
     // the research's folder and home are what there is
   }
@@ -614,6 +615,15 @@ function computerPaths(root: string, env: Env): string[] {
 
 /** The words of a refusal: a sentence of strom's or of the system's, not what the person wrote. */
 const SENTENCES: ReadonlySet<string> = new Set(["error", "text", "message", "reason", "why", "way", "params", "reasonParams"]);
+
+/** The research a refusal is of; none where it cannot be told now (a strom.json nobody can read): the refusal stays what it is, its paths as …. */
+function treeSaid(env: Env, id: string | undefined): KnownTree | undefined {
+  try {
+    return deviceTrees(env).known.find((t) => t.id === id);
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * A refusal as a device is told it: the research by its name where the computer says its folder, any other path of the
@@ -1433,7 +1443,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       /** What the device asks of the gateway itself (its name, its unpairing, its icon, its move; a decision, an undo). */
       async function ownAction(r: DeviceRequest, judged: unknown): Promise<AskedAnswer> {
         const [status, said, more] = await deviceAction(r, { device, ask, body: judged, bytes: body?.length ?? 0 });
-        return json(status, status >= 400 ? refusalForDevice(said, deviceTrees(env).known.find((t) => t.id === r.tree), env) : said, more);
+        return json(status, status >= 400 ? refusalForDevice(said, treeSaid(env, r.tree), env) : said, more);
       }
 
       /** Carried to the bridge of its tree, if a device may ask it. */

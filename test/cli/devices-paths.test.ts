@@ -109,6 +109,11 @@ test("a refusal for a device: the research by its name, other paths as …, what
     assert.match(String(full.text), /on the disk of Лгота — /u);
     assert.deepEqual(refusalForDevice({ code: "disk.full", error: "5 bytes needed", params: { need: 5, free: 1 } }, tree, env), { code: "disk.full", error: "5 bytes needed", params: { need: 5, free: 1 } });
     assert.deepEqual(refusalForDevice({ error: `no ${dir}/domov/x y`, code: "x" }, undefined, env), { error: "no …", code: "x" });
+    // whose it is not known: the whole path, of a research remembered beside the trees' folder too — in any field
+    const beside = path.join(dir, "jinde", "Lhotákovi");
+    fs.mkdirSync(env.STROM_CONFIG_DIR, { recursive: true });
+    fs.writeFileSync(path.join(env.STROM_CONFIG_DIR, "config.json"), JSON.stringify({ extraTrees: [beside] }));
+    assert.deepEqual(refusalForDevice({ error: `no file ${beside}/a b.json`, code: "x", at: `${beside}/inputs`, params: { where: beside } }, undefined, env), { error: "no file …", code: "x", at: "…", params: { where: "…" } });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -167,6 +172,18 @@ test("every way out of the gateway: a request carried, a file in blocks, an acti
     const status = await phone.x("GET", "status");
     assert.deepEqual([status.body.reads[0].error, status.body.last], ["not read: …", { reasonParams: { to: "…" } }], status.text);
     for (const got of [carried, blocks, own, status]) assert.ok(!got.text.includes(root) && !got.text.includes("/Volumes"), got.text);
+    // a strom.json nobody can read: whose the refusal is cannot be told, its status and code are the same
+    const config = path.join(root, "strom.json");
+    const good = fs.readFileSync(config);
+    try {
+      for (const bad of ["{", "", '{"name": 5}']) {
+        fs.writeFileSync(config, bad);
+        const unknown = await phone.x("POST", "device");
+        assert.deepEqual([unknown.status, unknown.body.code, unknown.body.params], [404, "device.unknown-action", { action: "device" }], `${bad}: ${unknown.text}`);
+      }
+    } finally {
+      fs.writeFileSync(config, good);
+    }
   } finally {
     fs.rmSync(file, { force: true });
   }
