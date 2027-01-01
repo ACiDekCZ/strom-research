@@ -57,12 +57,12 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   wurde stillschweigend weggelassen; beides ist behoben. Ein Ordner in der Forschung, der durch eine nach außen führende
   Verknüpfung ersetzt wurde, wird mit einer Erklärung abgelehnt; eine Forschung, die als Ganzes auf einem anderen
   Laufwerk liegt, funktioniert weiter. `strom house request` nimmt die neuen und die unfertigen Quellen auf einmal, und
-  ein Schritt von Hand verschwindet, sobald seine Seite gelesen ist. Zu einer Linie der Forschung lässt sich im
-  Terminal eine rein persönliche Notiz schreiben, etwa warum sie begonnen wurde (`strom research edit <G…> --own-note
-  "<Text>"`): Kein Agent liest sie, und sie gelangt weder in eine GEDCOM-Datei noch zu einer übergebenen Aufgabe.
-  `strom doctor` und die Suche nach dem, was eine ältere Version falsch geschrieben hat, sind bei einer großen Forschung
-  schneller. `strom source add` nennt jetzt eine Quelle, die die Forschung aus demselben Buch, derselben Art, demselben
-  Datum und derselben Seite schon hat.
+  ein Schritt von Hand verschwindet, sobald seine Seite gelesen ist. Zu einer Linie der Forschung lässt sich in der
+  Strom-App oder im Terminal eine rein persönliche Notiz schreiben, etwa warum sie begonnen wurde (`strom research edit
+  <G…> --own-note "<Text>"`): Kein Agent liest sie, und sie gelangt weder in eine GEDCOM-Datei noch zu einer übergebenen
+  Aufgabe. `strom doctor` und die Suche nach dem, was eine ältere Version falsch geschrieben hat, sind bei einer großen
+  Forschung schneller. `strom source add` nennt jetzt eine Quelle, die die Forschung aus demselben Buch, derselben Art,
+  demselben Datum und derselben Seite schon hat.
 
 ## 1.48.0
 

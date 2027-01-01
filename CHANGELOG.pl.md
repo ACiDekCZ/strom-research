@@ -51,10 +51,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   zdjęcia HEIC był po cichu pomijany; jedno i drugie jest poprawione. Folder wewnątrz badania zastąpiony dowiązaniem
   prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem; badanie, które w całości jest na innym dysku, działa dalej.
   `strom house request` bierze nowe i niedokończone źródła naraz, a krok ręczny znika, gdy jego strona zostanie
-  przeczytana. Do linii badania można w terminalu dopisać notatkę tylko dla siebie, na przykład dlaczego powstała
-  (`strom research edit <G…> --own-note "<tekst>"`): agent jej nie czyta i nie trafia ona ani do pliku GEDCOM, ani do
-  przekazanego zadania. `strom doctor` i szukanie tego, co starsza wersja zapisała źle, są w dużym badaniu szybsze.
-  `strom source add` wskazuje teraz źródło, które badanie już ma z tej samej księgi, tego samego rodzaju, daty i strony.
+  przeczytana. Do linii badania można w aplikacji Strom lub w terminalu dopisać notatkę tylko dla siebie, na przykład
+  dlaczego powstała (`strom research edit <G…> --own-note "<tekst>"`): agent jej nie czyta i nie trafia ona ani do pliku
+  GEDCOM, ani do przekazanego zadania. `strom doctor` i szukanie tego, co starsza wersja zapisała źle, są w dużym
+  badaniu szybsze. `strom source add` wskazuje teraz źródło, które badanie już ma z tej samej księgi, tego samego
+  rodzaju, daty i strony.
 
 ## 1.48.0
 

@@ -46,9 +46,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   pramene z fotky ležící na boku ukazovalo čtenáři jiné místo stránky a výřez u fotky HEIC se tiše vynechal; obojí je
   opravené. Složka uvnitř výzkumu nahrazená odkazem, který vede ven, se odmítne s vysvětlením; výzkum, který je na jiném
   disku celý, funguje dál. `strom house request` bere nové i nedokončené prameny najednou a ruční krok zmizí, jakmile se
-  jeho stránka přečte. K linii výzkumu jde v terminálu napsat poznámku jen pro sebe, třeba proč
-  vznikla (`strom research edit <G…> --own-note "<text>"`): agent ji nečte a nedostane se do souboru GEDCOM ani
-  k předanému úkolu. `strom doctor` a hledání toho, co starší verze zapsala špatně, jsou u velkého výzkumu rychlejší.
+  jeho stránka přečte. K linii výzkumu jde v aplikaci Strom i v terminálu napsat poznámku jen pro sebe, třeba proč
+  vznikla (`strom research edit <G…> --own-note "<text>"`): agent ji nečte a nedostane se do souboru GEDCOM ani k
+  předanému úkolu. `strom doctor` a hledání toho, co starší verze zapsala špatně, jsou u velkého výzkumu rychlejší.
   `strom source add` nově připomene pramen, který výzkum už má ze stejné knihy, druhu, data a strany.
 
 ## 1.48.0
