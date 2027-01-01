@@ -54,6 +54,7 @@ The changes of each version in short. The full notes and the install lines are o
   page has been read. A line of research can have a note for oneself, such as why it was started, written in the terminal
   (`strom research edit <G…> --own-note "<text>"`): no agent reads it, and it goes neither into a GEDCOM file nor with a
   task handed over. `strom doctor` and the look for what an older version left wrong are faster on a large research.
+  `strom source add` now names a source the research already has of the same book, kind, date and page.
 
 ## 1.48.0
 

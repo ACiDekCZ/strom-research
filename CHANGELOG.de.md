@@ -61,7 +61,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Terminal eine rein persönliche Notiz schreiben, etwa warum sie begonnen wurde (`strom research edit <G…> --own-note
   "<Text>"`): Kein Agent liest sie, und sie gelangt weder in eine GEDCOM-Datei noch zu einer übergebenen Aufgabe.
   `strom doctor` und die Suche nach dem, was eine ältere Version falsch geschrieben hat, sind bei einer großen Forschung
-  schneller.
+  schneller. `strom source add` nennt jetzt eine Quelle, die die Forschung aus demselben Buch, derselben Art, demselben
+  Datum und derselben Seite schon hat.
 
 ## 1.48.0
 

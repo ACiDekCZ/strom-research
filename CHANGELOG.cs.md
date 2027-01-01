@@ -49,6 +49,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   jeho stránka přečte. K linii výzkumu jde v terminálu napsat poznámku jen pro sebe, třeba proč
   vznikla (`strom research edit <G…> --own-note "<text>"`): agent ji nečte a nedostane se do souboru GEDCOM ani
   k předanému úkolu. `strom doctor` a hledání toho, co starší verze zapsala špatně, jsou u velkého výzkumu rychlejší.
+  `strom source add` nově připomene pramen, který výzkum už má ze stejné knihy, druhu, data a strany.
 
 ## 1.48.0
 
