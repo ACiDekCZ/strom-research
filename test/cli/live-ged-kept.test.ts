@@ -152,7 +152,8 @@ test("a window new to the research right after another one's send: what it gets 
   await w.withTree();
   await w.ok(["lang", "cs"]);
   w.env.STROM_LIVE_POLL_MS = "200";
-  w.env.STROM_LIVE_QUIET_MS = "700";
+  // (the bridge makes the newer tree by itself once it is quiet: long enough that a slow computer asks before that)
+  w.env.STROM_LIVE_QUIET_MS = "4000";
   await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1950"]);
   noAgent(w);
   const info = (await w.ok(["live", "start", "--json"])).json;
