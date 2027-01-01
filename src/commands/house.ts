@@ -39,6 +39,7 @@ import {
   type Task,
 } from "../core/model.ts";
 import { appHouseKey } from "../core/streets.ts";
+import { foldText } from "../core/text.ts";
 import { manualLeft } from "../core/housemanual.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
 import { houseSourceStates, scopeShare, sourceRef, sourcesGoneThrough, type HouseScopeAsk, type HouseSourceState } from "../core/housescope.ts";
@@ -802,6 +803,19 @@ function originOf(ctx: Context, tree: Tree, opts: Record<string, unknown>): { or
     return { origin: "import", material: id };
   }
   return { origin: isAgent(ctx.env) ? "research" : "user" };
+}
+
+/**
+ * Whose a look is once it is written anew: a text is one, with one origin. The research's own only added to from a
+ * material (--from; every sentence of it still there) stays the research's — a sentence more never makes all of it the
+ * person's own research, as the app would say. Written in other words, it is the material's.
+ */
+function lookOrigin(was: House["look"], opts: Record<string, unknown>, said: HouseOrigin): HouseOrigin {
+  if (said !== "import" || was?.origin !== "research") return said;
+  const flat = (s: string) => foldText(s).replace(/\s+/gu, " ").trim();
+  const now = flat(String(opts.text ?? ""));
+  const sentences = flat(was.text).split(/(?<=[.!?…;。])\s*/u).map((s) => s.replace(/[.!?…;。\s]+$/u, "")).filter(Boolean);
+  return sentences.length > 0 && sentences.every((s) => now.includes(s)) ? "research" : said;
 }
 
 /** Material given to a house (its inputs, not retracted nor hidden). */
@@ -1733,7 +1747,7 @@ register(
       { name: "image", type: "string", multiple: true, value: "<address|I…>", description: "a picture of it: its address, or the material (repeatable)" },
       { name: "license", type: "string", value: "<licence>", description: "the licence of the pictures by address (CC BY 4.0)", max: 200 },
       { name: "credit", type: "string", value: "<text>", description: "whose they are", max: 300 },
-      { name: "from", type: "string", value: "<I…>", description: "the material that says so (origin import)" },
+      { name: "from", type: "string", value: "<I…>", description: "the material that says so (origin import; a look of the research's only added to stays the research's)" },
     ],
     ['strom house add look A0001 --text "<a ground-floor house, its gable to the green>" --certainty guess --image https://example.org/photo --license "CC BY 4.0"'],
     (ctx, tree, h, opts) => {
@@ -1754,7 +1768,7 @@ register(
           // the pictures taken in and the overviews (look-picture, spec 145 T14) stay: a new text never loses them
           const kept = (x.look?.images ?? []).filter((i) => i.house !== undefined);
           const all = [...kept, ...images.filter((i) => !("url" in i) || !kept.some((k) => k.url === i.url))];
-          x.look = { text: text(opts.text, "text", 2000), certainty: certainty(opts), ...(all.length ? { images: all } : {}), origin: originOf(ctx, tree, opts).origin };
+          x.look = { text: text(opts.text, "text", 2000), certainty: certainty(opts), ...(all.length ? { images: all } : {}), origin: lookOrigin(x.look, opts, originOf(ctx, tree, opts).origin) };
         },
         "look",
       );

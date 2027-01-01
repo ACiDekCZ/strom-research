@@ -143,6 +143,17 @@ test("house add <item>: each item its ID and origin, the first item makes the re
   assert.match(iid, /^I\d{4}$/u, JSON.stringify(input));
   const imported = await item(["holder", "A0001", "--name", "Hromoslav Lhoták", "--since", "1820", "--until", "1850", "--how", "purchase", "--from", iid]);
   assert.equal(imported.item, "h2");
+  // its look: the research's own only added to from the material stays the research's (decomposed accents, a sentence put
+  // in the middle), written in other words it is the import's; never the other way round
+  const look = async (text: string, ...more: string[]) => {
+    await item(["look", "A0001", "--text", text, "--certainty", "guess", ...more]);
+    return (Tree.open(w.cwd, w.env).get("A0001") as House).look!.origin;
+  };
+  assert.equal(await look("Přízemní stavení, štítem k návsi. Дом под соломой.".normalize("NFD")), "research");
+  assert.equal(await look("Přízemní stavení, štítem k návsi. Za ním stodola. Дом под соломой.", "--from", iid), "research");
+  assert.equal(await look("Zděný dům o dvou patrech.", "--from", iid), "import");
+  assert.equal(await look("Zděný dům o dvou patrech. Vchod ze dvora.", "--from", iid), "import");
+  assert.equal(await look("Přízemní stavení"), "research");
   await item(["material", "A0001", "--input", iid]);
   const x = houses(w)[0]!;
   assert.equal(x.holders[1]!.origin, "import");
