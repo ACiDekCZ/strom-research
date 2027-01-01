@@ -24,8 +24,8 @@ import type { Env } from "./paths.ts";
 import { Settings } from "./config.ts";
 import { knownTreesIn, Tree, type KnownTree } from "./tree.ts";
 import { actsAsArchive, stateOf } from "./state.ts";
-import { errorSaid } from "./errorsaid.ts";
-import { errorText, forApp, langOf, refusal, stromBy } from "./receive.ts";
+import { errorSaid, pathless } from "./errorsaid.ts";
+import { diskFullSaid, errorText, forApp, langOf, refusal, stromBy } from "./receive.ts";
 import { ui } from "../cli/ui.ts";
 import { DEVICE_TICKET, issueTicket, TICKET_HEADER } from "./handkept.ts";
 import { handInMax } from "./handin.ts";
@@ -35,7 +35,7 @@ import { SYNC_MAX_BYTES } from "./sync.ts";
 import { dropDeviceUploads, dropUpload, readUpload, sweepUploads, uploadFiles, writeUpload, deviceUploadsRoot } from "./device-uploads.ts";
 import { ASK_HEADER, askedHash, DeviceAsks, dropDeviceAsks, isAskKey, REPEATED_HEADER, sweepDeviceAsks, type AskedAnswer, type KeptAnswer } from "./device-asks.ts";
 import { headOf } from "./stamp.ts";
-import { isDiskFull } from "./errors.ts";
+import { DISK_FULL, isDiskFull } from "./errors.ts";
 import { phrase } from "./phrases.ts";
 import { checkOne, checkTaskId } from "./checkapp.ts";
 import { storyOne } from "./storyapp.ts";
@@ -612,14 +612,64 @@ function computerPaths(root: string, env: Env): string[] {
   return [...out];
 }
 
-/** A value without the strings that name a folder of the computer or a link of strom-research (dropped where they are). */
-function scrub(v: unknown, prefixes: string[], scheme: string): unknown {
-  if (typeof v === "string") return named(v, prefixes, scheme) ? undefined : v;
-  if (Array.isArray(v)) return v.flatMap((x) => (typeof x === "string" && named(x, prefixes, scheme) ? [] : [scrub(x, prefixes, scheme)]));
+/** The words of a refusal: a sentence of strom's or of the system's, not what the person wrote. */
+const SENTENCES: ReadonlySet<string> = new Set(["error", "text", "message", "reason", "why", "way", "params", "reasonParams"]);
+
+/**
+ * A refusal as a device is told it: the research by its name where the computer says its folder, any other path of the
+ * computer as … (in its sentences and params; elsewhere only what names a folder strom knows); a full disk (disk.full)
+ * is the disk of the research. The bridge says the whole folder to the app on the computer.
+ */
+export function refusalForDevice(said: Record<string, unknown>, tree: { root: string; name: string } | undefined, env: Env): Record<string, unknown> {
+  const prefixes = computerPaths(tree?.root ?? "", env);
+  const own = tree ? folderSaid(tree.root) : undefined;
+  // (the name takes the folder's place once the other paths are out: a letter stands there meanwhile, so that what follows is no path from a root)
+  const place = (s: string) => (own ? pathless(s.replace(own, "\uE000x")).replaceAll("\uE000x", () => tree!.name) : pathless(s));
+  const walk = (v: unknown, sentence: boolean): unknown => {
+    if (typeof v === "string") return sentence || prefixes.some((p) => v.includes(p)) ? place(v) : v;
+    if (Array.isArray(v)) return v.map((x) => walk(x, sentence));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x, sentence || SENTENCES.has(k))]));
+    return v;
+  };
+  const out = walk(said, false) as Record<string, unknown>;
+  const params = out.params as Record<string, unknown> | undefined;
+  if (said.code !== DISK_FULL || typeof params?.where !== "string") return out;
+  const full = diskFullSaid(tree ? langOf(tree.root, env) : "en", tree?.name ?? "…");
+  // (a job that failed says its code and params alone)
+  return { ...out, ...("error" in said ? { error: full.error } : {}), ...("text" in said ? { text: full.text } : {}), params: { ...params, ...full.params } };
+}
+
+/** The research's folder as a sentence may say it: as it is, where its links lead, composed or not, with / on Windows. */
+function folderSaid(root: string): RegExp {
+  let real = root;
+  try {
+    real = fs.realpathSync(root);
+  } catch {
+    // gone meanwhile: as it is
+  }
+  const forms = new Set([root, real].flatMap((p) => [p, p.normalize("NFC"), p.normalize("NFD")]).flatMap((p) => [p, p.replace(/\\/g, "/")]));
+  const said = [...forms].sort((a, b) => b.length - a.length).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`(?<![\\p{L}\\p{N}.])(?:${said.join("|")})(?![\\p{L}\\p{M}\\p{N}_-])`, process.platform === "win32" ? "giu" : "gu");
+}
+
+/** What is asked how it went (a reading, a sort, a file of a task being made): one that failed says why in an answer 200. */
+const WENT: ReadonlySet<string> = new Set(["read", "material", "handover"]);
+
+/** The body of an answer as a device gets it (`first`: the first word of its path): a refusal, and what failed, without the computer's folders; anything else as it is. */
+function bodyForDevice(status: number, first: string, body: Buffer, tree: { root: string; name: string }, env: Env): Buffer {
+  const said = status >= 400 || (WENT.has(first) && body.includes('"failed"')) ? parseJson(body) : undefined;
+  if (!said || typeof said !== "object" || Array.isArray(said) || (status < 400 && (said as { state?: unknown }).state !== "failed")) return body;
+  return Buffer.from(JSON.stringify(refusalForDevice(said as Record<string, unknown>, tree, env)));
+}
+
+/** A value without the strings that name a folder of the computer or a link of strom-research (dropped where they are; why something failed: any other path of the computer as …). */
+function scrub(v: unknown, prefixes: string[], scheme: string, why = false): unknown {
+  if (typeof v === "string") return named(v, prefixes, scheme) ? undefined : why ? pathless(v) : v;
+  if (Array.isArray(v)) return v.flatMap((x) => (typeof x === "string" && named(x, prefixes, scheme) ? [] : [scrub(x, prefixes, scheme, why)]));
   if (v && typeof v === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-      const s = scrub(x, prefixes, scheme);
+      const s = scrub(x, prefixes, scheme, why || k === "error" || k === "params" || k === "reasonParams");
       if (s !== undefined) out[k] = s;
     }
     return out;
@@ -1382,7 +1432,8 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
 
       /** What the device asks of the gateway itself (its name, its unpairing, its icon, its move; a decision, an undo). */
       async function ownAction(r: DeviceRequest, judged: unknown): Promise<AskedAnswer> {
-        return json(...(await deviceAction(r, { device, ask, body: judged, bytes: body?.length ?? 0 })));
+        const [status, said, more] = await deviceAction(r, { device, ask, body: judged, bytes: body?.length ?? 0 });
+        return json(status, status >= 400 ? refusalForDevice(said, deviceTrees(env).known.find((t) => t.id === r.tree), env) : said, more);
       }
 
       /** Carried to the bridge of its tree, if a device may ask it. */
@@ -1418,7 +1469,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
         said("retry-after", "Retry-After");
         said("etag", "ETag");
         for (const [k, v] of Object.entries(got.headers)) if (k.startsWith("x-strom-") && !k.startsWith("x-strom-pair") && typeof v === "string") headers[k.replace(/(^|-)([a-z])/g, (_m, d: string, c: string) => d + c.toUpperCase())] = v;
-        let bytes: Buffer | null = got.body.length ? got.body : null;
+        let bytes: Buffer | null = got.body.length ? bodyForDevice(got.status, checked.path.split("/")[0]!, got.body, tree, env) : null;
         const first = checked.path.split("/")[0]!;
         const parsed = bytes && ((first === "status" && got.status === 200) || first === "archives" || (r.m === "POST" && SCRUBBED.has(first))) ? parseJson(bytes) : undefined;
         if (parsed && typeof parsed === "object") {
@@ -1687,7 +1738,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       if ((carried.status >= 200 && carried.status < 300) || (carried.status >= 400 && carried.status < 500 && carried.status !== 408 && carried.status !== 429)) dropUpload(env, device.id, sha);
       if (carried.status >= 200 && carried.status < 300) note(`a file of the device ${device.id} delivered to ${tree.id} (${size} bytes)`);
       if (asked !== undefined && carried.status >= 200 && carried.status < 300) asks.keep(device.id, asked, what, { status: carried.status, headers: bridgeHeaders(carried.headers), body: carried.body.length ? carried.body.toString("base64") : null });
-      if (!res.headersSent) reply(200, sealResponse(key, device.id, n, responseOf(carried.status, bridgeHeaders(carried.headers), carried.body.length ? carried.body : null, { identity: false })) as unknown as Record<string, unknown>);
+      if (!res.headersSent) reply(200, sealResponse(key, device.id, n, responseOf(carried.status, bridgeHeaders(carried.headers), carried.body.length ? bodyForDevice(carried.status, "media", carried.body, tree, env) : null, { identity: false })) as unknown as Record<string, unknown>);
     })()
       .catch((e: unknown) => {
         note(`a file of the device ${device.id} failed: ${(e as Error).message}`);

@@ -2183,7 +2183,8 @@ function listTaskView(tree: Tree, t: Task, pos?: number): Record<string, unknown
  *   (these two: `error` in the research's language, `text` English — said() above)
  * - `disk.full` 507 {where} — no room left on the disk as a write met it (any write of the app: a send, an adoption, an
  *   original, a batch, the material, a waiting task): `error` in the research's language, `text` English, `where` the
- *   folder (feature `disk.full`); nothing was lost
+ *   folder (feature `disk.full`); nothing was lost (a device of the home network
+ *   is told the research's name in its place: device-gateway.ts refusalForDevice)
  * - `tree.not-downloaded` 409 {n, first} — files of the research not downloaded from iCloud yet (only their placeholder
  *   here): nothing written until they are (/status `notDownloaded`, feature `tree.notDownloaded`)
  * - `media.sha-differs` 409 {sha} — the file is not the one its address names
