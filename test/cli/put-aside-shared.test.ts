@@ -13,7 +13,7 @@ import { settlePutOff } from "../../src/core/putaside.ts";
 import { idleParkReason } from "../../src/core/idlesessions.ts";
 import { nextAgain } from "../../src/commands/tasks.ts";
 import type { Session, Task } from "../../src/core/model.ts";
-import { runner } from "./save-postponed.helpers.ts";
+import { lab as saveLab, runner } from "./save-postponed.helpers.ts";
 import { ask } from "./handover-app.helpers.ts";
 import { AGENT, H, OPEN, fetched, lab, opens, opts } from "./put-aside.helpers.ts";
 
@@ -202,5 +202,25 @@ test("what an older strom put aside for good once every try was gone: looked at 
     const r = await w.ok(["task", "park", a, "--down", `https://${OPEN}/hledat`, "--reason", "křty Lhoty"], { env: AGENT });
     assert.match(r.out, /did not answer in 5 tries/);
     assert.equal(asked().length, 1);
+  });
+});
+
+test("an image not saved after the browser was not there twice: the third of the task's tries, not the first", opts, async () => {
+  await saveLab(async ({ w, task, later, tries }) => {
+    const none = () => w.ok(["task", "wait", "T1", "--browser", "none"], { env: AGENT });
+    await none();
+    const since = task().tried!.since;
+    later(H + 60_000);
+    await none();
+    assert.equal(task().tried!.tries, 2);
+    later(6 * H + 60_000);
+    // (the first time it did not come is tried once more at once)
+    for (let i = 0; i < 2 && !task().postponed?.tries; i++) await tries();
+    assert.deepEqual([task().state, task().tried!.since], ["parked", since]);
+    assert.ok(task().tried!.tries >= 3, String(task().tried!.tries));
+    assert.ok(Date.parse(task().postponed!.until!) - Date.now() > 20 * H, "a day, not an hour");
+    later(24 * H + 60_000);
+    await none();
+    assert.equal(task().state, "waiting", "every try gone: the person's");
   });
 });
