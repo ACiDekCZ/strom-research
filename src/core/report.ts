@@ -353,7 +353,7 @@ function numbersOf(v: Record<string, unknown>, masker: Masker, depth = 0): Recor
   return out;
 }
 
-const FETCH_KEYS = ["at", "cmd", "connector", "via", "book", "rs", "requests", "pages", "got", "located", "books", "later", "stopped", "status", "refused", "result", "hosts", "ms", "gain", "media", "by", "worker", "session", "host", "domain", "decision", "why", "advice", "n", "paceMs", "tool"] as const;
+const FETCH_KEYS = ["at", "cmd", "connector", "via", "book", "rs", "requests", "pages", "got", "located", "books", "later", "stopped", "down", "status", "refused", "result", "hosts", "ms", "gain", "media", "by", "worker", "session", "host", "domain", "decision", "why", "advice", "n", "paceMs", "tool"] as const;
 const GATE_KEYS = ["at", "run", "gate", "status", "signal", "verdict", "reason", "waitMs", "until", "hard", "task", "sessions", "costUsd", "then", "pace"] as const;
 
 export interface LogLimits {

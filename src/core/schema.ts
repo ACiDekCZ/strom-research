@@ -292,6 +292,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     parkedUntil: S(),
     parkedFor: S({ max: 40 }),
     postponed: { t: "object", of: { until: S(), since: S({ req: true }), tries: { t: "number", req: true, min: 0, int: true }, recordset: R("recordset", true), images: S({ req: true, max: 400 }), why: S({ req: true, enum: ["held", "stopped"] }), at: { t: "strings" } } },
+    putOff: { t: "object", of: { why: S({ req: true, enum: ["browser", "archive"] }), until: S({ req: true }), since: S({ req: true }), tries: { t: "number", req: true, min: 0, int: true }, host: S({ max: 300 }), url: S({ max: 2000 }), on: S() } },
     heldFrom: S({ enum: ["waiting"] }),
     waitingOn: S(),
     awaits: { t: "object", of: { recordset: R("recordset", true), images: S({ req: true, max: 200 }), folder: S({ req: true, max: 200 }), again: S({ max: 200 }) } },

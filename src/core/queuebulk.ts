@@ -159,6 +159,8 @@ export function stateChanged(t: Task, state: Task["state"], fields: Partial<Task
   delete next.parkedFor;
   // images tried again later (core/saveagain.ts): another word on the task begins their count anew
   if (!fields.postponed) delete next.postponed;
+  // …and what was to go later by itself (core/putaside.ts)
+  if (!fields.putOff) delete next.putOff;
   // handed over once and changed by an older strom since (core/handover.ts): no longer
   delete next.handed;
   if (state !== "dropped" || !fields.droppedBy) delete next.droppedBy;

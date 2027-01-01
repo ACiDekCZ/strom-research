@@ -54,6 +54,7 @@ import { clockUp } from "../core/net.ts";
 import { retryAt } from "../core/putoff.ts";
 import { endedOutside, endedSessions, idleParkReason, idleSessions, MAX_IDLE_SESSIONS, sessionWrites, stillUnsaved } from "../core/idlesessions.ts";
 import { afterIdle } from "../core/saveagain.ts";
+import { afterSilence, settlePutOff, silentArchive, underQuestion } from "../core/putaside.ts";
 import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../core/webfull.ts";
 import { resolveResearch } from "./research.ts";
 import { AFTER_SESSION_MS, gedFile, unreadableLines, writeGedcoms, writeTreeGed } from "./output.ts";
@@ -80,7 +81,7 @@ import { openUnclear } from "./readings.ts";
 import { OWN_GROUP } from "../runners/runner.ts";
 import { stromLauncher, unpinShim, writeShim } from "../core/self.ts";
 import { phrase } from "../core/phrases.ts";
-import { permissionWait, wakeSettled } from "../core/archivewait.ts";
+import { askQuietUntil, permissionQuestions, permissionWait, wakeSettled } from "../core/archivewait.ts";
 import { followSigned } from "../core/signedwait.ts";
 import { markPaused, runAlive, runsAtWork } from "../core/workers.ts";
 import { activeFetches, type ActiveFetch } from "../core/fetching.ts";
@@ -303,6 +304,8 @@ register(
       resumeStopped(ctx, tree);
       // a task that waited for a decision about an archive's images no question asks any more: back in the queue
       wakeSettled(tree, ctx.settings.shared()?.value);
+      // …and what waits for the person only because it did not go just then (no browser, an archive that did not answer)
+      settlePutOff(tree);
       // …and what the person let the agent do at an archive by hand, or lets no more, since (core/signedwait.ts)
       followSigned(tree, ctx.settings.shared()?.value);
       // a task an older strom raised in a line for a person outside it: off the line before its next task is taken
@@ -1317,6 +1320,8 @@ register(
     // a task that waited for a decision about an archive's images no question asks any more (decided while the research
     // was busy, the question gone another way): back in the queue before a task is chosen
     if (!ctx.dryRun) wakeSettled(ctx.tree(), ctx.settings.shared()?.value);
+    // …and what waits for the person only because it did not go just then (no browser, an archive that did not answer)
+    if (!ctx.dryRun) settlePutOff(ctx.tree());
     // …and what the person let the agent do at an archive by hand, or lets no more, since (core/signedwait.ts)
     if (!ctx.dryRun) followSigned(ctx.tree(), ctx.settings.shared()?.value);
     // the agent's CLI not here (its desktop app alone): said before anything is asked (core/agentcli.ts)
@@ -1667,6 +1672,11 @@ register(
         if (takeSaved(tree, ctx.settings.shared()?.value, ctx.settings.downloads()).length && tree.uncommitted().length) commitNow(tree, "Images saved for waiting tasks");
         // a download its session left running that stopped since: a try that saved nothing (core/saveagain.ts)
         if (!firstSession) resumeStoppedSaves(tree, Date.now(), { taken: true });
+        // the agent's browser there since (or the time to ask the person for one come): its tasks back (core/putaside.ts)
+        if (!firstSession) {
+          wakeSettled(tree, ctx.settings.shared()?.value);
+          settlePutOff(tree);
+        }
         // tasks an older strom raised in a line for people outside it: off the line before its next task is taken
         if (releaseAfterDeath(tree).length && tree.uncommitted().length) commitNow(tree, "Tasks about people outside their line taken off it");
         between.step("history tasks");
@@ -2393,6 +2403,9 @@ register(
         const decision = idle >= MAX_IDLE_SESSIONS ? permissionWait(after, back!, undefined, { queue: true }) : undefined;
         // images its browser did not save are still to come: put aside by their times alone, back by itself (core/saveagain.ts)
         const images = idle >= MAX_IDLE_SESSIONS && !decision ? stillUnsaved(after, back!) : undefined;
+        const quiet = decision && askQuietUntil(after.env, decision.hosts, permissionQuestions(after.env)) !== undefined;
+        const silent = idle >= MAX_IDLE_SESSIONS && !decision && !images ? silentArchive(after, task.id) : undefined;
+        const down = silent ? afterSilence(after, back!, { host: silent.host }, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() }) : undefined;
         if (images) {
           const x = afterIdle(after, back!, images, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() });
           const why = x.how === "hand" ? x.task.waitingOn! : x.task.parkedReason!;
@@ -2402,9 +2415,22 @@ register(
             reason: `${idle} sessions in a row recorded nothing for it`,
           });
           out(`  · ${task.id}: ${why}`);
+        } else if (down?.task) {
+          // the archive did not answer, its fetches say so: tried again by itself (core/putaside.ts)
+          update<Task>(after, task.id, "task", () => down.task!, {
+            op: "task.park",
+            summary: `${task.id} put aside until ${down.x.until}: ${silent!.host} did not answer (tries: ${down.x.tries})`,
+            reason: `${idle} sessions in a row recorded nothing for it`,
+          });
+          out(`  · ${task.id}: ${down.task.parkedReason!}`);
+        } else if (idle >= MAX_IDLE_SESSIONS && quiet) {
+          update<Task>(after, task.id, "task", (t) => underQuestion(after, t, decision!), { op: "task.park", summary: `${task.id} put aside: no browser for the agent at ${decision!.hosts.join(", ")}` });
+          out(`  · ${task.id}: ${after.get<Task>(task.id)!.parkedReason!}`);
         } else if (idle >= MAX_IDLE_SESSIONS) {
           const why = idleParkReason(idle, task.id);
-          update<Task>(after, task.id, "task", ({ parkedFor: _f, ...t }) => ({ ...t, state: "parked", parkedReason: why, ...(decision ? { awaitsPermission: decision } : {}) }), {
+          // (every try at an archive that did not answer gone: their count stays with it, never begun anew — settlePutOff)
+          const tried = down ? { putOff: { why: "archive" as const, until: down.x.until, since: down.x.since, tries: down.x.tries, host: silent!.host } } : {};
+          update<Task>(after, task.id, "task", ({ parkedFor: _f, parkedUntil: _u, putOff: _p, ...t }) => ({ ...t, state: "parked", parkedReason: why, ...tried, ...(decision ? { awaitsPermission: decision } : {}) }), {
             op: "task.park",
             summary: `${task.id} park: ${idle} sessions without a result`,
             reason: why,
@@ -2887,6 +2913,7 @@ function freshContext(ctx: Context, tree: Tree, s: Session): string {
 function saveAgainLines(t: Task | undefined, asked: boolean): string[] {
   const at = t && t.state === "parked" ? retryAt(t) : undefined;
   const done = asked ? " — not done; the session's --done is its summary" : "";
+  if (t?.putOff && at !== undefined) return [`${t.id}: ${t.parkedReason} — put aside, tried again by itself from ${againSaid(at)}${done}. Nothing for the user to do`];
   if (t && at !== undefined) return [`${t.id}: images ${t.postponed!.images} of ${t.postponed!.recordset} did not come through the browser — put aside, tried again by itself from ${againSaid(at)}${done}. Nothing for the user to do`];
   return t?.state === "open" && t.postponed ? [`${t.id}: images ${t.postponed.images} of ${t.postponed.recordset} did not come through the browser — back in the queue, the next session tries them again${done}`] : [];
 }

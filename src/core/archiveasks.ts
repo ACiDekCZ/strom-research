@@ -8,7 +8,7 @@ import type { Tree } from "./tree.ts";
 import type { Task } from "./model.ts";
 import type { Env } from "./paths.ts";
 import { actsAsArchive } from "./state.ts";
-import { downloadsStand, waitsOnHost, type Woken } from "./archivewait.ts";
+import { downloadsStand, quietUntil, waitsOnHost, type Woken } from "./archivewait.ts";
 import { waitsForDecision } from "./queue.ts";
 export { savedInInbox } from "./archivewait.ts";
 import { claimOf, pendingQuestions, questionHosts, termsFor, type Claim, type PendingQuestion, type Trouble, type Way } from "./terms.ts";
@@ -21,10 +21,13 @@ import { floorItem, floorNotes, floorSince } from "./floor.ts";
 
 const ORDER: Record<PendingQuestion["kind"], number> = { permission: 0, takeover: 1, milder: 2 };
 
-/** The questions shown with a research: the permissions first (they hold work up), then the takeover, then the rest. */
+/**
+ * The questions shown with a research: the permissions first (they hold work up), then the takeover, then the rest. One
+ * about a missing browser only once the tries for it are gone (core/archivewait.ts quietUntil).
+ */
 export function archiveQuestions(tree: Tree): PendingQuestion[] {
   if (actsAsArchive(tree)) return [];
-  return pendingQuestions(tree.env).filter((q) => downloadsStand(tree, q)).sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.at.localeCompare(b.at));
+  return pendingQuestions(tree.env).filter((q) => downloadsStand(tree, q) && quietUntil(tree.env, q) === undefined).sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.at.localeCompare(b.at));
 }
 
 /** Only the archives whose images wait for the person's decision (the one line of the orientation). */

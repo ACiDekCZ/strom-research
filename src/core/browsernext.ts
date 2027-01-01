@@ -107,7 +107,7 @@ export function browserNextSaid(x: "next" | "again", name: string, env: Env, tas
   if (x === "again")
     return {
       said: `${name}: only through the browser, and this session has none, nor had the one before it that handed the work over`,
-      hint: `strom task wait ${t ?? "T…"} --browser none — the task comes back by itself once the agent's browser opens a page here`,
+      hint: `strom task wait ${t ?? "T…"} --browser none — put aside and tried again by itself, at once when the agent's browser opens a page here`,
     };
   return {
     said: `${name}: only through the browser, and this session was started without it — nothing for the person to do: ${run ? "the task's next session has the browser" : "the next conversation (strom chat) or run has the browser"}`,

@@ -557,6 +557,10 @@ function metered(m: FetchMeter): { onPause: FetchMeter["pause"]; onRequest: Fetc
   return { onPause: m.pause, onRequest: m.request };
 }
 
+/** What an agent does when the plan finds its browser not connected: nobody is asked, strom tries again by itself (core/putaside.ts). */
+const NOT_CONNECTED =
+  "No browser connected: ask nobody — strom task wait T… --browser none (the task is tried again by itself, and at once when your browser opens a page here), then other work. In a conversation the user may look: Chrome running with the Claude extension, its icon clicked after a change of network.";
+
 /**
  * A run of a connector written to .strom/metrics/fetch.jsonl: who asked what of which archive — its requests to each
  * host, the pauses for its pace and the waits for its limits, what it got. Outside a research nothing is written.
@@ -581,6 +585,7 @@ function measure(ctx: Context, c: Connector, meter: FetchMeter | undefined, rec:
               books: r.books.length || undefined,
               later: r.later !== undefined ? new Date(r.later).toISOString() : undefined,
               stopped: r.stopped?.slice(0, 200),
+              down: r.down,
               status: r.refused?.status,
               refused: r.refused ? (r.refused.robots ? "robots" : r.refused.kind) : undefined,
               result: rec.result ?? (r.needs ? "page" : r.later !== undefined ? "later" : r.stopped ? "stopped" : "ok"),
@@ -2363,7 +2368,8 @@ function planPages(ctx: Context, c: Connector, want: PageRequest, resume: Resume
       before,
       `browser plan: 1 page of ${u.hostname} for ${what} — the portal answers a real browser only; about ${Math.max(1, Math.round((page.at - now) / 1000))} s at its pace`,
       `1. A tab of your own on ${u.origin} — open ${open} if you have none there.`,
-      "   The site shows its check whether a person is there (a box to tick, a puzzle), a login, or the browser is not connected: stop and ask the user — that is theirs to do, never yours (strom task wait T… --on \"…\"). Then go on.",
+      "   The site shows its check whether a person is there (a box to tick, a puzzle) or a login: stop and ask the user — that is theirs to do, never yours (strom task wait T… --on \"…\"). Then go on.",
+      `   ${NOT_CONNECTED}`,
       "2. Run this in that tab with the JavaScript tool, exactly as it is:",
       "",
       script,
@@ -3767,8 +3773,8 @@ async function planBrowser(ctx: Context, c: Connector, request: Extract<Connecto
       viewer
         ? `1. Open the book's page in a new tab of your own: ${open} — once (a tab of yours on this book's page already: that one). The script pages through the archive's viewer itself and saves what it shows: never reload the tab or open another page of it while it runs.`
         : `1. Open a new tab of your own at ${open}${open.endsWith("/robots.txt") ? " — a light page of the site: the script fetches the images from there" : ""}.`,
-      '   The browser not connected, a login or a captcha on the way: stop and ask the user (strom task wait T… --on "…") — that is theirs to do.',
-      "   (Not connected: Chrome must be running with the Claude extension; after a change of network the extension may need a click on its icon, or Chrome a restart.)",
+      '   A login or a captcha on the way: stop and ask the user (strom task wait T… --on "…") — that is theirs to do.',
+      `   ${NOT_CONNECTED}`,
       `2. Run this in that tab with the JavaScript tool, exactly as it is — it waits between the images by itself${viewer ? " and for the viewer's tiles" : ""}:`,
       "",
       script,

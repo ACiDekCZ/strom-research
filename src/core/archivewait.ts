@@ -25,8 +25,10 @@ import { now, newerTree, Tree } from "./tree.ts";
 import { isArchive } from "./mode.ts";
 import { webDomain } from "./metrics.ts";
 import { collectFiles } from "./media.ts";
-import { loadArchives, pendingQuestions, questionHosts, updateArchives, type PendingQuestion } from "./terms.ts";
+import { archivesMode, loadArchives, pendingQuestions, questionHosts, troubleStands, updateArchives, type PendingQuestion } from "./terms.ts";
+import { Settings } from "./config.ts";
 import { allSaves, heldBack } from "./browser.ts";
+import { bare } from "./putoff.ts";
 import { writableUnasked } from "./integrity.ts";
 import { taskRecordsets } from "./frontier.ts";
 import { phrase } from "./phrases.ts";
@@ -84,6 +86,29 @@ export function stillAsked(env: Env, host: string, qs: PendingQuestion[] = permi
   const of = qs.filter((q) => questionHosts(q).some((h) => onHost(host, h)));
   // (a way decided before is no answer to a refusal that came since)
   return of.some((q) => q.trouble) || (of.length > 0 && undecided(env, host));
+}
+
+/**
+ * Until when a question about a missing browser is not the person's yet (ms) — as long as the tries of browser.again
+ * take, from the first time it was met (core/putaside.ts): strom looks for the browser itself meanwhile, most of it is
+ * over by then. Any other question, and one whose time came: undefined.
+ */
+export function quietUntil(env: Env, q: PendingQuestion, now = Date.now()): number | undefined {
+  if (q.trouble?.kind !== "browser") return undefined;
+  const until = Date.parse(q.at) + new Settings(env, {}).saveAgainMinutes().reduce((sum, m) => sum + m, 0) * 60_000;
+  return until > now ? until : undefined;
+}
+
+/** Until when every question these hosts wait for is one the person is not asked yet (quietUntil): undefined when one is asked, or none waits. */
+export function askQuietUntil(env: Env, hosts: readonly string[], qs: PendingQuestion[], now = Date.now()): number | undefined {
+  const of = qs.filter((q) => questionHosts(q).some((h) => hosts.some((x) => onHost(x, h))));
+  const until = of.map((q) => quietUntil(env, q, now));
+  return of.length && until.every((u) => u !== undefined) ? Math.max(...(until as number[])) : undefined;
+}
+
+/** Does a question these hosts wait for stand before the person now? */
+export function askedYet(env: Env, hosts: readonly string[], qs: PendingQuestion[], now = Date.now()): boolean {
+  return qs.some((q) => questionHosts(q).some((h) => hosts.some((x) => onHost(x, h))) && quietUntil(env, q, now) === undefined);
 }
 
 /** Has the person decided nothing for the host yet (no way kept: slowly, browser, by hand)? */
@@ -151,6 +176,16 @@ export function permissionWait(tree: Tree, t: Task, session: string | undefined,
   if (!o.queue) return undefined;
   const q = heldOn(tree, t, permissionQuestions(tree.env));
   return q ? { hosts: [q.host!], since: q.at, ...(q.title ? { title: q.title } : {}) } : undefined;
+}
+
+/**
+ * A task put aside under a question about a missing browser (core/putaside.ts underQuestion), now the person's: as it
+ * waits for the decision (`w`), or — "by hand" decided, none — for its images alone, by the words the agent gave them.
+ */
+export function underAsked(tree: Tree, t: Task, w?: NonNullable<Task["awaitsPermission"]>): Task {
+  if (!t.awaits) return w ? waitingForDecision(tree, bare(t) as Task, w) : ({ ...bare(t), state: "open" } as Task);
+  const title = w?.title ?? t.awaitsPermission?.title ?? t.putOff?.host ?? "";
+  return { ...bare(t), state: "waiting", awaits: t.awaits, ...(w ? { awaitsPermission: w } : {}), waitingOn: t.putOff?.on ?? phrase(tree.lang, "archive.wait", { title }) } as Task;
 }
 
 /** The task as it waits for the person's decision (the text the person reads, in the research language). */
@@ -232,7 +267,8 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
             // "by hand" answers the decision: what is left to wait for is the images alone
             const settled = r.kept.filter((id) => tree.get<Task>(id)?.awaitsPermission);
             for (const id of settled) {
-              const { awaitsPermission: _p, ...rest } = tree.get<Task>(id)!;
+              const t = tree.get<Task>(id)!;
+              const { awaitsPermission: _p, ...rest } = t.putOff ? underAsked(tree, t) : t;
               tree.put({ ...rest, updated: now() } as Task, { op: "task.wait", targets: [id], summary: `${id} wait: the images of ${host} by hand, the person decided` });
             }
             if (!r.woken.length) {
@@ -241,7 +277,7 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
             }
             for (const id of r.woken) {
               const t = tree.get<Task>(id)!;
-              const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, postponed: _pp, wait: _k, sent: _s, ...rest } = t;
+              const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, postponed: _pp, putOff: _po, wait: _k, sent: _s, ...rest } = t;
               tree.put({ ...rest, state: "open", updated: now() } as Task, { op: "task.wake", targets: [id], summary: `${id} wake: the person decided the images of ${host}` });
             }
             tree.commit(`Tasks back in the queue: the person decided the images of ${host} (${r.woken.join(", ")})`);
@@ -289,6 +325,17 @@ export function settleDownloadsAsked(tree: Tree): string[] {
     : [];
 }
 
+/** The questions about a missing browser that is there now: over, so that one missing again is counted anew (quietUntil). */
+function settleBrowserAsked(tree: Tree): void {
+  const store = loadArchives(tree.env);
+  const over = (q: PendingQuestion) => q.kind === "permission" && q.trouble?.kind === "browser" && !!q.host && !store.archives[q.host]?.way && !troubleStands(tree.env, store, q);
+  if (archivesMode(tree.env) === "manual" || !store.pending.some(over)) return;
+  const gone = new Set(store.pending.filter(over).map((q) => q.key));
+  updateArchives(tree.env, (s) => {
+    s.pending = s.pending.filter((q) => !(gone.has(q.key) && q.trouble?.kind === "browser"));
+  });
+}
+
 // ── a wait nobody asks any more ──────────────────────────────────────────────
 
 /**
@@ -325,6 +372,7 @@ export function settledWaits(tree: Tree, shared?: string): string[] {
 export function wakeSettled(tree: Tree, shared?: string): string[] {
   if (tree.dryRun || !tree.key || isArchive(tree)) return [];
   settleDownloadsAsked(tree);
+  settleBrowserAsked(tree);
   if (!settledWaits(tree, shared).length) return [];
   const back: string[] = [];
   try {
@@ -333,7 +381,7 @@ export function wakeSettled(tree: Tree, shared?: string): string[] {
       for (const id of settledWaits(tree, shared)) {
         const t = tree.get<Task>(id)!;
         const hosts = t.awaitsPermission!.hosts.join(", ");
-        const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, postponed: _pp, wait: _k, sent: _s, ...rest } = t;
+        const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, postponed: _pp, putOff: _po, wait: _k, sent: _s, ...rest } = t;
         tree.put({ ...rest, state: "open", updated: now() } as Task, { op: "task.wake", targets: [id], summary: `${id} wake: no question about the images of ${hosts} waits for the person any more` });
         back.push(id);
       }

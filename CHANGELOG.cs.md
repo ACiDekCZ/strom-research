@@ -22,10 +22,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   úkoly dojdou, řekne, kolik jich tam je. Linie potomků nově také sama navrhuje hledání chybějících sňatků, dalších dětí
   a úmrtí, nejvýš deset úkolů naráz; nikdy u nikoho, kdo může žít, ani v letech, jejichž zápisy archivy obvykle ještě
   nezpřístupňují. Úkoly, které starší verze takové linii přidělila omylem, se od ní odpojí a nic se nemaže.
-- **Snímky, které prohlížeč neuložil, se zkusí znovu samy:** snímek, který prohlížeč agenta neuložil, už není hned
-  ručním úkolem. Strom jeho úkol odloží, pokračuje jinými a zkusí to znovu po hodině, šesti hodinách a dni
-  (`browser.again` v nastavení); teprve potom požádá člověka. Stránka zavřená před uložením snímku a zbytek rozsahu
-  ukládaného po částech zůstávají prací agenta a žádosti o povolení stahování, které vznikly omylem, zmizí samy.
+- **Co zrovna nejde, zkusí se znovu samo:** snímek, který prohlížeč agenta neuložil, nepřipojený prohlížeč agenta a
+  archiv nebo katalog, který neodpovídá, už nejsou hned úkolem nebo otázkou pro člověka. Strom úkol odloží, pokračuje
+  jinými a zkusí to znovu po hodině, šesti hodinách a dni (`browser.again` v nastavení); teprve potom požádá člověka.
+  Bez prohlížeče ho za ostatní hledá jeden úkol a všechny se vrátí, jakmile je připojený. Přihlášení, kontrola, zda je
+  u počítače člověk, placený přístup a odmítnutí zůstávají hned na člověku. Snímky jde mezitím uložit i ručně: `strom
+  task show` řekne, ze které stránky a do které složky, a jakmile jsou všechny, úkol hned pokračuje. Úkoly, které
+  kvůli tomu starší verze nechala na člověku, se odloží samy a žádosti o povolení stahování, které vznikly omylem,
+  zmizí.
 - **Rodokmen z jiného programu přinese i to, co má u citací:** poznámka a přepis u citace se stanou pramenem u téhož
   údaje, s označením, že jsou z cizího rodokmenu a neověřené. Obrázky a PDF, které soubor uvádí, se převezmou až po
   souhlasu člověka s vypsanými složkami; co chybí nebo není jisté, strom vypíše. U dříve převzatého rodokmenu: `strom

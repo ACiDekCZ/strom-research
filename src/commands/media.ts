@@ -221,7 +221,7 @@ export function wakeWaiting(tree: Tree, recordset: string, count: number, o: { e
       // the person's own images of a task that waited for them: ahead in the queue, once (a letter, the family: never)
       const next = !!o.ahead && (!!t.awaits || t.state === "parked" || waitKindOf(t) === "web") && (ahead ??= goesAhead(tree))(t);
       update<Task>(tree, t.id, "task", (x) => {
-        const { awaits: _, awaitsPermission: _p, wait: _w, sent: _s, postponed: _pp, ...kept } = x;
+        const { awaits: _, awaitsPermission: _p, wait: _w, sent: _s, postponed: _pp, putOff: _po, ...kept } = x;
         const { parkedUntil: _u, parkedReason: _r, ...back } = kept;
         const rest = x.state === "parked" ? back : kept;
         return { ...rest, state: "open", notes: [...x.notes, makeNote(tree, note)], ...(next ? { queueAt: { do: "next" as const, at: o.ahead! } } : {}) };
@@ -864,7 +864,7 @@ function wakeBack(tree: Tree, back: { task: string; note: string; why: string }[
     if (!t || (t.state !== "waiting" && !awaitsNextTry(t))) continue;
     const next = (goes ??= goesAhead(tree))(t);
     update<Task>(tree, t.id, "task", (x) => {
-      const { awaits: _, wait: _w, sent: _s, postponed: _pp, ...kept } = x;
+      const { awaits: _, wait: _w, sent: _s, postponed: _pp, putOff: _po, ...kept } = x;
       const { parkedUntil: _u, parkedReason: _r, parkedFor: _f, ...back } = kept;
       const rest = x.state === "parked" ? back : kept;
       return { ...rest, state: "open", notes: [...x.notes, ...makeNotes(tree, b.note)], ...(next ? { queueAt: { do: "next" as const, at: ahead } } : {}) };

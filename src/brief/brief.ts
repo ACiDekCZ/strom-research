@@ -50,7 +50,7 @@ import { clock, clockUp, hostAllowed, hostState, leftAloneFor, REFUSED_FOREVER }
 import { archiveLevel, archivesMode, autoReason, bookSiteTaken, browserPace, wayOf, type PendingQuestion } from "../core/terms.ts";
 import type { Env } from "../core/paths.ts";
 import { troubleAsks } from "../core/archivetrouble.ts";
-import { onHost, permissionQuestions, setHosts } from "../core/archivewait.ts";
+import { onHost, permissionQuestions, quietUntil, setHosts } from "../core/archivewait.ts";
 import { runs, runsArg, shellArg } from "../cli/format.ts";
 import { readingsLine, readingsOf } from "../core/readsync.ts";
 import { commandSheet, type SheetConnector } from "./sheet.ts";
@@ -1156,7 +1156,9 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
                   : "no decision of the person's yet: a fetch of its images asks them once, and the question then waits — never fetch there again until they decide")(qs.find((x) => onHost(a.host, x.host!))),
     );
   else if (a.permission === "manual" && !consented) parts.push("the person: images by hand only");
-  if (trouble) parts.push(`one question waits for the person since ${trouble.at.slice(0, 10)}: ${troubleAsks(trouble.trouble!)} — go on with other work until then`);
+  const quiet = trouble && quietUntil(tree.env, trouble) !== undefined;
+  if (quiet) parts.push("no browser for the agent now — strom looks for it by itself, the person is asked only after more than a day: go on with other work until then");
+  else if (trouble) parts.push(`one question waits for the person since ${trouble.at.slice(0, 10)}: ${troubleAsks(trouble.trouble!)} — go on with other work until then`);
   // a restricted archive's images allowed slowly: sparing (the method's "Fetch only what you read"); through the agent's
   // browser: the images the task needs, a range of them too, at a person's pace strom keeps (Milan, 29 November 2026)
   if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "slow" && !a.browserOnly && !trouble) parts.push("fetch sparingly: an index by halving, a page to its image by 1–2 images, an entry ±1");
@@ -1262,7 +1264,7 @@ export function browserRules(sites: readonly string[], alone: boolean, task?: st
     ...(alone
       ? [
           `- Nobody answers in a run: no AskUserQuestion, no switch_browser. Several browsers connected, none selected: list_connected_browsers, then select_browser — ${pick}onThisComputer, else isLocal.`,
-          `- Neither: those browsers are another computer's, somebody may be working there — never one of your own choice: strom task wait ${task ?? "T…"} --browser "<name>|<name>" (as listed; the person chooses once, kept for this computer), then close the session. No browser connected: strom task wait ${task ?? "T…"} --browser none (back by itself once one is), then close the session — never images by hand for it.`,
+          `- Neither: those browsers are another computer's, somebody may be working there — never one of your own choice: strom task wait ${task ?? "T…"} --browser "<name>|<name>" (as listed; the person chooses once, kept for this computer), then close the session. No browser connected: strom task wait ${task ?? "T…"} --browser none (tried again by itself, the person not asked), then close the session — never images by hand for it.`,
           `- Another site that allows automation: an archive the task needs without a connector — build one (strom connector new); anything else — strom task wait ${task ?? "T…"} --on "<the question>", then close the session.`,
         ]
       : [

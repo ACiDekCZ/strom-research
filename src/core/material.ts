@@ -839,6 +839,7 @@ export function letGo(tree: Tree, ids: string[], why: "hidden" | "deleted" = "hi
           const next: Task = { ...x, state: "dropped" };
           delete next.parkedUntil;
           delete next.postponed;
+          delete next.putOff;
           delete next.parkedReason;
           delete next.heldBy;
           delete next.heldFrom;

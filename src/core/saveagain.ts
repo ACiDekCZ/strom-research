@@ -18,6 +18,7 @@ import { pageToSave } from "./imagepages.ts";
 import { keptPages } from "./imageat.ts";
 import type { Unsaved } from "./idlesessions.ts";
 import { askTrouble, levelAt } from "./archivetrouble.ts";
+import { bare } from "./putoff.ts";
 import { phrase } from "./phrases.ts";
 import { runs } from "../cli/format.ts";
 import { humanWhen } from "../cli/human.ts";
@@ -94,12 +95,6 @@ export function afterUnsaved(tree: Tree, t: Task, own: AgentSaveWait, o: { steps
   }
   if (from + o.steps[Math.min(tries, o.steps.length) - 1]! * MINUTE <= o.now) return open(tries);
   return putAside(tree, t, kept(tries), { steps: o.steps, now: from }, own.saves[0]!.host);
-}
-
-/** A task without what its wait or its park kept. */
-function bare(t: Task): Omit<Task, "state"> {
-  const { state: _st, waitingOn: _w, awaits: _a, awaitsCheck: _c, awaitsPermission: _p, wait: _x, sent: _s, parkedFor: _f, parkedUntil: _u, parkedReason: _r, postponed: _pp, ...rest } = t;
-  return rest;
 }
 
 /** Put aside until the next try's time, from `now`: after so many tries so far. */

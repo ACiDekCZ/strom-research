@@ -7,6 +7,7 @@ import { settleEventWords } from "../core/eventwords.ts";
 import fs from "node:fs";
 import { signEnded, takeOverConnectors } from "../core/terms.ts";
 import { wakeSettled } from "../core/archivewait.ts";
+import { settlePutOff } from "../core/putaside.ts";
 import { resumeStoppedSaves } from "../core/retry.ts";
 import { settleConsentSaves } from "../core/signedsave.ts";
 import { followSigned, followSignedAll } from "../core/signedwait.ts";
@@ -539,6 +540,8 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           // …and images the agent's browser did not save are tried again by themselves, no more the person's at once
           settleConsentSaves(Tree.open(k.root, env));
           resumeStoppedSaves(Tree.open(k.root, env));
+          // …nor what did not go just then: no browser connected, an archive that did not answer
+          settlePutOff(Tree.open(k.root, env));
         } catch {
           // another computer's seal, a tree at work: its next bridge or switch settles it
         }

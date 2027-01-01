@@ -29,11 +29,12 @@ import { clock } from "./net.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { readCodexConfig } from "../agents/effort.ts";
 import { giveBackEnded } from "./signedwait.ts";
-import { clearSessionWait, permissionWait, waitingForDecision } from "./archivewait.ts";
+import { clearSessionWait, permissionWait } from "./archivewait.ts";
+import { underQuestion } from "./putaside.ts";
 import { clearBrowserNext } from "./browsernext.ts";
 import { forgetLeftAlone } from "./leftalone.ts";
 import { endedNote } from "./endednote.ts";
-import { endedSessions, unsavedSaid } from "./idlesessions.ts";
+import { endedSessions, sessionWrites, unsavedSaid } from "./idlesessions.ts";
 import { Settings } from "./config.ts";
 import { agentSaveWait, savesLie } from "./ownsave.ts";
 import { afterUnsaved, askHeld, forgetUnsaved, type AfterUnsaved } from "./saveagain.ts";
@@ -262,6 +263,7 @@ export function startSession(tree: Tree, opts: { task?: Task; research?: string;
       // taken up: what kept it aside goes (a parked task's date and reason)
       const { parkedUntil: _until, parkedReason: _reason, parkedFor: _for, awaitsPermission: _decision, ...rest } = task;
       const doing = { ...rest, state: "doing" as const, updated: now() };
+      if (task.state === "parked") delete doing.awaits;
       tree.put(doing, { op: "task.start", targets: [doing.id, s.id], summary: `${doing.id} start` });
     }
     // a region's task of history: this tree holds the region while it builds its catalog, or fills its gaps (another
@@ -696,10 +698,16 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
       // decision (woken by it, core/archivewait.ts), not back in the queue to ask again and again
       const decision = permissionWait(tree, task, s.id);
       if (decision) {
-        const waits: Task = { ...onceDone(waitingForDecision(tree, task, decision)), notes: [...task.notes, note], updated: now() };
-        tree.put(waits, { op: "task.wait", targets: [task.id, s.id], summary: `${task.id} waits for the person's decision on ${decision.hosts.join(", ")}` });
+        // (one about a browser that is not there is asked only after its tries: put aside meanwhile, core/putaside.ts)
+        const under = underQuestion(tree, task, decision);
+        const waits: Task = { ...onceDone(under), notes: [...task.notes, note], updated: now() };
+        tree.put(waits, under.state === "parked"
+          ? { op: "task.park", targets: [task.id, s.id], summary: `${task.id} put aside: no browser for the agent at ${decision.hosts.join(", ")}` }
+          : { op: "task.wait", targets: [task.id, s.id], summary: `${task.id} waits for the person's decision on ${decision.hosts.join(", ")}` });
       } else {
         const back: Task = { ...onceDone(task), state: "open", notes: [...task.notes, note], updated: now() };
+        // it recorded something: the archive that did not answer another day is no try of this one (core/putaside.ts)
+        if (back.putOff?.why === "archive" && sessionWrites(tree, s.id) > 0) delete back.putOff;
         tree.put(back, { op: "task.continue", targets: [task.id, s.id], summary: `${task.id} back to the queue` });
       }
     } else if (task && task.state === "waiting") {

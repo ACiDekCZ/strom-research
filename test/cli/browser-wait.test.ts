@@ -1,7 +1,7 @@
 // The agent's browser at an archive only a person's browser goes to (1129, MZA): a task that needs a range of its
 // images (14 here) is the agent's own — the brief never sends it to the person's hand or advises a wait for them. When
-// the browser is not there: no browser connected — the task waits for the agent's browser and comes back by itself once
-// it opens a page in the research; several connected, none of this computer — the person is asked once which, their
+// the browser is not there: no browser connected — the task is put aside, tried again by itself (put-aside.test.ts) and
+// back at once when the agent's browser opens a page in the research; several connected, none of this computer — the person is asked once which, their
 // answer kept for this computer (browser.name) and every task that waited for it back. The pace of the browser is the
 // person's setting alone. No request leaves this computer.
 
@@ -59,17 +59,17 @@ test("a range of 14 images of MZA through the agent's browser: the brief says it
   }
 });
 
-test("no browser connected: the task waits for the agent's browser and comes back by itself once it opens a page here", opts, async () => {
+test("no browser connected: the task is put aside, the person not asked, and comes back by itself once the browser opens a page here", opts, async () => {
   const w = new World();
   try {
     await setup(w);
     const r = await w.ok(["task", "wait", "T1", "--browser", "none", "--json"], { env: AGENT });
-    assert.equal(r.json.task.state, "waiting");
-    assert.ok(r.json.task.awaitsBrowser.since);
-    assert.equal(r.json.task.awaitsBrowser.names, undefined);
+    assert.equal(r.json.task.state, "parked");
+    assert.equal(r.json.task.putOff.tries, 1);
+    assert.equal(r.json.task.awaitsBrowser, undefined);
     // in the research language (the tree's: Czech here), impersonal
-    assert.match(task(w, "T0001").waitingOn, /^prohlížeč agenta – teď žádný připojený; úkol se vrátí sám/);
-    assert.match((await w.ok(["task", "wait", "T2", "--browser", "none"], { env: AGENT })).out, /comes back by itself once your browser opens a page in this research/);
+    assert.match(task(w, "T0001").parkedReason, /^odloženo do .*, zkusí se znovu – žádný prohlížeč agenta nebyl připojený/);
+    assert.match((await w.ok(["task", "wait", "T2", "--browser", "none"], { env: AGENT })).out, /back at once when your browser opens a page in this research/);
     assert.match((await w.run(["task", "wait", "T3", "--browser", "Chrome"], { env: AGENT })).err, /--browser: none \(no browser connected\), or the names/);
     assert.match((await w.run(["task", "wait", "T3", "--browser", "none", "--images", "B1:40-53"], { env: AGENT })).err, /not with --images, --check or --by-hand/);
 
@@ -79,8 +79,8 @@ test("no browser connected: the task waits for the agent's browser and comes bac
     assert.equal(h.code, 0, h.err);
     for (const id of ["T0001", "T0002"]) {
       assert.equal(task(w, id).state, "open", id);
-      assert.equal(task(w, id).awaitsBrowser, undefined, id);
-      assert.equal(task(w, id).waitingOn, undefined, id);
+      assert.equal(task(w, id).putOff, undefined, id);
+      assert.equal(task(w, id).parkedReason, undefined, id);
     }
     assert.equal(task(w, "T0003").state, "open", "never waited: as it was");
   } finally {
@@ -142,7 +142,7 @@ test("the session closed on a task that waits for the browser: what brings it ba
     await w.ok(["session", "start", "T1"], { env: AGENT });
     await w.ok(["task", "wait", "T1", "--browser", "none"], { env: AGENT });
     const none = (await w.ok(["session", "close", "--summary", "x", "--next", "y"], { env: AGENT })).out;
-    assert.match(none, /T0001 waits for a connected browser: it comes back by itself once your browser opens a page/);
+    assert.match(none, /T0001: odloženo do [^\n]* — put aside, tried again by itself from [^\n]*Nothing for the user to do/);
     assert.doesNotMatch(none, /request went out/);
     await w.ok(["session", "start", "T2"], { env: AGENT });
     await w.ok(["task", "wait", "T2", "--browser", "Práce|Doma"], { env: AGENT });

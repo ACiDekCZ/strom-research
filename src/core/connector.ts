@@ -979,6 +979,8 @@ export interface RunReport {
   laterDown?: string;
   /** It ended at an answer that did not come whole, asked twice (net.ts NetError.cut): the archive answers, slowly. */
   cut?: CutWhy;
+  /** It ended because the host did not answer, answered with an error of its own (5xx), or broke off: mostly over in a while. */
+  down?: "silent" | "error" | "cut";
   /**
    * It ended at a refusal: the host refused (401/403 — `now`), was left alone after one, or its robots.txt keeps
    * automated tools off the path (`robots`) — why, and what the agent is told to do (the limiter's hint).
@@ -1119,10 +1121,18 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
     opts.onLog?.(line);
     delete report.stopped;
     delete report.cut;
+    delete report.down;
   }
   // the others came: the run still ended with an image left, and says why
   if (aside.length && !report.stopped && why) report.stopped = why;
   return report;
+}
+
+/** Whether a request ended at a trouble of the host's own that mostly passes by itself (no refusal, no limit, nobody's stop). */
+function outage(err: NetError): RunReport["down"] {
+  if (err.cut) return err.cut === "stopped" ? undefined : "cut";
+  if (err.failure === "silent" || (err.failure === "blocked" && err.asSilent)) return "silent";
+  return err.failure === "http" && (err.status ?? 0) >= 500 ? "error" : undefined;
 }
 
 async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions, shared: Shared): Promise<RunReport> {
@@ -1172,7 +1182,10 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
   let queue = Promise.resolve();
   lines.on("line", (line) => {
     // one message at a time, in order: the limiter paces the requests anyway
-    queue = queue.then(() => (report.stopped ? undefined : handle(line))).catch((err) => stop(`strom failed: ${(err as Error).message}`));
+    queue = queue.then(() => (report.stopped ? undefined : handle(line))).catch((err) => {
+      if (/TimeoutError|timeout|fetch failed/u.test(`${(err as Error).name} ${(err as Error).message}`)) report.down ??= "silent";
+      stop(`strom failed: ${(err as Error).message}`);
+    });
   });
   const handle = async (line: string) => {
     if (!line.trim()) return;
@@ -1384,6 +1397,8 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
           };
         // an answer that did not come whole: the archive answers — the images after this one are still worth asking for
         if (err.cut && err.cut !== "stopped") report.cut = err.cut;
+        const down = outage(err);
+        if (down) report.down = down;
         // every refusal ends the run: nothing more goes to an archive that said no, or went silent
         refuse(err.failure, clean(err.message));
       }

@@ -143,7 +143,7 @@ export function toGiveBack(tree: Tree, shared: string | undefined): string[] {
 
 /** The task as it waited before — undefined: what it waited for came meanwhile, or the person answered it. */
 function givenBack(tree: Tree, t: Task, at: string): Task | undefined {
-  const { taken, parkedUntil: _u, parkedReason: _r, parkedFor: _f, postponed: _pp, ...rest } = t;
+  const { taken, parkedUntil: _u, parkedReason: _r, parkedFor: _f, postponed: _pp, putOff: _po, ...rest } = t;
   const was = taken!.was!;
   if ((t.answers ?? []).some((a) => a.at > taken!.at)) return undefined;
   const back = { ...rest, ...was, state: "waiting", updated: at } as Task;

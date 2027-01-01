@@ -23,11 +23,15 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   proponuje teraz szukanie brakujących ślubów, dalszych dzieci i zgonów, najwyżej dziesięć zadań naraz; nigdy u nikogo,
   kto może żyć, ani w latach, których wpisów archiwa zwykle jeszcze nie udostępniają. Zadania, które starsza wersja
   omyłkowo przydzieliła takiej linii, zostają od niej odłączone i nic nie jest usuwane.
-- **Obrazy, których przeglądarka nie zapisała, są ponawiane same:** obraz, którego przeglądarka agenta nie zapisała, nie
-  jest już od razu zadaniem ręcznym. Strom odkłada jego zadanie, zajmuje się innymi i próbuje ponownie po godzinie,
-  sześciu godzinach i dniu (`browser.again` w ustawieniach); dopiero potem prosi człowieka. Strona zamknięta przed
-  zapisaniem obrazu i reszta zakresu zapisywanego częściami pozostają pracą agenta, a prośby o zezwolenie na pobieranie,
-  które powstały przez pomyłkę, znikają same.
+- **To, co akurat się nie udaje, jest ponawiane samo:** obraz, którego przeglądarka agenta nie zapisała, niepodłączona
+  przeglądarka agenta oraz archiwum lub katalog, który nie odpowiada, nie są już od razu zadaniem ani pytaniem dla
+  człowieka. Strom odkłada zadanie, zajmuje się innymi i próbuje ponownie po godzinie, sześciu godzinach i dniu
+  (`browser.again` w ustawieniach); dopiero potem prosi człowieka. Bez przeglądarki szuka jej jedno zadanie za
+  pozostałe, a wszystkie wracają, gdy tylko zostanie podłączona. Logowanie, sprawdzenie, czy przy komputerze jest
+  człowiek, płatny dostęp i odmowa pozostają od razu sprawą człowieka. Obrazy można tymczasem zapisać też ręcznie:
+  `strom task show` podaje, z której strony i do którego folderu, a gdy są już wszystkie, zadanie od razu idzie dalej.
+  Zadania, które starsza wersja zostawiła z tego powodu człowiekowi, odkładają się same, a prośby o zezwolenie na
+  pobieranie, które powstały przez pomyłkę, znikają.
 - **Drzewo z innego programu przynosi także to, co ma przy cytatach:** notatka i transkrypcja przy cytacie stają się
   źródłem przy tym samym fakcie, z oznaczeniem, że pochodzą z cudzego drzewa i są niezweryfikowane. Obrazy i pliki PDF,
   które podaje plik, zostają przejęte dopiero po zgodzie człowieka na pokazane foldery; czego brakuje lub co nie jest

@@ -26,12 +26,16 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   nach fehlenden Heiraten, weiteren Kindern und Todesfällen vor, höchstens zehn Aufgaben auf einmal; nie bei jemandem,
   der noch leben kann, und nie in Jahren, deren Einträge die Archive gewöhnlich noch sperren. Aufgaben, die eine ältere
   Version einer solchen Linie irrtümlich gab, werden von ihr gelöst, und nichts wird gelöscht.
-- **Bilder, die der Browser nicht gespeichert hat, werden von selbst erneut versucht:** Ein Bild, das der Browser des
-  Agenten nicht gespeichert hat, ist nicht mehr sofort eine Aufgabe von Hand. strom stellt seine Aufgabe zurück, macht
-  mit anderen weiter und versucht es nach einer Stunde, sechs Stunden und einem Tag erneut (`browser.again` in den
-  Einstellungen); erst dann fragt es einen Menschen. Eine Seite, die vor dem Speichern geschlossen wurde, und der Rest
-  eines in Teilen gespeicherten Bereichs bleiben Arbeit des Agenten, und irrtümlich entstandene Bitten, Downloads zu
-  erlauben, verschwinden von selbst.
+- **Was gerade nicht geht, wird von selbst erneut versucht:** Ein Bild, das der Browser des Agenten nicht gespeichert
+  hat, kein verbundener Browser des Agenten und ein Archiv oder ein Katalog, der nicht antwortet, sind nicht mehr
+  sofort eine Aufgabe oder eine Frage für einen Menschen. strom stellt die Aufgabe zurück, macht mit anderen weiter
+  und versucht es nach einer Stunde, sechs Stunden und einem Tag erneut (`browser.again` in den Einstellungen); erst
+  dann fragt es einen Menschen. Ohne Browser sucht ihn eine Aufgabe für die übrigen, und alle kommen zurück, sobald er
+  verbunden ist. Eine Anmeldung, eine Prüfung, ob ein Mensch da ist, bezahlter Zugang und eine Ablehnung bleiben
+  sofort Sache eines Menschen. Bilder lassen sich inzwischen auch von Hand speichern: `strom task show` nennt die
+  Seite und den Ordner, und sobald alle da sind, geht die Aufgabe sofort weiter. Aufgaben, die eine ältere Version
+  deshalb einem Menschen überließ, werden von selbst zurückgestellt, und irrtümlich entstandene Bitten, Downloads zu
+  erlauben, verschwinden.
 - **Ein Stammbaum aus einem anderen Programm bringt mit, was bei seinen Zitaten steht:** Die Notiz und die Abschrift bei
   einem Zitat werden zu einer Quelle bei derselben Angabe, gekennzeichnet als aus einem fremden Stammbaum und nicht
   geprüft. Die Bilder und PDFs, die die Datei nennt, werden erst übernommen, wenn ein Mensch den angezeigten Ordnern

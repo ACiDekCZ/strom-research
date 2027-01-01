@@ -64,6 +64,7 @@ import { booksOfTask } from "./books.ts";
 import { idOrder } from "./idorder.ts";
 import { inHandedWork, isSmall } from "./smalltree.ts";
 import { timeUp } from "./putoff.ts";
+import { browserOff, needsBrowser } from "./putaside.ts";
 
 export const LEVEL_ORDER: Record<string, number> = { intake: 0, locate: 1, link: 2, verify: 3, enrich: 4, request: 5, narrate: 6 };
 
@@ -224,6 +225,18 @@ export function waitsForArchive(tree: Tree, asleep: Asleep[] = asleepHosts(tree)
   };
 }
 
+/**
+ * An open task out of the queue while no browser of the agent's is connected (core/putaside.ts): it found none, or the
+ * images it lacks go only through the browser — until when (ms), else undefined. One task looks when the time comes, never each of them in a session of its own.
+ */
+export function waitsForNoBrowser(tree: Tree, withImages?: Set<string | undefined>, tasks: Task[] = tree.list<Task>("task")): (t: Task) => { until: number } | undefined {
+  const off = browserOff(tasks);
+  if (!off) return () => undefined;
+  let sets = withImages;
+  const needs = needsBrowser(tree, (t) => NEEDS_IMAGES.has(t.level) && lacksImages(tree, t, (sets ??= setsWithImages(tree))));
+  return (t) => (needs(t) ? off : undefined);
+}
+
 /** A task that needs images none of its record sets has yet. */
 export function lacksImages(tree: Tree, t: Task, withImages: Set<string | undefined> = setsWithImages(tree)): boolean {
   if (!NEEDS_IMAGES.has(t.level)) return false;
@@ -327,6 +340,8 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   const decision = waitsForDecision(tree, permissionQuestions(tree.env), withImages);
   // work whose archive is left alone for a while (silent, slow down): a session on it would only be told so
   const asleep = opts.awake ? () => undefined : waitsForArchive(tree, asleepHosts(tree), withImages);
+  // work only the agent's browser does, none connected now: one task looks again when the time comes (core/putaside.ts)
+  const noBrowser = waitsForNoBrowser(tree, withImages);
   // work off the lines: as the person chose for the task, its branch, the tree (one at work goes on)
   const settings = new Settings(tree.env, {});
   const offLine = opts.offLine ?? settings.offLine(tree.config);
@@ -352,7 +367,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   let regionsDone: Set<string> | undefined;
   const waits = (t: Task) =>
     t.state !== "doing" &&
-    (awaitsReview(t) || censusHide(t) || houseHide(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? placing(t).research ?? "")) || off(t) || !!decision(t) || !!asleep(t) || (modeOf(t) === "never" && !own(t)));
+    (awaitsReview(t) || censusHide(t) || houseHide(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? placing(t).research ?? "")) || off(t) || !!decision(t) || !!asleep(t) || !!noBrowser(t) || (modeOf(t) === "never" && !own(t)));
   // the tasks of history: only where asked for, and not while the experiment is off, in an archive, or held by another tree
   let held: ((t: Task) => string | undefined) | undefined;
   const history = (t: Task) => {
@@ -365,7 +380,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   // the small research of a task handed over (core/smalltree.ts): that task and what came of it here, whoever they are
   // about — the settings of this computer (houses, census, work off the lines) hold back none of them
   const small = isSmall(tree);
-  const waitsSmall = (t: Task) => !inHandedWork(tree, t) || (t.state !== "doing" && (awaitsReview(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? "")) || !!decision(t) || !!asleep(t)));
+  const waitsSmall = (t: Task) => !inHandedWork(tree, t) || (t.state !== "doing" && (awaitsReview(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? "")) || !!decision(t) || !!asleep(t) || !!noBrowser(t)));
   const open = tasks.filter((t) => !t.proposal && ["open", "doing"].includes(effectiveState(t, today)) && (small ? opts.history !== "only" && !waitsSmall(t) : forHistory(t) ? history(t) : opts.history !== "only" && !waits(t)));
   const lines = new Map<string, Map<string, { gen: number; line: string }>>();
   const linesOf = (researchId: string | undefined) => {

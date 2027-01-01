@@ -218,6 +218,8 @@ export class NetError extends StromError {
   robots?: { line: string; path: string; all: boolean };
   /** The host answered and its answer did not come whole (http): it stopped sending, broke off, or sends too slowly. */
   cut?: CutWhy;
+  /** blocked: left alone because it gave no answer (not a refusal, not "slow down"). */
+  asSilent?: true;
 
   constructor(failure: NetFailure, host: string, message: string, hint?: string, status?: number, until?: number) {
     super(message, hint ? { hint } : {});
@@ -1098,7 +1100,9 @@ function netError(failure: NetFailure, host: string, message: string, hint: stri
 /** A host left alone (a refusal, silence, "slow down"): what strom says of a request it does not send. */
 function blockedError(host: string, s: HostState): NetError {
   const until = s.blockedUntil!;
-  return netError("blocked", host, `${host}: ${s.reason ?? "refused us"} — left alone ${leftUntil(host, until)}`, until >= REFUSED_FOREVER ? `do not try it through your web tools or a browser either; only the person lifts it: strom allow host ${host} --unblock` : `do not retry before ${clockUp(until)}: strom sends ${host} nothing until then — go on with other work; the user can lift it early with strom allow host ${host} --unblock`, undefined, { refusedKind: s.refusedKind, until });
+  const e = netError("blocked", host, `${host}: ${s.reason ?? "refused us"} — left alone ${leftUntil(host, until)}`, until >= REFUSED_FOREVER ? `do not try it through your web tools or a browser either; only the person lifts it: strom allow host ${host} --unblock` : `do not retry before ${clockUp(until)}: strom sends ${host} nothing until then — go on with other work; the user can lift it early with strom allow host ${host} --unblock`, undefined, { refusedKind: s.refusedKind, until });
+  if (!s.refusedKind && s.reason?.startsWith("no answer at ")) e.asSilent = true;
+  return e;
 }
 
 /** A host left alone for a while without a refusal (it went silent, asked to slow down): waited for in the background. */

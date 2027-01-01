@@ -764,6 +764,7 @@ export function decideReview(tree: Tree, o: { do: ReviewDo; tasks?: string[]; ex
         next = { ...base, state: "dropped", ...dropper, result: dropped(dropReason(tree, t)), reviewDropped: t.review.changes.map((c) => ({ kind: c.kind, ref: c.ref, ...(c.outcome ? { outcome: c.outcome } : {}) })) };
         delete next.parkedUntil;
         delete next.postponed;
+        delete next.putOff;
         delete next.parkedReason;
         delete next.parkedFor;
         delete next.waitingOn;
