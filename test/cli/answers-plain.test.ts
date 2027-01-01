@@ -58,6 +58,33 @@ test("a sentence without the paths of this computer: names, addresses and the re
   assert.equal(refusal(`no folder ${home}`, "x").text, "no folder …");
 });
 
+test("a person's name with the strokes of its surname, which its refusal has as params.name, is no path; a path stays …, as the name too", () => {
+  const long = (n: string) => `the godparent's name "${n}" holds more than a name`;
+  for (const name of ["/Lhoták/Jan", "Marie /Lhotáková/Lhotská/", "Marie /Lhotáková/Lhotská/".normalize("NFD"), "/Лгота/Иван", "/Lhoták/ml. Jan (st.)", "/D’Lhota/Jan", "/李/小"]) {
+    assert.equal(pathless(name, name), name);
+    const said = refusal(long(name), "participant.long-name", { role: "godparent", name });
+    assert.deepEqual([said.error, said.text, said.params!.name], [long(name), long(name), name]);
+    assert.equal(errorSaid(new UsageError(long(name), { code: "participant.long-name", params: { name } })), long(name));
+    assert.equal(pathless(`${name}: '${name}', (${name}) and ${name}.`, name), `${name}: '${name}', (${name}) and ${name}.`);
+    // the paths beside it are not told, nor one it is a piece of
+    for (const at of [`/Volumes/Záloha/${name.replace(/^\//, "")}/x.json`, `/srv/a b${name.startsWith("/") ? name : `/${name}`}`, `'/srv/výzkum/${name}'`]) {
+      const said = pathless(`${name} — in ${at}`, name);
+      assert.equal(said, `${name} — in ${pathless(at)}`, "as the path alone");
+      assert.ok(!said.slice(name.length).includes(name), said);
+    }
+    // the name of another refusal, or of none
+    assert.ok(!pathless(name, "Jan /Lhoták/").includes(name) && !pathless(name).includes(name), name);
+  }
+  // a path as the name: of a folder that is here, at the root of a system, a file's, with a number, another way of writing one
+  const here = fs.realpathSync(os.tmpdir());
+  for (const at of [here, os.homedir(), "/Volumes/Lhota", "/Users/Jan", "/home/lhotak/strom", "/srv/Lhota", "/MNT/Lhota/Jan", "/Lhota/strom.json", "/Lhota/kniha 12", "/Lhota/a/b/c", "/Lhota/../etc", "/.lhota/Jan", "/Lhota\\Jan/x", "file:///Lhota/Jan", "~/a /Volumes/x", "C:/Lhota/Jan", "Jan: /Lhota/x"]) {
+    const was = pathless(`no file ${at} here`);
+    assert.equal(pathless(`no file ${at} here`, at), was, at);
+    assert.equal(pathless(at, at), pathless(at), at);
+  }
+  for (const at of ["/Volumes/Lhota", "/Users/Jan", "/srv/Lhota", "/Lhota/strom.json", "/Lhota/a/b/c"]) assert.equal(pathless(at, at), "…", at);
+});
+
 test("an error's own sentence: no stack, no path; a program not started by its code alone", async () => {
   const thrown = (fn: () => unknown): unknown => {
     try {

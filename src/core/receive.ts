@@ -51,7 +51,7 @@ export function committed(data: Record<string, unknown>, now: () => string | und
 
 /** A refusal: the English sentence (`error`, `text`; no path of this computer in it) and its stable `code` with `params` (the codes: live.ts). */
 export function refusal(error: string, code: string, params: Record<string, string> = {}): { error: string; code: string; text: string; params?: Record<string, string> } {
-  const text = pathless(error);
+  const text = pathless(error, params.name);
   return { error: text, code, text, ...(Object.keys(params).length ? { params } : {}) };
 }
 /** What a strom of its own said as it failed (its --json: message, code, params): the code it gave, else `fallback`. */

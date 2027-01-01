@@ -634,7 +634,8 @@ export function refusalForDevice(said: Record<string, unknown>, tree: { root: st
   const prefixes = computerPaths(tree?.root ?? "", env);
   const own = tree ? folderSaid(tree.root) : undefined;
   // (the name takes the folder's place once the other paths are out: a letter stands there meanwhile, so that what follows is no path from a root)
-  const place = (s: string) => (own ? pathless(s.replace(own, "\uE000x")).replaceAll("\uE000x", () => tree!.name) : pathless(s));
+  const name = (said.params as { name?: unknown } | undefined)?.name;
+  const place = (s: string) => (own ? pathless(s.replace(own, "\uE000x"), name).replaceAll("\uE000x", () => tree!.name) : pathless(s, name));
   const walk = (v: unknown, sentence: boolean): unknown => {
     if (typeof v === "string") return sentence || prefixes.some((p) => v.includes(p)) ? place(v) : v;
     if (Array.isArray(v)) return v.map((x) => walk(x, sentence));
@@ -673,13 +674,15 @@ function bodyForDevice(status: number, first: string, body: Buffer, tree: { root
 }
 
 /** A value without the strings that name a folder of the computer or a link of strom-research (dropped where they are; why something failed: any other path of the computer as …). */
-function scrub(v: unknown, prefixes: string[], scheme: string, why = false): unknown {
-  if (typeof v === "string") return named(v, prefixes, scheme) ? undefined : why ? pathless(v) : v;
-  if (Array.isArray(v)) return v.flatMap((x) => (typeof x === "string" && named(x, prefixes, scheme) ? [] : [scrub(x, prefixes, scheme, why)]));
+function scrub(v: unknown, prefixes: string[], scheme: string, why = false, name?: unknown): unknown {
+  if (typeof v === "string") return named(v, prefixes, scheme) ? undefined : why ? pathless(v, name) : v;
+  if (Array.isArray(v)) return v.flatMap((x) => (typeof x === "string" && named(x, prefixes, scheme) ? [] : [scrub(x, prefixes, scheme, why, name)]));
   if (v && typeof v === "object") {
     const out: Record<string, unknown> = {};
+    const { params, reasonParams } = v as { params?: { name?: unknown } | null; reasonParams?: { name?: unknown } | null };
+    const its = params?.name ?? reasonParams?.name ?? name;
     for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-      const s = scrub(x, prefixes, scheme, why || k === "error" || k === "params" || k === "reasonParams");
+      const s = scrub(x, prefixes, scheme, why || k === "error" || k === "params" || k === "reasonParams", its);
       if (s !== undefined) out[k] = s;
     }
     return out;

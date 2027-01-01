@@ -102,6 +102,14 @@ test("a refusal for a device: the research by its name, other paths as …, what
       );
       assert.deepEqual(said, { error: `no file ${name}/data/a b.json here`, code: "x", text: `${name}: not written`, reason: "open '…'", params: { where: name, to: "…", n: 3, list: ["…"] }, note: "fara /Volumes/Lhota/x, 1750/51", at: `${name}/inputs`, keptAs: ".strom/sync/a.ged", max: 5, none: null });
     }
+    // a person's name with strokes in it, as the refusal's own name: no path — what is one beside it stays out
+    for (const name of ["/Lhoták/Jan", "Marie /Lhotáková/Lhotská/"]) {
+      const mine = { root: path.join(dir, "Лгота"), name: "Лгота" };
+      const said = { error: `the name "${name}" in ${mine.root}/x and /Volumes/Lhota/a b`, code: "participant.long-name", text: `"${name}"`, params: { role: "godparent", name, where: "/Volumes/Lhota/a b" } };
+      assert.deepEqual(refusalForDevice(said, mine, env), { error: `the name "${name}" in Лгота/x and …`, code: said.code, text: `"${name}"`, params: { role: "godparent", name, where: "…" } });
+      assert.deepEqual(refusalForDevice({ ...said, error: `"${name}"` }, undefined, env), { error: `"${name}"`, code: said.code, text: `"${name}"`, params: { role: "godparent", name, where: "…" } });
+    }
+    assert.deepEqual(refusalForDevice({ error: "no /Volumes/Lhota/Jan", code: "x", params: { name: "/Volumes/Lhota/Jan" } }, undefined, env), { error: "no …", code: "x", params: { name: "…" } });
     // a full disk of another folder of the computer: the research's name all the same; its bytes alone stay
     const tree = { root: path.join(dir, "Лгота"), name: "Лгота" };
     const full = refusalForDevice({ error: "x", code: "disk.full", text: "x", params: { where: "/Volumes/Lhota/sdílené" }, reason: `the disk of ${tree.root} — full`, batch: "B1" }, tree, env);
@@ -132,7 +140,7 @@ test("every way out of the gateway: a request carried, a file in blocks, an acti
     req.on("end", () => {
       const p = req.url!.slice(TOKEN.length + 2).split("?")[0]!;
       const [status, body] =
-        p === "status" ? [200, { name: "Lhotákovi", reads: [{ id: "r1", state: "failed", error: "not read: /Volumes/Záloha Lhota/x" }], last: { reasonParams: { to: "/Volumes/Záloha Lhota/y", in: `${root}/x` } } }]
+        p === "status" ? [200, { name: "Lhotákovi", reads: [{ id: "r1", state: "failed", error: "not read: /Volumes/Záloha Lhota/x" }, { id: "r2", state: "failed", error: "no name /Lhoták/Jan", params: { name: "/Lhoták/Jan" } }], last: { reasonParams: { to: "/Volumes/Záloha Lhota/y", in: `${root}/x` } } }]
         : p === "handover/jobs/h1" ? [200, failed()]
         : p === "handover/jobs/h2" ? [200, { id: "h2", state: "done", file: "/Lhoták/a b" }]
         : p === "read/r1" ? [200, { id: "r1", state: "failed", error: `no file ${root}/inputs/a b.jpg` }]
@@ -171,6 +179,7 @@ test("every way out of the gateway: a request carried, a file in blocks, an acti
     assert.equal((await phone.x("GET", "read/r1")).body.error, `no file ${where.where}/inputs/a b.jpg`);
     const status = await phone.x("GET", "status");
     assert.deepEqual([status.body.reads[0].error, status.body.last], ["not read: …", { reasonParams: { to: "…" } }], status.text);
+    assert.deepEqual([status.body.reads[1].error, status.body.reads[1].params], ["no name /Lhoták/Jan", { name: "/Lhoták/Jan" }]);
     for (const got of [carried, blocks, own, status]) assert.ok(!got.text.includes(root) && !got.text.includes("/Volumes"), got.text);
     // a strom.json nobody can read: whose the refusal is cannot be told, its status and code are the same
     const config = path.join(root, "strom.json");

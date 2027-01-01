@@ -7623,7 +7623,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         let keptAs: string | undefined;
         try {
           // answered as it came (202): its record says why, the app finds it in /status `sends`
-          keptAs = refuseReceived(root, sent.intake, sent.told ? { reason: pathless(why), code: data.code, params: data.params } : undefined);
+          keptAs = refuseReceived(root, sent.intake, sent.told ? { reason: pathless(why, data.params?.name), code: data.code, params: data.params } : undefined);
         } catch (e) {
           noteLive(root, `the send ${sent.intake} refused was not kept aside: ${errorText(e)}`);
         }
@@ -7652,8 +7652,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // the same file as a sync before (sent again unchanged): nothing new, the input it was then only named
       else noteLive(root, `the send ${sent.intake} ${data.input && data.changes?.length ? `written: ${data.input}` : `brought nothing new${data.input ? ` (the same as ${data.input})` : ""}`}${data.skipped?.length ? `, ${counted(data.skipped.length, "change")} left out` : ""}`);
       if (code !== 0) {
-        const r = failReceived(root, sent.intake, pathless(why), busy, { code: data.code, params: data.params });
-        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `the research was busy ${RETRIES} times: ${pathless(why)}`, false);
+        const r = failReceived(root, sent.intake, pathless(why, data.params?.name), busy, { code: data.code, params: data.params });
+        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `the research was busy ${RETRIES} times: ${pathless(why, data.params?.name)}`, false);
       }
       if (!answered) {
         if (code === 0) {

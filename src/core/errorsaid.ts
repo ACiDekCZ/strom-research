@@ -85,9 +85,32 @@ function pathEnd(text: string, at: number): number {
   return at + backWhile(last, /[\s.!?]/u);
 }
 
-/** A sentence without the paths of this computer: each said as …, the rest as it was. */
-export function pathless(text: string): string {
+/** Folders at the root of a system, here or on another one: a name is never begun by them. */
+const ROOTS = /^\/(?:applications|bin|boot|cores|data|dev|etc|home|lib\d*|library|media|mnt|net|network|nix|opt|private|proc|root|run|sbin|snap|srv|sys|system|tmp|users|usr|var|volumes|workspaces?)\//iu;
+
+/**
+ * Is the `name` of a refusal's params a person's, written with the strokes of its surname ("/Lhoták/Jan", "Marie
+ * /Lhotáková/Lhotská/") — which reads as a path? Only for certain: letters alone, two or three strokes, no file's
+ * ending, and no folder where a path of it would begin on this computer. Else it is taken for a path.
+ */
+function slashedName(name: unknown): name is string {
+  if (typeof name !== "string" || name.length > 120 || !/^[\p{L}\p{M}'’.,() /-]+$/u.test(name) || FILE_NAME.test(name)) return false;
+  const from = name.slice(name.indexOf("/"));
+  const first = /^\/\p{L}[^/]*(?=\/)/u.exec(from)?.[0];
+  return !!first && from.split("/").length <= 4 && !ROOTS.test(from) && !fs.existsSync(first);
+}
+
+/** What stands in a sentence for such a name while its paths are taken out: a letter behind it, so that no path begins there. */
+const NAME_HERE = "\uE001x";
+
+/** A sentence without the paths of this computer: each said as …, the rest as it was. `name`: what its refusal has as params.name — a person's with strokes in it is no path. */
+export function pathless(text: string, name?: unknown): string {
   if (!/[\\/]/.test(text)) return text;
+  if (slashedName(name) && text.includes(name) && !text.includes("\uE001")) {
+    // (never a piece of a longer path)
+    const whole = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}/\\\\_~.:%-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{M}\\p{N}/\\\\_~%-]|\\.[\\p{L}\\p{N}])`, "gu");
+    return pathless(text.replace(whole, NAME_HERE)).replaceAll(NAME_HERE, () => name);
+  }
   const said = text.replace(QUOTED, (q) => `${q[0]}…${q[0]}`);
   const at = beginning();
   let out = "";
@@ -106,7 +129,7 @@ export function pathless(text: string): string {
 /** What went wrong as an answer says it: the error's own sentence, no stack and no path of this computer. */
 export function errorSaid(e: unknown): string {
   if (!(e instanceof Error)) return pathless(String(e));
-  if (e instanceof StromError) return pathless(e.message);
+  if (e instanceof StromError) return pathless(e.message, e.params?.name);
   const { code, syscall } = e as NodeJS.ErrnoException;
   // a program not started (spawn /usr/local/bin/node ENOENT): which one is the log's
   if (syscall?.startsWith("spawn")) return `a program of this computer did not start (${code ?? "no code"})`;
