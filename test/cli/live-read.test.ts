@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { World, hasGit, until } from "../helpers.ts";
+import { World, endCut, hasGit, until } from "../helpers.ts";
 import { halves, jpegWithOrientation, makeBmp, makeTiff, tiffOfPages } from "../image-samples.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { Settings } from "../../src/core/config.ts";
@@ -63,7 +63,8 @@ function request(method: string, url: string, body?: Uint8Array | string, header
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers }));
     });
     req.on("error", reject);
-    req.end(data);
+    if (typeof body === "string") endCut(req, data);
+    else req.end(data);
   });
 }
 const json = (r: { body: Buffer }) => JSON.parse(r.body.toString("utf8"));
@@ -160,7 +161,7 @@ test("a document read for the Strom app: sent with no intake task, asked, follow
     assert.deepEqual(await refused({ files: [sha(photo), sha(photo)], region: [0, 0, 1, 1] }), [400, "read.region", undefined]);
     assert.deepEqual(await refused({ files: Array(11).fill(sha(photo)) }), [413, "read.pages", { pages: "10" }]);
 
-    const asked = await post(`${url}/read`, { files: [sha(photo)], lang: "cs", person: "p1", note: "rub fotky od tety" });
+    const asked = await post(`${url}/read`, { files: [sha(photo)], lang: "cs", person: "p1", note: "rub fotky od tety Žofie (Лгота)" });
     assert.equal(asked.status, 202, asked.body.toString());
     const id = json(asked).read;
     assert.match(id, /^D\d{14}-[0-9a-f]{4}$/);
@@ -173,7 +174,7 @@ test("a document read for the Strom app: sent with no intake task, asked, follow
     assert.deepEqual(result.entries[0].persons.map((p: { region?: number[] }) => p.region), [[0.06, 0.34, 0.2, 0.03], undefined]);
     assert.deepEqual(result.entries[0].events[0].region, [0.05, 0.3, 0.4, 0.03]);
     assert.deepEqual(result.persons, ["P0001"]);
-    assert.equal(result.note, "rub fotky od tety");
+    assert.equal(result.note, "rub fotky od tety Žofie (Лгота)", "a letter cut between two pieces of the body stays whole");
     assert.equal(result.pages[0].image, `read/${id}/page/1.jpg`);
     assert.deepEqual([result.pages[0].w, result.pages[0].h], [1200, 1600], "upright");
     const page = await request("GET", `${url}/${result.pages[0].image}`);

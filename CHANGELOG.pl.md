@@ -54,15 +54,16 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   dalej po aktualizacji stroma i telefon nie zgłasza ich jako brakujących. Notatka źródła zmieniona w aplikacji Strom
   trafia do badania, a `strom sync undo` ją cofa. Drzewo z dziesiątkami tysięcy osób wczytuje się w całości; wcześniej
   import kończył się błędem i nic nie zostawało zapisane na stałe. Ten sam plik wczytany ponownie porównuje się w kilka
-  sekund. Bardzo długa notatka nie wstrzymuje już wysyłania zmian z aplikacji, wydarzenie z kropką między słowami
-  („wysoki · niebieskie oczy”) nie dodaje osobie dodatkowej notatki, a tekst dopisany za wierszem z przyczyną urodzenia
-  się nie gubi. Do linii badania można dopisać notatkę tylko dla siebie (`strom research edit <G…> --own-note
-  "<tekst>"`): agent jej nie czyta i nie jest nigdzie przekazywana. Ponowne czytanie źródła ze zdjęcia leżącego na boku
-  pokazuje właściwe miejsce strony. `strom source add` wskazuje źródło, które badanie już ma z tej samej księgi, tego
-  samego rodzaju, daty i strony. `strom house request` bierze nowe i niedokończone źródła naraz. Komunikaty o błędach na
-  sparowanym urządzeniu nie pokazują folderów komputera. Folder wewnątrz badania zastąpiony dowiązaniem prowadzącym na
-  zewnątrz zostaje odrzucony z wyjaśnieniem. `strom doctor` jest w dużym badaniu szybszy.
-
+  sekund. Gdy aplikacja Strom przekazuje takie drzewo, wiadomo, jak daleko jest przejmowanie i jak się skończyło;
+  nieudane nie zostawia niczego w połowie i można je powtórzyć do tego samego badania. Bardzo długa notatka nie
+  wstrzymuje już wysyłania zmian z aplikacji, wydarzenie z kropką między słowami („wysoki · niebieskie oczy”) nie dodaje
+  osobie dodatkowej notatki, a tekst dopisany za wierszem z przyczyną urodzenia się nie gubi. Do linii badania można
+  dopisać notatkę tylko dla siebie (`strom research edit <G…> --own-note "<tekst>"`): agent jej nie czyta i nie jest
+  nigdzie przekazywana. Ponowne czytanie źródła ze zdjęcia leżącego na boku pokazuje właściwe miejsce strony. `strom
+  source add` wskazuje źródło, które badanie już ma z tej samej księgi, tego samego rodzaju, daty i strony. `strom house
+  request` bierze nowe i niedokończone źródła naraz. Komunikaty o błędach na sparowanym urządzeniu nie pokazują folderów
+  komputera. Folder wewnątrz badania zastąpiony dowiązaniem prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem.
+  `strom doctor` jest w dużym badaniu szybszy.
 ## 1.48.0
 
 *30.12.2026 · współpracuje z aplikacją Strom 3.43.0.*

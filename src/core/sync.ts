@@ -87,6 +87,8 @@ import { recordsBySha } from "./shaindex.ts";
 import { APP_CROPS_FILE, appItemsAt, cropOfObje, gedAppRecords, type AppCropKept, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
 import { applyHouseChange, gedHouses, givenHouses, housesGone, houseWordsSaid, jsonHouses, planHouses, takeHouseWord, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
 import { isAgent } from "./which.ts";
+import { writableUnasked } from "./integrity.ts";
+import { liveHolder, processAlive } from "./lock.ts";
 import { idOrder } from "./idorder.ts";
 import { ofFolder } from "./remembered.ts";
 import { writeInto } from "./inside.ts";
@@ -3475,7 +3477,7 @@ export function adoptedEmpty(text: string): boolean {
 
 /** The app's tree taken in (its input; `app`: the version of the app that handed it over): the research waits for no tree any more. */
 export function markAdopted(root: string, input: string | undefined, app?: string): void {
-  const a = JSON.parse(fs.readFileSync(path.join(root, ADOPT_FILE), "utf8")) as Record<string, string>;
+  const { taking: _t, failed: _f, ...a } = JSON.parse(fs.readFileSync(path.join(root, ADOPT_FILE), "utf8")) as Record<string, unknown>;
   writeInto(path.join(root, ADOPT_FILE), JSON.stringify({ ...a, done: new Date().toISOString(), ...(input ? { input } : {}), ...(app ? { app } : {}) }));
 }
 
@@ -3489,8 +3491,93 @@ export function adoptedAt(root: string, since: number): { input?: string; app?: 
   }
 }
 
-/** Why the app's tree was not taken (POST <bridge>/adopt refused, or it could not be taken in): noted for the research in the terminal, which stops waiting. */
-export function noteAdoptFailed(root: string, why: "empty" | "other", reason?: string): void {
+/** What is at work on the app's tree: the strom that takes it in, since when, the file, the app that handed it over. */
+export interface AdoptTaking {
+  at: string;
+  pid: number;
+  file: string;
+  app?: string;
+}
+
+/** How the handing over of the app's tree stands (/status adoption): none for a research nothing was handed to. */
+export type AdoptState = { state: "running"; since: string } | { state: "done"; at: string } | { state: "failed"; at: string; reason?: string; code?: string };
+
+const adoptFile = (root: string): { token?: string; at?: string; done?: string; taking?: AdoptTaking; failed?: { at: string; reason?: string; code?: string } } | undefined => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(root, ADOPT_FILE), "utf8"));
+  } catch {
+    return undefined;
+  }
+};
+
+export function adoptState(root: string): AdoptState | undefined {
+  const a = adoptFile(root);
+  if (!a) return undefined;
+  if (a.done) return { state: "done", at: a.done };
+  if (a.taking) return { state: "running", since: a.taking.at };
+  return a.failed ? { state: "failed", ...a.failed } : undefined;
+}
+
+/** The app's tree is being taken in by this strom: kept on disk, so a bridge started after this one ended goes on with it. */
+export function noteAdoptTaking(root: string, taking: AdoptTaking): void {
+  const { failed: _f, ...a } = JSON.parse(fs.readFileSync(path.join(root, ADOPT_FILE), "utf8")) as Record<string, unknown>;
+  writeInto(path.join(root, ADOPT_FILE), JSON.stringify({ ...a, taking }));
+}
+
+/** The taking in on the way, or the one whose bridge ended with no word of how it went. */
+export function adoptTaking(root: string): AdoptTaking | undefined {
+  const a = adoptFile(root);
+  return a?.done ? undefined : a?.taking;
+}
+
+/**
+ * Whether the strom of a taking in lives still. A pid of before the computer started last, or older than the longest
+ * taking in, says nothing: the system gave it to somebody else.
+ */
+export function adoptAlive(taking: AdoptTaking, uptimeMs = os.uptime() * 1000): boolean {
+  const age = Date.now() - Date.parse(taking.at);
+  return age < uptimeMs && age < 6 * ADOPT_FOR_MS && processAlive(taking.pid);
+}
+
+/** Whether nobody is in the research: the first person not withdrawn answers, never all of them read. */
+export function nobodyIn(tree: Tree): boolean {
+  const dir = path.dirname(tree.recordPath("person", "P0001"));
+  if (!fs.existsSync(dir)) return true;
+  return !fs.readdirSync(dir).some((f) => f.endsWith(".json") && tree.get<Person>(f.slice(0, -5))?.retracted === undefined);
+}
+
+/**
+ * How a taking in ended whose strom said nothing of it (the computer switched off, short of memory, its bridge gone):
+ * written whole — committed, if that was all it missed — it is in (its input); else what it left half written in a
+ * research nobody was in is taken back, as a strom that fails takes its own back, and it can be handed over again.
+ */
+export function settleTaken(tree: Tree, file: string): { input: string } | undefined {
+  if (liveHolder(tree.treeLockFile)) throw new StromError("the research is being written by another strom");
+  return tree.withTreeLock(() => {
+    const sha = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    const input = tree.list<SyncInput>("input").findLast((i) => i.sha === sha && i.sync && !i.sync.undone);
+    const left = git.changes(tree.root, ["data/", "inputs/", "strom.json"]);
+    if (input && !nobodyIn(tree)) {
+      if (!left.length) return { input: input.id };
+      if (writableUnasked(tree)) {
+        tree.commit("The family tree of the Strom app, taken in by a strom that ended before it saved it");
+        return { input: input.id };
+      }
+    }
+    // somebody in the saved research: what waits beside them may be anybody's, strom check says it
+    if (left.length && !git.listFiles(tree.root, "HEAD", "data/persons").length) tree.backToSaved(left);
+    return undefined;
+  });
+}
+
+/**
+ * Why the app's tree was not taken (POST <bridge>/adopt refused, or it could not be taken in): noted for the research in
+ * the terminal, which stops waiting, and for the app (adoptState). The research waits for it again, an hour from now.
+ */
+export function noteAdoptFailed(root: string, why: "empty" | "other", reason?: string, code?: string): void {
+  const at = new Date().toISOString();
+  const { taking: _t, ...a } = (adoptFile(root) ?? {}) as Record<string, unknown>;
+  if (a.token && !a.done) writeInto(path.join(root, ADOPT_FILE), JSON.stringify({ ...a, at, failed: { at, ...(reason ? { reason } : {}), ...(code ? { code } : {}) } }));
   const dir = path.join(root, SYNC_INBOX);
   fs.mkdirSync(dir, { recursive: true });
   writeInto(path.join(dir, `adopt-failed-${Date.now()}.json`), JSON.stringify({ why, at: new Date().toISOString(), ...(reason ? { reason } : {}) }));
@@ -10590,6 +10677,8 @@ export interface SyncGuard {
    * one source, whose input is the day's first send (an undo of a later one would leave its marks behind).
    */
   input?: string;
+  /** Called with each change as it is written (a taking in of the app's tree says how far it is). */
+  tick?: () => void;
 }
 
 /** A change of a sync not the person's that became a proposal (a conflict the user decides): its number, the conflict, what an agent is told. */
@@ -10987,6 +11076,7 @@ export function applySync(
   // the sources that are an entry of a reading of the research: its ID → the reading as checked
   const checks = new Map<string, ReadingCheck>();
   for (const c of plan.changes.filter((x) => x.kind === "source.new" && taken(x))) {
+    guard.tick?.();
     const inc = incoming.sources?.get(c.source!);
     if (!inc) continue;
     const repository = inc.repo ? repositoryFor(tree, inc.repo, applied) : undefined;
@@ -11149,6 +11239,7 @@ export function applySync(
 
   // new people first: facts and families point at them
   for (const c of plan.changes.filter((x) => x.kind === "person.new" && taken(x))) {
+    guard.tick?.();
     const p = incoming.persons.get(c.person!)!;
     const primary = p.names[0] && p.names[0].replace(/\//g, "").trim() ? p.names[0] : "? /?/";
     // their name and sex the user's — or of an import the app marks them with (its source cited)
@@ -11174,6 +11265,7 @@ export function applySync(
   }
   for (const c of plan.changes) {
     if (!taken(c) || c.kind === "person.new") continue;
+    if (c.kind !== "source.new") guard.tick?.();
     // a new family's facts: of the family made of those partners
     const owner = c.family ?? who(c.person) ?? (c.partners && c.kind !== "family.new" ? families.get(famKey(c.partners.map((k) => who(k) ?? k))) : undefined);
     // one change the research cannot write (found on Windows: a child given parents it has) is left out, said — the

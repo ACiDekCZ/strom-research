@@ -359,6 +359,18 @@ export async function atMost<T, L>(promise: Promise<T>, ms: number, late: L): Pr
 }
 
 /**
+ * A request's body sent in two pieces, cut inside its first letter of several bytes: a bridge that reads each piece as
+ * text of its own damages the letter. One without such a letter goes whole.
+ */
+export function endCut(req: import("node:http").ClientRequest, data?: Uint8Array): void {
+  const at = data ? data.findIndex((b) => b >= 0xc2) + 1 : 0;
+  if (!data || !at) return void req.end(data);
+  req.setNoDelay(true);
+  req.write(data.subarray(0, at));
+  setTimeout(() => req.end(data.subarray(at)), 40);
+}
+
+/**
  * Wait until a condition holds, looked at every `every` ms: never a fixed time that a slow computer (process starts,
  * git, a virus scanner) outruns. The limit is generous — it only ends a test that would never pass; past it the test
  * fails with what it waited for and, given `state`, how things stood at the last look.

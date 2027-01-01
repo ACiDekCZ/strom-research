@@ -52,15 +52,16 @@ The changes of each version in short. The full notes and the install lines are o
 - **Smaller changes and fixes:** photos of the family tree that a connected phone has not loaded yet go on loading after
   an update of strom instead of being said to be missing. A source's note edited in the Strom app comes to the research,
   and `strom sync undo` takes it back. A family tree of tens of thousands of people is taken in: the import used to end
-  with an error before anything was saved for good; the same file sent again is compared in seconds. A very long note no
-  longer holds up a send from the app, an event with a dot between its words ("tall · blue eyes") adds no extra note to
-  the person, and text added after the line with the cause of a birth is not lost. A line of research can have a note
-  for oneself (`strom research edit <G…> --own-note "<text>"`): no agent reads it and it is never passed on. A source
-  read again from a photo lying on its side shows the right place of the page. `strom source add` names a source the
-  research already has of the same book, kind, date and page. `strom house request` takes the new sources and the
-  unfinished ones at once. Error messages on a paired device show no folders of the computer. A folder inside a research
-  replaced by a link leading out of it is refused with an explanation. `strom doctor` is faster on a large research.
-
+  with an error before anything was saved for good; the same file sent again is compared in seconds. When the Strom app
+  hands such a tree over, it can tell how far the taking in is and how it ended; one that failed leaves nothing half
+  done and can be handed over again to the same research. A very long note no longer holds up a send from the app, an
+  event with a dot between its words ("tall · blue eyes") adds no extra note to the person, and text added after the
+  line with the cause of a birth is not lost. A line of research can have a note for oneself (`strom research edit <G…>
+  --own-note "<text>"`): no agent reads it and it is never passed on. A source read again from a photo lying on its side
+  shows the right place of the page. `strom source add` names a source the research already has of the same book, kind,
+  date and page. `strom house request` takes the new sources and the unfinished ones at once. Error messages on a paired
+  device show no folders of the computer. A folder inside a research replaced by a link leading out of it is refused
+  with an explanation. `strom doctor` is faster on a large research.
 ## 1.48.0
 
 *2026-12-30 · goes with the Strom app 3.43.0.*

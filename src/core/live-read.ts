@@ -668,9 +668,10 @@ export class AppReadings {
     }
     let text = "";
     let over = false;
-    req.on("data", (c: Buffer) => {
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
       if (text.length + c.length > BODY_MAX) over = true;
-      else text += c.toString("utf8");
+      else text += c;
     });
     req.on("end", () =>
       this.b.safely(req, res, () => {
@@ -872,7 +873,8 @@ export class AppReadings {
     let err = "";
     child.stdout!.setEncoding("utf8"); // a letter cut between two chunks stays whole
     child.stdout!.on("data", (d: string) => (out += d));
-    child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")));
+    child.stderr!.setEncoding("utf8");
+    child.stderr!.on("data", (d: string) => (err += d));
     child.on("error", (e) => {
       uncount();
       this.b.note(`${asked.what} not asked: ${errorText(e)}`);

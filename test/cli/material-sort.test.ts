@@ -13,7 +13,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { World, hasGit, until } from "../helpers.ts";
+import { World, endCut, hasGit, until } from "../helpers.ts";
 import { makePdf } from "../image-samples.ts";
 import { encodeImage } from "../../src/image/index.ts";
 import { Tree } from "../../src/core/tree.ts";
@@ -55,7 +55,7 @@ function request(method: string, url: string, body?: string, headers: Record<str
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers }));
     });
     req.on("error", reject);
-    req.end(data);
+    endCut(req, data);
   });
 }
 const json = (r: { body: Buffer }) => JSON.parse(r.body.toString("utf8"));
@@ -275,9 +275,10 @@ test("sorts one at a time, three queued, the rest refused; counted against the a
   const sorts: string[] = [];
   const stateOf = async (id: string) => json(await request("GET", `${url}/material/sort/${id}`)).state as string;
   try {
-    const a = await post(`${url}/material/sort`, { ids: files.slice(0, 10), text: "Dopisy z Lhoty" });
+    const a = await post(`${url}/material/sort`, { ids: files.slice(0, 10), text: "Dopisy od Žofie z Lhoty" });
     assert.equal(a.status, 202);
     sorts.push(json(a).id);
+    assert.equal(loadSort(w.cwd, json(a).id)?.text, "Dopisy od Žofie z Lhoty", "a letter cut between two pieces of the body stays whole");
     await until("the first at work", async () => (await stateOf(sorts[0]!)) === "working" && marks(dir).includes("start"), { ms: 30_000 });
     for (let k = 0; k < 3; k++) {
       const r = await post(`${url}/material/sort`, { ids: [files[k]!] });

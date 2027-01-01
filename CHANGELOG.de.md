@@ -60,17 +60,18 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   werden nach einer Aktualisierung von strom weiter geladen und nicht mehr als fehlend gemeldet. Die in der Strom-App
   bearbeitete Notiz einer Quelle kommt in die Forschung, und `strom sync undo` nimmt die Änderung zurück. Ein Stammbaum
   mit Zehntausenden Personen wird vollständig übernommen; früher endete der Import mit einem Fehler, und nichts wurde
-  dauerhaft gespeichert. Dieselbe Datei noch einmal eingelesen ist in Sekunden verglichen. Eine sehr lange Notiz hält
-  das Senden aus der App nicht mehr auf, ein Ereignis mit einem Punkt zwischen den Wörtern („groß · blaue Augen“) fügt
-  der Person keine zusätzliche Notiz hinzu, und Text hinter der Zeile mit der Ursache einer Geburt geht nicht verloren.
-  Zu einer Linie der Forschung lässt sich eine rein persönliche Notiz schreiben (`strom research edit <G…> --own-note
-  "<Text>"`): Kein Agent liest sie, und sie wird nie weitergegeben. Beim erneuten Lesen einer Quelle aus einem auf der
-  Seite liegenden Foto erscheint die richtige Stelle der Seite. `strom source add` nennt eine Quelle, die die Forschung
-  aus demselben Buch, derselben Art, demselben Datum und derselben Seite schon hat. `strom house request` nimmt die
-  neuen und die unfertigen Quellen auf einmal. Fehlermeldungen auf einem verbundenen Gerät zeigen keine Ordner des
-  Computers. Ein Ordner in der Forschung, der durch eine nach außen führende Verknüpfung ersetzt wurde, wird mit einer
-  Erklärung abgelehnt. `strom doctor` ist bei einer großen Forschung schneller.
-
+  dauerhaft gespeichert. Dieselbe Datei noch einmal eingelesen ist in Sekunden verglichen. Übergibt die Strom-App einen
+  solchen Stammbaum, lässt sich erkennen, wie weit die Übernahme ist und wie sie endete; eine gescheiterte hinterlässt
+  nichts Halbfertiges und lässt sich in dieselbe Forschung wiederholen. Eine sehr lange Notiz hält das Senden aus der
+  App nicht mehr auf, ein Ereignis mit einem Punkt zwischen den Wörtern („groß · blaue Augen“) fügt der Person keine
+  zusätzliche Notiz hinzu, und Text hinter der Zeile mit der Ursache einer Geburt geht nicht verloren. Zu einer Linie
+  der Forschung lässt sich eine rein persönliche Notiz schreiben (`strom research edit <G…> --own-note "<Text>"`): Kein
+  Agent liest sie, und sie wird nie weitergegeben. Beim erneuten Lesen einer Quelle aus einem auf der Seite liegenden
+  Foto erscheint die richtige Stelle der Seite. `strom source add` nennt eine Quelle, die die Forschung aus demselben
+  Buch, derselben Art, demselben Datum und derselben Seite schon hat. `strom house request` nimmt die neuen und die
+  unfertigen Quellen auf einmal. Fehlermeldungen auf einem verbundenen Gerät zeigen keine Ordner des Computers. Ein
+  Ordner in der Forschung, der durch eine nach außen führende Verknüpfung ersetzt wurde, wird mit einer Erklärung
+  abgelehnt. `strom doctor` ist bei einer großen Forschung schneller.
 ## 1.48.0
 
 *30.12.2026 · gehört zur Strom-App 3.43.0.*

@@ -670,7 +670,11 @@ register(
       const before = last?.sha === sha ? last : undefined;
       // the bridge that leaves a send to this strom to count (STROM_SYNC_TELL): told as it reads it (a refusal from
       // here on is the send's) and how many changes it brings, once planned — the app hears it while it is written
-      const tell = ctx.env.STROM_SYNC_TELL === "1" && opts.apply && !tree.dryRun ? (line: string) => ctx.io.stderr(`strom-sync: ${line}\n`) : undefined;
+      // (steps: a taking in of the app's tree, which may last minutes — how much is written, and when it is being saved)
+      const steps = ctx.env.STROM_SYNC_TELL === "steps";
+      const tell = (steps || ctx.env.STROM_SYNC_TELL === "1") && opts.apply && !tree.dryRun ? (line: string) => ctx.io.stderr(`strom-sync: ${line}\n`) : undefined;
+      // the bridge that listens may end meanwhile: nobody to tell is no reason to leave the tree half written
+      if (steps) for (const out of [process.stdout, process.stderr]) out.on("error", () => {});
       const writes = !!opts.apply && !tree.dryRun;
       // an archive has no list of what waits that would look through the sends of an older strom, and nothing of them is
       // tidied away before that
@@ -814,7 +818,16 @@ register(
             (sid) => `+${sid} source "${path.basename(file)}" (sync)`,
           );
         // not the person's sync: a change of the user's or an imported tree's value only proposed (the user decides)
-        const { applied: done, changes, skipped: left, asked, again: openAlready, proposed: open, retracted: gone } = applySync(tree, fresh, now1, source, only, { decidePerson: ctx.settings.hypothesesDecide(tree.config) === "person", input: made.id });
+        let n = 0;
+        let toldAt = 0;
+        const tick = () => {
+          n++;
+          if (Date.now() - toldAt < 500) return;
+          toldAt = Date.now();
+          tell?.(`written ${n - 1} of ${fresh.changes.length}`);
+        };
+        const { applied: done, changes, skipped: left, asked, again: openAlready, proposed: open, retracted: gone } = applySync(tree, fresh, now1, source, only, { decidePerson: ctx.settings.hypothesesDecide(tree.config) === "person", input: made.id, ...(steps ? { tick } : {}) });
+        if (steps) tell?.("saving");
         applied = changes;
         again = openAlready ?? 0;
         skipped = left;

@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { World, hasGit } from "../helpers.ts";
+import { World, endCut, hasGit } from "../helpers.ts";
 import { ZipWriter, zipName } from "../../src/core/zip.ts";
 
 const opts = { skip: !hasGit || process.platform === "win32" };
@@ -25,7 +25,8 @@ function request(method: string, url: string, body?: Buffer, headers: Record<str
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) }));
     });
     req.on("error", reject);
-    req.end(body);
+    if (method === "POST") endCut(req, body);
+    else req.end(body);
   });
 }
 const json = (r: { body: Buffer }) => JSON.parse(r.body.toString("utf8"));

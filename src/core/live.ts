@@ -97,6 +97,11 @@
 //                          (strom-research://…&handoff=<uuid>) taken in the last minute — a terminal came up for it, or
 //                          what needs none was done (core/handoffs.ts) — newest first, [] with none; read at each ask,
 //                          with parts=1 too, never part of a state kept.
+//                          adoption (feature adopt.state, an archive too; none where no tree was handed over): how the
+//                          handing over of the app's tree stands — {state: running, since, step: read|write|save, done?,
+//                          total? (write: how many of its changes)} | {state: done, at} | {state: failed, at, reason?,
+//                          code?} (until it is handed over again); read at each ask, in a 503 research.busy of /status too.
+//                          A bridge started while it runs follows it to its end.
 //                          theirs (spec 201 U6; no feature, none where nobody else's result was taken in): [{ids, from,
 //                          task}] — which items of queue and waiting are, or hold words that are, somebody else's: the
 //                          records' numbers (of W-X0001: X0001), the name given when the task was handed over, the task.
@@ -177,7 +182,8 @@
 //                          another's event (2 _STROM_ROLE <role>, 3 _STROM_AT @…@ only of this file, 4 TYPE its tag) —
 //                          feature event.share: read by strom intake and strom sync, kept and given back as they came
 //                          While the app's own tree is being taken in (POST /adopt, also after its 202): 503
-//                          research.busy, holding adoption, Retry-After — never the research with nobody in it yet.
+//                          research.busy, holding adoption, Retry-After — never the research with nobody in it yet. It
+//                          went wrong and nobody is in the research: 409 adopt.failed, until it is handed over again.
 //   GET <token>/ged.state  whether a tree for the app is being made (feature ged.building, K071: a large research takes
 //                          minutes): {building: false} or {building: true, phase: waiting (an ask waits for the commits
 //                          to stop) | making, since (ISO), ms (so far), head?, images? (ref | data), media?} — and the last
@@ -604,7 +610,8 @@
 //                          kind, pairedAt, lastSeenAt}} while its key holds (taken back: 401 device.unpaired)
 //   GET <token>/adopt      a new research waits for a tree of the app: its mark, name, until when; transfer: true when
 //                          the tree comes from a browser the app cannot reach strom from; existing: true when it goes
-//                          into a research made before, its tree never came (POST /adopt hands it over)
+//                          into a research made before, its tree never came (POST /adopt hands it over). One that went
+//                          wrong can be handed over again with the same mark, an hour from then
 //   GET <token>/transfer   that tree's file as it came (strom-prenos-….json), only while the research waits for it
 //   POST <token>/read      a document read at once ({files: [sha256], readers, lang, person, note, region}; its files sent
 //                          first: PUT /media with X-Strom-Read: 1): queued, read one at a time (live-read.ts) — 202
@@ -1774,7 +1781,7 @@ import { archivesMade, archivesSaid, archivesSum, archivesView } from "./archive
 import { keyFile } from "./seal.ts";
 import { claudeInChromeWatch } from "./browser.ts";
 import { HeadWatch } from "./headwatch.ts";
-import { withSendClient, writtenCount, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, PLAN_PARTS, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type NotWritten, type SyncRemoved, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
+import { withSendClient, writtenCount, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, adoptAlive, adoptState, adoptTaking, nobodyIn, noteAdoptTaking, settleTaken, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, PLAN_PARTS, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type NotWritten, type SyncRemoved, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
 import { mainPerson } from "./kin.ts";
 import { isArchive, isDemo, modeOf, settleArchive } from "./mode.ts";
 import { actsAsArchive, kindOf, settleWaiting, stateOf } from "./state.ts";
@@ -3341,7 +3348,7 @@ const DELETED_MAX = 2000;
 /** The most of a body of POST /material/save: 500 files with their titles and people. */
 export const MATERIAL_SAVE_BODY_MAX = 4 * 1024 * 1024;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.ownNote", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "task.review.decided", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.portrait", "house.lookTask", "house.researched", "house.reread", "house.regions", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "archives.sign.scope", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device", "decide.app", "house.sources", "house.request.scope", "house.request.scope.link", "ged.imageThumbs", "waiting.later"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.ownNote", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "task.review.decided", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.portrait", "house.lookTask", "house.researched", "house.reread", "house.regions", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "archives.sign.scope", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device", "decide.app", "house.sources", "house.request.scope", "house.request.scope.link", "ged.imageThumbs", "waiting.later", "adopt.state"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -3410,9 +3417,10 @@ export function bridgeFeatures(
  * /status with the links of the app taken in the last minute (feature handoffs, core/handoffs.ts): read at each ask,
  * never kept with what is made for a state — a link taken changes nothing of the research.
  */
-export function withHandoffs(made: string, ids: readonly string[], runs?: { runs: RunView[]; runsEnded: EndedRun[] }): string {
+export function withHandoffs(made: string, ids: readonly string[], runs?: { runs: RunView[]; runsEnded: EndedRun[] }, adoption?: Record<string, unknown>): string {
   const more = runs ? `,"runs":${JSON.stringify(runs.runs)},"runsEnded":${JSON.stringify(runs.runsEnded)}` : "";
-  return `${made.slice(0, made.lastIndexOf("}"))},"handoffs":${JSON.stringify(ids)}${more}}`;
+  const adopted = adoption ? `,"adoption":${JSON.stringify(adoption)}` : "";
+  return `${made.slice(0, made.lastIndexOf("}"))},"handoffs":${JSON.stringify(ids)}${more}${adopted}}`;
 }
 
 /** A task's text as the queue says it, for runs[].taskText (spec 157 K3.3): the tree opened once, at the first ask. */
@@ -5584,11 +5592,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const unsaid = (req: http.IncomingMessage): boolean => /\/archives\/(?:sign|revoke)(?:[/?]|$)/u.test(req.url ?? "");
 
   /** A request that failed: said to the app, written into the log — the bridge goes on. */
-  const failed = (req: http.IncomingMessage, res: http.ServerResponse, e: unknown) => {
+  const failed = (req: http.IncomingMessage, res: http.ServerResponse, e: unknown, adoption?: Record<string, unknown>) => {
     // /status not made in time (core/livestatus.ts, said in the log once by the keeper): busy, asked again in a while —
     // the app takes it as busy, never as a research that does not answer
     if (e instanceof StatusBusy) {
-      if (!res.headersSent && !req.destroyed) res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": String(e.retry) }).end(JSON.stringify({ ...refusal(e.message, "research.busy"), retry: e.retry }));
+      if (!res.headersSent && !req.destroyed) res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": String(e.retry) }).end(JSON.stringify({ ...refusal(e.message, "research.busy"), retry: e.retry, ...(adoption ? { adoption } : {}) }));
       return;
     }
     noteLive(root, `${req.method} ${unsaid(req) ? "/…/archives" : masked(req.url)} failed: ${errorText(e)}`);
@@ -7356,8 +7364,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         statusVersion = version;
         keeper.get(version).then(
           // the runs (spec 126): read now, never kept with what was made (a run's step changes every few seconds)
-          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(statusNow(made, lite, signSaid(req), jobsNow(), reviewsNow()), handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined)),
-          (e) => failed(req, res, e),
+          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(statusNow(made, lite, signSaid(req), jobsNow(), reviewsNow()), handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined, adoptionNow())),
+          (e) => failed(req, res, e, adoptionNow()),
         );
       } else if (what === "status" && sub && !act) {
         // one part of /status that weighs (feature status.parts): {part, rev, head, …its fields as /status carries them}
@@ -7489,6 +7497,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (adopting) {
           res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" })
             .end(JSON.stringify({ ...refusal("the app's tree is being taken in: ask again in a while", "research.busy"), retry: 5, holding: "adoption" }));
+          return;
+        }
+        // it went wrong and nobody is here: the empty research is no answer to a tree handed over (an app told 202 heard
+        // nothing of it) — refused until it is handed over again, or somebody is added
+        if (adoptionNow()?.state === "failed" && nobodyIn(Tree.open(root, env))) {
+          res.writeHead(409, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(said(langOf(root, env), "ui.sync.bridge.adopt")));
           return;
         }
         // the images by reference (?images=ref, feature ged.imagesByHash), else in the file as always
@@ -7663,8 +7677,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (count !== undefined) wait();
     child.stdout.setEncoding("utf8"); // a letter cut between two chunks stays whole
     child.stdout.on("data", (d: string) => (out += d));
-    child.stderr.on("data", (d: Buffer) => {
-      err += d.toString("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (d: string) => {
+      err += d;
       if (count !== undefined && reading) return;
       for (const line of err.split("\n")) {
         if (line === "strom-sync: reading") reading = true;
@@ -7827,7 +7842,64 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * log and for the terminal); longer than the app waits: 202, adopted when it is in.
    */
   let adopting = false;
+  /** How far the strom taking it in is (its words on stderr, STROM_SYNC_TELL=steps): written of how many, then saved. */
+  let adoptStep: { step: "read" | "write" | "save"; done?: number; total?: number } | undefined;
+  /** How it went wrong, said also where the disk took no note of it. */
+  let adoptWrong: { at: string; reason?: string; code?: string } | undefined;
   const ADOPT_ANSWER_MS = Number(env.STROM_ADOPT_ANSWER_MS ?? 90_000);
+  /** /status adoption (feature adopt.state): read at each ask, never kept with what is made for a state. */
+  const adoptionNow = (): Record<string, unknown> | undefined => {
+    const a = adoptState(root);
+    if (a?.state !== "running") return a;
+    if (!adopting) return { state: "failed", at: a.since, ...adoptWrong };
+    // another bridge's strom, this one started since: it writes once it holds the research
+    return { ...a, ...(adoptStep ?? { step: liveHolder(path.join(root, ".strom", "tree.lock"))?.pid === adoptTaking(root)?.pid ? "write" : "read" }) };
+  };
+  const adoptFailed = (e: unknown, code?: string): string => {
+    const why = errorSaid(e);
+    noteLive(root, `the app's tree was not taken in: ${errorText(e)}`);
+    adoptWrong = { at: new Date().toISOString(), reason: why, ...(code ? { code } : {}) };
+    try {
+      noteAdoptFailed(root, "other", why, code);
+    } catch (x) {
+      noteLive(root, `why the app's tree was not taken in not kept: ${errorText(x)}`);
+    }
+    return why;
+  };
+  /**
+   * How a taking in ended whose strom said nothing of it: written whole, it is in; else what it left half written is taken
+   * back (core/sync.ts settleTaken) — undefined, and it can be handed over again.
+   */
+  const settled = (file: string): { input: string } | undefined => {
+    try {
+      return settleTaken(Tree.open(root, env), file);
+    } catch (e) {
+      noteLive(root, `what the taking in left not looked through: ${errorText(e)}`);
+      return undefined;
+    }
+  };
+  /** A taking in a bridge before this one started, its strom at work still or ended with nobody to hear it: followed to its end. */
+  const followAdoption = () => {
+    const taking = adoptTaking(root);
+    if (!taking) return;
+    adopting = true;
+    const look = () => {
+      if (adoptAlive(taking)) return void setTimeout(look, 1000).unref();
+      const got = settled(taking.file);
+      adopting = false;
+      try {
+        if (got) {
+          markAdopted(root, got.input, taking.app);
+          return noteLive(root, `the app's tree taken in (${got.input}), its bridge ended before it was`);
+        }
+      } catch (e) {
+        return void adoptFailed(e);
+      }
+      adoptFailed("its strom ended before the tree was in");
+    };
+    setTimeout(look, 200).unref();
+  };
+  followAdoption();
   const adopt = (file: string, reply: (code: number, body: Record<string, unknown>) => void, lang: string, app: string | undefined) => {
     const tree = Tree.open(root, env).config.id;
     // no people yet (C1: installed from the app's start screen): handed over with nothing to take in — the research
@@ -7845,29 +7917,48 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return;
     }
     adopting = true;
+    adoptStep = { step: "read" };
+    adoptWrong = undefined;
     const { command, args } = stromLauncher();
-    const child = spawn(command, [...args, "sync", file, "--apply", "--force", "--json"], {
+    // (--again: a tree taken in and taken back since — the very same file is no news to a sync)
+    const child = spawn(command, [...args, "sync", file, "--apply", "--force", "--again", "--json"], {
       cwd: root,
-      env: forApp(env, root),
+      env: { ...forApp(env, root), STROM_SYNC_TELL: "steps" },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
     track(child);
+    // on disk from here: a bridge started after this one goes on with it
+    try {
+      if (child.pid !== undefined) noteAdoptTaking(root, { at: new Date().toISOString(), pid: child.pid, file, ...(app ? { app } : {}) });
+    } catch (e) {
+      noteLive(root, `that the app's tree is being taken in not kept: ${errorText(e)}`);
+    }
     let out = "";
     let err = "";
     child.stdout.setEncoding("utf8"); // a letter cut between two chunks stays whole
     child.stdout.on("data", (d: string) => (out += d));
-    child.stderr.on("data", (d: Buffer) => (err += d.toString("utf8")));
+    child.stderr.setEncoding("utf8");
+    let line = "";
+    child.stderr.on("data", (d: string) => {
+      const lines = (line + d).split("\n");
+      line = lines.pop()!;
+      for (const l of lines) {
+        const said = /^strom-sync: (?:(reading)|planned (\d+)|written (\d+) of (\d+)|(saving))$/.exec(l);
+        if (!said) err += `${l}\n`;
+        else if (said[2]) adoptStep = { step: "write", done: 0, total: Number(said[2]) };
+        else if (said[3]) adoptStep = { step: "write", done: Math.min(Number(said[3]), Number(said[4])), total: Number(said[4]) };
+        else if (said[5]) adoptStep = { step: "save" };
+      }
+    });
     let answered = false;
     const timer = setTimeout(() => {
       answered = true;
       reply(202, { tree, pending: true });
     }, ADOPT_ANSWER_MS);
     // (the log: all of it; the app and what it reads of it later: the sentence)
-    const failed = (e: unknown, full = false) => {
-      const why = errorSaid(e);
-      noteLive(root, `the app's tree was not taken in: ${errorText(e)}`);
-      noteAdoptFailed(root, "other", why);
+    const failed = (e: unknown, full = false, code?: string) => {
+      const why = adoptFailed(e, full ? DISK_FULL : code);
       if (!answered) reply(full ? 507 : 500, full ? { ...diskFullSaid(lang, root), reason: why } : { ...said(lang, "ui.sync.bridge.adopt"), reason: why });
     };
     let gone = false;
@@ -7879,21 +7970,26 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     });
     child.on("close", (code, signal) => {
       clearTimeout(timer);
-      adopting = false;
       if (gone) return; // the error said it
-      // ended by a signal (killed, the system short of memory): said, never left without a word
-      if (code === null) return failed(`its strom ended (${signal ?? "a signal"})`);
-      let data: { input?: string | null; message?: string; code?: string; applied?: { do: string; id: string; before?: string }[] } = {};
+      err += line;
+      let data: { input?: string | null; message?: string; code?: string; applied?: { do: string; id: string; before?: string }[] } | undefined;
       try {
         data = JSON.parse(out) as typeof data;
       } catch {
         // said by the exit code
       }
-      if (code !== 0) {
-        const why = data.message ?? err.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? `exit ${code}`;
-        return failed(why, data.code === DISK_FULL || isDiskFull(why));
+      // ended by force (killed, the system or node short of memory): no rollback of its own, no word of how it went
+      const got = data ? undefined : settled(file);
+      adopting = false;
+      if (got) data = got;
+      else if (code === null) return failed(`its strom ended (${signal ?? "a signal"})`);
+      else if (code !== 0 || !data) {
+        const why = data?.message ?? err.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? `exit ${code}`;
+        return failed(why, data?.code === DISK_FULL || isDiskFull(why), data?.code);
       }
       try {
+        // never an empty research as what the app handed over: its file had people (adoptedEmpty)
+        if (nobodyIn(Tree.open(root, env))) return failed("nobody of the tree is in the research");
         markAdopted(root, data.input ?? undefined, app);
       } catch (e) {
         return failed(e);
@@ -8055,8 +8151,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       } catch (e) {
         const m = (e as Error).message;
         const code = e instanceof StromError ? e.code : undefined;
-        // the new research in the terminal waits for it: told, it stops waiting
-        if (as === "adopt" && pendingAdoption(root)) noteAdoptFailed(root, code === "tree.empty" ? "empty" : "other");
+        // the new research in the terminal waits for it: told, it stops waiting (never of one being taken in meanwhile)
+        if (as === "adopt" && !adopting && pendingAdoption(root)) noteAdoptFailed(root, code === "tree.empty" ? "empty" : "other", errorSaid(e), code);
         const key = code ? REFUSED[code] : undefined;
         // what came, kept aside to be looked at (.strom/sync/kept/)
         const keptAs = e instanceof StromError ? (e.details as { kept?: string } | undefined)?.kept : undefined;
@@ -8253,9 +8349,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
     let body = "";
     let over = false;
-    req.on("data", (c: Buffer) => {
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
       if (over) return;
-      body += c.toString("utf8");
+      body += c;
       // 64 hex, quotes and a comma for each: more than the most it takes is refused as it comes
       if (body.length > MEDIA_KNOWN_MAX * 70 + 1024) over = true;
     });
@@ -8295,8 +8392,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return reply(404, { ...refusal(`no batch ${id.slice(0, 64)} here`, "batch.none", { batch: id.slice(0, 64) }), batch: id });
     }
     let body = "";
-    req.on("data", (c: Buffer) => {
-      if (body.length < 8192) body += c.toString("utf8");
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
+      if (body.length < 8192) body += c;
     });
     req.on("end", () => safely(req, res, () => {
       let said: { name?: unknown; files?: unknown; person?: unknown; note?: unknown; sort?: unknown; what?: unknown; house?: unknown } = {};
@@ -8561,7 +8659,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           let err = "";
           child.stdout!.setEncoding("utf8"); // a letter cut between two chunks stays whole
           child.stdout!.on("data", (d: string) => (out += d));
-          child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")));
+          child.stderr!.setEncoding("utf8");
+          child.stderr!.on("data", (d: string) => (err += d));
           child.on("error", (e) => {
             letGo();
             noteLive(root, `${how.what} was not written: ${errorText(e)}`);
@@ -9577,7 +9676,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     track(child);
     let err = "";
-    child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")).length > 4000 && (err = err.slice(-4000)));
+    child.stderr!.setEncoding("utf8");
+    child.stderr!.on("data", (d: string) => (err += d).length > 4000 && (err = err.slice(-4000)));
     child.on("error", (e) => noteLive(root, `${id}: its built-in part not kept: ${errorText(e)}`));
     child.on("close", (code, signal) =>
       noteLive(root, code === 0 ? `${id}: its built-in part kept (${Date.now() - started} ms)` : `${id}: its built-in part not kept (${code === null ? (signal ?? "a signal") : `exit ${code}`}${err.trim() ? `: ${err.trim().split("\n").at(-1)!.slice(0, 300)}` : ""})`),
@@ -13545,8 +13645,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return phoneJson(res, 403, refusal("only the Strom app may ask this here", "app.only"));
     }
     let text = "";
-    req.on("data", (c: Buffer) => {
-      if (text.length < 4096) text += c.toString("utf8");
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
+      if (text.length < 4096) text += c;
     });
     req.on("end", () => safely(req, res, () => {
       phoneSummarySeen = undefined;
@@ -13995,8 +14096,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return;
     }
     let body = "";
-    req.on("data", (c: Buffer) => {
-      if (body.length < 4096) body += c.toString("utf8");
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
+      if (body.length < 4096) body += c;
     });
     req.on("end", () => safely(req, res, () => {
       let reason = "cancelled";
@@ -14288,8 +14390,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return failed("?", errorText(e));
         }
         let err = "";
-        probe.stderr?.on("data", (d: Buffer) => {
-          if (err.length < 4096) err += d.toString("utf8");
+        probe.stderr?.setEncoding("utf8");
+        probe.stderr?.on("data", (d: string) => {
+          if (err.length < 4096) err += d;
         });
         const slow = setTimeout(() => {
           try {
@@ -14377,7 +14480,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           let err = "";
           child.stdout?.setEncoding("utf8");
           child.stdout?.on("data", (d: string) => (out += d));
-          child.stderr?.on("data", (d: Buffer) => (err += d.toString("utf8")));
+          child.stderr?.setEncoding("utf8");
+          child.stderr?.on("data", (d: string) => (err += d));
           let gone = false;
           child.on("error", (e) => {
             gone = true;

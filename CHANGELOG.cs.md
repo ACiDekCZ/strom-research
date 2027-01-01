@@ -49,15 +49,15 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Menší změny a opravy:** fotky rodokmenu, které připojený telefon ještě nestihl načíst, se po aktualizaci stromu
   načítají dál a telefon je nehlásí jako chybějící. Poznámka pramene upravená v aplikaci Strom se přenese do výzkumu a
   `strom sync undo` ji vrátí. Rodokmen s desítkami tisíc osob se načte celý; import dřív skončil chybou a nic se
-  natrvalo neuložilo. Opakované načtení téhož souboru se porovná během sekund. Velmi dlouhá poznámka už nezdrží odeslání
-  změn z aplikace, událost s tečkou mezi slovy („vysoký · modré oči“) nepřidá k osobě poznámku navíc a text připsaný za
-  řádek s příčinou narození se neztratí. K linii výzkumu jde napsat poznámku jen pro sebe (`strom research edit <G…>
-  --own-note "<text>"`): agent ji nečte a nikam se nepředává. Opětovné čtení pramene z fotky ležící na boku ukazuje
-  správné místo stránky. `strom source add` připomene pramen, který výzkum už má ze stejné knihy, druhu, data a strany.
-  `strom house request` bere nové i nedokončené prameny najednou. Chybová hlášení na spárovaném zařízení neukazují
-  složky počítače. Složka uvnitř výzkumu nahrazená odkazem, který vede ven, se odmítne s vysvětlením. `strom doctor` je
-  u velkého výzkumu rychlejší.
-
+  natrvalo neuložilo. Opakované načtení téhož souboru se porovná během sekund. Při předání takového stromu z aplikace
+  Strom je poznat, jak daleko převzetí je a jak skončilo; nepovedené po sobě nic rozdělaného nenechá a jde zopakovat do
+  téhož výzkumu. Velmi dlouhá poznámka už nezdrží odeslání změn z aplikace, událost s tečkou mezi slovy („vysoký · modré
+  oči“) nepřidá k osobě poznámku navíc a text připsaný za řádek s příčinou narození se neztratí. K linii výzkumu jde
+  napsat poznámku jen pro sebe (`strom research edit <G…> --own-note "<text>"`): agent ji nečte a nikam se nepředává.
+  Opětovné čtení pramene z fotky ležící na boku ukazuje správné místo stránky. `strom source add` připomene pramen,
+  který výzkum už má ze stejné knihy, druhu, data a strany. `strom house request` bere nové i nedokončené prameny
+  najednou. Chybová hlášení na spárovaném zařízení neukazují složky počítače. Složka uvnitř výzkumu nahrazená odkazem,
+  který vede ven, se odmítne s vysvětlením. `strom doctor` je u velkého výzkumu rychlejší.
 ## 1.48.0
 
 *30. 12. 2026 · patří k aplikaci Strom 3.43.0.*

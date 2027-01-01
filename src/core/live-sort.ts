@@ -166,9 +166,10 @@ export class AppSorts {
   private body(req: http.IncomingMessage, then: (body: Record<string, unknown> | undefined) => void): void {
     let text = "";
     let over = false;
-    req.on("data", (c: Buffer) => {
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
       if (text.length + c.length > BODY_MAX) over = true;
-      else text += c.toString("utf8");
+      else text += c;
     });
     req.on("end", () => {
       if (over) return then(undefined);

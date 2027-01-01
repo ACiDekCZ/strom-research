@@ -719,6 +719,22 @@ export class Tree {
   }
 
   /**
+   * What a strom that ended on the way left unsaved (git.changes), back to the last commit as its own rollback would
+   * have put it. Inside withTreeLock.
+   */
+  backToSaved(left: readonly git.Change[]): string[] {
+    const made = (c: git.Change) => c.code === "??" || c.code.startsWith("A");
+    const was = git.showFiles(this.root, "HEAD", left.filter((c) => !made(c)).map((c) => c.path));
+    this.undo.clear();
+    for (const c of left) {
+      const content = was.get(c.path);
+      if (content === undefined && !made(c)) continue; // git could not say what it was: left as it is
+      this.undo.set(path.join(this.root, ...c.path.split("/")), content === undefined ? null : Buffer.from(content, "utf8"));
+    }
+    return this.rollback();
+  }
+
+  /**
    * Write under the lock as one whole, for what strom writes unasked outside a command (a settle at a bridge's start or
    * the first run of a newer strom — no command's rollback around it): a failure puts back everything it wrote, the ID
    * counters too, and goes on to the caller.
