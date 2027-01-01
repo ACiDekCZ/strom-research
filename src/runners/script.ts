@@ -42,10 +42,10 @@ function once(opts: RunOptions, prompt: string, timeoutMs: number | undefined, w
     opts.signal?.addEventListener("abort", () => stopTree(child), { once: true });
     let out = "";
     const denied: string[] = [];
-    const on = (d: Buffer) => {
-      for (const l of d.toString("utf8").split("\n")) if (l.startsWith("denied: ")) denied.push(l.slice(8).trim());
+    const on = (d: string) => {
+      for (const l of d.split("\n")) if (l.startsWith("denied: ")) denied.push(l.slice(8).trim());
       // a script says its use as an agent's stream would: a line "usage: {…}" (a sample, core/metrics.ts)
-      for (const l of d.toString("utf8").split("\n"))
+      for (const l of d.split("\n"))
         if (l.startsWith("usage: "))
           try {
             const u = JSON.parse(l.slice(7)) as unknown;
@@ -53,12 +53,12 @@ function once(opts: RunOptions, prompt: string, timeoutMs: number | undefined, w
           } catch {
             // not a sample
           }
-      out += d.toString("utf8");
-      appendLog(opts.logFile, d.toString("utf8"));
-      for (const l of d.toString("utf8").split("\n")) if (l.trim()) opts.onProgress?.(l.trim().slice(0, 160));
+      out += d;
+      appendLog(opts.logFile, d);
+      for (const l of d.split("\n")) if (l.trim()) opts.onProgress?.(l.trim().slice(0, 160));
     };
-    child.stdout.on("data", on);
-    child.stderr.on("data", on);
+    child.stdout.setEncoding("utf8").on("data", on);
+    child.stderr.setEncoding("utf8").on("data", on);
     child.on("close", (code) => {
       if (timer) clearTimeout(timer);
       const limit = looksLikeLimit(out);

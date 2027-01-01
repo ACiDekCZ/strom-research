@@ -1161,7 +1161,7 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
   };
   child.stdin.on("error", () => undefined); // a connector that ended does not read its answers
   let stderr = "";
-  child.stderr.on("data", (d) => (stderr = (stderr + d).slice(-4000)));
+  child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr = (stderr + d).slice(-4000)));
   const exited = new Promise<number | null>((resolve) => {
     child.on("error", (err) => {
       report.stopped ??= `the connector could not start: ${err.message}`;
