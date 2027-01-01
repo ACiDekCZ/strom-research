@@ -23,6 +23,11 @@ The changes of each version in short. The full notes and the install lines are o
   itself for marriages, further children and deaths that are missing, at most ten tasks at a time; never of anybody who
   may be alive, nor in the years archives usually still keep closed. Tasks an older version put into such a line by
   mistake leave it, and nothing is deleted.
+- **Images the browser did not save are tried again by themselves:** an image the agent's browser did not save is no
+  longer a task for a person at once. strom puts its task aside, goes on with others and tries again after an hour, six
+  hours and a day (`browser.again` in the settings); only then it asks a person. A page closed before its image was
+  saved, and the rest of a range saved in parts, stay the agent's work, and requests to allow downloads that came up by
+  mistake go away by themselves.
 - **A family tree of another program brings what stands at its citations:** the note and the transcript at a citation
   become a source at the same fact, marked as from another family tree and unverified. The images and PDFs the file
   names are taken in only once a person agrees to the folders shown; what is missing or not certain is listed. A family
@@ -36,34 +41,22 @@ The changes of each version in short. The full notes and the install lines are o
   one of its books belongs to. Where a site only lists the books and has no images, *What waits* offers a task for the
   agent instead: to find each book's address at its own archive (`strom recordset catalog <site>`). Nothing is allowed
   by it.
-- **The browser of Codex is watched after a click too:** strom does not know the page a click led to until it reads its
-  address, and until then the agent goes on by whole addresses only; on an archive's page it makes one step at a time.
-  Codex asks once to confirm the new hook of strom (`/hooks` in Codex); until then the agent goes on by addresses only
-  after each click. `strom doctor` says whether it waits, and also describes how the browser is watched in the ChatGPT
-  app.
-- **Own hooks only as they were turned on:** when the files of a hook change, strom does not start it, says why, and a
-  person turns it on again with `strom hook on <name>`. Hooks already on go on as they are. A hook that is not on can be
-  tried only by a person.
+- **The browser of Codex and own hooks are watched more closely:** after a click in Codex the agent goes on by whole
+  addresses only, until strom reads the address of the page the click led to; on an archive's page it makes one step at
+  a time. Codex asks once to confirm the new hook of strom (`/hooks` in Codex); until then the agent goes on by
+  addresses only after each click, and `strom doctor` says whether the hook waits. An own hook whose files changed is
+  not started until a person turns it on again with `strom hook on <name>`; hooks already on go on as they are, and one
+  that is not on can be tried only by a person.
 - **Smaller changes and fixes:** photos of the family tree that a connected phone has not loaded yet go on loading after
-  an update of strom; until now the phone said they were missing. A source's note edited in the Strom app now comes to
-  the research, `strom sync undo` takes it back, and when it was changed in the research too, a person chooses between
-  the two. A source read again from a photo lying on its side showed the reader another place of the page, and the
-  excerpt of a HEIC photo was left out without a word; both are put right. A folder inside a research replaced by a link
-  leading out of it is refused with an explanation; a research that is on another disk as a whole works as before.
-  `strom house request` takes the new sources and the unfinished ones at once, and a step by hand goes away once its
-  page has been read. A line of research can have a note for oneself, such as why it was started, written in the Strom
-  app or in the terminal (`strom research edit <G…> --own-note "<text>"`): no agent reads it, and it goes neither into a
-  GEDCOM file nor with a task handed over. `strom doctor` and the look for what an older version left wrong are faster
-  on a large research. `strom source add` now names a source the research already has of the same book, kind, date and
-  page. A very long note of a person no longer holds up a send from the Strom app. Error messages on a paired device no
-  longer show paths of folders on the computer; instead of the research's folder, such as when the disk is full, they
-  say only its name. An event with a dot between the words of its description or place ("tall · blue eyes") no longer
-  adds an extra note to the person when sent with no change.
-  An image the agent's browser did not save is no longer a task for a person at once: strom puts the task aside, tries
-  it again after an hour, six hours and a day (`browser.again` in the settings), and only then asks a person. A page
-  closed before its image was saved, and the rest of a range saved in parts, stay the agent's work, and requests to
-  allow downloads that came up by mistake go away by themselves. Text added in the Strom app after the line with the
-  cause of a birth is no longer lost.
+  an update of strom instead of being said to be missing. A source's note edited in the Strom app comes to the research,
+  and `strom sync undo` takes it back. A very long note no longer holds up a send from the app, an event with a dot
+  between its words ("tall · blue eyes") adds no extra note to the person, and text added after the line with the cause
+  of a birth is not lost. A line of research can have a note for oneself (`strom research edit <G…> --own-note
+  "<text>"`): no agent reads it and it is never passed on. A source read again from a photo lying on its side shows the
+  right place of the page. `strom source add` names a source the research already has of the same book, kind, date and
+  page. `strom house request` takes the new sources and the unfinished ones at once. Error messages on a paired device
+  show no folders of the computer. A folder inside a research replaced by a link leading out of it is refused with an
+  explanation. `strom doctor` is faster on a large research.
 
 ## 1.48.0
 

@@ -26,6 +26,12 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   nach fehlenden Heiraten, weiteren Kindern und Todesfällen vor, höchstens zehn Aufgaben auf einmal; nie bei jemandem,
   der noch leben kann, und nie in Jahren, deren Einträge die Archive gewöhnlich noch sperren. Aufgaben, die eine ältere
   Version einer solchen Linie irrtümlich gab, werden von ihr gelöst, und nichts wird gelöscht.
+- **Bilder, die der Browser nicht gespeichert hat, werden von selbst erneut versucht:** Ein Bild, das der Browser des
+  Agenten nicht gespeichert hat, ist nicht mehr sofort eine Aufgabe von Hand. strom stellt seine Aufgabe zurück, macht
+  mit anderen weiter und versucht es nach einer Stunde, sechs Stunden und einem Tag erneut (`browser.again` in den
+  Einstellungen); erst dann fragt es einen Menschen. Eine Seite, die vor dem Speichern geschlossen wurde, und der Rest
+  eines in Teilen gespeicherten Bereichs bleiben Arbeit des Agenten, und irrtümlich entstandene Bitten, Downloads zu
+  erlauben, verschwinden von selbst.
 - **Ein Stammbaum aus einem anderen Programm bringt mit, was bei seinen Zitaten steht:** Die Notiz und die Abschrift bei
   einem Zitat werden zu einer Quelle bei derselben Angabe, gekennzeichnet als aus einem fremden Stammbaum und nicht
   geprüft. Die Bilder und PDFs, die die Datei nennt, werden erst übernommen, wenn ein Mensch den angezeigten Ordnern
@@ -41,38 +47,25 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   nicht unter dem Archiv, dem eines ihrer Bücher gehört. Wo eine Website die Bücher nur verzeichnet und keine Bilder
   hat, bietet *Was wartet* stattdessen eine Aufgabe für den Agenten an: die Adresse jedes Buchs bei seinem Archiv zu
   finden (`strom recordset catalog <Website>`). Erlaubt wird damit nichts.
-- **Der Browser von Codex wird auch nach einem Klick überwacht:** Die Seite, zu der ein Klick führte, kennt strom erst,
-  wenn es ihre Adresse gelesen hat; bis dahin arbeitet der Agent nur über vollständige Adressen weiter, und auf der
-  Seite eines Archivs macht er einen Schritt nach dem anderen. Codex verlangt einmal die Bestätigung des neuen Hooks von
-  strom (`/hooks` in Codex); bis dahin geht es nach jedem Klick nur über Adressen weiter. `strom doctor` sagt, ob der
-  Hook wartet, und beschreibt auch, wie der Browser in der ChatGPT-App überwacht wird.
-- **Eigene Hooks nur so, wie sie eingeschaltet wurden:** Ändern sich die Dateien eines Hooks, startet strom ihn nicht,
-  sagt warum, und ein Mensch schaltet ihn mit `strom hook on <Name>` wieder ein. Bereits eingeschaltete Hooks laufen so
-  weiter, wie sie sind. Einen Hook, der nicht eingeschaltet ist, kann nur ein Mensch ausprobieren.
+- **Der Browser von Codex und eigene Hooks werden genauer überwacht:** Nach einem Klick in Codex arbeitet der Agent nur
+  über vollständige Adressen weiter, bis strom die Adresse der Seite gelesen hat, zu der der Klick führte; auf der Seite
+  eines Archivs macht er einen Schritt nach dem anderen. Codex verlangt einmal die Bestätigung des neuen Hooks von strom
+  (`/hooks` in Codex); bis dahin geht es nach jedem Klick nur über Adressen weiter, und `strom doctor` sagt, ob der Hook
+  wartet. Ein eigener Hook, dessen Dateien sich geändert haben, startet erst wieder, wenn ein Mensch ihn mit `strom hook
+  on <Name>` einschaltet; bereits eingeschaltete Hooks laufen so weiter, wie sie sind, und einen nicht eingeschalteten
+  kann nur ein Mensch ausprobieren.
 - **Kleinere Änderungen und Korrekturen:** Fotos des Stammbaums, die ein verbundenes Telefon noch nicht geladen hat,
-  werden nach einer Aktualisierung von strom weiter geladen; bisher meldete das Telefon sie als fehlend. Die in der
-  Strom-App bearbeitete Notiz einer Quelle kommt jetzt in die Forschung, `strom sync undo` nimmt die Änderung zurück,
-  und wurde die Notiz auch in der Forschung geändert, wählt ein Mensch zwischen beiden. Beim erneuten Lesen einer Quelle
-  aus einem auf der Seite liegenden Foto sah der Leser eine andere Stelle der Seite, und der Ausschnitt eines HEIC-Fotos
-  wurde stillschweigend weggelassen; beides ist behoben. Ein Ordner in der Forschung, der durch eine nach außen führende
-  Verknüpfung ersetzt wurde, wird mit einer Erklärung abgelehnt; eine Forschung, die als Ganzes auf einem anderen
-  Laufwerk liegt, funktioniert weiter. `strom house request` nimmt die neuen und die unfertigen Quellen auf einmal, und
-  ein Schritt von Hand verschwindet, sobald seine Seite gelesen ist. Zu einer Linie der Forschung lässt sich in der
-  Strom-App oder im Terminal eine rein persönliche Notiz schreiben, etwa warum sie begonnen wurde (`strom research edit
-  <G…> --own-note "<Text>"`): Kein Agent liest sie, und sie gelangt weder in eine GEDCOM-Datei noch zu einer übergebenen
-  Aufgabe. `strom doctor` und die Suche nach dem, was eine ältere Version falsch geschrieben hat, sind bei einer großen
-  Forschung schneller. `strom source add` nennt jetzt eine Quelle, die die Forschung aus demselben Buch, derselben Art,
-  demselben Datum und derselben Seite schon hat. Eine sehr lange Notiz einer Person hält das Senden der Änderungen aus
-  der Strom-App nicht mehr auf. Fehlermeldungen auf einem verbundenen Gerät zeigen keine Pfade zu Ordnern des Computers
-  mehr; statt des Ordners der Forschung, etwa bei vollem Datenträger, nennen sie nur ihren Namen.
-  Ein Ereignis mit einem Punkt zwischen den Wörtern seiner Beschreibung oder seines Ortes („groß · blaue Augen“) fügt der
-  Person beim Senden ohne Änderung keine zusätzliche Notiz mehr hinzu.
-  Ein Bild, das der Browser des Agenten nicht gespeichert hat, ist nicht mehr sofort eine Aufgabe von Hand: strom
-  stellt die Aufgabe zurück, versucht es nach einer Stunde, sechs Stunden und einem Tag erneut (`browser.again` in den
-  Einstellungen) und fragt erst dann einen Menschen. Eine Seite, die vor dem Speichern geschlossen wurde, und der Rest
-  eines in Teilen gespeicherten Bereichs bleiben Arbeit des Agenten, und irrtümlich entstandene Bitten, Downloads zu
-  erlauben, verschwinden von selbst. Text, der in der Strom-App hinter der Zeile mit der Ursache einer Geburt ergänzt
-  wurde, geht nicht mehr verloren.
+  werden nach einer Aktualisierung von strom weiter geladen und nicht mehr als fehlend gemeldet. Die in der Strom-App
+  bearbeitete Notiz einer Quelle kommt in die Forschung, und `strom sync undo` nimmt die Änderung zurück. Eine sehr
+  lange Notiz hält das Senden aus der App nicht mehr auf, ein Ereignis mit einem Punkt zwischen den Wörtern („groß ·
+  blaue Augen“) fügt der Person keine zusätzliche Notiz hinzu, und Text hinter der Zeile mit der Ursache einer Geburt
+  geht nicht verloren. Zu einer Linie der Forschung lässt sich eine rein persönliche Notiz schreiben (`strom research
+  edit <G…> --own-note "<Text>"`): Kein Agent liest sie, und sie wird nie weitergegeben. Beim erneuten Lesen einer
+  Quelle aus einem auf der Seite liegenden Foto erscheint die richtige Stelle der Seite. `strom source add` nennt eine
+  Quelle, die die Forschung aus demselben Buch, derselben Art, demselben Datum und derselben Seite schon hat. `strom
+  house request` nimmt die neuen und die unfertigen Quellen auf einmal. Fehlermeldungen auf einem verbundenen Gerät
+  zeigen keine Ordner des Computers. Ein Ordner in der Forschung, der durch eine nach außen führende Verknüpfung ersetzt
+  wurde, wird mit einer Erklärung abgelehnt. `strom doctor` ist bei einer großen Forschung schneller.
 
 ## 1.48.0
 

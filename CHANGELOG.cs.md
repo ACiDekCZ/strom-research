@@ -22,6 +22,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   úkoly dojdou, řekne, kolik jich tam je. Linie potomků nově také sama navrhuje hledání chybějících sňatků, dalších dětí
   a úmrtí, nejvýš deset úkolů naráz; nikdy u nikoho, kdo může žít, ani v letech, jejichž zápisy archivy obvykle ještě
   nezpřístupňují. Úkoly, které starší verze takové linii přidělila omylem, se od ní odpojí a nic se nemaže.
+- **Snímky, které prohlížeč neuložil, se zkusí znovu samy:** snímek, který prohlížeč agenta neuložil, už není hned
+  ručním úkolem. Strom jeho úkol odloží, pokračuje jinými a zkusí to znovu po hodině, šesti hodinách a dni
+  (`browser.again` v nastavení); teprve potom požádá člověka. Stránka zavřená před uložením snímku a zbytek rozsahu
+  ukládaného po částech zůstávají prací agenta a žádosti o povolení stahování, které vznikly omylem, zmizí samy.
 - **Rodokmen z jiného programu přinese i to, co má u citací:** poznámka a přepis u citace se stanou pramenem u téhož
   údaje, s označením, že jsou z cizího rodokmenu a neověřené. Obrázky a PDF, které soubor uvádí, se převezmou až po
   souhlasu člověka s vypsanými složkami; co chybí nebo není jisté, strom vypíše. U dříve převzatého rodokmenu: `strom
@@ -33,31 +37,21 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Knihy pod webem, na kterém opravdu jsou:** otázka na web stojí nově pod tímto webem, ne pod archivem, kterému
   některá z jeho knih patří. Kde web knihy jen eviduje a snímky nemá, nabídne *Co čeká* místo toho úkol pro agenta:
   najít adresu každé knihy u jejího archivu (`strom recordset catalog <web>`). Nic se tím nepovolí.
-- **Prohlížeč Codexu strom hlídá i po kliknutí:** stránku, na kterou kliknutí vedlo, strom nezná, dokud nepřečte její
-  adresu, a do té doby agent pokračuje jen přes celé adresy; na stránce archivu dělá jeden krok po druhém. Codex si
-  jednou vyžádá potvrzení nového hooku stromu (`/hooks` v Codexu); do té doby agent po každém kliknutí pokračuje jen
-  přes adresy. `strom doctor` řekne, zda hook čeká, a popisuje i to, jak se hlídá prohlížeč v aplikaci ChatGPT.
-- **Vlastní hooky jen tak, jak byly zapnuté:** když se soubory hooku změní, strom ho nespustí, řekne proč a člověk ho
-  zapne znovu příkazem `strom hook on <jméno>`. Už zapnuté hooky běží dál tak, jak jsou. Hook, který zapnutý není, může
-  vyzkoušet jen člověk.
+- **Prohlížeč Codexu a vlastní hooky strom hlídá důsledněji:** po kliknutí v Codexu pokračuje agent jen přes celé
+  adresy, dokud strom nepřečte adresu stránky, na kterou kliknutí vedlo; na stránce archivu dělá jeden krok po druhém.
+  Codex si jednou vyžádá potvrzení nového hooku stromu (`/hooks` v Codexu); do té doby agent po každém kliknutí
+  pokračuje jen přes adresy a `strom doctor` řekne, zda hook čeká. Vlastní hook, jehož soubory se změnily, se nespustí,
+  dokud ho člověk znovu nezapne příkazem `strom hook on <jméno>`; už zapnuté hooky běží dál tak, jak jsou, a hook, který
+  zapnutý není, může vyzkoušet jen člověk.
 - **Menší změny a opravy:** fotky rodokmenu, které připojený telefon ještě nestihl načíst, se po aktualizaci stromu
-  načítají dál; dosud je telefon hlásil jako chybějící. Poznámka pramene upravená v aplikaci Strom se nově přenese do
-  výzkumu, `strom sync undo` ji vrátí, a když se mezitím změnila i ve výzkumu, vybírá mezi oběma člověk. Opětovné čtení
-  pramene z fotky ležící na boku ukazovalo čtenáři jiné místo stránky a výřez u fotky HEIC se tiše vynechal; obojí je
-  opravené. Složka uvnitř výzkumu nahrazená odkazem, který vede ven, se odmítne s vysvětlením; výzkum, který je na jiném
-  disku celý, funguje dál. `strom house request` bere nové i nedokončené prameny najednou a ruční krok zmizí, jakmile se
-  jeho stránka přečte. K linii výzkumu jde v aplikaci Strom i v terminálu napsat poznámku jen pro sebe, třeba proč
-  vznikla (`strom research edit <G…> --own-note "<text>"`): agent ji nečte a nedostane se do souboru GEDCOM ani k
-  předanému úkolu. `strom doctor` a hledání toho, co starší verze zapsala špatně, jsou u velkého výzkumu rychlejší.
-  `strom source add` nově připomene pramen, který výzkum už má ze stejné knihy, druhu, data a strany. Velmi dlouhá
-  poznámka u osoby už nezdrží odeslání změn z aplikace Strom. Chybová hlášení na spárovaném zařízení už neukazují cesty
-  ke složkám na počítači; místo složky výzkumu, třeba při plném disku, uvádějí jen jeho název.
-  Událost, která má ve svém popisu nebo místě tečku mezi slovy („vysoký · modré oči“), už při odeslání beze změny nepřidá
-  k osobě poznámku navíc.
-  Snímek, který prohlížeč agenta neuložil, už není hned ručním úkolem: strom úkol odloží, zkusí to znovu po hodině,
-  šesti hodinách a dni (`browser.again` v nastavení) a teprve potom požádá člověka. Stránka zavřená před uložením
-  snímku a zbytek rozsahu ukládaného po částech zůstávají prací agenta a žádosti o povolení stahování, které vznikly
-  omylem, zmizí samy. Text připsaný v aplikaci Strom za řádek s příčinou narození se už neztratí.
+  načítají dál a telefon je nehlásí jako chybějící. Poznámka pramene upravená v aplikaci Strom se přenese do výzkumu a
+  `strom sync undo` ji vrátí. Velmi dlouhá poznámka už nezdrží odeslání změn z aplikace, událost s tečkou mezi slovy
+  („vysoký · modré oči“) nepřidá k osobě poznámku navíc a text připsaný za řádek s příčinou narození se neztratí. K
+  linii výzkumu jde napsat poznámku jen pro sebe (`strom research edit <G…> --own-note "<text>"`): agent ji nečte a
+  nikam se nepředává. Opětovné čtení pramene z fotky ležící na boku ukazuje správné místo stránky. `strom source add`
+  připomene pramen, který výzkum už má ze stejné knihy, druhu, data a strany. `strom house request` bere nové i
+  nedokončené prameny najednou. Chybová hlášení na spárovaném zařízení neukazují složky počítače. Složka uvnitř výzkumu
+  nahrazená odkazem, který vede ven, se odmítne s vysvětlením. `strom doctor` je u velkého výzkumu rychlejší.
 
 ## 1.48.0
 

@@ -23,6 +23,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   proponuje teraz szukanie brakujących ślubów, dalszych dzieci i zgonów, najwyżej dziesięć zadań naraz; nigdy u nikogo,
   kto może żyć, ani w latach, których wpisów archiwa zwykle jeszcze nie udostępniają. Zadania, które starsza wersja
   omyłkowo przydzieliła takiej linii, zostają od niej odłączone i nic nie jest usuwane.
+- **Obrazy, których przeglądarka nie zapisała, są ponawiane same:** obraz, którego przeglądarka agenta nie zapisała, nie
+  jest już od razu zadaniem ręcznym. Strom odkłada jego zadanie, zajmuje się innymi i próbuje ponownie po godzinie,
+  sześciu godzinach i dniu (`browser.again` w ustawieniach); dopiero potem prosi człowieka. Strona zamknięta przed
+  zapisaniem obrazu i reszta zakresu zapisywanego częściami pozostają pracą agenta, a prośby o zezwolenie na pobieranie,
+  które powstały przez pomyłkę, znikają same.
 - **Drzewo z innego programu przynosi także to, co ma przy cytatach:** notatka i transkrypcja przy cytacie stają się
   źródłem przy tym samym fakcie, z oznaczeniem, że pochodzą z cudzego drzewa i są niezweryfikowane. Obrazy i pliki PDF,
   które podaje plik, zostają przejęte dopiero po zgodzie człowieka na pokazane foldery; czego brakuje lub co nie jest
@@ -36,34 +41,23 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   archiwum, do którego należy któraś z jej ksiąg. Gdzie strona tylko wykazuje księgi i nie ma skanów, *Co czeka*
   proponuje zamiast tego zadanie dla agenta: znaleźć adres każdej księgi w jej archiwum (`strom recordset catalog
   <strona>`). Niczego to nie zezwala.
-- **Przeglądarka Codexa jest pilnowana także po kliknięciu:** strony, do której prowadziło kliknięcie, strom nie zna,
-  dopóki nie odczyta jej adresu, a do tego czasu agent idzie dalej tylko przez pełne adresy; na stronie archiwum
-  wykonuje jeden krok naraz. Codex raz poprosi o potwierdzenie nowego hooka stroma (`/hooks` w Codexie); do tego czasu
-  po każdym kliknięciu agent idzie dalej tylko przez adresy. `strom doctor` mówi, czy hook czeka, i opisuje też, jak
-  pilnowana jest przeglądarka w aplikacji ChatGPT.
-- **Własne hooki tylko w postaci, w jakiej je włączono:** gdy pliki hooka się zmienią, strom go nie uruchamia, podaje
-  dlaczego, a człowiek włącza go ponownie poleceniem `strom hook on <nazwa>`. Już włączone hooki działają dalej w
-  obecnej postaci. Hook, który nie jest włączony, może wypróbować tylko człowiek.
+- **Przeglądarka Codexa i własne hooki są pilnowane dokładniej:** po kliknięciu w Codexie agent idzie dalej tylko przez
+  pełne adresy, dopóki strom nie odczyta adresu strony, do której prowadziło kliknięcie; na stronie archiwum wykonuje
+  jeden krok naraz. Codex raz poprosi o potwierdzenie nowego hooka stroma (`/hooks` w Codexie); do tego czasu po każdym
+  kliknięciu agent idzie dalej tylko przez adresy, a `strom doctor` mówi, czy hook czeka. Własny hook, którego pliki się
+  zmieniły, nie uruchomi się, dopóki człowiek nie włączy go ponownie poleceniem `strom hook on <nazwa>`; już włączone
+  hooki działają dalej w obecnej postaci, a hook, który nie jest włączony, może wypróbować tylko człowiek.
 - **Mniejsze zmiany i poprawki:** zdjęcia drzewa, których połączony telefon nie zdążył jeszcze wczytać, wczytują się
-  dalej po aktualizacji stroma; dotąd telefon zgłaszał je jako brakujące. Notatka źródła zmieniona w aplikacji Strom
-  trafia teraz do badania, `strom sync undo` ją cofa, a gdy zmieniła się także w badaniu, wyboru między nimi dokonuje
-  człowiek. Ponowne czytanie źródła ze zdjęcia leżącego na boku pokazywało czytelnikowi inne miejsce strony, a wycinek
-  zdjęcia HEIC był po cichu pomijany; jedno i drugie jest poprawione. Folder wewnątrz badania zastąpiony dowiązaniem
-  prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem; badanie, które w całości jest na innym dysku, działa dalej.
-  `strom house request` bierze nowe i niedokończone źródła naraz, a krok ręczny znika, gdy jego strona zostanie
-  przeczytana. Do linii badania można w aplikacji Strom lub w terminalu dopisać notatkę tylko dla siebie, na przykład
-  dlaczego powstała (`strom research edit <G…> --own-note "<tekst>"`): agent jej nie czyta i nie trafia ona ani do pliku
-  GEDCOM, ani do przekazanego zadania. `strom doctor` i szukanie tego, co starsza wersja zapisała źle, są w dużym
-  badaniu szybsze. `strom source add` wskazuje teraz źródło, które badanie już ma z tej samej księgi, tego samego
-  rodzaju, daty i strony. Bardzo długa notatka osoby nie wstrzymuje już wysyłania zmian z aplikacji Strom. Komunikaty o
-  błędach na sparowanym urządzeniu nie pokazują już ścieżek do folderów na komputerze; zamiast folderu badania, na
-  przykład przy pełnym dysku, podają tylko jego nazwę. Wydarzenie z kropką między słowami opisu lub miejsca („wysoki ·
-  niebieskie oczy”) nie dodaje już osobie dodatkowej notatki przy wysłaniu bez zmian.
-  Obraz, którego przeglądarka agenta nie zapisała, nie jest już od razu zadaniem ręcznym: strom odkłada zadanie,
-  próbuje ponownie po godzinie, sześciu godzinach i dniu (`browser.again` w ustawieniach) i dopiero potem prosi
-  człowieka. Strona zamknięta przed zapisaniem obrazu i reszta zakresu zapisywanego częściami pozostają pracą agenta,
-  a prośby o zezwolenie na pobieranie, które powstały przez pomyłkę, znikają same. Tekst dopisany w aplikacji Strom za
-  wierszem z przyczyną urodzenia już się nie gubi.
+  dalej po aktualizacji stroma i telefon nie zgłasza ich jako brakujących. Notatka źródła zmieniona w aplikacji Strom
+  trafia do badania, a `strom sync undo` ją cofa. Bardzo długa notatka nie wstrzymuje już wysyłania zmian z aplikacji,
+  wydarzenie z kropką między słowami („wysoki · niebieskie oczy”) nie dodaje osobie dodatkowej notatki, a tekst dopisany
+  za wierszem z przyczyną urodzenia się nie gubi. Do linii badania można dopisać notatkę tylko dla siebie (`strom
+  research edit <G…> --own-note "<tekst>"`): agent jej nie czyta i nie jest nigdzie przekazywana. Ponowne czytanie
+  źródła ze zdjęcia leżącego na boku pokazuje właściwe miejsce strony. `strom source add` wskazuje źródło, które badanie
+  już ma z tej samej księgi, tego samego rodzaju, daty i strony. `strom house request` bierze nowe i niedokończone
+  źródła naraz. Komunikaty o błędach na sparowanym urządzeniu nie pokazują folderów komputera. Folder wewnątrz badania
+  zastąpiony dowiązaniem prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem. `strom doctor` jest w dużym badaniu
+  szybszy.
 
 ## 1.48.0
 
