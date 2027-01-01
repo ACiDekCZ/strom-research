@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.49.0
 
-*W przygotowaniu: bety do 1.49.0-beta.7. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.49.0-beta.8. Sekcja będzie kompletna z wydaniem.*
 
 - **Telefon, tablet lub inny komputer potrafi więcej:** sparowane urządzenie w sieci domowej potrafi teraz prawie
   wszystko, co aplikacja Strom robi z badaniem na tym komputerze: odpowiedzieć na pytania o wysłane zmiany, dodać plik
