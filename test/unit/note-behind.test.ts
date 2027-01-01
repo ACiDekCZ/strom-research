@@ -33,13 +33,15 @@ function seeded(seed: number): () => number {
 }
 
 type Fact = { kind: string; date?: string; [k: string]: unknown };
+const DOTTED = "vysoký · modré oči";
+const DOTTED_LONG = "Sloužil ve Lhotě · potom u potoka · a jako mlynář. ".repeat(6).trim();
 const LONG = "Ve Lhotě u potoka sloužil pan Lhoták jako hajný a potom jako mlynář. ".repeat(6).trim();
 
 test("behind a line of a fact: as each beginning of the line asked in turn", () => {
   const rnd = seeded(20270101);
   const one = <T>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)]!;
   const some = <T>(list: readonly T[], p: number): T | undefined => (rnd() < p ? one(list) : undefined);
-  const values = ["mlynář", "kovář ve Lhotě", "1952", "Y", "1952 · mlynář", "мельник", "a", "č. 14: u potoka", "mlynář\nkovář", LONG, `${LONG}\n1952`, "𠮷田", "1 May 1952"];
+  const values = ["mlynář", "kovář ve Lhotě", "1952", "Y", "1952 · mlynář", "мельник", "a", "č. 14: u potoka", "mlynář\nkovář", LONG, `${LONG}\n1952`, "𠮷田", "1 May 1952", DOTTED, "vysoký ·", "· oči", "5·6", DOTTED_LONG, `mlynář\n${DOTTED}`];
   const dates = ["1952", "29 JUN 1952", "BEF 29 JUN 1952", "ABT 1900", "BET 1900 AND 1910", "1 NaN 1952", "@#DJULIAN@ 3 MAY 1700", "1. 𝟏 1952"];
   const named: Record<string, string> = { RETI: "Odchod na odpočinek", CAST: "Stand", PROP: "Majetek", DSCR: "Popis", FACT: "Fact", BIRT: "Birth: Cause", DEAT: "Adresa", MARR: "Příčina" };
   const labels = ["Retirement", "Odchod na odpočinek", "Description", "Povolání", "Majetek", "Birth", "Narození", "Cause", "Příčina", "Address", "Adresa", "Note", "a:b"];
@@ -49,7 +51,7 @@ test("behind a line of a fact: as each beginning of the line asked in turn", () 
   for (let n = 0; n < 40_000; n++) {
     const facts: Fact[] = Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => {
       const f: Fact = { kind: one(["RETI", "CAST", "PROP", "DSCR", "FACT", "BIRT", "DEAT", "MARR"]) };
-      const [date, value, note, place, cause, house] = [some(dates, 0.7), some(values, 0.5), some(values, 0.4), some(["Lhota", "Лгота"], 0.3), some(["tyfus", "souchotě: plíce"], 0.3), some(["14", "35"], 0.3)];
+      const [date, value, note, place, cause, house] = [some(dates, 0.7), some(values, 0.5), some(values, 0.4), some(["Lhota", "Лгота", "Lhota · Čechy"], 0.3), some(["tyfus", "souchotě: plíce", "tyfus · horečka"], 0.3), some(["14", "35"], 0.3)];
       // (its note the day itself at times, as a clerk's remark is)
       if (date && rnd() < 0.15) return Object.assign(f, { date, note: date });
       return Object.assign(f, date && { date }, value && { value }, note && { note }, place && { place }, cause && { cause }, house && { house });
@@ -59,7 +61,7 @@ test("behind a line of a fact: as each beginning of the line asked in turn", () 
     const own = facts.flatMap((f) => Object.entries(f).flatMap(([k, v]) => (k === "kind" ? [] : [String(v), ...String(v).split("\n")])));
     const fact = one(facts);
     // (the long one cut about where the app cuts)
-    const its = Object.entries(fact).flatMap(([k, v]) => (k === "kind" ? [] : String(v).split("\n"))).map((v) => (v === LONG && rnd() < 0.5 ? v.slice(0, 195 + Math.floor(rnd() * 10)) : v));
+    const its = Object.entries(fact).flatMap(([k, v]) => (k === "kind" ? [] : String(v).split("\n"))).map((v) => ((v === LONG || v === DOTTED_LONG) && rnd() < 0.5 ? v.slice(0, 195 + Math.floor(rnd() * 10)) : v));
     // (mostly a line of one of them, something behind it; else anything at all)
     let line = rnd() < 0.6 ? `${rnd() < 0.8 ? `${named[fact.kind]}: ` : ""}${[...its, ""].slice(Math.floor(rnd() * its.length)).filter(Boolean).join(one([" · ", " · ", " "]))}${one([" ", ". ", " · ", ""])}` : rnd() < 0.85 ? `${one(labels)}${one([": ", ": ", ": ", ":", " "])}` : "";
     if (rnd() < 0.2) line += `${one(labels)}: `;
@@ -92,6 +94,42 @@ test("behind a line of a fact: a very long note is read once, not once for each 
     // as many ends tried of four megabytes as of the shortest (the old way never came to the end of these)
     assert.equal(ends(100_000), ends(2), begun);
   }
+});
+
+test("a line of a fact whose own words have what the app joins them by: the app's line; what is written behind it, or another of its words, is not", () => {
+  const facts: Fact[] = [
+    { kind: "RETI", value: "vysoký · modré oči", date: "1840", place: "Lhota · Čechy", note: "Psáno · německy." },
+    { kind: "CAST", value: "· sedlák ·", date: "1841" },
+    { kind: "PROP", value: LONG.replaceAll(". ", " · "), date: "1842" },
+    { kind: "MARR", cause: "vysoký: modré oči" },
+    { kind: "FACT", note: "První řádek.\nPsáno · německy", date: "1843" },
+  ];
+  const noted = appNotedLine(facts);
+  for (const line of [
+    "Retirement: vysoký · modré oči",
+    "Odchod na odpočinek: vysoký · modré oči · Psáno · německy. · 1840 · Lhota · Čechy",
+    "Ruhestand: vysoký · modré oči · 1840 · Lhota · Čechy".normalize("NFD"),
+    "Stand: · sedlák · · 1841",
+    `Majetek: ${LONG.replaceAll(". ", " · ").slice(0, 250)} · 1842`,
+    "Psáno · německy · 1843",
+    "Cause: vysoký: modré oči",
+    "Marriage: Příčina: vysoký: modré oči",
+  ]) {
+    assert.ok(noted(line), line);
+    assert.equal(behindNoted(`${line}. Dožil ve Lhotě.`, noted), /^Psáno/.test(line) ? undefined : "Dožil ve Lhotě.", line);
+  }
+  for (const line of [
+    "Retirement: vysoký · modré oči · 1850 · Lhota · Čechy",
+    "Retirement: vysoký · 1840 · Lhota · Čechy",
+    "Retirement: modré oči · 1840",
+    "Retirement: vysoký · modré oči · 1840 · Lhota",
+    "Retirement: vysoký · modré oči · 1840 · Lhota · Čechy · vdovec",
+    "Retirement: vysoký · modré oči a vousy · 1840",
+    "Description: vysoký · modré oči",
+    "Cause: vysoký",
+    "modré oči: Cause: vysoký",
+  ])
+    assert.ok(!noted(line), line);
 });
 
 test("what is written behind a line of a fact begins with a whole character", () => {
