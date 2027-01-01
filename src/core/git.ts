@@ -20,6 +20,7 @@ import { gitAtWork } from "./gitprocs.ts";
 import { sleepSync } from "./lock.ts";
 import { ofFolder } from "./remembered.ts";
 import { appendInto } from "./inside.ts";
+import { sayable } from "./nul.ts";
 
 export interface GitResult {
   status: number;
@@ -883,7 +884,9 @@ export function commitAll(
   const tree = git(dir, ["write-tree"]).trim();
   const parent = headInfo(dir);
   if (parent && parent.tree === tree && !always) return undefined;
-  const full = seal ? `${message}\n\n${seal(tree)}\n` : `${message}\n`;
+  // git takes no NUL in a message: a value that holds one (a place of a file sent) is said with its picture, kept as it is in the data
+  const said = sayable(message);
+  const full = seal ? `${said}\n\n${seal(tree)}\n` : `${said}\n`;
   const r = commitTree(dir, tree, parent?.hash, full);
   if (r.status !== 0) throw gitFailed(dir, ["commit-tree"], r, "git commit");
   const hash = r.stdout.trim();

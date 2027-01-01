@@ -5,6 +5,7 @@
 // never has to leave the conversation for a terminal of their own.
 
 import { spawnSync } from "node:child_process";
+import { sayable } from "./nul.ts";
 import type { Env } from "./paths.ts";
 import { which } from "./which.ts";
 
@@ -31,7 +32,7 @@ const WIN_OWNER =
 
 /** AppleScript string literal. */
 function appleString(s: string): string {
-  return `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  return `"${sayable(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
 /**
@@ -46,7 +47,7 @@ export function psString(s: string): string {
   const quoted = (run: string) => `'${run.replace(/'/gu, "''")}'`;
   const chars = (run: string) => Array.from({ length: run.length }, (_, i) => `[char]0x${run.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0")}`);
   const said = (part: string) => part.split(/([^\x20-\x7E]+)/u).flatMap((run, i) => (i % 2 === 1 ? chars(run) : [quoted(run)]));
-  const pieces = s.split(/(\r\n|\n|\r)/u).flatMap((part) => (part === "\r\n" ? ["[char]13", "[char]10"] : part === "\n" ? ["[char]10"] : part === "\r" ? ["[char]13"] : said(part)));
+  const pieces = sayable(s).split(/(\r\n|\n|\r)/u).flatMap((part) => (part === "\r\n" ? ["[char]13", "[char]10"] : part === "\n" ? ["[char]10"] : part === "\r" ? ["[char]13"] : said(part)));
   const used = pieces.filter((p) => p !== "''");
   // a string from the first piece on: [char]10 + [char]10 alone would be a number
   if (!used[0]?.startsWith("'")) used.unshift("''");
@@ -84,8 +85,8 @@ export function yesNoCommand(text: DialogText, platform: NodeJS.Platform, env: E
   // Linux and others: only with a desktop and a dialog tool.
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined;
   if (which("zenity", env))
-    return { cmd: "zenity", args: ["--question", "--no-markup", "--title", text.title, "--text", text.question, "--ok-label", text.yes, "--cancel-label", text.no, "--timeout", String(WAIT_SECONDS)], answer: (status) => status === 0 };
-  if (which("kdialog", env)) return { cmd: "kdialog", args: ["--title", text.title, "--yesno", text.question, "--yes-label", text.yes, "--no-label", text.no], answer: (status) => status === 0 };
+    return { cmd: "zenity", args: ["--question", "--no-markup", "--title", text.title, "--text", text.question, "--ok-label", text.yes, "--cancel-label", text.no, "--timeout", String(WAIT_SECONDS)].map(sayable), answer: (status) => status === 0 };
+  if (which("kdialog", env)) return { cmd: "kdialog", args: ["--title", text.title, "--yesno", text.question, "--yes-label", text.yes, "--no-label", text.no].map(sayable), answer: (status) => status === 0 };
   return undefined;
 }
 
@@ -136,11 +137,11 @@ export function choiceCommand(text: ChoiceText, platform: NodeJS.Platform, env: 
     const ps = `${WIN_OWNER}$r = [System.Windows.Forms.MessageBox]::Show($f, ${psString(q)}, ${psString(text.title)}, '${second ? "YesNoCancel" : "OKCancel"}', 'Warning', 'Button1'); $f.Dispose(); Write-Output $r`;
     return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", ps] };
   }
-  if (which("zenity", env)) return { cmd: "zenity", args: ["--question", "--no-markup", "--title", text.title, "--text", text.question, "--ok-label", first.label, "--cancel-label", text.later, ...(second ? ["--extra-button", second.label] : []), "--timeout", String(WAIT_SECONDS)] };
+  if (which("zenity", env)) return { cmd: "zenity", args: ["--question", "--no-markup", "--title", text.title, "--text", text.question, "--ok-label", first.label, "--cancel-label", text.later, ...(second ? ["--extra-button", second.label] : []), "--timeout", String(WAIT_SECONDS)].map(sayable) };
   if (which("kdialog", env))
     return second
-      ? { cmd: "kdialog", args: ["--title", text.title, "--yesnocancel", text.question, "--yes-label", first.label, "--no-label", second.label, "--cancel-label", text.later] }
-      : { cmd: "kdialog", args: ["--title", text.title, "--yesno", text.question, "--yes-label", first.label, "--no-label", text.later] };
+      ? { cmd: "kdialog", args: ["--title", text.title, "--yesnocancel", text.question, "--yes-label", first.label, "--no-label", second.label, "--cancel-label", text.later].map(sayable) }
+      : { cmd: "kdialog", args: ["--title", text.title, "--yesno", text.question, "--yes-label", first.label, "--no-label", text.later].map(sayable) };
   return undefined;
 }
 
@@ -205,8 +206,8 @@ export function noticeCommand(title: string, message: string, ok: string, env: E
   if (platform === "darwin") return { cmd: "osascript", args: ["-e", `display dialog ${appleString(message)} with title ${appleString(title)} buttons {${appleString(ok)}} default button ${appleString(ok)} with icon note giving up after ${seconds}`] };
   if (platform === "win32") return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, ${psString(message)}, ${psString(title)}, 'OK', 'Information'); $f.Dispose()`] };
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined;
-  if (which("zenity", env)) return { cmd: "zenity", args: ["--info", "--title", title, "--text", message, "--timeout", String(seconds)] };
-  if (which("kdialog", env)) return { cmd: "kdialog", args: ["--title", title, "--msgbox", message] };
+  if (which("zenity", env)) return { cmd: "zenity", args: ["--info", "--title", title, "--text", message, "--timeout", String(seconds)].map(sayable) };
+  if (which("kdialog", env)) return { cmd: "kdialog", args: ["--title", title, "--msgbox", message].map(sayable) };
   return undefined;
 }
 
@@ -240,6 +241,6 @@ export function noticeByInput(title: string, message: string, ok: string, env: E
   if (platform === "darwin") return { cmd: "osascript", args: [], input: `display dialog ${appleString(message)} with title ${appleString(title)} buttons {${appleString(ok)}} default button ${appleString(ok)} with icon note giving up after ${seconds}\n`, closedAt0: true };
   if (platform === "win32") return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", "-"], input: winNoticeScript(title, message), closed: NOTICE_CLOSED };
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined;
-  if (which("zenity", env)) return { cmd: "zenity", args: ["--text-info", "--title", title, "--ok-label", ok, "--timeout", String(seconds)], input: `${message}\n`, closedAt0: true };
+  if (which("zenity", env)) return { cmd: "zenity", args: ["--text-info", "--title", title, "--ok-label", ok, "--timeout", String(seconds)].map(sayable), input: `${message}\n`, closedAt0: true };
   return undefined;
 }
