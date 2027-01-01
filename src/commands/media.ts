@@ -1724,7 +1724,7 @@ function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, 
     const st: BatchState = { task: t.id, recordset: b.id, host: g.host, origin: first.origin, items: items.map((i) => ({ n: i.n, url: i.url, file: i.file, ...(i.again ? { again: true } : {}) })), at: o.ats, given: now, until, size: 0, okRun: 0, last: now };
     const given = giveBatch(tree.root, st, new Set(o.want));
     // each image's record: given to a batch — held back by the browser only once its script said it saved it
-    for (const [order, i] of items.entries()) if (!given.stay.has(i.n)) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: g.host, url: i.url, file: i.file, at: now, until, batch: true, order, keeps: strommedCalls(ctx, {}), ...(i.again ? { again: true } : {}) });
+    for (const [order, i] of items.entries()) if (!given.stay.has(i.n)) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: g.host, url: i.url, file: i.file, at: now, until, batch: true, order, keeps: strommedCalls(ctx, {}), ...(i.again ? { again: true } : {}) }, true);
     if (o.wasHeld) storeSaves(tree.root, allSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
     const left = given.joined ? batchLeft(tree.root, t.id, (id) => registeredImages(tree, id))?.left : undefined;
     // (one not begun, given again as it was: nothing to say of it)

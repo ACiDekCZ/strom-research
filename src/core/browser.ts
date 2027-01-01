@@ -958,7 +958,7 @@ export interface SaveRecord {
    * Nothing was given for it: loadSaves leaves it out, allSaves has it.
    */
   later?: true;
-  /** How many times its script was given with nothing saved between (strom media save once more in a session); none: once. */
+  /** How many times its script was given with nothing saved between (strom media save once more in a session); none: once, 0: only named for a batch. */
   given?: number;
   /**
    * When its image was found registered (ms): kept a while after, so a copy the browser saves late (a script run
@@ -1052,11 +1052,14 @@ export function noteSaveAnswer(root: string, o: { script: string | undefined; an
   return kept;
 }
 
-/** The script for image n of a task was given now: the one record of it (an earlier one of the same image replaced). */
-export function noteSave(root: string, rec: SaveRecord): void {
+/**
+ * The script for image n of a task was given now: the one record of it (an earlier one of the same image replaced).
+ * `listed`: only named for a batch, its script comes with the batch's plan (core/browserbatch.ts) — no try of it yet.
+ */
+export function noteSave(root: string, rec: SaveRecord, listed = false): void {
   const all = allSaves(root);
   const before = all.find((r) => r.task === rec.task && r.n === rec.n && r.recordset === rec.recordset && r.taken === undefined && !r.later);
-  storeSaves(root, [...all.filter((r) => r.task !== rec.task || r.n !== rec.n), { ...rec, answers: true, ...(before ? { given: (before.given ?? 1) + 1 } : {}) }]);
+  storeSaves(root, [...all.filter((r) => r.task !== rec.task || r.n !== rec.n), { ...rec, answers: true, ...(listed ? { given: before ? (before.given ?? 1) : 0 } : before ? { given: (before.given ?? 1) + 1 } : {}) }]);
 }
 
 /**
