@@ -1854,8 +1854,8 @@ import { lifeOf, monthSpend, openSessions } from "./session.ts";
 import type { Life } from "./holds.ts";
 import { archiveHeldOf, directAtWork, heldArchives, heldTasks, holdsStamp, holdView, waitsView, whoDirect, type ArchiveHeldView, type HeldByView, type HoldView, type WaitsView } from "./holdsview.ts";
 import { busyIn, workingNow } from "./busy.ts";
-import { effectiveState, ownTurn, restoredTurn, runOrder, turnWas, type Ranked } from "./queue.ts";
-import { humanTask } from "../cli/human.ts";
+import { effectiveState, ownTurn, restoredTurn, runOrder, turnWas, type Aside, type Ranked } from "./queue.ts";
+import { humanTask, humanWhen } from "../cli/human.ts";
 import { INSTRUCTION_DAYS, instructionListed, isInstruction } from "./instruction.ts";
 import { taskChanges, taskSessions } from "./taskchanges.ts";
 import { planTaskUndo } from "./taskundo.ts";
@@ -4123,9 +4123,11 @@ interface QueueItem {
    * Put aside until its images are tried again through the agent's browser (core/saveagain.ts): when (ISO), how many
    * tries saved nothing so far and since when, the book's images, and the same as a sentence in the research's language.
    * Put aside over what did not go just then otherwise (no browser connected, an archive that did not answer —
-   * core/putaside.ts): no images, `says` says what. It comes back by itself; nothing for the person.
+   * core/putaside.ts): no images, `says` says what. It comes back by itself; nothing for the person. Also a task only
+   * held out of the queue beside one put aside so (state parked too, its own state open): one of them looks for all;
+   * no `since` where the limiter alone leaves its archive be.
    */
-  later?: { at: string; tries: number; since: string; recordset?: string; images?: string; says: string };
+  later?: { at: string; tries: number; since?: string; recordset?: string; images?: string; says: string };
   /** Its place in the whole queue (1: the next one, the one at work first): none for a task put aside (feature queue.page). */
   pos?: number;
   person?: string;
@@ -4196,12 +4198,25 @@ function whereInQueue(place: (t: Task) => Placed, offLine: OffLine, file: Offlin
 }
 
 /** One task as the queue has it: ranked (in the queue: its place, its why, its own turn), else as it stands among the lines alone. */
-function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, file: OfflineFile, state: "next" | "parked", t: Task, r?: Ranked, pos?: number, holds?: QueueHolds): QueueItem {
-  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...(state === "parked" ? laterPart(t) : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t), ...((m) => (m ? { review: m } : {}))(queueMark(t)), ...((x) => (x ? { result: x } : {}))(leftByResult(t)) };
+function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, file: OfflineFile, state: "next" | "parked", t: Task, r?: Ranked, pos?: number, holds?: QueueHolds, aside?: Aside): QueueItem {
+  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...(state === "parked" ? laterPart(tree, t, aside) : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t), ...((m) => (m ? { review: m } : {}))(queueMark(t)), ...((x) => (x ? { result: x } : {}))(leftByResult(t)) };
 }
 
-/** When a task put aside over its images, or over what did not go just then, is tried again (core/putoff.ts): none of any other put aside. */
-function laterPart(t: Task): Pick<QueueItem, "later"> {
+/**
+ * When a task put aside over its images, or over what did not go just then, is tried again (core/putoff.ts): none of any
+ * other put aside. `a`: one only held out of the queue beside them (core/queue.ts Aside) — what it waits for, in the
+ * same words.
+ */
+function laterPart(tree: Tree, t: Task, a?: Aside): Pick<QueueItem, "later"> {
+  if (a) {
+    const says = {
+      browser: () => phrase(tree.lang, "browser.none.later", { time: humanWhen(new Date(a.until).toISOString(), tree.lang), n: a.tries, since: humanWhen(a.since ?? "", tree.lang) }),
+      asked: () => phrase(tree.lang, "browser.none.archive", { title: a.title ?? "", time: humanWhen(new Date(a.until).toISOString(), tree.lang) }),
+      archive: () => phrase(tree.lang, "archive.silent.later", { host: a.host ?? "", n: a.tries, time: humanWhen(new Date(a.until).toISOString(), tree.lang) }),
+      asleep: () => phrase(tree.lang, "archive.asleep.later", { host: a.host ?? "", time: humanWhen(new Date(a.until).toISOString(), tree.lang) }),
+    }[a.why]();
+    return { later: { at: new Date(a.until).toISOString(), tries: a.tries, ...(a.since ? { since: a.since } : {}), says } };
+  }
   const at = retryAt(t);
   const p = t.postponed ?? t.putOff;
   const aside = imagesAside(t);
@@ -4325,10 +4340,10 @@ function bookPart(tree: Tree, t: Task): { book?: string } {
   return book ? { book } : {};
 }
 
-/** The tasks put aside (parked, not back by their date): after the queue, by their IDs — no place in it. */
-function parkedTasks(tree: Tree): Task[] {
+/** The tasks put aside (parked, not back by their date) and those only held out of the queue beside them: after the queue, by their IDs — no place in it. */
+function parkedTasks(tree: Tree, aside: ReadonlyMap<string, Aside>): Task[] {
   const today = now().slice(0, 10);
-  return tree.list<Task>("task").filter((t) => effectiveState(t, today) === "parked");
+  return tree.list<Task>("task").filter((t) => aside.has(t.id) || effectiveState(t, today) === "parked");
 }
 
 /**
@@ -4338,8 +4353,8 @@ function parkedTasks(tree: Tree): Task[] {
  * the lines — and after STROM_LIVE_QUEUE_MS (10 s) for what changes beside them (an archive left alone for a while).
  * rev: the fingerprint of the queue's order and of the research (the app keeps its pages while it stays).
  */
-const rankedCache = ofFolder(new Map<string, { at: number; key: string; ranked: Ranked[]; parked: Task[]; rev: string }>());
-function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[]; parked: Task[]; rev: string; key: string } {
+const rankedCache = ofFolder(new Map<string, { at: number; key: string; ranked: Ranked[]; parked: Task[]; aside: Map<string, Aside>; rev: string }>());
+function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[]; parked: Task[]; aside: Map<string, Aside>; rev: string; key: string } {
   const mtime = (file: string) => {
     try {
       return String(fs.statSync(file).mtimeMs);
@@ -4353,11 +4368,12 @@ function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[
   const had = rankedCache.get(tree.root);
   if (had && had.key === key && Date.now() - had.at < Number(tree.env.STROM_LIVE_QUEUE_MS ?? 10_000)) return had;
   // the order strom run takes them (core/queue.ts runOrder): a story at its turn, the tasks of history by their pace
-  const ranked = runOrder(tree, tree.list<Task>("task"), settings.strategy(tree.config));
+  const aside = new Map<string, Aside>();
+  const ranked = runOrder(tree, tree.list<Task>("task"), settings.strategy(tree.config), aside);
   // what a page needs, kept with the order: a page asked again reads no task of the research (thousands of files)
-  const parked = parkedTasks(tree);
-  const rev = crypto.createHash("sha256").update([h, ranked.map((r) => r.task.id).join(","), parked.map((t) => t.id).join(",")].join("|")).digest("hex").slice(0, 16);
-  const made = { at: Date.now(), key, ranked, parked, rev };
+  const parked = parkedTasks(tree, aside);
+  const rev = crypto.createHash("sha256").update([h, ranked.map((r) => r.task.id).join(","), parked.map((t) => `${t.id}${aside.has(t.id) ? `@${aside.get(t.id)!.until}` : ""}`).join(",")].join("|")).digest("hex").slice(0, 16);
+  const made = { at: Date.now(), key, ranked, parked, aside, rev };
   rankedCache.set(tree.root, made);
   return made;
 }
@@ -4374,10 +4390,10 @@ function recordFolders(root: string): string {
 }
 
 /** The agent's queue in its order, for the user (records by their names), and how many more there are. */
-function queue(tree: Tree, ranked: Ranked[], parked: Task[], all: Scope[], offLine: OffLine, holds?: QueueHolds): { queue: QueueItem[]; queueMore: number } {
+function queue(tree: Tree, ranked: Ranked[], parked: Task[], all: Scope[], offLine: OffLine, holds?: QueueHolds, aside?: ReadonlyMap<string, Aside>): { queue: QueueItem[]; queueMore: number } {
   const place = placer(tree, all);
   const file = readOffline(tree);
-  const shown = [...ranked.slice(0, QUEUE_NEXT).map((r, i) => queueItem(tree, place, offLine, file, "next", r.task, r, i + 1, holds)), ...parked.slice(0, QUEUE_PARKED).map((t) => queueItem(tree, place, offLine, file, "parked", t, undefined, undefined, holds))];
+  const shown = [...ranked.slice(0, QUEUE_NEXT).map((r, i) => queueItem(tree, place, offLine, file, "next", r.task, r, i + 1, holds)), ...parked.slice(0, QUEUE_PARKED).map((t) => queueItem(tree, place, offLine, file, "parked", t, undefined, undefined, holds, aside?.get(t.id)))];
   return { queue: shown, queueMore: ranked.length + parked.length - shown.length };
 }
 
@@ -4552,7 +4568,7 @@ export function queuePage(
   const counts: QueuePageCounts = { kind: kindCounts(base.filter((e) => inLines(e) && mine(e)).map((e) => e.t)), research };
   const page = rows.slice(ask.from, ask.from + ask.count);
   const holds = page.length ? queueHolds(tree, settings) : undefined;
-  const items = page.map((e) => queueItem(tree, place, offLine, file, e.r ? "next" : "parked", e.t, e.r, e.pos, holds));
+  const items = page.map((e) => queueItem(tree, place, offLine, file, e.r ? "next" : "parked", e.t, e.r, e.pos, holds, e.r ? undefined : order.aside.get(e.t.id)));
   const end = ask.from + page.length;
   const answer = { items, total: rows.length, from: ask.from, ...(end < rows.length ? { next: end } : {}), rev: order.rev, counts, ...theirsBeside(tree, items) };
   if (!found) return answer;
@@ -4718,9 +4734,9 @@ function queueTask(tree: Tree, settings: Settings, id: string): QueueItem | unde
   const t = tree.get<Task>(id);
   if (!t) return undefined;
   const all = scopes(tree);
-  const { ranked } = rankedNow(tree, settings, head(tree.root));
+  const { ranked, aside } = rankedNow(tree, settings, head(tree.root));
   const at = ranked.findIndex((x) => x.task.id === id);
-  return queueItem(tree, placer(tree, all), settings.offLine(tree.config), readOffline(tree), t.state === "parked" ? "parked" : "next", t, ranked[at], at < 0 ? undefined : at + 1, queueHolds(tree, settings));
+  return queueItem(tree, placer(tree, all), settings.offLine(tree.config), readOffline(tree), t.state === "parked" || aside.has(id) ? "parked" : "next", t, ranked[at], at < 0 ? undefined : at + 1, queueHolds(tree, settings), aside.get(id));
 }
 
 /** At most this many books in /status books (the rest counted in `more`). */
@@ -5105,7 +5121,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // the fingerprint of every person's places among the lines (GET /directions/people places): none in an archive
     ...(archive ? {} : { directions: { rev: timed("directions rev", () => directionsRevAt(tree, last.head)) } }),
     // an archive: nobody works on it — its tasks put aside are no queue, nothing spent (Milan's decision, 2026-10-03)
-    ...(archive ? { queue: [], queueMore: 0 } : timed("queue", () => queue(tree, ranked, order?.parked ?? [], all, settings.offLine(tree.config), queueHolds(tree, settings, takers ?? (() => undefined))))),
+    ...(archive ? { queue: [], queueMore: 0 } : timed("queue", () => queue(tree, ranked, order?.parked ?? [], all, settings.offLine(tree.config), queueHolds(tree, settings, takers ?? (() => undefined)), order?.aside))),
     // how many tasks of the queue each line and branch has (the labels; the tasks themselves: GET /queue)
     // review: the tasks marked to look at again that wait outside the queue (spec 194 V2; the person's own stay in it)
     queueCounts: { ...queueCounts(ranked, order?.parked.length ?? 0, order?.rev, takers), ...(archive ? {} : { review: waitingForReview(tree.list<Task>("task")) }) },
@@ -12506,7 +12522,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           if (t.state === "doing") return { code: 409, body: refusal(`${id} is in progress: its session decides it`, "queue.doing", { task: id }) };
           if (isHanded(t)) return handedOver(t);
           const from: Task["state"][] = how === "park" ? ["open"] : how === "drop" ? ["open", "parked"] : ["parked", "dropped"];
-          if (!from.includes(t.state)) return { code: 409, body: { ...refusal(`${id} is ${t.state}: ${how} takes a task that is ${from.join(" or ")}`, "queue.state", { task: id, state: t.state }), task: id, state: t.state } };
+          // only held out of the queue beside those put aside (GET /queue: parked, with later): what holds it looked at anew
+          const held = how === "wake" && t.state === "open" ? rankedNow(tree, new Settings(env, {}), headHere()).aside.get(id) : undefined;
+          if (held?.why === "asked") return { code: 409, body: { ...refusal(`${id} waits for the decision about ${held.host}: only on the computer`, "queue.permission", { task: id }), hosts: [held.host] } };
+          if (!from.includes(t.state) && held?.why !== "browser" && held?.why !== "archive") return { code: 409, body: { ...refusal(`${id} is ${t.state}: ${how} takes a task that is ${from.join(" or ")}`, "queue.state", { task: id, state: t.state }), task: id, state: t.state } };
           // put aside for the person's decision about an archive: that decision brings it back (strom allow, the
           // computer's), never a wake from the app — it would forget what it waits for
           if (how === "wake" && t.awaitsPermission)
@@ -13907,7 +13926,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (t?.type === "task" && !t.retracted && isHanded(t)) return handedOver(t);
     const item = t?.type === "task" && !actsAsArchive(tree) ? laterItem(tree, t, new Settings(env, {}).shared()?.value) : undefined;
     if (!item) return { code: 404, body: refusal(`${id} is not put aside over images now`, "waiting.none", { id }) };
-    return { code: 200, body: { item: { ...item, ...laterPart(t!) }, rev: headHere() } };
+    return { code: 200, body: { item: { ...item, ...laterPart(tree, t!) }, rev: headHere() } };
   };
 
   /** No such send asked about now: answered (here, in the terminal), or no longer asked. */

@@ -34,6 +34,25 @@ export function retryAt(t: Pick<Task, "parkedUntil" | "postponed" | "putOff">): 
   return Number.isFinite(at) ? at : undefined;
 }
 
+const MINUTE = 60_000;
+
+/** How long all the tries take (ms). */
+export const allSteps = (steps: readonly number[]): number => steps.reduce((sum, m) => sum + m, 0) * MINUTE;
+
+/** Are the tries all gone, and the time between them too? */
+export const triesGone = (x: { since: string; tries: number }, steps: readonly number[], now: number): boolean => x.tries > steps.length && now - Date.parse(x.since) >= allSteps(steps);
+
+/** The task's own tries that gave nothing, one more now (Task.tried): what an older strom counted by the cause goes on. */
+export function oneMore(t: Pick<Task, "tried" | "postponed" | "putOff">, now: number): NonNullable<Task["tried"]> {
+  const was = [t.tried, t.putOff, t.postponed].find((x) => !!x && x.tries > 0);
+  return { since: was?.since ?? new Date(now).toISOString(), tries: (was?.tries ?? 0) + 1 };
+}
+
+/** The tries a person and an agent are told: the cause's or the task's own, the more of them, since the first. */
+export function triesSaid(cause: { since: string; tries: number }, own: { since: string; tries: number } | undefined): { since: string; tries: number } {
+  return own ? { since: own.since < cause.since ? own.since : cause.since, tries: Math.max(own.tries, cause.tries) } : { since: cause.since, tries: cause.tries };
+}
+
 /** A task without what its wait or its park kept. */
 export function bare(t: Task): Omit<Task, "state"> {
   const { state: _st, waitingOn: _w, awaits: _a, awaitsCheck: _c, awaitsPermission: _p, awaitsBrowser: _b, wait: _x, sent: _s, parkedFor: _f, parkedUntil: _u, parkedReason: _r, postponed: _pp, putOff: _po, ...rest } = t;

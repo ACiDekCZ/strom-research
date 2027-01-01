@@ -18,7 +18,7 @@ import { pageToSave } from "./imagepages.ts";
 import { keptPages } from "./imageat.ts";
 import type { Unsaved } from "./idlesessions.ts";
 import { askTrouble, levelAt } from "./archivetrouble.ts";
-import { bare } from "./putoff.ts";
+import { bare, oneMore, triesGone } from "./putoff.ts";
 import { phrase } from "./phrases.ts";
 import { runs } from "../cli/format.ts";
 import { humanWhen } from "../cli/human.ts";
@@ -83,23 +83,25 @@ export function afterUnsaved(tree: Tree, t: Task, own: AgentSaveWait, o: { steps
   if (!held && !base && !own.saves.some((r) => (r.given ?? 1) > 1)) return open(0);
   const tries = (base?.tries ?? 0) + 1;
   const from = Math.min(o.from ?? o.now, o.now);
-  const all = o.steps.reduce((sum, m) => sum + m, 0) * MINUTE;
+  // the task's own tries beside those of these images: no browser the time before, its images not saved now (core/putaside.ts)
+  const own1 = oneMore(saved ? {} : t, o.now);
   const b = tree.get<RecordSet>(own.recordset);
   const book = b ? `${b.id} ${b.title}` : own.recordset;
   // all the tries gone, and the time between them (one returned before its time gives nothing up early)
-  if (tries > o.steps.length && o.now - Date.parse(since) >= all) {
+  if (triesGone({ since, tries }, o.steps, o.now) || triesGone(own1, o.steps, o.now)) {
     // from the page of the first image missing, whichever of them the browser held back
     const first = own.saves.find((r) => r.n === own.missing[0]) ?? held ?? own.saves[0]!;
     const waitingOn = phrase(tree.lang, held ? "browser.gaveup.held" : "browser.gaveup", { images, book, url: first.url, host: held?.host ?? first.host, n: tries, since: humanWhen(since, tree.lang) });
-    return { how: "hand", task: { ...rest, state: "waiting", awaits: t.awaits, waitingOn } as Task, ...(held ? { held } : {}), tries, since };
+    return { how: "hand", task: { ...rest, state: "waiting", awaits: t.awaits, waitingOn, tried: own1 } as Task, ...(held ? { held } : {}), tries, since };
   }
-  if (from + o.steps[Math.min(tries, o.steps.length) - 1]! * MINUTE <= o.now) return open(tries);
-  return putAside(tree, t, kept(tries), { steps: o.steps, now: from }, own.saves[0]!.host);
+  const counted = { ...t, tried: own1 };
+  if (from + o.steps[Math.min(Math.max(tries, own1.tries), o.steps.length) - 1]! * MINUTE <= o.now) return ((x) => ({ ...x, task: { ...x.task, tried: own1 } as Task }))(open(tries));
+  return putAside(tree, counted, kept(tries), { steps: o.steps, now: from }, own.saves[0]!.host);
 }
 
 /** Put aside until the next try's time, from `now`: after so many tries so far. */
 function putAside(tree: Tree, t: Task, p: Unsaved, o: { steps: number[]; now: number }, host: string): AfterUnsaved {
-  const until = new Date(o.now + o.steps[Math.min(Math.max(p.tries, 1), o.steps.length) - 1]! * MINUTE).toISOString();
+  const until = new Date(o.now + o.steps[Math.min(Math.max(p.tries, t.tried?.tries ?? 0, 1), o.steps.length) - 1]! * MINUTE).toISOString();
   const b = tree.get<RecordSet>(p.recordset);
   const parkedReason = phrase(tree.lang, p.why === "held" && host ? "browser.later.held" : "browser.later", { images: p.images, book: b ? `${b.id} ${b.title}` : p.recordset, host, n: p.tries, time: humanWhen(until, tree.lang) });
   return { how: "later", task: { ...bare(t), state: "parked", parkedUntil: until.slice(0, 10), parkedReason, postponed: { until, ...p } } as Task, tries: p.tries, since: p.since, until };
@@ -119,13 +121,13 @@ export function afterIdle(tree: Tree, t: Task, p: Unsaved, o: { steps: number[];
   const n = ns.find((x) => !have.has(x)) ?? ns[0];
   const url = n !== undefined ? pageToSave(tree, p, n) : b?.url;
   const host = url && URL.canParse(url) ? new URL(url).hostname : "";
-  const all = o.steps.reduce((sum, m) => sum + m, 0) * MINUTE;
+  const own = oneMore(t, o.now);
   // all the tries gone: by hand, where its page is known
-  if (b && host && tries > o.steps.length && o.now - Date.parse(p.since) >= all) {
+  if (b && host && (triesGone({ since: p.since, tries }, o.steps, o.now) || triesGone(own, o.steps, o.now))) {
     const waitingOn = phrase(tree.lang, "browser.gaveup", { images: p.images, book: `${b.id} ${b.title}`, url: url!, n: tries, since: humanWhen(p.since, tree.lang) });
-    return { how: "hand", task: { ...bare(t), state: "waiting", awaits: { recordset: b.id, images: p.images, folder: inboxFolderFor(b) }, waitingOn } as Task, tries, since: p.since };
+    return { how: "hand", task: { ...bare(t), state: "waiting", awaits: { recordset: b.id, images: p.images, folder: inboxFolderFor(b) }, waitingOn, tried: own } as Task, tries, since: p.since };
   }
-  return putAside(tree, t, { ...p, tries }, o, host);
+  return putAside(tree, { ...t, tried: own }, { ...p, tries }, o, host);
 }
 
 /** The saves of these tasks not taken: over — the next try gives each image its script anew. */

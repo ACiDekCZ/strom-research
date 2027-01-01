@@ -54,7 +54,7 @@ import { clockUp } from "../core/net.ts";
 import { retryAt } from "../core/putoff.ts";
 import { endedOutside, endedSessions, idleParkReason, idleSessions, MAX_IDLE_SESSIONS, sessionWrites, stillUnsaved } from "../core/idlesessions.ts";
 import { afterIdle } from "../core/saveagain.ts";
-import { afterSilence, settlePutOff, silentArchive, underQuestion } from "../core/putaside.ts";
+import { afterSilence, knownSilent, settlePutOff, silentArchive, silentInRow, underQuestion } from "../core/putaside.ts";
 import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../core/webfull.ts";
 import { resolveResearch } from "./research.ts";
 import { AFTER_SESSION_MS, gedFile, unreadableLines, writeGedcoms, writeTreeGed } from "./output.ts";
@@ -2400,12 +2400,15 @@ register(
           if (codexSandbox) out(ui(lang, "ui.run.parked.denied.codex"));
         }
         const idle = back && back.state === "open" && !parkDenied ? idleSessions(after, task.id) : 0;
+        // an archive that did not answer, known already to be down or met so by the session before: no second session for it
+        const met = idle >= 1 ? silentArchive(after, task.id) : undefined;
+        const early = !!met && idle < MAX_IDLE_SESSIONS && (knownSilent(after.list<Task>("task"), met.host) || silentInRow(after, met.host) >= MAX_IDLE_SESSIONS) && !permissionWait(after, back!, undefined, { queue: true }) && !stillUnsaved(after, back!);
         // its images wait for the person's decision about an archive: said, so the decision wakes it
         const decision = idle >= MAX_IDLE_SESSIONS ? permissionWait(after, back!, undefined, { queue: true }) : undefined;
         // images its browser did not save are still to come: put aside by their times alone, back by itself (core/saveagain.ts)
         const images = idle >= MAX_IDLE_SESSIONS && !decision ? stillUnsaved(after, back!) : undefined;
         const quiet = decision && askQuietUntil(after.env, decision.hosts, permissionQuestions(after.env)) !== undefined;
-        const silent = idle >= MAX_IDLE_SESSIONS && !decision && !images ? silentArchive(after, task.id) : undefined;
+        const silent = early || (idle >= MAX_IDLE_SESSIONS && !decision && !images) ? met : undefined;
         const down = silent ? afterSilence(after, back!, { host: silent.host }, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() }) : undefined;
         if (images) {
           const x = afterIdle(after, back!, images, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() });
@@ -2416,22 +2419,21 @@ register(
             reason: `${idle} sessions in a row recorded nothing for it`,
           });
           out(`  · ${task.id}: ${why}`);
-        } else if (down?.task) {
-          // the archive did not answer, its fetches say so: tried again by itself (core/putaside.ts)
-          update<Task>(after, task.id, "task", () => down.task!, {
-            op: "task.park",
-            summary: `${task.id} put aside until ${down.x.until}: ${silent!.host} did not answer (tries: ${down.x.tries})`,
-            reason: `${idle} sessions in a row recorded nothing for it`,
+        } else if (down) {
+          // the archive did not answer, its fetches say so: tried again by itself, one task for all of its (core/putaside.ts)
+          const asks = down.x.how === "hand";
+          update<Task>(after, task.id, "task", () => down.task, {
+            op: asks ? "task.wait" : "task.park",
+            summary: asks ? `${task.id} wait: ${silent!.host} did not answer, every try gone` : `${task.id} put aside until ${down.x.until}: ${silent!.host} did not answer (tries: ${down.x.tries})`,
+            reason: `${idle === 1 ? "a session" : `${idle} sessions in a row`} recorded nothing for it`,
           });
-          out(`  · ${task.id}: ${down.task.parkedReason!}`);
+          out(`  · ${task.id}: ${down.task.waitingOn ?? down.task.parkedReason!}`);
         } else if (idle >= MAX_IDLE_SESSIONS && quiet) {
           update<Task>(after, task.id, "task", (t) => underQuestion(after, t, decision!), { op: "task.park", summary: `${task.id} put aside: no browser for the agent at ${decision!.hosts.join(", ")}` });
           out(`  · ${task.id}: ${after.get<Task>(task.id)!.parkedReason!}`);
         } else if (idle >= MAX_IDLE_SESSIONS) {
           const why = idleParkReason(idle, task.id);
-          // (every try at an archive that did not answer gone: their count stays with it, never begun anew — settlePutOff)
-          const tried = down ? { putOff: { why: "archive" as const, until: down.x.until, since: down.x.since, tries: down.x.tries, host: silent!.host } } : {};
-          update<Task>(after, task.id, "task", ({ parkedFor: _f, parkedUntil: _u, putOff: _p, ...t }) => ({ ...t, state: "parked", parkedReason: why, ...tried, ...(decision ? { awaitsPermission: decision } : {}) }), {
+          update<Task>(after, task.id, "task", ({ parkedFor: _f, parkedUntil: _u, putOff: _p, ...t }) => ({ ...t, state: "parked", parkedReason: why, ...(decision ? { awaitsPermission: decision } : {}) }), {
             op: "task.park",
             summary: `${task.id} park: ${idle} sessions without a result`,
             reason: why,

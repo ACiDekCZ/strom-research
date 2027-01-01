@@ -9,7 +9,8 @@
 import { now, type Tree } from "./tree.ts";
 import { normId } from "./records.ts";
 import { UsageError } from "./errors.ts";
-import { restoredTurn, turnWas } from "./queue.ts";
+import { heldCauses, restoredTurn, turnWas } from "./queue.ts";
+import { backAgain, causeOf, type Cause } from "./putaside.ts";
 import { isHanded } from "./handover.ts";
 import type { Session, Task } from "./model.ts";
 
@@ -161,6 +162,8 @@ export function stateChanged(t: Task, state: Task["state"], fields: Partial<Task
   if (!fields.postponed) delete next.postponed;
   // …and what was to go later by itself (core/putaside.ts)
   if (!fields.putOff) delete next.putOff;
+  // (its own tries go on through any change but its end: core/session.ts once a session of it recorded something)
+  if (state === "done" || state === "dropped" || ("tried" in fields && !fields.tried)) delete next.tried;
   // handed over once and changed by an older strom since (core/handover.ts): no longer
   delete next.handed;
   if (state !== "dropped" || !fields.droppedBy) delete next.droppedBy;
@@ -218,6 +221,9 @@ export function bulkQueue(
     const stamp = now();
     const ended = tree.list<Session>("session").filter((s) => s.state !== "open" && s.task);
     const order = how === "next" || how === "last" || how === "default" || how === "restore";
+    // returned by the person: what stopped them is looked at anew, for every task it stopped (core/putaside.ts backAgain)
+    const held = how === "wake" && opts.person ? heldCauses(tree) : () => undefined;
+    const causes = new Map<string, Cause>();
     const taken = items.flatMap((it) => {
       const t = tree.get<Task>(it.id);
       if (!t || t.type !== "task" || t.retracted) {
@@ -250,7 +256,8 @@ export function bulkQueue(
       }
       const verb = how as "park" | "drop" | "wake";
       // a new wording proposed for a transcript: the person's decision takes it up, never a wake
-      if (!FROM[verb].includes(t.state) || (verb === "wake" && t.proposal)) {
+      const cause = how === "wake" && opts.person ? (causeOf(t) ?? held(t)) : undefined;
+      if ((!FROM[verb].includes(t.state) && !(cause && t.state === "open")) || (verb === "wake" && t.proposal)) {
         skipped.push({ task: t.id, code: "queue.state", state: t.state });
         return [];
       }
@@ -259,6 +266,7 @@ export function bulkQueue(
         skipped.push({ task: t.id, code: "queue.permission", state: t.state, hosts: t.awaitsPermission.hosts });
         return [];
       }
+      if (cause) causes.set(cause.why === "archive" ? cause.host : "", cause);
       return [{ it, t }];
     });
     // next in the order given: the first the newest choice (the last chosen first), all of them after any choice before
@@ -293,7 +301,7 @@ export function bulkQueue(
       }
       const state: Task["state"] = how === "park" ? "parked" : how === "drop" ? "dropped" : "open";
       const fields: Partial<Task> = how === "park" && opts.until ? { parkedUntil: opts.until } : how === "drop" && opts.person ? { droppedBy: "person" } : {};
-      changed.push({ ...stateChanged(t, state, fields, opts.reason?.trim()), updated: stamp });
+      changed.push({ ...stateChanged(t, state, how === "wake" && opts.person ? { ...fields, tried: undefined } : fields, opts.reason?.trim()), updated: stamp });
       done.push({ task: t.id, state, was: stateWas(t) });
     }
     if (!changed.length) return { done, skipped };
@@ -313,6 +321,7 @@ export function bulkQueue(
     // states given back: said so (not "their turn as it was")
     const back = op === "task.restore";
     tree.putMany(changed, [], { op, targets: ids, summary: back ? `bulk back: ${ids.length} tasks back as they were, the person's choice (${named})` : `bulk ${how}: ${ids.length} tasks ${said[how]} (${named})`, ...(opts.reason?.trim() && !order ? { reason: opts.reason.trim() } : {}) });
+    for (const c of causes.values()) backAgain(tree, c, { why: "the person returned one of its tasks", person: true });
     return { done, skipped };
   });
 }

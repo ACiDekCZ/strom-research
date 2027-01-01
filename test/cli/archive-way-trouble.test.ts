@@ -167,7 +167,7 @@ test("K2.2 no browser connected: one question for the archive with both tasks, n
     assert.match(r.out, /Testovací archiv lets its images out only through the agent's browser, and it has none now: nothing for the user yet/);
     assert.deepEqual(items(w), []);
     assert.match((await w.ok(["brief", "T1"], agent)).out, /no browser for the agent now — strom looks for it by itself/);
-    assert.match((await w.ok(["task", "next"], agent)).out, /only through the agent's browser, and it has none now — strom looks for it by itself/);
+    assert.match((await w.ok(["task", "next"], agent)).out, /2 more wait for the next try, .* \(T0001, T0002\): no browser of the agent's is connected — looked for once then, .*; nothing for the user/);
     looked(w);
     // the brief says the same, and a run takes no task that stands on it
     const brief = (await w.ok(["brief", "T1"], agent)).out;

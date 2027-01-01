@@ -997,10 +997,17 @@ export interface Task extends BaseRecord {
    * or an archive or a catalogue that did not answer — the tries so far, since when, and when the next one is due
    * (`parkedUntil` its day while the task lies put aside). `url`: the catalogue's page; `on`: the
    * agent's words of the images it waits for (`awaits`), the person's once their time comes. Kept while the task is at work
-   * and while it waits for the person once every try is gone; gone with any other word on the task. Optional: an older
+   * and while it waits for the person once every try is gone; gone with any other word on the task. The tries are the
+   * cause's — of all its tasks, one of them looks for all; `at`: when the last look was. Optional: an older
    * strom keeps it and goes by the day.
    */
-  putOff?: { why: "browser" | "archive"; until: string; since: string; tries: number; host?: string; url?: string; on?: string };
+  putOff?: { why: "browser" | "archive"; until: string; since: string; tries: number; host?: string; url?: string; on?: string; at?: string };
+  /**
+   * The task's own tries that gave nothing, one after another whatever stopped them (no browser, one archive, another,
+   * images not saved) and since when: a cause that changes begins no count anew. Gone once a session of it recorded
+   * something, it is done or given up, or the person returns it. Optional: an older strom keeps it and counts by the cause.
+   */
+  tried?: { since: string; tries: number };
   /**
    * A task of history for these kinds of events alone (strom history align: a kind turned on, looked for where the
    * history was looked for without it). Optional: an older strom keeps it and looks for every kind.

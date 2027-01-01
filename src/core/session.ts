@@ -30,7 +30,7 @@ import { PROFILES } from "../agents/profiles.ts";
 import { readCodexConfig } from "../agents/effort.ts";
 import { giveBackEnded } from "./signedwait.ts";
 import { clearSessionWait, permissionWait } from "./archivewait.ts";
-import { underQuestion } from "./putaside.ts";
+import { answeredIn, backAgain, silentIn, underQuestion } from "./putaside.ts";
 import { clearBrowserNext } from "./browsernext.ts";
 import { forgetLeftAlone } from "./leftalone.ts";
 import { endedNote } from "./endednote.ts";
@@ -688,6 +688,9 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
   const closed = tree.withTreeLock(() => {
     s = tree.get<Session>(s.id) ?? s;
     const task = s.task ? tree.get<Task>(s.task) : undefined;
+    // what it recorded, and the archives put off that answered it: for every task of theirs (core/putaside.ts)
+    const wrote = !!task && sessionWrites(tree, s.id) > 0;
+    const answers = wrote ? answeredIn(tree, s) : [];
     if (task && task.state === "doing") {
       if (!input.continueTask && !input.interrupted)
         throw new UsageError(`task ${task.id} is still in progress`, {
@@ -706,8 +709,9 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
           : { op: "task.wait", targets: [task.id, s.id], summary: `${task.id} waits for the person's decision on ${decision.hosts.join(", ")}` });
       } else {
         const back: Task = { ...onceDone(task), state: "open", notes: [...task.notes, note], updated: now() };
-        // it recorded something: the archive that did not answer another day is no try of this one (core/putaside.ts)
-        if (back.putOff?.why === "archive" && sessionWrites(tree, s.id) > 0) delete back.putOff;
+        // it recorded something: the tries of it that gave nothing begin anew (core/putaside.ts)
+        if (wrote) delete back.tried;
+        if (wrote && back.putOff?.why === "archive" && silentIn(tree, s.id) !== back.putOff.host) delete back.putOff;
         tree.put(back, { op: "task.continue", targets: [task.id, s.id], summary: `${task.id} back to the queue` });
       }
     } else if (task && task.state === "waiting") {
@@ -735,6 +739,10 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
         if (x.held) asks = { id: task.id, x, shared: settings.shared()?.value };
       }
     }
+    for (const host of answers) backAgain(tree, { why: "archive", host }, { why: `${host} answers again`, exact: true });
+    // put off at its end, something recorded before: this try of its is the first
+    const off = wrote && task ? tree.get<Task>(task.id) : undefined;
+    if (off?.tried && off.tried.tries > 1) tree.put({ ...off, tried: { since: off.putOff?.at ?? now(), tries: 1 }, updated: now() } as Task, { op: "task.edit", targets: [off.id], summary: `${off.id}: its session recorded something, its tries counted anew` });
     // a session on the places: what it did counted by strom (identified, verified, asked …) before the agent's words
     const counts = task?.origin === PLACES_IDENTIFY_ORIGIN ? placesSessionCounts(tree, s.id) : "";
     if (counts) input = { ...input, summary: input.summary.trim() ? `${counts} — ${input.summary.trim()}` : counts };

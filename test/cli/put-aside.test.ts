@@ -8,91 +8,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { World, hasGit, notBusy } from "../helpers.ts";
-import { fixedClock } from "../fixed-clock.ts";
-import { Tree } from "../../src/core/tree.ts";
-import { archiveQuestions } from "../../src/core/archiveasks.ts";
+import { hasGit, notBusy } from "../helpers.ts";
 import { loadArchives } from "../../src/core/terms.ts";
 import { settlePutOff, silentArchive } from "../../src/core/putaside.ts";
 import { waitingFor } from "../../src/core/waiting.ts";
-import { nextAgain, taskQueue } from "../../src/commands/tasks.ts";
+import { nextAgain } from "../../src/commands/tasks.ts";
 import { appendMetric } from "../../src/core/metrics.ts";
 import type { Session, Task } from "../../src/core/model.ts";
 import { runner } from "./save-postponed.helpers.ts";
+import { AGENT, ALL, H, OPEN, empty, extension, fetched, lab, opens, opts } from "./put-aside.helpers.ts";
 import { ask } from "./handover-app.helpers.ts";
 import { encodeJpeg } from "../../src/image/jpeg-encode.ts";
 import { page } from "../scanpages.ts";
-
-const opts = { skip: !hasGit };
-const AGENT = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "lhotak-hleda" };
-const H = 3600_000;
-const SHUT = "www.archiv-lhota.example";
-const OPEN = "katalog.lhota.example";
-const ALL = ["T0001", "T0002", "T0003", "T0004"];
-
-interface Lab {
-  w: World;
-  tree: () => Tree;
-  task: (id: string) => Task;
-  later: (ms: number) => void;
-  /** What the person is asked, anywhere: items of What waits, the archives' questions. */
-  asked: () => string[];
-  queue: () => string[];
-}
-
-/** T1–T3: images of an archive only a browser goes to; T4: a book elsewhere. `browser`: the extension is in a browser here. */
-async function lab(o: { browser: boolean }, f: (x: Lab) => Promise<void>): Promise<void> {
-  const w = new World();
-  let clock = fixedClock();
-  Object.assign(w.env, clock.env);
-  try {
-    await w.withTree("Lhotákovi");
-    const file = path.join(w.dir, "archives-test.json");
-    fs.writeFileSync(file, JSON.stringify({ archives: [{ host: SHUT, name: "Archiv Lhota", level: "restricted", browserOnly: true, checked: "2026-11-01" }, { host: OPEN, name: "Katalog Lhota", level: "open", checked: "2026-11-01" }] }));
-    w.env.STROM_ARCHIVES_FILE = file;
-    if (o.browser) extension(w);
-    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", `https://${SHUT}/kniha/11`]); // B1
-    await w.ok(["recordset", "add", "Lhota O 1784–1820", "--url", `https://${SHUT}/kniha/12`]); // B2
-    await w.ok(["recordset", "add", "Lhota Z 1784–1820", "--url", `https://${OPEN}/kniha/13`]); // B3
-    for (const [n, b] of [[1, "B1"], [2, "B2"], [3, "B1"], [4, "B3"]] as const) await w.ok(["task", "add", `Křest Jana 180${n}`, "--level", "link", "--where", b, "--why", "a", "--done-when", "b", "--anyway"]);
-    const tree = () => Tree.open(w.cwd, w.env);
-    await f({
-      w,
-      tree,
-      task: (id) => tree().get<Task>(id)!,
-      later: (ms) => {
-        const at = Date.now() + ms;
-        clock.stop();
-        clock = fixedClock(at);
-        Object.assign(w.env, clock.env);
-      },
-      asked: () => [...waitingFor(tree()).map((x) => `${x.item.kind} ${x.item.id}`), ...archiveQuestions(tree()).map((q) => `question ${q.host}`)],
-      queue: () => taskQueue(tree(), {}).map((t) => t.id).sort(),
-    });
-  } finally {
-    clock.stop();
-    w.cleanup();
-  }
-}
-
-/** The Claude in Chrome extension in a profile of this computer's Chrome: the browser strom keeps. */
-function extension(w: World): void {
-  const home = w.env.HOME!;
-  const dir =
-    process.platform === "darwin"
-      ? path.join(home, "Library", "Application Support", "Google", "Chrome")
-      : process.platform === "win32"
-        ? path.join(w.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "Google", "Chrome", "User Data")
-        : path.join(home, ".config", "google-chrome");
-  fs.mkdirSync(path.join(dir, "Default", "Extensions", "fcoeoabgfenejglbffodgkkbkcdhcgfn"), { recursive: true });
-}
-
-/** The agent's browser opened a page in the research. */
-async function opens(w: World): Promise<void> {
-  const post = JSON.stringify({ session_id: "agent-1", cwd: w.cwd, hook_event_name: "PostToolUse", tool_name: "mcp__claude-in-chrome__navigate", tool_input: { url: "https://lhota-katalog.example.org/", tabId: 7 }, tool_use_id: "n1" });
-  assert.equal((await w.run(["net", "web", "--hook"], { stdin: post, env: AGENT })).code, 0);
-}
 
 test("no browser connected: put aside 1 h, 6 h, 24 h, nobody asked; one task looks for all that go only through it; the person's once, after the last try — and still looked for once a day", opts, async () => {
   await lab({ browser: true }, async ({ w, task, later, asked, queue, tree }) => {
@@ -124,7 +51,7 @@ test("no browser connected: put aside 1 h, 6 h, 24 h, nobody asked; one task loo
     later(24 * H + 60_000);
     assert.match(await none("T1"), /no browser in 4 tries: the user is asked to connect one now/);
     assert.equal(task("T0001").state, "waiting");
-    assert.match(task("T0001").waitingOn!, /v žádném pokusu nebyl připojený \(pokusů: 4, od /);
+    assert.match(task("T0001").waitingOn!, /žádný není připojený \(pokusů celkem: 4, od /);
     assert.deepEqual(asked(), ["question T0001"].map((x) => x.replace("question", waitingFor(tree())[0]!.item.kind)));
     assert.deepEqual(queue(), ["T0004"]);
     // asked already: a day later one looks again, no second question
@@ -204,13 +131,6 @@ test("an agent whose browser strom does not keep: none comes by itself — the i
   });
 });
 
-/** A session of the agent on a task that recorded nothing; its fetch ended so. */
-async function empty(w: World, tree: () => Tree, id: string, run?: Record<string, unknown>): Promise<void> {
-  const s = (await w.ok(["session", "start", id, "--json"], { env: AGENT })).json.session.id as string;
-  if (run) appendMetric(tree().root, "fetch.jsonl", { at: new Date().toISOString(), cmd: "pages", connector: "lhota", session: s, by: s, ...run });
-  await w.ok(["session", "close", "--continue", "--summary", "nic", "--next", "znovu"], { env: AGENT });
-}
-
 test("an archive that did not answer is told by the run's own record alone: no answer, 5xx, an answer cut off — never a refusal, a limit, an unknown reason", opts, async () => {
   await lab({ browser: true }, async ({ w, tree }) => {
     for (const [run, host] of [
@@ -245,7 +165,7 @@ test("a catalogue that is down: put aside by strom's times, the person asked wit
     }
     assert.match((await down()).out, /did not answer in 4 tries: the user looks there now/);
     assert.deepEqual([task("T0004").state, task("T0004").wait!.kind, task("T0004").wait!.url], ["waiting", "web", `https://${OPEN}/hledat`]);
-    assert.match(task("T0004").waitingOn!, /^křty Lhoty 1784–1820 v katalogu archivu \(katalog\.lhota\.example v žádném pokusu neodpověděl: 4, od /);
+    assert.match(task("T0004").waitingOn!, /^křty Lhoty 1784–1820 v katalogu archivu \(katalog\.lhota\.example neodpovídá; pokusů celkem: 4, od /);
     assert.equal(asked().length, 1);
   });
 });
@@ -271,13 +191,7 @@ test("what an older strom left for the person over it is put aside at the next s
 
 const unix = { skip: !hasGit || process.platform === "win32" };
 const IDLE = /sessions in a row recorded nothing/u;
-/** A session of strom run whose fetch of the archive ended so, as strom writes it down; nothing recorded. */
-const fetched = (run: Record<string, unknown>) => `
-import fs from "node:fs";
-fs.mkdirSync(".strom/metrics", { recursive: true });
-fs.appendFileSync(".strom/metrics/fetch.jsonl", JSON.stringify({ at: new Date().toISOString(), cmd: "pages", connector: "lhota", session: process.env.STROM_SESSION, ...${JSON.stringify(run)} }) + "\\n");`;
-
-test("two sessions of a run with nothing recorded while the archive did not answer: tried again by itself, one session each time, as today only when every try is gone", unix, async () => {
+test("two sessions of a run with nothing recorded while the archive did not answer: tried again by itself, one session each time, the person asked once every try is gone", unix, async () => {
   await lab({ browser: true }, async ({ w, tree, task, later, asked }) => {
     runner(w, fetched({ down: "error", stopped: `${OPEN} answered 503 3 times — the server has trouble; try later` }));
     const run = () => w.run(["run", "--agent", "script", "--task", "T4", "--max", "1", "--json"]);
@@ -295,9 +209,9 @@ test("two sessions of a run with nothing recorded while the archive did not answ
       assert.deepEqual(settlePutOff(tree()), []);
     }
     await run();
-    assert.equal(task("T0004").state, "parked");
-    assert.match(task("T0004").parkedReason!, IDLE);
-    assert.equal(task("T0004").parkedUntil, undefined);
+    assert.deepEqual([task("T0004").state, task("T0004").wait, task("T0004").putOff?.tries], ["waiting", { kind: "web", url: `https://${OPEN}/kniha/13` }, 4]);
+    assert.match(task("T0004").waitingOn!, /^podívat se, jestli se stránky archivu v prohlížeči otevřou \(katalog\.lhota\.example neodpovídá; pokusů celkem: 4, od /);
+    assert.equal(asked().length, 1);
     // and it stays so: no round begun anew at the next start
     later(48 * H);
     assert.deepEqual(settlePutOff(tree()), []);
