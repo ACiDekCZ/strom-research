@@ -193,6 +193,7 @@ test("an agent whose browser strom does not keep: none comes by itself — the i
   await lab({ browser: false }, async ({ w, task, tree, asked }) => {
     await w.ok(["task", "wait", "T1", "--images", "B1:5", "--on", "snímek 5 křtů Lhoty"], { env: AGENT });
     assert.equal(task("T0001").state, "parked");
+    w.agentsHere("grok");
     await w.ok(["config", "set", "agent", "grok"]);
     settlePutOff(tree());
     assert.deepEqual([task("T0001").state, task("T0001").waitingOn], ["waiting", "snímek 5 křtů Lhoty"]);
