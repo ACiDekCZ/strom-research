@@ -8,11 +8,12 @@ import { behindNoted, noteLine } from "../../src/core/sync.ts";
 import { appNotedLine } from "../../src/core/labelkind.ts";
 import { foldText } from "../../src/core/text.ts";
 
-/** As it was: every beginning asked, from the longest. */
+/** As it was: every beginning asked, from the longest; none ends inside a character of two code units (it did up to 1.49.0-beta.6). */
 function each(line: string, noted: (l: string) => boolean): string | undefined {
   const l = noteLine(line);
   for (let i = l.length - 1; i > 2; i--) {
     if (/[\p{L}\p{M}\p{N}]/u.test(l[i]!) && /[\p{L}\p{M}\p{N}]/u.test(l[i - 1]!)) continue;
+    if (/^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(l.slice(i - 1, i + 1))) continue;
     if (!/[^:]: \S/u.test(l.slice(0, i)) || !noted(l.slice(0, i))) continue;
     const behind = l.slice(i).replace(/^[\s.,;]+/u, "");
     return !/^[·:]/u.test(behind) && (foldText(behind).match(/[\p{L}\p{M}\p{N}]{2,}/gu) ?? []).length ? behind : undefined;
@@ -91,4 +92,18 @@ test("behind a line of a fact: a very long note is read once, not once for each 
     // as many ends tried of four megabytes as of the shortest (the old way never came to the end of these)
     assert.equal(ends(100_000), ends(2), begun);
   }
+});
+
+test("what is written behind a line of a fact begins with a whole character", () => {
+  const noted = appNotedLine([{ kind: "RETI", date: "1952" }, { kind: "CAST", value: `${"Ve Lhotě u potoka. ".repeat(12)}😀 konec` } as Fact]);
+  for (const [line, want] of [
+    ["Retirement: 1952 𠮷田", "𠮷田"],
+    ["Retirement: 1952𠮷田", "𠮷田"],
+    ["Retirement: 1952. 𠮷田 ve Lhotě", "𠮷田 ve Lhotě"],
+    ["Retirement: 1952 𝒜b", "𝒜b"],
+    // (cut by the app where another character has the same first half)
+    [`Stand: ${"Ve Lhotě u potoka. ".repeat(12)}😁 dožil`, "😁 dožil"],
+  ] as const)
+    assert.equal(behindNoted(line, noted), want, line);
+  for (const line of ["Retirement: 1952 😀 dožil ve Lhotě", "Retirement: 1952😀dožil ve Lhotě", "Retirement: 1952 👨‍👩‍👧 dožil"]) assert.doesNotMatch(behindNoted(line, noted)!, /^[\uDC00-\uDFFF]/, line);
 });

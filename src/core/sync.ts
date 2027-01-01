@@ -927,7 +927,9 @@ export function behindNoted(line: string, noted: Pick<AppNoted, "upTo">): string
   const named = /(?<=[^:]): \S/u.exec(l);
   if (!named) return undefined;
   const inWord = (i: number) => /[\p{L}\p{M}\p{N}]/u.test(l[i]!) && /[\p{L}\p{M}\p{N}]/u.test(l[i - 1]!);
-  const at = noted.upTo(l, (i) => i >= named.index + 3 && i < l.length && !inWord(i));
+  // (a character of two code units, a rare Chinese one or an emoji: never its half)
+  const half = (i: number) => /^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(l.slice(i - 1, i + 1));
+  const at = noted.upTo(l, (i) => i >= named.index + 3 && i < l.length && !inWord(i) && !half(i));
   if (at === undefined) return undefined;
   const behind = l.slice(at).replace(/^[\s.,;]+/u, "");
   return !/^[·:]/u.test(behind) && wordsOf(behind).length ? behind : undefined;

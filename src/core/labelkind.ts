@@ -165,9 +165,9 @@ function dateEnds(l: string, a: number, end: number, want: string, take: (from: 
   for (let m = run.exec(l); m && m.index < end; m = run.exec(l)) {
     const text = m[0].slice(0, end - m.index);
     const word = /^[\p{L}\p{M}\p{N}]/u.test(text);
-    // a character of two code units has an end beside it and in it: up to the first such letter, which no date's word has
+    // a character of two code units has an end beside it, never in it: up to the first such letter, which no date's word has
     for (const c of word ? text.matchAll(/[\u{10000}-\u{10FFFF}]/gu) : []) {
-      for (const e of [c.index, c.index + 1, c.index + 2]) if (e > 0 && says(tokensOf(text.slice(0, e), true))) take(m.index + e, m.index + e);
+      for (const e of [c.index, c.index + 2]) if (e > 0 && says(tokensOf(text.slice(0, e), true))) take(m.index + e, m.index + e);
       if (/[\p{L}\p{M}]/u.test(c[0])) return;
     }
     const more = tokensOf(text, true);
