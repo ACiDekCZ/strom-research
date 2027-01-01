@@ -176,6 +176,8 @@
 //                          3 _ROLE the person's role as written), under a fact of a person or a family a role at
 //                          another's event (2 _STROM_ROLE <role>, 3 _STROM_AT @…@ only of this file, 4 TYPE its tag) —
 //                          feature event.share: read by strom intake and strom sync, kept and given back as they came
+//                          While the app's own tree is being taken in (POST /adopt, also after its 202): 503
+//                          research.busy, holding adoption, Retry-After — never the research with nobody in it yet.
 //   GET <token>/ged.state  whether a tree for the app is being made (feature ged.building, K071: a large research takes
 //                          minutes): {building: false} or {building: true, phase: waiting (an ask waits for the commits
 //                          to stop) | making, since (ISO), ms (so far), head?, images? (ref | data), media?} — and the last
@@ -7482,6 +7484,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         else if (log?.head === h) answer(log.text);
         else logs.ask(h).then(answer, (e) => failed(req, res, e));
       } else if (what === "tree.ged" || what === "images.ged") {
+        // the app's tree being taken in: nobody is in the research yet. The app told 202 (longer than it waits: a tree of
+        // tens of thousands) asks for it at once and would load the empty one over its own — busy, as elsewhere
+        if (adopting) {
+          res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" })
+            .end(JSON.stringify({ ...refusal("the app's tree is being taken in: ask again in a while", "research.busy"), retry: 5, holding: "adoption" }));
+          return;
+        }
         // the images by reference (?images=ref, feature ged.imagesByHash), else in the file as always
         const images = imagesAsked(req);
         // the files of the app's tree with it (?media=app, feature media.app), else the file as before
