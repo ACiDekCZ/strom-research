@@ -135,3 +135,73 @@ test("by hand: the app's line of a fact with a separator in its words is no note
     w.cleanup();
   }
 });
+
+/** A birth, a wedding with a cause of their own — a detail the app says in a line of the owner's note — with a note and without. */
+const CAUSES: Partial<Event>[] = [
+  { kind: "BIRT", date: "1840", place: "Lhota", cause: "slabost", note: "Dle matriky." },
+  { kind: "BIRT", date: "1841", place: "Lhota", cause: "slabost" },
+  { kind: "MARR", date: "1860", place: "Lhota", cause: "slabost", note: "Dle matriky." },
+];
+
+/** What comes in of what the user did with the line of the cause; `line`: as the app says it of the nth fact. */
+async function causeEdits(w: World, of: Map<string, Partial<Event>>, back: string, line: (n: number, cause: string) => string): Promise<void> {
+  const ids = [...of.keys()];
+  const said = (text: string) => changes(w, text).map((c) => [c.kind, c.person ?? c.family, c.text]).sort();
+  const all = (text: (n: number) => string) => ids.map((id, n) => ["note.new", id, text(n)]).sort();
+  const edit = (more: string) => back.replace(/Cause: slabost/g, more);
+  assert.equal([...back.matchAll(/Cause: slabost/g)].length, ids.length, back);
+  assert.deepEqual(said(back), [], "no edit");
+  assert.deepEqual(said(edit("Cause: slabost Dožil ve Lhotě.")), all(() => "Dožil ve Lhotě."), "behind it");
+  assert.deepEqual(said(edit("Cause: slabost\n2 CONT Dožil ve Lhotě.")), all(() => "Dožil ve Lhotě."), "under it");
+  assert.deepEqual(said(edit("Cause: hlad")), all((n) => line(n, "hlad")), "another cause");
+  // the research corrected the cause since the app was given it: the line as given is no note, an edited one is
+  const tree = open(w);
+  tree.withTreeLock(() => {
+    for (const id of ids) {
+      const r = structuredClone(tree.get<Person | Family>(id as never)!);
+      r.events[0]!.cause = "kašel";
+      tree.put(r, { op: "event.edit", targets: [id], summary: `~ ${id}` });
+    }
+    tree.commit("the cause corrected");
+  });
+  assert.deepEqual(said(back), [], "corrected by the research since");
+  assert.deepEqual(said(edit("Cause: hlad")), all((n) => line(n, "hlad")), "both");
+  // written, and once
+  await send(w, edit("Cause: slabost Dožil ve Lhotě."));
+  for (const [id, f] of of) {
+    const r = open(w).get<Person | Family>(id as never)!;
+    assert.deepEqual([r.notes.map((n) => n.text), r.events[0]!.cause, r.events[0]!.note], [["Dožil ve Lhotě."], "kašel", f.note], id);
+  }
+}
+
+test("through the app itself: what is written behind the line of a birth's cause, or that cause changed, comes in, the birth having a note too", { ...opts, skip: opts.skip || !appSrc() }, async () => {
+  const { w, of } = await research(CAUSES);
+  try {
+    const parser = (await appModule("ged-parser.ts")) as any;
+    const exporter = (await appModule("ged-exporter.ts")) as any;
+    const data = parser.convertToStrom(parser.parseGedcom(givenTo(w))).data;
+    const from = { id: JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id, head: headOf(w), appTree: "treeA" };
+    const back: string = exporter.exportToGedcom(data, "Lhotákovi", { research: from, titles: "tags", readings: true, sourceFields: true, citationMain: true }).content;
+    await causeEdits(w, of, back, (n, cause) => (n === 2 ? `Cause: ${cause}` : `Birth: Cause: ${cause}`));
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("by hand: the line of a birth's cause written behind or changed comes in, the birth having a note too", opts, async () => {
+  const facts = CAUSES.slice(0, 2);
+  const { w, of } = await research(facts);
+  try {
+    let n = 0;
+    const back = givenTo(w)
+      .replace(/^1 SOUR STROM_RESEARCH\n(?:2 .*\n)*/mu, "1 SOUR STROM\n2 VERS 3.43.0\n")
+      .replace(/^1 BIRT.*\n(?:[2-9] .*\n)*/gmu, (birth) => {
+        const note = facts[n++]!.note;
+        return `${birth.replace(/^2 (?:CAUS|NOTE) .*\n(?:[3-9] .*\n)*/gmu, "")}1 NOTE Birth: Cause: slabost\n${note ? `2 CONT Birth: ${note}\n` : ""}`;
+      });
+    assert.equal(n, facts.length);
+    await causeEdits(w, of, back, (_, cause) => `Birth: Cause: ${cause}`);
+  } finally {
+    w.cleanup();
+  }
+});

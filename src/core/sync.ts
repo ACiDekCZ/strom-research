@@ -6216,7 +6216,7 @@ function planned(
     const then = base ? hadThen(id) : undefined;
     return !!then && ![b ?? { names: [] }, then].some((x: Pick<SPerson, "names" | "married">) => [...x.names, ...(x.married ?? [])].some((m) => nameKey(m) === nameKey(n)));
   };
-  const notesDiff = (owner: { person?: string; family?: string; partners?: string[]; name?: string }, inc: string[] | undefined, said: string[], facts: SFact[], mine: Note[] | undefined, given: string[] | undefined, theirs: string) => {
+  const notesDiff = (owner: { person?: string; family?: string; partners?: string[]; name?: string }, inc: string[] | undefined, said: string[], facts: SFact[], mine: Note[] | undefined, given: string[] | undefined, theirs: string, factsGiven: SFact[] = []) => {
     // (made when a line asks: most people's notes are as the app was given them)
     let words0: Set<string> | undefined;
     const words = () => (words0 ??= new Set(wordsOf([...said, ...facts.map((f) => [f.place, f.value, f.label].join(" "))].join("\n"))));
@@ -6224,7 +6224,13 @@ function planned(
     // said already, in the app's shape: its words the research's, and in the research's order
     // (or a line the app made of a fact it has no field for: "Retirement: before 29 Jun 1952", in any of its languages)
     let noted0: ReturnType<typeof appNotedLine> | undefined;
-    const appNoted = () => (noted0 ??= appNotedLine(facts));
+    // — as the research has the fact, or as the app was given it: changed by the research since, its old line is no note
+    const lineOf = (f: SFact) => JSON.stringify([f.kind, f.date, f.value, f.label, f.place, f.house, f.cause, f.age, f.note]);
+    const appNoted = () => {
+      if (noted0) return noted0;
+      const now = new Set(facts.map(lineOf));
+      return (noted0 = appNotedLine([...facts, ...factsGiven.filter((f) => !now.has(lineOf(f)))]));
+    };
     const noted = (text: string) => appNoted()(text);
     const known = (text: string) => noted(text) || (knownNote(text, words()) && inClauses(text));
     // what the research says, and what the app was given (the base: a copy older than the research's edit is no edit)
@@ -6540,7 +6546,7 @@ function planned(
     push({ kind: "sex.changed", action: b ? (backed || since || overGuess || edits === "user" ? over(!since && !overGuess && !waitsFor(id, "SEX", (v) => v === p.sex) && saw((s) => (s.persons.get(id)?.sex ?? "U") === mySex)) : "correct") : "report", person: id, name, text: p.sex });
   }
   // the notes the research took back or corrected since are words it said: an older copy's, no new note of the user's
-  notesDiff({ person: id, name }, p.notes, [o.said, b?.said ?? "", ...stillThere(earlierNoteTexts(tree.get<Person>(id)), b ?? {}, base ? hadThen(id) : undefined)], o.facts, tree.get<Person>(id)?.notes, base ? (b?.notes ?? []) : undefined, p.said);
+  notesDiff({ person: id, name }, p.notes, [o.said, b?.said ?? "", ...stillThere(earlierNoteTexts(tree.get<Person>(id)), b ?? {}, base ? hadThen(id) : undefined)], o.facts, tree.get<Person>(id)?.notes, base ? (b?.notes ?? []) : undefined, p.said, b?.facts);
   storyDiff({ person: id, name }, p.story, o.story, base && b ? (b.story ?? null) : undefined);
   };
 
@@ -7388,7 +7394,7 @@ function planned(
     // (someone of it put back: the state its window had has the family of the other alone, by a child of theirs)
     const loadedFams = base && b ? loaded()?.families : undefined;
     const hadIt = loadedFams?.find((x) => x.xref === fam.id || (x.partners.length > 0 && famKey(x.partners) === famKey(o.partners))) ?? loadedFams?.find((x) => shares(x.children, o.children) && x.partners.every((p) => o.partners.includes(p))) ?? (loadedFams ? { notes: [] } : undefined);
-    notesDiff({ family: fam.id, partners: both }, f.notes, [o.said ?? "", b?.said ?? "", ...(base && !b ? [] : stillThere(earlierNoteTexts(fam), b, hadIt))], o.facts, fam.notes, base ? (b?.notes ?? []) : undefined, f.said ?? "");
+    notesDiff({ family: fam.id, partners: both }, f.notes, [o.said ?? "", b?.said ?? "", ...(base && !b ? [] : stillThere(earlierNoteTexts(fam), b, hadIt))], o.facts, fam.notes, base ? (b?.notes ?? []) : undefined, f.said ?? "", b?.facts);
     storyDiff({ family: fam.id, partners: both }, f.story, o.story, base ? (b?.story ?? null) : undefined);
     // how the couple is bound (no record proves it): the user's word where it changed since given, or where the research
     // has none; another word with nothing to stand on only said; none in the file takes nothing away (an older app)
@@ -7861,6 +7867,9 @@ export function notesHome(tree: Tree, snap: Snapshot): Snapshot {
         const kind = m ? Object.keys(APP_FACT_NOTES).find((k) => APP_FACT_NOTES[k]!.some((w) => fold(w) === fold(m[1]!))) : undefined;
         const named = kind ? all.filter((x) => x.kind === kind) : [];
         const at = named.find((x) => x.said.has(noteLine(m![2]!)) && factOf(x)) ?? named.find((x) => factOf(x));
+        // (a detail the app has no field for, "Birth: Cause: typhus", edited or written behind: no line of the fact's note,
+        // where a detail is left out — the person's, compared there as of a fact with no note)
+        if (at && !at.said.has(noteLine(m![2]!)) && detailLine(noteLine(m![2]!))) return true;
         if (at) return !put(noteLine(m![2]!), at);
         const said = all.find((x) => x.said.has(l) && factOf(x));
         return !said || !put(l, said);
