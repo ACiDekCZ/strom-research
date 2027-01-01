@@ -42,7 +42,7 @@ import { tiffPageAlone, tiffPages } from "../image/tiff.ts";
 import { pdfScans } from "../image/pdf.ts";
 import { readableFile } from "../core/readable.ts";
 import { countUnknownAfterSave, liveBook } from "../core/books.ts";
-import { CROP_MAX_AREA, HELD_AFTER_MS, PLAN_TTL_MS, TAKEN_KEEP_MS, findDownload, givenBeforeAnswers, heldBack, loadPlans, neverRan, loadSaves, noteSave, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, waitFileBase, type SaveRecord } from "../core/browser.ts";
+import { CROP_MAX_AREA, HELD_AFTER_MS, PLAN_TTL_MS, TAKEN_KEEP_MS, allSaves, answersKept, findDownload, givenBeforeAnswers, heldBack, loadPlans, loadSaves, neverRan, noteLater, noteSave, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, waitFileBase, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
 import { allows, autoReason, browserPace, pauseSigned, pendingQuestions, settleSigned, troubleOver } from "../core/terms.ts";
 import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, batchLeft, giveBatch, loadBatch, type BatchState } from "../core/browserbatch.ts";
@@ -63,6 +63,7 @@ import { jobsOf, takeBatchFile, takeQueued } from "../core/mediaqueue.ts";
 import { saveNeverOpened } from "../core/ownsave.ts";
 import { lastTabOn, pageShownSince, wholeScripts } from "../core/chromehook.ts";
 import { sayDefaultWay } from "./archives.ts";
+import { settleDownloadsAsked } from "../core/archivewait.ts";
 import { askTrouble, browserMissing, levelAt, refusalOf, troubleSaid } from "../core/archivetrouble.ts";
 import { consentSavesByHand, scriptPrint } from "../core/signedsave.ts";
 import { copyInto, writeInto } from "../core/inside.ts";
@@ -485,7 +486,7 @@ function fromDownloads(tree: Tree, shared: string, downloads: string, waits: Inb
       if (saves.some((r) => r.again && r.taken === undefined && r.task === w.task && r.n === n)) got.set(`${w.task}:${n}`, fileSha256(to));
     }
   }
-  if (got.size) storeSaves(tree.root, loadSaves(tree.root).map((r) => (r.again && r.taken === undefined && got.has(`${r.task}:${r.n}`) ? { ...r, got: got.get(`${r.task}:${r.n}`)! } : r)));
+  if (got.size) storeSaves(tree.root, allSaves(tree.root).map((r) => (r.again && r.taken === undefined && got.has(`${r.task}:${r.n}`) ? { ...r, got: got.get(`${r.task}:${r.n}`)! } : r)));
   return moved;
 }
 
@@ -727,7 +728,7 @@ function againOf(t: Task, recordset: string, want: readonly number[], more: read
  */
 function settleAgain(tree: Tree, recordset: string, numbers: number[]): number {
   if (tree.dryRun) return 0;
-  const saves = loadSaves(tree.root);
+  const saves = allSaves(tree.root);
   const now = Date.now();
   let n = 0;
   const next = saves.map((r) => {
@@ -1168,8 +1169,11 @@ function stillWaiting(tree: Tree, recordset: string | undefined): string[] {
  * tasks that wait for them no more go; of images registered since, a while later (`taken`: a late copy is tidied).
  */
 export function heldSaves(tree: Tree, shared: string, downloads: string, now = Date.now()): SaveRecord[] {
-  const saves = loadSaves(tree.root);
-  if (!saves.length) return [];
+  const saves = allSaves(tree.root);
+  if (!saves.length) {
+    settleDownloadsAsked(tree);
+    return [];
+  }
   const keep: SaveRecord[] = [];
   const held: SaveRecord[] = [];
   for (const r of saves) {
@@ -1187,6 +1191,8 @@ export function heldSaves(tree: Tree, shared: string, downloads: string, now = D
     const want = t?.state === "waiting" && t.awaits?.recordset === r.recordset ? (parseImageList(t.awaits.images) ?? []) : [];
     if (!want.includes(r.n)) continue;
     keep.push(r);
+    // its script not given yet (the rest of a list saved part by part): nothing to come
+    if (r.later) continue;
     const dl = findDownload(downloads, r.file);
     const dir = path.join(shared, "inbox", t!.awaits!.folder);
     const inFolder = fs.existsSync(dir) && folderFiles(dir).length > 0;
@@ -1199,6 +1205,9 @@ export function heldSaves(tree: Tree, shared: string, downloads: string, now = D
     // given by an older strom, its answer never kept: never held back now either — said held by it already, saved
     // nothing (savedNothing); not yet: the call run after it gives the answer, the session's end the task back
     if (givenBeforeAnswers(r)) continue;
+    // no answer of its script where the tree's hook keeps them (1.1.2027): it never ran — its tab gone, its call never
+    // made —, whatever page was opened; the agent's to save once more. Held back means it answered it saved it
+    if (!r.answer && answersKept(r, saves)) continue;
     // one of several images given one script: its page not opened yet (or just now) — nothing held back (1124). Opened:
     // a tab of the agent's shows it (the hook let it go there), or an image after it in the list came already
     if (r.paged) {
@@ -1236,6 +1245,8 @@ export function heldSaves(tree: Tree, shared: string, downloads: string, now = D
     const asked = pendingQuestions(tree.env).filter((q) => q.trouble?.kind === "downloads");
     const came = (r: SaveRecord) => asked.some((q) => q.trouble!.host === r.host && (r.taken ?? 0) > Date.parse(q.at));
     for (const host of new Set([...saves, ...keep].filter((r) => r.held || came(r)).map((r) => r.host))) if (!held.some((r) => r.host === host)) troubleOver(tree.env, host, ["downloads"]);
+    // a question none of whose images is held back (asked by mistake, its tasks gone on): over
+    settleDownloadsAsked(tree);
   }
   return held;
 }
@@ -1653,8 +1664,10 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
     fs.mkdirSync(path.join(shared, "inbox", inboxFolderFor(b)), { recursive: true });
     if (already.length) tidyDownloads(tree, ctx.settings.downloads());
     const at = Date.now();
-    for (const [order, i] of items.entries()) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: urls[0]!.hostname, url: i.url, file: i.file, at, until, paged: true, order, ...(i.again ? { again: true } : {}), ...(g!.level?.signed ? { consent: true } : {}), script: scriptPrint(script) });
-    if (wasHeld) storeSaves(tree.root, loadSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
+    for (const [order, i] of items.entries()) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: urls[0]!.hostname, url: i.url, file: i.file, at, until, paged: true, order, keeps: strommedCalls(ctx, opts), ...(i.again ? { again: true } : {}), ...(g!.level?.signed ? { consent: true } : {}), script: scriptPrint(script) });
+    // the rest of the list, its scripts given after these: the agent's work all the same, never the person's in between
+    noteLater(tree.root, rest.map((n, i) => ({ task: t.id, n, recordset: b.id, host: urls[0]!.hostname, url: allUrls[allNs.indexOf(n)]!.href, file: waitFileBase(tree.config.id, t.id, n), at, paged: true, order: items.length + i, ...(registered.has(n) ? { again: true } : {}), ...(g!.level?.signed ? { consent: true as const } : {}) })));
+    if (wasHeld) storeSaves(tree.root, allSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
   }
   const then = "strom media add --inbox --waiting";
   const restAt = marked ? `--at "${ats[0]}"` : atArgs(rest.map((n) => ({ n, url: allUrls[allNs.indexOf(n)]!.href })));
@@ -1722,8 +1735,8 @@ function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, 
     const st: BatchState = { task: t.id, recordset: b.id, host: g.host, origin: first.origin, items: items.map((i) => ({ n: i.n, url: i.url, file: i.file, ...(i.again ? { again: true } : {}) })), at: o.ats, given: now, until, size: 0, okRun: 0, last: now };
     const given = giveBatch(tree.root, st, new Set(o.want));
     // each image's record: given to a batch — held back by the browser only once its script said it saved it
-    for (const [order, i] of items.entries()) if (!given.stay.has(i.n)) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: g.host, url: i.url, file: i.file, at: now, until, batch: true, order, ...(i.again ? { again: true } : {}) });
-    if (o.wasHeld) storeSaves(tree.root, loadSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
+    for (const [order, i] of items.entries()) if (!given.stay.has(i.n)) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: g.host, url: i.url, file: i.file, at: now, until, batch: true, order, keeps: strommedCalls(ctx, {}), ...(i.again ? { again: true } : {}) });
+    if (o.wasHeld) storeSaves(tree.root, allSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
     const left = given.joined ? batchLeft(tree.root, t.id, (id) => registeredImages(tree, id))?.left : undefined;
     // (one not begun, given again as it was: nothing to say of it)
     const begun = !!given.st.plan || given.st.size > 0;
@@ -2581,7 +2594,10 @@ register(
         const writingLines = writing.map((d) => `image ${d.n} (${d.task}): its download is still being written in the downloads folder (${d.name}) — this command again in a few seconds takes it`);
         const missingNow = own ? missingOf(own).filter((n) => !writing.some((d) => d.task === own.task && d.n === n)) : [];
         // its script answered that it saved nothing (another image shown, an answer the browser tool held back): the agent's to do once more
-        const unsaved = own ? saves.filter((r) => r.task === own.task && r.taken === undefined && savedNothing(r, saves) && missingNow.includes(r.n)) : [];
+        // — or its page was opened a while ago and no answer of its script came where the hook keeps them: it never ran
+        const noAnswer = (r: SaveRecord) => !r.answer && !r.batch && answersKept(r, saves);
+        const opened = (r: SaveRecord) => noAnswer(r) && Date.now() - (pageShownSince(tree.root, r.url, r.at) ?? Infinity) >= HELD_AFTER_MS;
+        const unsaved = own ? saves.filter((r) => r.task === own.task && r.taken === undefined && (savedNothing(r, saves) || opened(r)) && missingNow.includes(r.n)) : [];
         if (own && missingNow.length) {
           const missing = missingNow;
           // a batch's image its script never came to (the batch over before it) was not given: nothing on its way
@@ -2589,7 +2605,7 @@ register(
           const last = given.length ? new Date(Math.max(...given.map((r) => r.at))).toTimeString().slice(0, 8) : undefined;
           ownLines.push(
             `${own.task} (this session's task) still waits for image${missing.length > 1 ? "s" : ""} ${runs(missing)} of ${own.recordset}: nothing of ${missing.length > 1 ? "them" : "it"} came yet — not in the downloads folder, not in its folder ${ctx.display(path.join(shared, "inbox", own.folder))}${
-              given.length ? ` (the script of ${runs(given.map((r) => r.n))} given at ${last}: the browser saves it within seconds — this command once more in a moment says whether it came)` : ""
+              given.length ? ` (the script of ${runs(given.map((r) => r.n))} given at ${last}: ${given.every(noAnswer) ? "no answer of it came yet — its page first, then the script in that tab, then this command" : "the browser saves it within seconds — this command once more in a moment says whether it came"})` : ""
             }. Never look into the downloads folder yourself.`,
           );
           const batch = batchLeft(tree.root, own.task, (id) => registeredImages(tree, id));
@@ -2598,7 +2614,7 @@ register(
             ownLines.push(`⚠ the batch of ${own.task} is not over: image${left.length > 1 ? "s" : ""} ${runs(left.map((i) => i.n))} not saved yet — go on with it: ${batchGoesOn(ctx, tree, own.task, left[0]!.url)}, then this command.`);
           for (const r of unsaved)
             ownLines.push(
-              `⚠ image ${r.n} (${own.task}): ${r.answer ? `its script saved nothing — it answered "${r.answer.said ?? ""}"` : neverRan(r, saves) ? "its script never ran (no answer of it, while another of its list answered)" : "nothing of it came, and what its script answered is not known (given by the strom before)"}. Navigate to its page once more, exactly as strom media save gave it, then its call again${unsaved.length > 1 ? " (each of them in turn)" : ""}, then this command; answered so again: stop and tell the user which image — the task waits for it.`,
+              `⚠ image ${r.n} (${own.task}): ${r.answer ? `its script saved nothing — it answered "${r.answer.said ?? ""}"` : noAnswer(r) || neverRan(r, saves) ? "its script never ran (no answer of it came): its tab was gone, or its call was never made" : "nothing of it came, and what its script answered is not known (given by the strom before)"}. Navigate to its page once more, exactly as strom media save gave it, then its call again${unsaved.length > 1 ? " (each of them in turn)" : ""}, then this command; answered so again: stop and tell the user which image — the task waits for it.`,
             );
         }
         const heldMine = held.filter((h) => !mine || h.task === mine);
@@ -2976,9 +2992,9 @@ register(
       if (!tree.dryRun) {
         // saved once more: strom's late copies of the earlier save tidied first — never taken for the new one
         if (again) tidyDownloads(tree, ctx.settings.downloads());
-        noteSave(tree.root, { task: t.id, n, recordset: b.id, host: u.hostname, url: u.href, file, at: Date.now(), until, ...(again ? { again: true } : {}), ...(part ? { part } : {}), ...(g.level?.signed ? { consent: true } : {}), script: scriptPrint(script) });
+        noteSave(tree.root, { task: t.id, n, recordset: b.id, host: u.hostname, url: u.href, file, at: Date.now(), until, keeps: strommedCalls(ctx, opts), ...(again ? { again: true } : {}), ...(part ? { part } : {}), ...(g.level?.signed ? { consent: true } : {}), script: scriptPrint(script) });
         // the task's other images held back before: asked of the person once more by this wait, so said anew
-        if (wasHeld) storeSaves(tree.root, loadSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
+        if (wasHeld) storeSaves(tree.root, allSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
       }
       const then = "strom media add --inbox --waiting";
       const short = shortCalls(ctx, tree, opts);

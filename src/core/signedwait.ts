@@ -21,7 +21,7 @@ import { now, newerTree, Tree } from "./tree.ts";
 import { actsAsArchive } from "./state.ts";
 import { bookBrowserArchive, browserState } from "./browserhelp.ts";
 import { Settings } from "./config.ts";
-import { loadSaves } from "./browser.ts";
+import { allSaves } from "./browser.ts";
 import { isHanded } from "./handover.ts";
 import { heldTasks } from "./holdsview.ts";
 import { locateHandOf } from "./houses.ts";
@@ -111,7 +111,7 @@ export function toTake(tree: Tree, shared: string | undefined): TakenOver[] {
     const signedAt = signedFor(tree, url, shared);
     if (!signedAt || t.taken?.signedAt === signedAt) continue;
     // its session holds it, or the agent's browser saves for it now: the agent's already
-    if ((held ??= heldTasks(tree)).has(t.id) || (saves ??= new Set(loadSaves(tree.root).filter((r) => r.taken === undefined).map((r) => r.task))).has(t.id)) continue;
+    if ((held ??= heldTasks(tree)).has(t.id) || (saves ??= new Set(allSaves(tree.root).filter((r) => r.taken === undefined).map((r) => r.task))).has(t.id)) continue;
     if (begun(tree, shared, t)) continue;
     out.push({ id: t.id, url: url!, signedAt });
   }

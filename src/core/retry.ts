@@ -18,7 +18,7 @@ import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
 import { firstUrlIn, taskUrlOf, waitKindOf, waitPhaseOf, type WaitGroup } from "./waitkind.ts";
 import { agentSaveWait } from "./ownsave.ts";
-import { loadSaves, storeSaves, type SaveRecord } from "./browser.ts";
+import { allSaves, storeSaves, type SaveRecord } from "./browser.ts";
 import { isArchive } from "./mode.ts";
 import { writableUnasked } from "./integrity.ts";
 import { heldTasks, type HeldByView } from "./holdsview.ts";
@@ -107,7 +107,7 @@ export function resumeStoppedSaves(tree: Tree, now = Date.now()): string[] {
   if (isArchive(tree) || tree.dryRun || !tree.key) return [];
   const waiting = tree.list<Task>("task").filter((t) => t.state === "waiting" && t.awaits && !t.proposal && !isHanded(t));
   if (!waiting.length) return [];
-  const saves = loadSaves(tree.root);
+  const saves = allSaves(tree.root);
   if (!saves.length) return [];
   let holders: Map<string, HeldByView> | undefined;
   const stopped = waiting.filter((t) => {
@@ -135,7 +135,7 @@ export function resumeStoppedSaves(tree: Tree, now = Date.now()): string[] {
     }
     if (!back.length) return;
     // what the agent's browser was to save for them and never did: the next session saves it anew
-    storeSaves(tree.root, loadSaves(tree.root).filter((r) => !back.includes(r.task) || r.taken !== undefined));
+    storeSaves(tree.root, allSaves(tree.root).filter((r) => !back.includes(r.task) || r.taken !== undefined));
     tree.commit(`Tasks back: saving through the agent's browser goes on (${back.join(", ")})`);
   });
   return back;
@@ -220,7 +220,7 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
   if ((t.awaits || t.awaitsBrowser) && byHandOnly(levelAt(tree, webUrlOf(tree.get<RecordSet>(t.awaits?.recordset ?? "")?.url) ?? (at && "url" in at ? at.url : taskUrlOf(tree, t, at?.group)), c.shared))) return undefined;
   let view: Omit<RetryView, "says" | "can" | "until" | "again"> & { says: string } | undefined;
   // the agent's browser saved them: held back by the browser, or its session ended mid-way
-  c.saves ??= loadSaves(tree.root);
+  c.saves ??= allSaves(tree.root);
   const own = agentSaveWait(tree, t, c.saves);
   if (own) {
     if (own.held.length) view = { why: "held", host: own.held[0]!.host, images: own.missing.length, says: phrase(lang, "retry.held", { host: own.held[0]!.host }) };

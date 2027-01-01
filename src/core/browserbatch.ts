@@ -28,7 +28,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
-import { answerSaid, captureJs, compactJs, findDownload, HELD_AFTER_MS, loadSaves, noteSave, storeSaves, VIEWER_WHOLE_PX, WAIT_CALL_MS, type SaveRecord } from "./browser.ts";
+import { answerSaid, captureJs, compactJs, findDownload, HELD_AFTER_MS, allSaves, loadSaves, noteSave, storeSaves, VIEWER_WHOLE_PX, WAIT_CALL_MS, type SaveRecord } from "./browser.ts";
 import { browserStopped, clockUp, hostState, NetError, releaseSlots, reserveSlots, slotsUsedAt, type Pace } from "./net.ts";
 import { samePage } from "./metrics.ts";
 import { atArgs, hasMark } from "./imageat.ts";
@@ -813,7 +813,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   }
   const plan = st.plan;
   const a = parseBatchAnswer(answer);
-  const saves = loadSaves(c.root);
+  const saves = allSaves(c.root);
   const fresh = a.results.filter((r) => plan.items.some((i) => i.n === r.n) && !plan.seen.includes(r.n));
   // the tab keeps the batch's code once a plan answered there; a reload, a navigate elsewhere: gone
   const gone = a.kind === "lost" || answer.includes(KIT_GONE) || /^\s*["']?strom: this tab is not on /u.test(answer);

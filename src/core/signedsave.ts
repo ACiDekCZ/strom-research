@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import type { Env } from "./paths.ts";
 import type { RecordSet, Task } from "./model.ts";
 import { now, type Tree } from "./tree.ts";
-import { loadPlans, loadSaves, storeSaves, type SaveRecord } from "./browser.ts";
+import { allSaves, loadPlans, loadSaves, storeSaves, type SaveRecord } from "./browser.ts";
 import { levelAt } from "./archivetrouble.ts";
 import { signedImages } from "./browserhelp.ts";
 import { Settings } from "./config.ts";
@@ -147,7 +147,7 @@ export function consentOver(tree: Tree, r: SaveRecord): boolean {
  */
 export function settleConsentSaves(tree: Tree): string[] {
   if (isArchive(tree) || tree.dryRun || !tree.key) return [];
-  if (!loadSaves(tree.root).some((r) => consentOver(tree, r))) return [];
+  if (!allSaves(tree.root).some((r) => consentOver(tree, r))) return [];
   let back: string[] = [];
   tree.atomically(() => {
     if (!writableUnasked(tree)) return;
@@ -160,7 +160,7 @@ export function settleConsentSaves(tree: Tree): string[] {
 /** The writes of settleConsentSaves alone, for a command at work (its lock, its commit). */
 export function consentSavesByHand(tree: Tree): string[] {
   const back: string[] = [];
-  const saves = loadSaves(tree.root);
+  const saves = allSaves(tree.root);
   const over = saves.filter((r) => consentOver(tree, r));
   if (!over.length || tree.dryRun) return back;
   for (const id of new Set(over.map((r) => r.task))) {

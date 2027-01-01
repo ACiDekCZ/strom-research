@@ -38,7 +38,7 @@ import { runs } from "../cli/format.ts";
 import { entriesOf, sheetNamed, type Entries } from "./scannames.ts";
 import { settlesAt } from "./inboxsettle.ts";
 import { scanMemo, scannedFiles, scannedNames, statOf } from "./inboxscan.ts";
-import { loadSaves, type SaveRecord } from "./browser.ts";
+import { allSaves, type SaveRecord } from "./browser.ts";
 
 /** A file not written for this long has settled: it may be taken. */
 export const SETTLE_MS = 3_000;
@@ -100,7 +100,7 @@ export function registeredImages(tree: Tree, recordset: string): Set<number> {
  * The images saved once more (strom media save --again) whose new copy was not taken yet, as "T0007:40": registered,
  * yet what their task waits for.
  */
-export function againPending(tree: Tree, saves: readonly SaveRecord[] = loadSaves(tree.root)): Set<string> {
+export function againPending(tree: Tree, saves: readonly SaveRecord[] = allSaves(tree.root)): Set<string> {
   return new Set(saves.filter((r) => r.again && r.taken === undefined).map((r) => `${r.task}:${r.n}`));
 }
 

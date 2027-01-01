@@ -92,7 +92,7 @@ import { houseDoneLacks, houseTaskDone } from "../core/houseauto.ts";
 import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
 import { forReread, refuseInReread, rereadHouseOf, rereadSaid } from "../core/housereread.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
-import { loadSaves, storeSaves } from "../core/browser.ts";
+import { allSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
 import { assertNotHanded, dayOf, handedDays, handedFiles, handedGroups, handedLong, handedTo, isHanded } from "../core/handover.ts";
 import { askTrouble, browserMissing, levelAt, troubleOf } from "../core/archivetrouble.ts";
@@ -645,7 +645,7 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
   const why = [opts.reason, opts.note].find((v): v is string => typeof v === "string" && !!v.trim())?.trim();
   return tree.withTreeLock(() => {
     const at = now();
-    const saves = loadSaves(tree.root);
+    const saves = allSaves(tree.root);
     const cache: RetryCache = { shared, saves, now: Date.parse(at) };
     const before = ids.map((id) => requireRecord<Task>(tree, id, "task"));
     for (const t of before) {
@@ -726,7 +726,7 @@ function refuseSharperWait(ctx: Context, tree: Tree, id: string, b: RecordSet, a
   const session = currentSession(tree, ctx.env, ctx.refs);
   if (!session) return;
   const since = Date.parse(session.started);
-  const saves = loadSaves(tree.root);
+  const saves = allSaves(tree.root);
   const untried = again.filter((n) => !saves.some((r) => r.task === id && r.n === n && r.part && r.at >= since));
   if (!untried.length) return;
   const n = untried[0]!;
@@ -2410,7 +2410,7 @@ register(
       // images the agent's browser was to save for it (strom media save) and never did: the agent's own wait replaces them —
       // the person's now, said in the agent's words, never hidden as the agent's work going on (R4)
       if (awaits && !tree.dryRun) {
-        const saves = loadSaves(tree.root);
+        const saves = allSaves(tree.root);
         const rest = saves.filter((r) => r.task !== t.id || r.taken !== undefined);
         if (rest.length < saves.length) storeSaves(tree.root, rest);
       }

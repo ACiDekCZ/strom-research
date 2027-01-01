@@ -946,6 +946,19 @@ export interface SaveRecord {
    */
   answers?: boolean;
   /**
+   * Whether the tree's hook sees what its script answers where it was given (noteSave, 1.49.0): Claude in Chrome of Claude
+   * Code with strom's own calls — true; any other agent or browser tool, a page opened in the desktop app's built-in
+   * browser — false. Where it does, no answer means the script never ran (its tab gone, its call never made): the agent's
+   * to save, never held back by the browser. None: given by an older strom (answersKept).
+   */
+  keeps?: boolean;
+  /**
+   * An image of the list its agent is saving whose script was not given yet (strom media save --image 1-66 gives a few at
+   * a time, the rest after): the agent's work all the same — its task never waits for the person between two parts.
+   * Nothing was given for it: loadSaves leaves it out, allSaves has it.
+   */
+  later?: true;
+  /**
    * When its image was found registered (ms): kept a while after, so a copy the browser saves late (a script run
    * again, "… (1).jpg") is known as strom's own and tidied from the downloads folder (strom media add --inbox --waiting).
    */
@@ -971,7 +984,13 @@ function savesFile(root: string): string {
   return path.join(root, ".strom", "browser-saves.json");
 }
 
+/** The saves given to the agent's browser (one only to come, `later`, is none: allSaves). */
 export function loadSaves(root: string): SaveRecord[] {
+  return allSaves(root).filter((r) => !r.later);
+}
+
+/** Every record: the saves given, and the images of a list whose turn comes after (`later`) — what storeSaves is given. */
+export function allSaves(root: string): SaveRecord[] {
   let all: SaveRecord[] | undefined;
   try {
     all = readJsonIfExists<SaveRecord[]>(savesFile(root));
@@ -1014,8 +1033,8 @@ export function noteSaveAnswer(root: string, o: { script: string | undefined; an
   // strom's script: its mark, or its own words (its plan, its answer)
   if (!mark && !/strom-result/u.test(script)) return undefined;
   const task = mark?.[1] ?? /"task":"(T\d{1,9})"/u.exec(script)?.[1];
-  const saves = loadSaves(root);
-  const open = saves.filter((r) => r.taken === undefined && (!task || r.task === task));
+  const saves = allSaves(root);
+  const open = saves.filter((r) => !r.later && r.taken === undefined && (!task || r.task === task));
   const latest = (rs: SaveRecord[]) => rs.sort((x, y) => y.at - x.at)[0];
   const rec = mark
     ? open.find((r) => r.n === Number(mark[2]))
@@ -1033,7 +1052,39 @@ export function noteSaveAnswer(root: string, o: { script: string | undefined; an
 
 /** The script for image n of a task was given now: the one record of it (an earlier one of the same image replaced). */
 export function noteSave(root: string, rec: SaveRecord): void {
-  storeSaves(root, [...loadSaves(root).filter((r) => r.task !== rec.task || r.n !== rec.n), { ...rec, answers: true }]);
+  storeSaves(root, [...allSaves(root).filter((r) => r.task !== rec.task || r.n !== rec.n), { ...rec, answers: true }]);
+}
+
+/**
+ * The images of a list whose scripts are given after these (`later`): the agent's work from now on, nothing given yet.
+ * One whose script was given already and not taken stays as it is.
+ */
+export function noteLater(root: string, recs: SaveRecord[]): void {
+  if (!recs.length) return;
+  const all = allSaves(root);
+  const given = new Set(all.filter((r) => !r.later && r.taken === undefined).map((r) => `${r.task}:${r.n}`));
+  const add = recs.filter((r) => !given.has(`${r.task}:${r.n}`));
+  const now = new Set(add.map((r) => `${r.task}:${r.n}`));
+  storeSaves(root, [...all.filter((r) => !now.has(`${r.task}:${r.n}`)), ...add.map((r) => ({ ...r, answers: true, later: true as const }))]);
+}
+
+/**
+ * A page opened where the tree's hook sees no answer of a script (the desktop app's built-in browser): the saves of it
+ * are known to have none — what came of them is told by their files alone, as for any agent without a hook.
+ */
+export function noteNoAnswers(root: string, page: (url: string) => boolean): void {
+  const all = allSaves(root);
+  const hit = (r: SaveRecord) => r.taken === undefined && !r.later && r.keeps !== false && r.answer === undefined && typeof r.url === "string" && page(r.url);
+  if (all.some(hit)) storeSaves(root, all.map((r) => (hit(r) ? { ...r, keeps: false } : r)));
+}
+
+/**
+ * Whether the tree's hook keeps the answer of this save's script, so that none means the script never ran. Given by an
+ * older strom (no `keeps`): where it kept the answer of another image of the same task.
+ */
+export function answersKept(r: SaveRecord, saves: readonly SaveRecord[]): boolean {
+  if (r.keeps !== undefined) return r.keeps;
+  return r.answers === true && saves.some((o) => o !== r && o.task === r.task && o.host === r.host && o.answer !== undefined);
 }
 
 /** A record given by an older strom (no `answers` mark) and with no answer kept: what its script did is not known. */
@@ -1052,13 +1103,17 @@ export function savedNothing(r: SaveRecord, saves?: readonly SaveRecord[]): bool
 }
 
 /**
- * One of several images given one script (paged) with no answer of its own, while another given with it answered: the
- * tree's hook keeps the answers there, so its script never ran — the agent went past it, its call was refused, the
+ * A save whose script never ran: said held back by the browser, yet no answer of it where the tree's hook keeps them
+ * (answersKept; 1.1.2027: the page of image 152 opened, its tab gone before the script ran — the person asked to allow
+ * downloads that never were held). Or one of several images given one script (paged) with no answer of its own, while
+ * another given with it answered: the hook keeps the answers there, so its script never ran — the agent went past it, its call was refused, the
  * session ended (1130: a run stopped by hand, image 401 of 400–408 said held back by the browser because 402 came,
  * the person asked to allow downloads that never were held). The agent's to save, never the person's to allow.
  */
 export function neverRan(r: SaveRecord, saves: readonly SaveRecord[]): boolean {
-  return !!r.paged && r.answers === true && r.answer === undefined && saves.some((o) => o !== r && o.paged && o.task === r.task && o.recordset === r.recordset && o.at === r.at && o.answer !== undefined);
+  if (r.answer !== undefined || r.batch) return false;
+  if (r.held === true && answersKept(r, saves)) return true;
+  return !!r.paged && r.answers === true && saves.some((o) => o !== r && o.paged && o.task === r.task && o.recordset === r.recordset && o.at === r.at && o.answer !== undefined);
 }
 
 /** A save held back by the browser, the person's to allow its site's downloads: said so, and not one that saved nothing (savedNothing). */

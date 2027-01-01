@@ -25,7 +25,8 @@ import { now, newerTree, Tree } from "./tree.ts";
 import { isArchive } from "./mode.ts";
 import { webDomain } from "./metrics.ts";
 import { collectFiles } from "./media.ts";
-import { loadArchives, pendingQuestions, questionHosts, type PendingQuestion } from "./terms.ts";
+import { loadArchives, pendingQuestions, questionHosts, updateArchives, type PendingQuestion } from "./terms.ts";
+import { allSaves, heldBack } from "./browser.ts";
 import { writableUnasked } from "./integrity.ts";
 import { taskRecordsets } from "./frontier.ts";
 import { phrase } from "./phrases.ts";
@@ -254,6 +255,42 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
   return out;
 }
 
+/** The tasks a question was asked for. */
+const tasksOf = (q: PendingQuestion): { tree: string; task: string }[] => q.tasks ?? (q.tree && q.task ? [{ tree: q.tree, task: q.task }] : []);
+
+/**
+ * Whether a question about files the browser holds back still has its reason, as this research sees it: another
+ * research's task asked it, or a save of one of its tasks here is held back still. Asked by mistake (an image whose
+ * script never ran, 1.1.2027) or its tasks gone on since: none — shown nowhere, its question taken off at the next look
+ * (settleDownloadsAsked). Any other question: true.
+ */
+export function downloadsStand(tree: Tree, q: PendingQuestion): boolean {
+  if (q.trouble?.kind !== "downloads") return true;
+  const tasks = tasksOf(q);
+  if (!tasks.length || tasks.some((x) => x.tree !== tree.config.id)) return true;
+  // (a task the agent handed to the person over it waits for the answer, its saves no longer kept)
+  const waits = (id: string) => {
+    const t = tree.get<Task>(id);
+    return t?.state === "waiting" && !!t.awaitsPermission?.hosts.some((h) => h === (q.host ?? q.trouble!.host));
+  };
+  if (tasks.some((x) => waits(x.task))) return true;
+  const saves = allSaves(tree.root);
+  return saves.some((r) => r.taken === undefined && tasks.some((x) => x.task === r.task) && heldBack(r, saves));
+}
+
+/** The questions about files held back by the browser with no reason left (downloadsStand): over, their hosts. */
+export function settleDownloadsAsked(tree: Tree): string[] {
+  if (tree.dryRun || isArchive(tree)) return [];
+  const over = (q: PendingQuestion) => q.kind === "permission" && q.trouble?.kind === "downloads" && !downloadsStand(tree, q);
+  const gone = loadArchives(tree.env).pending.filter(over);
+  if (!gone.length) return [];
+  return updateArchives(tree.env, (s) => {
+    s.pending = s.pending.filter((q) => !over(q));
+  })
+    ? gone.map((q) => q.host ?? q.trouble!.host)
+    : [];
+}
+
 // ── a wait nobody asks any more ──────────────────────────────────────────────
 
 /**
@@ -289,6 +326,7 @@ export function settledWaits(tree: Tree, shared?: string): string[] {
  */
 export function wakeSettled(tree: Tree, shared?: string): string[] {
   if (tree.dryRun || !tree.key || isArchive(tree)) return [];
+  settleDownloadsAsked(tree);
   if (!settledWaits(tree, shared).length) return [];
   const back: string[] = [];
   try {

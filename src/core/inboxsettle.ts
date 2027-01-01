@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
-import { loadSaves } from "./browser.ts";
+import { allSaves } from "./browser.ts";
 import { imagesIndex } from "./mediaindex.ts";
 import { statOf } from "./inboxscan.ts";
 import { parseImageList } from "./media.ts";
@@ -51,7 +51,7 @@ function touched(p: string): number {
 /** The agent's own browser still saves for one of these tasks (strom media save, not taken yet): its saves' last time. */
 function agentSaving(tree: Tree, ws: InboxWait[]): number | undefined {
   const tasks = new Set(ws.map((w) => w.task));
-  const open = loadSaves(tree.root).filter((r) => tasks.has(r.task) && r.taken === undefined);
+  const open = allSaves(tree.root).filter((r) => tasks.has(r.task) && r.taken === undefined);
   return open.length ? Math.max(...open.map((r) => r.at)) : undefined;
 }
 

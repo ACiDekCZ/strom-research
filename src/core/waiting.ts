@@ -57,7 +57,7 @@ import { UsageError } from "./errors.ts";
 import { auditOf, audited, bookIndex, type BookIndex } from "./taskaudit.ts";
 import { waitGains } from "./waitgain.ts";
 import { agentSaveWait, type AgentSaveWait } from "./ownsave.ts";
-import { loadSaves, savedNothing, type SaveRecord } from "./browser.ts";
+import { allSaves, savedNothing, type SaveRecord } from "./browser.ts";
 import { heldTasks } from "./holdsview.ts";
 import { retryOf, type RetryCache } from "./retry.ts";
 import { runs } from "../cli/format.ts";
@@ -565,7 +565,7 @@ export function ownWaitNow(tree: Tree, t: Task): { on: string; agent: boolean; a
   if (own.held.length || !heldTasks(tree).has(t.id)) return { on: ownSaveSaid(tree, own), agent: false, again: [] };
   const b = tree.get<RecordSet>(own.recordset);
   const first = own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
-  const every = loadSaves(tree.root);
+  const every = allSaves(tree.root);
   const again = [...new Set(own.saves.filter((r) => savedNothing(r, every)).map((r) => r.n))].sort((x, y) => x - y);
   return { on: phrase(tree.lang, "browser.wait", { images: runs(own.missing), book: b ? `${b.id} ${b.title}` : own.recordset, url: first.url }), agent: true, again };
 }
@@ -579,7 +579,7 @@ export function savedByAgentNow(tree: Tree, tasks: Task[] = tree.list<Task>("tas
   const out = new Set<string>();
   const waiting = tasks.filter((t) => t.state === "waiting" && t.awaits);
   if (!waiting.length) return out;
-  const saves = loadSaves(tree.root);
+  const saves = allSaves(tree.root);
   if (!saves.length) return out;
   let holders: Map<string, unknown> | undefined;
   for (const t of waiting) {
@@ -676,7 +676,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
       continue;
     }
     // images its agent's browser saves while its session holds it: the agent's work, nothing for the person (1124)
-    const own = t.awaits ? agentSaveWait(tree, t, (saves ??= rc.saves ??= loadSaves(tree.root))) : undefined;
+    const own = t.awaits ? agentSaveWait(tree, t, (saves ??= rc.saves ??= allSaves(tree.root))) : undefined;
     if (own && !own.held.length && (holders ??= heldTasks(tree)).has(t.id)) continue;
     const kind = waitKindOf(t);
     const group = waitGroupOf(tree, t, lang);

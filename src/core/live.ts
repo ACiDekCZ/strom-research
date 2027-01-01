@@ -1872,6 +1872,7 @@ import { builtin as healthBuiltin, healthStatus, type FixSeen } from "./health.t
 import { decidedAsk, decidedPage } from "./decidedlist.ts";
 import { allDecidedByAgent, decidedItem, decidedStatus, DECIDED_MAX, LIST_MAX as REVIEW_LIST_MAX, markedTasks, queueMark, reviewItem, reviewRev, reviewStatus, waitingForReview } from "./taskreview.ts";
 import { AUDIT_TYPES, REPORTS_LISTED, decisionsOf, findingView, healthRev, isAuditType, isFindingId, isReportId, listReports, readReport, runInfo, scopeOf, type HealthScope } from "./audit.ts";
+import { wakeSettled } from "./archivewait.ts";
 import { BOOKS_MIN_TASKS, BOOKS_MIN_TASKS_MAX, configFile, DEFAULT_RUN_MINUTES, RUN_PARALLEL_MAX, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES, loadUserConfig, readStored, Settings } from "./config.ts";
 import { asideFiles, folderFiles } from "./inboxwait.ts";
 import { zipsIn } from "./inboxzip.ts";
@@ -5309,6 +5310,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (back.length) noteLive(root, `the research's agent is here: ${counted(back.length, "task")} back in the queue (${back.join(", ")})`);
   } catch (e) {
     noteLive(root, `the tasks put aside while the research waited not back now: ${errorText(e)}`);
+  }
+  // what nobody asks any more (the person asked to allow downloads no browser held back, 1.1.2027): over, its tasks back
+  try {
+    const back = wakeSettled(Tree.open(root, env), new Settings(env, {}).shared()?.value);
+    if (back.length) noteLive(root, `a question about an archive nobody asks any more: ${counted(back.length, "task")} back in the queue (${back.join(", ")})`);
+  } catch (e) {
+    noteLive(root, `the questions about archives not settled now: ${errorText(e)}`);
   }
   // the tasks an older strom made to say those links: first in the queue (once)
   try {

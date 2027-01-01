@@ -63,7 +63,7 @@ import { answerWebEvent, type WebAnswer, type WebEvent } from "./web.ts";
 import { archiveHeldText, takeSiteFor } from "./archiveholds.ts";
 import { browserGate, type WebGate } from "./webgate.ts";
 import { wakeBrowserWaits } from "./browserwait.ts";
-import { loadSaves, markedSaveScript, noteSaveAnswer, parseSaveCall, savedCallScript } from "./browser.ts";
+import { loadSaves, markedSaveScript, noteNoAnswers, noteSaveAnswer, parseSaveCall, savedCallScript } from "./browser.ts";
 import { phrase } from "./phrases.ts";
 import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, batchStarting, parseBatchCall, type BatchHookContext } from "./browserbatch.ts";
 import { browserPace, loadArchives } from "./terms.ts";
@@ -449,6 +449,8 @@ function lastAgentSession(root: string, now: number): string | undefined {
 /** Keep the tab's address (written whole, atomically; old tabs forgotten). */
 function keepTab(root: string, ev: ChromeEvent, url: string, host: string, now: number, work: boolean): void {
   keepTabs(root, ev, [{ url, host, ...(work ? { work } : {}) }], now);
+  // no answer of a script is kept there: what came of an image is told by its file alone
+  if (ev.app || ev.codex) noteNoAnswers(root, (page) => samePage(page, url));
 }
 
 /**

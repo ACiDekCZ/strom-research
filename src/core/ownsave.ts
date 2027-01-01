@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
-import { findDownload, heldBack, loadSaves, type SaveRecord } from "./browser.ts";
+import { allSaves, findDownload, heldBack, type SaveRecord } from "./browser.ts";
 import { againPending, awaitedMissing, folderFiles, registeredImages } from "./inboxwait.ts";
 import { parseImageList } from "./media.ts";
 import { siteRefusedSince, webDomain } from "./metrics.ts";
@@ -23,7 +23,7 @@ import { consentOver } from "./signedsave.ts";
 export function unsavedOwnWait(tree: Tree, t: Task, o: { shared: string | undefined; downloads: string | undefined }): SaveRecord[] | undefined {
   if (t.state !== "waiting" || !t.awaits?.recordset) return undefined;
   const b = t.awaits.recordset;
-  const all = loadSaves(tree.root);
+  const all = allSaves(tree.root);
   const saves = all.filter((r) => r.task === t.id && r.recordset === b && r.taken === undefined && !consentOver(tree, r));
   if (!saves.length) return undefined;
   const missing = awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, b), pending: againPending(tree, all) });
@@ -58,7 +58,7 @@ export interface AgentSaveWait {
 export function agentSaveWait(tree: Tree, t: Task, all?: SaveRecord[]): AgentSaveWait | undefined {
   if (t.state !== "waiting" || !t.awaits?.recordset || t.proposal) return undefined;
   const b = t.awaits.recordset;
-  const every = all ?? loadSaves(tree.root);
+  const every = all ?? allSaves(tree.root);
   const saves = every.filter((r) => r.task === t.id && r.recordset === b && r.taken === undefined && !consentOver(tree, r));
   if (!saves.length) return undefined;
   const missing = awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, b), pending: againPending(tree, every) });
@@ -76,7 +76,7 @@ export function waitsForPerson(tree: Tree, t: Task): boolean {
   if (!t.awaits?.recordset || t.awaitsCheck || t.awaitsPermission || t.awaitsBrowser || t.proposal) return true;
   const own = agentSaveWait(tree, t);
   if (own) return own.held.length > 0;
-  return awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, t.awaits.recordset), pending: againPending(tree, loadSaves(tree.root)) }).length > 0;
+  return awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, t.awaits.recordset), pending: againPending(tree, allSaves(tree.root)) }).length > 0;
 }
 
 /** Between two images the agent saves one by one its task is back at work a while: still saving (minutes). */
@@ -99,7 +99,7 @@ export interface SavingView {
 export function savingView(tree: Tree, s: { started: string }, t: Task | undefined, all?: SaveRecord[], now = Date.now()): SavingView | undefined {
   if (!t || (t.state !== "waiting" && t.state !== "open" && t.state !== "doing")) return undefined;
   const since = Date.parse(s.started);
-  const saves = (all ?? loadSaves(tree.root)).filter((r) => r.task === t.id && (!Number.isFinite(since) || r.at >= since));
+  const saves = (all ?? allSaves(tree.root)).filter((r) => r.task === t.id && (!Number.isFinite(since) || r.at >= since));
   if (!saves.length) return undefined;
   if (t.state === "waiting") {
     const own = agentSaveWait(tree, t, all);
