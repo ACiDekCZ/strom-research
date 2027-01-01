@@ -2003,6 +2003,13 @@ function placeOk(v: unknown): v is string {
   return typeof v === "string" && !!v.trim() && v.length <= 300 && !/[\u0000-\u001f\u007f]/u.test(v);
 }
 
+/** Whether any text of a body (its keys, whatever it holds inside) has a NUL: no argument of a command may. */
+function hasNul(v: unknown): boolean {
+  if (typeof v === "string") return v.includes("\0");
+  if (Array.isArray(v)) return v.some(hasNul);
+  return !!v && typeof v === "object" && Object.entries(v).some(([k, x]) => k.includes("\0") || hasNul(x));
+}
+
 const APP_WRITES = new Set(["health", "audit", "sync", "adopt", "media", "lists", "batch", "waiting", "group", "material", "read", "history", "experiments", "quality", "places", "directions", "offline", "queue", "census", "intake", "houses", "tasks", "review"]);
 /**
  * A route of APP_WRITES, or a setting of the tree's own (settings/sort: its strom.json; settings/agent: its strom.json
@@ -8403,6 +8410,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // …and those of a task of the person's instruction (spec 173)
       const saidOf = (tree: Tree, b: Record<string, unknown>, params?: unknown) => taskSaid(tree, historySaid(tree, new Settings(env, {}).shared()?.value, b, params), params);
       if (over) return reply(400, saidOf(Tree.open(root, env), refusal(size > max ? `the body: at most ${max} bytes` : `the body: a JSON object {"do": …}`, codes.badBody)));
+      // a NUL in a text of it: no command takes it as an argument (the spawn threw, the app was told 500) — refused as
+      // what the body may not be, before anything is asked or written
+      if (hasNul(body)) return reply(400, saidOf(Tree.open(root, env), refusal("the body: a text of it has a NUL character (U+0000) — send it without", codes.badBody)));
       let asked = how.ask(Tree.open(root, env), body);
       if ("code" in asked) return reply(asked.code, saidOf(Tree.open(root, env), asked.body));
       const reads = asked.reads === true;

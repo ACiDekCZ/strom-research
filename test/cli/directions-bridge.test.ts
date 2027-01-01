@@ -198,6 +198,38 @@ test("bridge: the lines written by the app — new (a note as material), edited 
   }
 });
 
+test("a text with a NUL in any field of a line is refused as its body (400 directions.body), never an error of the bridge — nothing written; the two characters \\0 written out are a text as any other", opts, async () => {
+  const w = await world();
+  try {
+    const { url } = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    const NUL = "Лгота\0příště";
+    const line = { person: "P0003", direction: "ancestors" };
+    for (const [where, body] of [
+      ["directions", { ...line, name: NUL }],
+      ["directions", { ...line, note: NUL }],
+      ["directions", { ...line, ownNote: NUL }],
+      ["directions", { person: "P0003", direction: "question", question: NUL }],
+      ["directions/G0001", { name: NUL }],
+      ["directions/G0001", { ownNote: NUL }],
+      ["directions/G0001/state", { state: "paused", reason: NUL }],
+    ] as const) {
+      const r = await notBusy(() => request(`${url}/${where}`, "POST", body));
+      assert.deepEqual([r.status, r.body.code], [400, "directions.body"], `${where} ${JSON.stringify(body)}: ${JSON.stringify(r.body)}`);
+    }
+    // …and so the writes of other kinds, each with its own code
+    const task = await notBusy(() => request(`${url}/tasks`, "POST", { instruction: NUL }));
+    assert.deepEqual([task.status, task.body.code], [400, "task.body"], JSON.stringify(task.body));
+    const lines = (await w.ok(["research", "list", "--json"])).json.researches as { id: string }[];
+    assert.deepEqual(lines.map((l) => l.id), ["G0001"], "no line made");
+    assert.equal((await w.ok(["input", "list", "--json"])).json.inputs.length, 0);
+    const said = await notBusy(() => request(`${url}/directions/G0001`, "POST", { ownNote: "C:\\0 a \\u0000" }));
+    assert.deepEqual([said.status, said.body.direction?.ownNote], [200, "C:\\0 a \\u0000"], JSON.stringify(said.body));
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
 test("the person's own note of a line: written, changed and taken off from the app and in their terminal; in no output of an agent, nor its brief, a search, the family tree's file or the history of commands", opts, async () => {
   const w = await world();
   const NOTE = "Založeno kvůli dědovu vyprávění o Лготе.\nDruhý řádek";
