@@ -38,7 +38,7 @@ import { create, csvOpt, listOpt, normId, requireRecord, textOpt, update } from 
 import { makeNote, makeNotes, parseDate } from "../core/actions.ts";
 import { calibrationLine, fitCalibration } from "../core/calibration.ts";
 import { foldText } from "../core/text.ts";
-import { locatorOverlap, recognizeLocation, sourceCallNumber, sourceImage } from "../core/sourcefields.ts";
+import { locatorOverlap, recognizeLocation, sameFolio, sameImage, sourceCallNumber, sourceImage } from "../core/sourcefields.ts";
 import { clipNote, clipText, imageOfRef, MAX_CLIPS, transcriptNote } from "../core/media.ts";
 import { mediaOrient, partRegion } from "../core/views.ts";
 import { fileToShown } from "../image/image.ts";
@@ -340,7 +340,8 @@ register(
         media,
       );
       const link = src.url && !filled ? bookLinkOf(tree, src) : undefined;
-      return { text: lines(written(tree), overlapLine(src), joinedNote(merged.joined), clipNote(tree, src), transcriptNote(tree, src), bookLinkLine(link), filledLine(src.id, filled), "", `cite it: strom cite <event> ${src.id} --locator "…"`), data: { source: src, ...(locatorOverlap(src) ? { locatorOverlap: locatorOverlap(src) } : {}), ...bookLinkData(link) } };
+      const alike = alikeSources(tree, src);
+      return { text: lines(written(tree), alikeLine(alike), overlapLine(src), joinedNote(merged.joined), clipNote(tree, src), transcriptNote(tree, src), bookLinkLine(link), filledLine(src.id, filled), "", `cite it: strom cite <event> ${src.id} --locator "…"`), data: { source: src, ...(alike.length ? { alike: alike.map((x) => ({ id: x.id, title: x.title })) } : {}), ...(locatorOverlap(src) ? { locatorOverlap: locatorOverlap(src) } : {}), ...bookLinkData(link) } };
     },
   },
   {
@@ -450,6 +451,25 @@ function restWithout(s: Source, taken: { folio?: string; image?: string }): stri
 
 /** The locator option a proposal gives: its rest, or emptied when nothing is left of it (N1-a). */
 const locatorArg = (rest: string) => `--locator ${rest ? shellArg(rest) : '""'} --reason "${FIELDS_REASON}"`;
+
+/**
+ * The sources the research has already that may be of the same entry as a new one: of the same book, kind and date, on the
+ * same folio or image. Only said, never refused: two children baptized on one day stand on one page.
+ */
+function alikeSources(tree: Tree, src: Source): Source[] {
+  if (!src.recordset || !src.date) return [];
+  const date = foldText(src.date);
+  return tree
+    .list<Source>("source")
+    .filter((x) => x.id !== src.id && !x.retracted && !x.mergedInto && x.recordset === src.recordset && x.kind === src.kind && !!x.date && foldText(x.date) === date && (sameFolio(x, src) || sameImage(x, src, (id) => tree.get<Media>(id))));
+}
+
+function alikeLine(alike: Source[]): string | undefined {
+  if (!alike.length) return undefined;
+  const named = alike.slice(0, 3).map((x) => `${x.id} "${truncate(x.title, 60)}"`).join(", ");
+  const more = alike.length > 3 ? ` and ${alike.length - 3} more` : "";
+  return `here already, of the same book, kind, date and page: ${named}${more} — when it is the same entry, cite that one (look: strom source show ${alike[0]!.id}); another entry of the page is a source of its own`;
+}
 
 /**
  * When a source's locator names the folio or the image its fields give too (spec 075 N1): what the PAGE says of it
