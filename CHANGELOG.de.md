@@ -71,7 +71,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Buch, derselben Art, demselben Datum und derselben Seite schon hat. `strom house request` nimmt die neuen und die
   unfertigen Quellen auf einmal. Fehlermeldungen auf einem verbundenen Gerät zeigen keine Ordner des Computers. Ein
   Ordner in der Forschung, der durch eine nach außen führende Verknüpfung ersetzt wurde, wird mit einer Erklärung
-  abgelehnt. `strom doctor` ist bei einer großen Forschung schneller.
+  abgelehnt. `strom doctor` ist bei einer großen Forschung schneller. Wird ein großer Stammbaum in eine Forschung
+  übernommen, in der schon Personen sind (aus der App oder mit `strom sync --apply`), und dabei unterbrochen (Computer
+  ausgeschaltet, Programm beendet), wird er beim nächsten Start ganz zurückgenommen, und erneut eingelesen legt er
+  niemanden doppelt an; bis dahin sagen es `strom status` und `strom doctor`.
 ## 1.48.0
 
 *30.12.2026 · gehört zur Strom-App 3.43.0.*

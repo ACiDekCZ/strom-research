@@ -1732,7 +1732,8 @@ import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
 import { placeOfWork } from "./workplace.ts";
-import { notDownloaded, settleNotesBack } from "./integrity.ts";
+import { notDownloaded, settleCut, settleNotesBack } from "./integrity.ts";
+import { takenBackHere, unfinishedFile } from "./unfinished.ts";
 import fs from "node:fs";
 import zlib from "node:zlib";
 import os from "node:os";
@@ -5823,7 +5824,16 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 
   // what the app sends now (its body still coming, its answer not given): a bridge asked to end waits for it
   let incoming = 0;
+  /** A write ended by force (this bridge's own writer, a command in a terminal) taken back before anything of it is given. */
+  const settleEnded = () => {
+    if (!fs.existsSync(unfinishedFile(root))) return;
+    settleCut(() => Tree.open(root, env));
+    const cut = takenBackHere(root);
+    if (cut) noteLive(root, cut.back ? `a write that ended on the way taken back (${path.basename(cut.file)})` : `a write that ended on the way left as it is, later work stands on it (${path.basename(cut.file)})`);
+  };
+  settleEnded();
   const server = http.createServer((req, res) => {
+    settleEnded();
     if (req.method === "POST" || req.method === "PUT") {
       told(req, res);
       incoming++;
@@ -7704,7 +7714,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (data.phases) Object.assign(clock, { phases: data.phases, phaseParts: data.phaseParts, plans: data.plans, planParts: data.planParts });
       const why = data.message ?? err.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? "the send was not written";
       // the research busy: tried again a while later (the app keeps following it as pending)
-      const busy = code === EXIT.locked;
+      // — and so is a send whose writer was ended by force: nothing of it stays, it is written again from the start
+      const cut = code === null;
+      if (cut) settleEnded();
+      const busy = code === EXIT.locked || cut;
       const done = () => {
         clock.writing = false;
         noteSend(clock);
@@ -7748,12 +7761,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (!answered) reply(200, { ok: true, changes: 0, file: path.basename(sent.file), inbox: false, head: headHere(), conflicts: [], intake: sent.intake, ...(data.appNotWritten?.length ? { notWritten: data.appNotWritten } : {}), ...(data.waiting?.length ? { waiting: data.waiting } : {}), ...(data.keptByDecision?.length ? { keptByDecision: data.keptByDecision } : {}), ...(data.missing ? { missing: data.missing } : {}) });
         return done();
       }
-      if (code !== 0) noteLive(root, `the send ${sent.intake} was not written (exit ${code}${busy ? ", the research busy: tried again later" : ""}): ${why}`);
+      if (code !== 0) noteLive(root, `the send ${sent.intake} was not written (${cut ? "its strom ended by force" : `exit ${code}`}${busy ? `${cut ? "" : ", the research busy"}: tried again later` : ""}): ${why}`);
       // the same file as a sync before (sent again unchanged): nothing new, the input it was then only named
       else noteLive(root, `the send ${sent.intake} ${data.input && data.changes?.length ? `written: ${data.input}` : `brought nothing new${data.input ? ` (the same as ${data.input})` : ""}`}${data.skipped?.length ? `, ${counted(data.skipped.length, "change")} left out` : ""}`);
       if (code !== 0) {
         const r = failReceived(root, sent.intake, pathless(why, data.params?.name), busy, { code: data.code, params: data.params });
-        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `the research was busy ${RETRIES} times: ${pathless(why, data.params?.name)}`, false);
+        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `${cut ? "its strom was ended" : "the research was busy"} ${RETRIES} times: ${pathless(why, data.params?.name)}`, false);
       }
       if (!answered) {
         if (code === 0) {
@@ -7867,8 +7880,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     return why;
   };
   /**
-   * How a taking in ended whose strom said nothing of it: written whole, it is in; else what it left half written is taken
-   * back (core/sync.ts settleTaken) — undefined, and it can be handed over again.
+   * How a taking in ended whose strom said nothing of it: saved, it is in; else what it left is taken back (core/sync.ts
+   * settleTaken) — undefined, and it can be handed over again.
    */
   const settled = (file: string): { input: string } | undefined => {
     try {

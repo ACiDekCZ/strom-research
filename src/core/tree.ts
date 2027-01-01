@@ -17,7 +17,7 @@ import { refusedWrite } from "./transcriptguard.ts";
 import { refusedHanded } from "./handover.ts";
 import { takesAway, type AddOnly } from "./addonly.ts";
 import { folderStamp, readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
-import { acquireLock, sleepSync, withLock } from "./lock.ts";
+import { acquireLock, sleepSync } from "./lock.ts";
 import { idOrder } from "./idorder.ts";
 
 /** How long a writer waits for the tree while another one works (a long intake, a batch). */
@@ -37,6 +37,7 @@ import { compareVersions } from "./semver.ts";
 import { ofFolder } from "./remembered.ts";
 import { isResearch, keepOwnFolders, writeInto } from "./inside.ts";
 import { addAll } from "./longlists.ts";
+import { beginUnfinished, noteUnfinished, takeBack, unfinishedFile } from "./unfinished.ts";
 
 export const TREE_FILE = "strom.json";
 /** The code of a write refused because the research is sealed on another computer (CLI, the bridge: 409). */
@@ -413,20 +414,72 @@ export class Tree {
         return fn();
       } finally {
         this.lockDepth--;
+        if (this.lockDepth === 1 && this.kept && !this.begun) this.letGo();
       }
     }
     keepOwnFolders(this.root);
-    return withLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000, ...(opts.yields ? { yields: true } : {}) }, () => {
-      this.lockDepth = 1;
-      try {
-        this.finishCut();
-        this.fresh();
-        return fn();
-      } finally {
-        this.lockDepth = 0;
-        this.flushCounters();
-      }
-    });
+    const release = acquireLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000, ...(opts.yields ? { yields: true } : {}) });
+    this.lockDepth = 1;
+    try {
+      this.finishCut();
+      this.takeBackCut();
+      this.fresh();
+      return fn();
+    } finally {
+      this.kept = release;
+      if (!this.begun) this.letGo();
+    }
+  }
+
+  /** The tree's lock a write begun here holds on to after the part it locked for (begin), until it is saved or taken back. */
+  private kept: (() => void) | undefined;
+  /** The write begun here (begin): what was not saved before it. */
+  private begun: { dirty: ReadonlySet<string> } | undefined;
+
+  /**
+   * A large write begins (strom sync --apply: thousands of records before one commit): noted in .strom before its first
+   * record, until it is saved (settle) or taken back (rollback) — the tree is this strom's all the while. Ended by force
+   * on the way, whoever takes the tree next puts back what it wrote (core/unfinished.ts). `file`: what it writes, as said
+   * to the person. Inside withTreeLock.
+   */
+  begin(file: string, dirty: readonly git.Change[]): void {
+    if (this.dryRun || this.begun) return;
+    if (this.lockDepth === 0) throw new StromError("internal: begin() outside withTreeLock()");
+    beginUnfinished(this.root, file);
+    this.begun = { dirty: new Set(dirty.map((c) => c.path)) };
+    // its operations in logs of its own: what was written before it stays when it is taken back
+    this.opsNow.clear();
+  }
+
+  /** Every record of the write begun is written: only its commit is to come. */
+  writtenWhole(): void {
+    if (this.begun) noteUnfinished(this.root, { whole: true });
+  }
+
+  /** The write begun here is over, however it ended: its note gone, the lock it held let go. */
+  letGo(): void {
+    if (this.begun) removeRetrying(unfinishedFile(this.root));
+    this.begun = undefined;
+    const release = this.kept;
+    if (!release || this.lockDepth > 1) return;
+    this.kept = undefined;
+    this.lockDepth = 0;
+    try {
+      this.flushCounters();
+    } finally {
+      release();
+    }
+  }
+
+  /** What a write ended on the way left is put back before anything is read or written (begin) — the same way a cut one is brought to its end. */
+  private takeBackCut(): void {
+    if (this.dryRun || !fs.existsSync(unfinishedFile(this.root))) return;
+    const key = this.key;
+    if (!key) return; // another computer's seal: the person adopts it first
+    const was = takeBack(this.root, key);
+    if (!was?.back) return;
+    for (const k of Object.keys(this.config)) delete (this.config as unknown as Record<string, unknown>)[k];
+    Object.assign(this.config, readJson<TreeConfig>(path.join(this.root, TREE_FILE)));
   }
 
   /**
@@ -447,6 +500,7 @@ export class Tree {
     const enter = () => {
       this.lockDepth = 1;
       this.finishCut();
+      this.takeBackCut();
       this.fresh();
     };
     let release = take();
@@ -574,7 +628,10 @@ export class Tree {
     // the content before the line of a batch at work (savepoint): what its failure puts back
     if (this.lineUndo && !this.lineUndo.has(file)) this.lineUndo.set(file, contentBefore(file));
     if (this.undo.has(file)) return;
-    this.undo.set(file, contentBefore(file));
+    const was = contentBefore(file);
+    // not in the history as it was: only the note of the write can say it
+    if (this.begun?.dirty.has(this.relative(file))) noteUnfinished(this.root, { was: this.relative(file), content: was && was.toString("utf8") });
+    this.undo.set(file, was);
   }
 
   /** What changed since the savepoint at work: the content of each file before it. */
@@ -674,7 +731,8 @@ export class Tree {
     // not be is thrown once the others are back
     let failed: unknown;
     this.countersSettled();
-    for (const [file, content] of this.undo) {
+    // (the last first: a log is there until what it says is back — ended by force here, the next strom goes on by it)
+    for (const [file, content] of [...this.undo].reverse()) {
       try {
         if (content === null) removeRetrying(file);
         // a file the command never got to change (found on Windows: _counters.json held by another program, its write
@@ -714,24 +772,11 @@ export class Tree {
     this.committedTo = 0;
     this.version++;
     this.epoch++;
+    // (what could not be put back waits with the note: the next strom at the tree tries it)
+    if (failed) this.begun = undefined;
+    this.letGo();
     if (failed) throw failed;
     return restored;
-  }
-
-  /**
-   * What a strom that ended on the way left unsaved (git.changes), back to the last commit as its own rollback would
-   * have put it. Inside withTreeLock.
-   */
-  backToSaved(left: readonly git.Change[]): string[] {
-    const made = (c: git.Change) => c.code === "??" || c.code.startsWith("A");
-    const was = git.showFiles(this.root, "HEAD", left.filter((c) => !made(c)).map((c) => c.path));
-    this.undo.clear();
-    for (const c of left) {
-      const content = was.get(c.path);
-      if (content === undefined && !made(c)) continue; // git could not say what it was: left as it is
-      this.undo.set(path.join(this.root, ...c.path.split("/")), content === undefined ? null : Buffer.from(content, "utf8"));
-    }
-    return this.rollback();
   }
 
   /**
@@ -753,6 +798,7 @@ export class Tree {
   /** Forget the undo log once the changes are committed. */
   settle(): void {
     this.undo.clear();
+    this.letGo();
   }
 
   /**
@@ -1054,6 +1100,7 @@ export class Tree {
     const when = at.slice(11).replace(/[-:.]/g, "");
     const file = path.join(this.dataDir, "ops", month, at.slice(8, 10), `${name}.${when}-${crypto.randomBytes(3).toString("hex")}.jsonl`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
+    if (this.begun) noteUnfinished(this.root, { log: this.relative(file) });
     this.opsNow.set(name, file);
     return file;
   }

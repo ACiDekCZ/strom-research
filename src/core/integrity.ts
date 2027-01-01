@@ -28,6 +28,7 @@ import { liveHolder } from "./lock.ts";
 import { ofFolder } from "./remembered.ts";
 import { giveNotesBack, guard, notesTakenOffByApp } from "./guard.ts";
 import { addAll, keepOnly } from "./longlists.ts";
+import { unfinishedFile } from "./unfinished.ts";
 
 /** What changed since HEAD, with the committed versions — shared by verify and guard. */
 export interface Snapshot {
@@ -723,17 +724,19 @@ export function writableUnasked(tree: Tree): boolean {
 }
 
 /**
- * A write ended by force between its files (Tree.finishCut) brought to its end and committed before a command that only
- * reads: strom check and strom verify say nothing of it. Left to the next write while somebody holds the lock, where the
+ * A write ended by force between its files (Tree.finishCut) brought to its end and committed, a large one ended before
+ * its commit (Tree.begin) taken back, before a command that only reads: nothing of it half done is ever read. What was
+ * taken back: takenBackHere. Left to the next write while somebody holds the lock, where the
  * folder cannot be written, on another computer's seal. Never throws, also where the research does not open (a newer strom's:
  * the command itself says so, or goes on without it as the bridge does).
  */
 export function settleCut(open: () => Tree): void {
   try {
     const tree = open();
-    if (tree.dryRun || !fs.existsSync(tree.cutFile) || !tree.key || liveHolder(tree.treeLockFile)) return;
+    const cut = fs.existsSync(tree.cutFile);
+    if (tree.dryRun || (!cut && !fs.existsSync(unfinishedFile(tree.root))) || !tree.key || liveHolder(tree.treeLockFile)) return;
     tree.withTreeLock(() => {
-      if (writableUnasked(tree)) tree.commit("A write that ended between its files, brought to its end");
+      if (cut && writableUnasked(tree)) tree.commit("A write that ended between its files, brought to its end");
     });
   } catch {
     // the next write brings it to its end

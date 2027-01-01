@@ -48,6 +48,8 @@ import { fireHooks, HOOK_INTERFACE, saidChanged, takeOverHooks } from "../core/h
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
+import { takenBackSaid } from "./takenback.ts";
+import { takenBackHere } from "../core/unfinished.ts";
 import { followMainPerson, mainPersonLine, mainPersonTold } from "../core/mainperson.ts";
 import { owedAfterWrite } from "../core/secondowed.ts";
 import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
@@ -760,7 +762,11 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         }
       }
       // what it did otherwise than asked (a long note kept as several): said under its output
-      const notices = ctx.current()?.notices ?? [];
+      const notices = [...(ctx.current()?.notices ?? [])];
+      // a write another strom ended on the way left, as this one found it
+      const here = ctx.current();
+      const cut = here && takenBackHere(here.root);
+      if (cut && !ctx.dryRun) notices.push(takenBackSaid(cut, ctx.io.tty && !isAgent(env) ? here.lang : "en"));
       if (notices.length) {
         result.text = result.text ? `${result.text.replace(/\n+$/, "")}\n${notices.join("\n")}` : notices.join("\n");
         if (result.data && typeof result.data === "object" && !Array.isArray(result.data)) result.data = { ...(result.data as object), notices: [...notices] };
@@ -791,7 +797,13 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     };
     // Other strom processes may write to the same tree (other agents, a run): a writing
     // command has the tree to itself from its first read to its commit.
-    const result = writes && def.tree && def.lock !== "sections" ? await ctx.tree().holdTreeLock(work) : await work();
+    let result: Result;
+    try {
+      result = writes && def.tree && def.lock !== "sections" ? await ctx.tree().holdTreeLock(work) : await work();
+    } finally {
+      // a large write left uncommitted for the agent to look at: no more one under way
+      if (writes) ctx.current()?.letGo();
+    }
     // what the command left for after its commit, the tree let go (its tidy): never a reason to fail
     for (const fn of ctx.afterLock.splice(0)) {
       try {

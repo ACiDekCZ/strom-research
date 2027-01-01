@@ -57,7 +57,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   Opětovné čtení pramene z fotky ležící na boku ukazuje správné místo stránky. `strom source add` připomene pramen,
   který výzkum už má ze stejné knihy, druhu, data a strany. `strom house request` bere nové i nedokončené prameny
   najednou. Chybová hlášení na spárovaném zařízení neukazují složky počítače. Složka uvnitř výzkumu nahrazená odkazem,
-  který vede ven, se odmítne s vysvětlením. `strom doctor` je u velkého výzkumu rychlejší.
+  který vede ven, se odmítne s vysvětlením. `strom doctor` je u velkého výzkumu rychlejší. Velký rodokmen načítaný do
+  výzkumu, kde už lidé jsou (z aplikace i přes `strom sync --apply`), se po přerušení uprostřed (vypnutý počítač,
+  ukončený program) při dalším spuštění celý vrátí a opakované načtení nikoho nezaloží dvakrát; do té doby to řekne
+  `strom status` i `strom doctor`.
 ## 1.48.0
 
 *30. 12. 2026 · patří k aplikaci Strom 3.43.0.*

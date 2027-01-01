@@ -61,7 +61,10 @@ The changes of each version in short. The full notes and the install lines are o
   shows the right place of the page. `strom source add` names a source the research already has of the same book, kind,
   date and page. `strom house request` takes the new sources and the unfinished ones at once. Error messages on a paired
   device show no folders of the computer. A folder inside a research replaced by a link leading out of it is refused
-  with an explanation. `strom doctor` is faster on a large research.
+  with an explanation. `strom doctor` is faster on a large research. A large tree sent to a research that has people
+  already, or read by `strom sync --apply`, and ended on the way (the computer turned off, the program killed) is taken
+  back whole at the next start, and sent again it makes nobody twice; until then `strom status` and `strom doctor` say
+  so.
 ## 1.48.0
 
 *2026-12-30 · goes with the Strom app 3.43.0.*

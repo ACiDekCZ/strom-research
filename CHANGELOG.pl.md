@@ -63,7 +63,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   source add` wskazuje źródło, które badanie już ma z tej samej księgi, tego samego rodzaju, daty i strony. `strom house
   request` bierze nowe i niedokończone źródła naraz. Komunikaty o błędach na sparowanym urządzeniu nie pokazują folderów
   komputera. Folder wewnątrz badania zastąpiony dowiązaniem prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem.
-  `strom doctor` jest w dużym badaniu szybszy.
+  `strom doctor` jest w dużym badaniu szybszy. Duże drzewo wczytywane do badania, w którym są już osoby (z aplikacji lub
+  przez `strom sync --apply`), po przerwaniu w połowie (wyłączony komputer, zakończony program) zostaje przy następnym
+  uruchomieniu w całości cofnięte, a wczytane ponownie nikogo nie zakłada dwa razy; do tego czasu mówią o tym `strom
+  status` i `strom doctor`.
 ## 1.48.0
 
 *30.12.2026 · współpracuje z aplikacją Strom 3.43.0.*

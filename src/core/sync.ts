@@ -87,7 +87,6 @@ import { recordsBySha } from "./shaindex.ts";
 import { APP_CROPS_FILE, appItemsAt, cropOfObje, gedAppRecords, type AppCropKept, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
 import { applyHouseChange, gedHouses, givenHouses, housesGone, houseWordsSaid, jsonHouses, planHouses, takeHouseWord, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
 import { isAgent } from "./which.ts";
-import { writableUnasked } from "./integrity.ts";
 import { liveHolder, processAlive } from "./lock.ts";
 import { idOrder } from "./idorder.ts";
 import { ofFolder } from "./remembered.ts";
@@ -3548,25 +3547,15 @@ export function nobodyIn(tree: Tree): boolean {
 
 /**
  * How a taking in ended whose strom said nothing of it (the computer switched off, short of memory, its bridge gone):
- * written whole — committed, if that was all it missed — it is in (its input); else what it left half written in a
- * research nobody was in is taken back, as a strom that fails takes its own back, and it can be handed over again.
+ * saved, it is in (its input); else what it left is taken back as the tree is taken here (Tree.begin), and it can be
+ * handed over again.
  */
 export function settleTaken(tree: Tree, file: string): { input: string } | undefined {
   if (liveHolder(tree.treeLockFile)) throw new StromError("the research is being written by another strom");
   return tree.withTreeLock(() => {
     const sha = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
     const input = tree.list<SyncInput>("input").findLast((i) => i.sha === sha && i.sync && !i.sync.undone);
-    const left = git.changes(tree.root, ["data/", "inputs/", "strom.json"]);
-    if (input && !nobodyIn(tree)) {
-      if (!left.length) return { input: input.id };
-      if (writableUnasked(tree)) {
-        tree.commit("The family tree of the Strom app, taken in by a strom that ended before it saved it");
-        return { input: input.id };
-      }
-    }
-    // somebody in the saved research: what waits beside them may be anybody's, strom check says it
-    if (left.length && !git.listFiles(tree.root, "HEAD", "data/persons").length) tree.backToSaved(left);
-    return undefined;
+    return input && !nobodyIn(tree) ? { input: input.id } : undefined;
   });
 }
 

@@ -2,6 +2,7 @@
 // program), compared with the research: what the user changed, taken in on
 // their yes (core/sync.ts).
 
+import { changes as unsaved } from "../core/git.ts";
 import { queueVerify } from "../core/verify.ts";
 import { compactSoon } from "../core/history.ts";
 import { changeLines } from "../core/changelog.ts";
@@ -758,6 +759,7 @@ register(
         // what another process wrote meanwhile counts: the changes again, now that the tree is ours — the ones picked by
         // number must be the ones shown; all of them are what the file brings now. Nothing written meanwhile (the same
         // commit, nothing of data/ or strom.json apart from it): the plan made holds, with the file as it planned it
+        // (nothing waits unsaved where the state is the planned one: nothing more is asked of git)
         const held = read && planState(tree) === planned;
         const now1 = held ? incoming : clocked("read", () => readTreeFile(file, tree.config.lang, { media: reading }));
         const fresh = held ? plan : clocked("plan", () => planSync(tree, now1, edits as "conflict" | "user", { force: !!opts.force, sent, mediaApp, times: planParts }));
@@ -769,6 +771,8 @@ register(
         // nothing to write (only what is said): no input, no commit — a send of the app brought nothing new
         // (a question to the person is written: its task — core/shorternote.ts)
         if (!fresh.changes.some((c) => (only ? only.has(c.n) : c.action !== "pick") && (c.action !== "report" || asksPerson(c)))) return clocked("app", () => takeApp(now1));
+        // from its first record to its commit one write: ended by force on the way, all of it is taken back
+        tree.begin(ctx.display(file), held ? [] : unsaved(tree.root, ["data/", "strom.json", "history/", "quality/"]));
         const id = tree.peekId("I");
         // the device of the app that sent it (spec 094): named on every operation the send writes, and on its input
         if (now1.client) tree.via = now1.client;
@@ -782,17 +786,18 @@ register(
         // CHAR ANSI would be wrong now)
         const keptText = !fromApp ? withoutImages(treeFileKept(file)) : undefined;
         const stored = keptText !== undefined && Buffer.byteLength(keptText) <= MAX_IN_TREE ? `inputs/${id}-${safeFolderName(path.basename(file))}` : undefined;
-        if (stored) {
-          tree.remember(path.join(tree.root, stored));
-          fs.mkdirSync(path.join(tree.root, "inputs"), { recursive: true });
-          writeInto(path.join(tree.root, stored), keptText!);
-        }
         const made = create<SyncInput>(
           tree,
           "input",
           { name: path.basename(file), ...(stored ? { file: stored } : {}), sha, size, mime: mimeOf(file), from: ctx.display(file), kind: "tree", state: "processed" } as never,
           (iid) => `+${iid} input tree "${truncate(path.basename(file), 50)}" (sync)`,
         );
+        // (after its record: a strom ended between them leaves no file nobody knows of)
+        if (stored) {
+          tree.remember(path.join(tree.root, stored));
+          fs.mkdirSync(path.join(tree.root, "inputs"), { recursive: true });
+          writeInto(path.join(tree.root, stored), keptText!);
+        }
         const day = humanDay(now(), lang);
         // the app's sends of one day: one source (each sync its own input and commit)
         const title = fromApp ? ui(lang, "ui.sync.source.app.day", { day }) : ui(lang, incoming.treeId || plan.identity.matched ? "ui.sync.source.app" : "ui.sync.source.file", { file: path.basename(file), day });
@@ -848,6 +853,7 @@ register(
         settleProposals(tree, done.filter((a) => a.do === "event.add" && typeof a.before === "string" && a.before.startsWith("E")).flatMap((a) => tree.factOwners(a.id)));
         // a fact the sync brought with its original cited: queued to be verified against it (core/verify.ts)
         if (changes) queueVerify(tree);
+        tree.writtenWhole();
         clock.add("apply", performance.now() - applyFrom);
       });
       if (!input) {
@@ -861,8 +867,8 @@ register(
       // what the user deleted in the app, taken away with it (an archive mirrors the app: nothing said of it)
       const removed = actsAsArchive(tree) || only ? [] : removedList(written.changes, skipped);
       const unwritten = unwrittenOf(written.changes, skipped, input!.sync?.applied ?? []);
-      clocked("settle", () => settleReceived(tree.root, file, { state: "written", input: input!.id, changes: writtenCount(written.changes, skipped.length, again), kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, media, removed, unwritten, waiting: written.waiting, keptByDecision: written.decided, missing: input!.sync?.missing ? input!.id : undefined, ...(retracted.length ? { retracted } : {}), ...(written.mediaCarried ? { mediaSent: written.mediaCarried } : {}) }, input!.sync?.applied ?? []));
-      noteRetried(tree.root, written, skipped);
+      // (once it is in the history: a strom ended before that leaves the send waiting, never said written)
+      ctx.afterCommit.push(() => clocked("settle", () => settleReceived(tree.root, file, { state: "written", input: input!.id, changes: writtenCount(written.changes, skipped.length, again), kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, media, removed, unwritten, waiting: written.waiting, keptByDecision: written.decided, missing: input!.sync?.missing ? input!.id : undefined, ...(retracted.length ? { retracted } : {}), ...(written.mediaCarried ? { mediaSent: written.mediaCarried } : {}) }, input!.sync?.applied ?? [])), () => noteRetried(tree.root, written, skipped));
       // each send of the app a little more history: packed in the background once it has grown
       compactSoon(tree.root, ctx.env);
       // a question to the person is no change of the research: counted as what it is

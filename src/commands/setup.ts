@@ -94,6 +94,7 @@ import { unreadableLine } from "./output.ts";
 import { followArchiveWay } from "./archives.ts";
 import { placeOf, sampleFiles } from "../core/clouddrive.ts";
 import { check } from "../core/check.ts";
+import { underWay } from "../cli/takenback.ts";
 import { assertIntact, OTHER_KEY, verifyFull } from "../core/integrity.ts";
 import { ensurePluginsDir } from "../core/connector.ts";
 import { checkGate, ensureGatesDir } from "../core/gate.ts";
@@ -532,11 +533,14 @@ function diagnoseInto(
       let history = 0;
       const much: string[] = [];
       const wrong: string[] = [];
+      const cuts: { text: string; ended: boolean }[] = [];
       for (const k of trees) {
         // the history: how much it takes; a check of it that found something wrong (packing it: core/history.ts)
         progress("disk", k.name);
         const size = timed("doctor.history", () => gitSize(k.root));
         history += size ? size.loose + size.packed : 0;
+        const cut = underWay(k.root, lang);
+        if (cut) cuts.push({ text: `${said(k.name)}: ${cut.text}`, ended: cut.state === "ended" });
         const last = lastCompacted(k.root);
         if (last && !last.ok) wrong.push(t("ui.doc.history.wrong", { name: said(k.name), error: last.error ?? "" }));
         try {
@@ -556,6 +560,7 @@ function diagnoseInto(
       }
       // a warning, never a repair: tidying takes the person's yes (strom tidy, the menu's settings → maintenance → disk space)
       if (trees.length) add("disk", much.length ? "warn" : "ok", much.length ? much.join(" · ") : t("ui.doc.disk.ok", { size: mb(beside, lang) }), much.length ? t("ui.doc.disk.fix") : undefined);
+      if (cuts.length) add("unfinished", cuts.some((c) => c.ended) ? "warn" : "ok", cuts.map((c) => c.text).join(" · "), cuts.some((c) => c.ended) ? "strom check" : undefined);
       if (trees.length) add("history", wrong.length ? "warn" : "ok", wrong.length ? wrong.join(" · ") : t("ui.doc.history.ok", { size: mb(history, lang) }));
       return trees.length > 0;
     });

@@ -1062,6 +1062,17 @@ export function unstage(dir: string, paths: string[]): string | undefined {
   return said;
 }
 
+/** Whether anything is staged against the last commit. */
+export function hasStaged(dir: string): boolean {
+  return hasHead(dir) && runGit(dir, ["diff", "--cached", "--quiet"]).status !== 0;
+}
+
+/** The files that differ between two commits. */
+export function changedBetween(dir: string, from: string, to: string, pathspec: string[]): string[] {
+  const r = runGit(dir, ["diff", "--name-only", "-z", "--no-renames", from, to, "--", ...pathspec]);
+  return r.status === 0 ? r.stdout.split("\0").filter(Boolean) : [];
+}
+
 /** The lock git keeps on its index while it writes it ('.git/index.lock'). */
 export function indexLock(dir: string): string {
   return path.join(dir, ".git", "index.lock");
