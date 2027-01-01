@@ -58,7 +58,8 @@ import { storiesToApprove } from "../core/stories.ts";
 import { permissionsWaiting, permissionWaitingLines } from "../core/archiveasks.ts";
 import { receivedPending } from "../core/sync.ts";
 import { clipNote, inboxFolderFor, parseImageList, transcriptNote } from "../core/media.ts";
-import { handedImages, inboxState, inboxWaitOf, registeredImages } from "../core/inboxwait.ts";
+import { pageToSave } from "../core/imagepages.ts";
+import { awaitedMissing, handedImages, inboxState, inboxWaitOf, registeredImages } from "../core/inboxwait.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { addInstruction, INSTRUCTION_MAX, INSTRUCTION_MOST_FILES, isInstruction } from "../core/instruction.ts";
 import { taskChanges, type TaskChanges } from "../core/taskchanges.ts";
@@ -470,7 +471,19 @@ export function parkedWhy(tree: Tree, t: Task): string | undefined {
 /** A hand-over in a row: to whom, since when, what came of it. */
 const handedSaid = (h: { to: string; since: string; results: number }) => `to ${h.to} · since ${h.since} · ${h.results ? `results ${h.results}` : "no result yet"}`;
 
-function taskDetail(tree: Tree, t: Task): string {
+/** The images of a task put aside over them, saved by hand meanwhile: which, from where, into which folder. */
+function laterByHand(tree: Tree, t: Task, ctx: Context): string | undefined {
+  const w = inboxWaitOf(tree, t);
+  if (!w?.later) return undefined;
+  const shared = ctx.settings.shared()?.value;
+  const missing = inboxState(tree, shared, t)?.missing ?? awaitedMissing(tree, t, w.want ?? []);
+  if (!missing.length) return undefined;
+  const url = pageToSave(tree, t.postponed!, missing[0]!);
+  const dir = `${shared ? ctx.display(path.join(shared, "inbox", w.folder)) : `inbox/${w.folder}`}${path.sep}`;
+  return phrase(tree.lang, url ? "browser.later.hand" : "browser.later.hand.folder", { images: runs(missing), dir, ...(url ? { url } : {}) });
+}
+
+function taskDetail(tree: Tree, t: Task, ctx: Context): string {
   // put aside until its images are tried again through the browser: to the minute (core/saveagain.ts)
   const again = t.state === "parked" ? retryAt(t) : undefined;
   // the request's text: the file it was given, else the one its words name (a task that waited before it could say so)
@@ -492,6 +505,7 @@ function taskDetail(tree: Tree, t: Task): string {
     `level ${t.level} · priority ${t.priority} · ${t.state}${t.research ? ` · research ${t.research}` : ""}${t.parkedUntil ? ` · parked until ${again !== undefined ? againSaid(again) : t.parkedUntil}` : ""}${waitingOn ? ` · waiting on ${waitingOn}` : ""}`,
     // put aside by the archive: its own sentence in the research's language (back when research is switched on, no wake)
     again !== undefined ? `later  ${t.parkedReason ?? `images ${t.postponed!.images} tried again`} — comes back by itself then, nothing for the user; at once: strom task wake ${t.id}` : t.state === "parked" ? (t.heldBy === "archive" && t.parkedReason ? t.parkedReason : `parked ${parkedWhy(tree, t) ?? "(no reason recorded)"} — strom task wake ${t.id} to go on`) : undefined,
+    again !== undefined ? ((said) => (said ? `byhand ${said}` : undefined))(laterByHand(tree, t, ctx)) : undefined,
     `where  ${where.join("\n       ")}`,
     // the other tasks of its books: done in one session, their images downloaded once
     ...(needsBooks(t) ? booksOfTask(tree, t).map((b, _, all) => sameBookLine(tree, t, b.id)?.replace(/^/u, all.length > 1 ? `book   ${b.id}: ` : "book   ")) : []),
@@ -1213,7 +1227,7 @@ register(
       }
       const t = first.task;
       return {
-        text: lines(taskDetail(tree, t), "", `first because: ${first.why} (queue: ${strategy})`, `start it: strom task start ${t.id}`),
+        text: lines(taskDetail(tree, t, ctx), "", `first because: ${first.why} (queue: ${strategy})`, `start it: strom task start ${t.id}`),
         data: { task: t, why: first.why, ...rankData(first), strategy, queueLength: queue.length },
       };
     },
@@ -1806,7 +1820,7 @@ register(
       // the person's answer waiting for the agent's next session (spec 185): said, and how to set it right or take it back
       const answered = answeredOf(tree, t);
       return {
-        text: lines(taskDetail(tree, t), answered ? answeredLine(t.id, answered) : undefined, changes ? instructionShown(tree, t, changes) : undefined, auditShown(tree, t, audit)),
+        text: lines(taskDetail(tree, t, ctx), answered ? answeredLine(t.id, answered) : undefined, changes ? instructionShown(tree, t, changes) : undefined, auditShown(tree, t, audit)),
         data: { task: t, ...waitState(tree, t), ...(answered ? { answered } : {}), ...(t.state === "waiting" && t.wait ? { wait: t.wait } : {}), ...(note ? { note } : {}), ...(audit.findings.length || audit.fixed ? { audit: auditData(audit) } : {}), ...(changes ? { changes } : {}) },
       };
     },

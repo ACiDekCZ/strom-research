@@ -248,13 +248,14 @@ function censusCloseLine(tree: Tree, s: Session, settings: Settings): string | u
 /** Commit behind the same gate as every write. */
 /**
  * Images the person saved by hand into the folders of waiting tasks, taken (commands/media.ts takeWaiting): at a
- * session's start and each turn of strom run, where no bridge took them as they came. Never stops the work: a folder
- * strom cannot read is left for the next look.
+ * session's start and each turn of strom run, where no bridge took them as they came. So is a file the agent's browser
+ * saved only after its task was put aside over it (`downloads`), never one of a task still at its save. Never stops the
+ * work: a folder strom cannot read is left for the next look.
  */
-function takeSaved(tree: Tree, shared: string | undefined): TakenFolder[] {
+function takeSaved(tree: Tree, shared: string | undefined, downloads: string): TakenFolder[] {
   if (!shared || tree.dryRun) return [];
   try {
-    return takeWaiting(tree, shared).filter((t) => t.added.length || t.problem || t.aside?.length || t.back?.length || t.later !== undefined || t.sheets?.length || t.zips?.length);
+    return takeWaiting(tree, shared, { late: downloads }).filter((t) => t.added.length || t.problem || t.aside?.length || t.back?.length || t.later !== undefined || t.sheets?.length || t.zips?.length);
   } catch {
     return [];
   }
@@ -308,7 +309,7 @@ register(
       releaseAfterDeath(tree);
       const research = researchOf(tree, opts.research);
       // images the person saved for waiting tasks while no bridge ran: taken first, a task they complete back in the queue
-      const taken = takeSaved(tree, ctx.settings.shared()?.value);
+      const taken = takeSaved(tree, ctx.settings.shared()?.value, ctx.settings.downloads());
       // The next task nobody else is working on (other agents may be at work in this tree): the sessions whose holder
       // gave no sign of life for task.hold taken over first (core/session.ts claimTask).
       const asked = args[0] ? requireRecord<Task>(tree, args[0], "task") : undefined;
@@ -1663,7 +1664,7 @@ register(
         // (and the places another research on this computer maps so, taken: core/placeadopt.ts)
         // images the person saved for waiting tasks (the bridge not running): registered, the tasks they complete back
         between.step("saved images");
-        if (takeSaved(tree, ctx.settings.shared()?.value).length && tree.uncommitted().length) commitNow(tree, "Images saved for waiting tasks");
+        if (takeSaved(tree, ctx.settings.shared()?.value, ctx.settings.downloads()).length && tree.uncommitted().length) commitNow(tree, "Images saved for waiting tasks");
         // a download its session left running that stopped since: a try that saved nothing (core/saveagain.ts)
         if (!firstSession) resumeStoppedSaves(tree, Date.now(), { taken: true });
         // tasks an older strom raised in a line for people outside it: off the line before its next task is taken

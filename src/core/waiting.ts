@@ -18,7 +18,8 @@
 // of its own (the person can save them by hand, or talk about them, whatever the question): in the question's `tasks`
 // too, as what the decision touches, yet each task one item at most.
 
-import { asideFiles, inboxState, type AsideFile, type InboxState } from "./inboxwait.ts";
+import { asideFiles, awaitedMissing, inboxState, inboxWaitOf, type AsideFile, type InboxState } from "./inboxwait.ts";
+import { pageToSave } from "./imagepages.ts";
 import { bookOfTask } from "./books.ts";
 import fs from "node:fs";
 import path from "node:path";
@@ -481,7 +482,51 @@ function inboxJson(tree: Tree, t: Task, st: InboxState): Record<string, unknown>
     ...(want ? { want } : { next }),
     missing: missing.slice(0, 50),
     ...(title.length ? { book: title.length > 120 ? `${title.slice(0, 119).join("")}…` : title.join("") } : {}),
-    ...(t.awaits?.images ? { images: t.awaits.images } : {}),
+    ...((images) => (images ? { images } : {}))(t.awaits?.images ?? (t.state === "parked" ? t.postponed?.images : undefined)),
+  };
+}
+
+/** Why a wait is a person's work by hand: what the task itself says, else its site (each site looked at once: `hands`). */
+function byHandSaid(t: Task, kind: WaitKind, url: string | undefined, hands: () => ReturnType<typeof handReasons>): { byHand?: ByHandSaid } {
+  const own = byHandOf(t) ?? (t.awaitsBrowser && !t.awaitsBrowser.names ? ("browser" as const) : undefined);
+  const site = url && (own ? own !== "place" && own !== "browser" : kind === "images" || kind === "web" || kind === "check") ? hands()(url) : {};
+  // (signed for its images alone: whatever else waits there is by hand for the reason it had before)
+  const why = own ?? (kind === "images" ? undefined : site.beside) ?? site.why;
+  return why ? { byHand: { why, ...(site.archive ? { archive: site.archive } : {}) } } : {};
+}
+
+/**
+ * A task put aside over images its agent's browser did not save (Task.postponed), as an item of What waits for whoever
+ * saves them by hand meanwhile (feature waiting.later): the same shape as one that waits for its images, its page that
+ * of the first one missing. Asked for by its number alone: nothing waits for the person, so it is never among the items
+ * nor in their counts, and reading it changes nothing. Undefined: no such task, or its book is gone.
+ */
+export function laterItem(tree: Tree, t: Task, shared: string | undefined): Record<string, unknown> | undefined {
+  const wait = inboxWaitOf(tree, t);
+  if (!wait?.later) return undefined;
+  const p = t.postponed!;
+  const as: Task = { ...t, state: "waiting", awaits: { recordset: p.recordset, images: p.images, folder: wait.folder } };
+  const inbox = inboxOf(tree, shared, t);
+  const first = inbox?.missing[0] ?? awaitedMissing(tree, t, wait.want ?? [])[0] ?? wait.want?.[0];
+  const url = first === undefined ? undefined : pageToSave(tree, p, first);
+  return {
+    id: t.id,
+    what: t.what,
+    on: t.parkedReason ?? "",
+    at: t.updated,
+    kind: "images",
+    section: sectionOf("images"),
+    group: waitGroupOf(tree, as, tree.lang),
+    phase: "todo",
+    priority: t.priority,
+    ...(url ? { url } : {}),
+    ...byHandSaid(t, "images", url, () => handReasons({ env: tree.env, tree, ...(shared ? { shared } : {}) })),
+    ...(inbox ? { inbox: inboxJson(tree, t, inbox) } : {}),
+    actions: inbox ? (["images", "folder"] satisfies WaitAction[]) : [],
+    ...personOf(t),
+    ...personsOf(tree, t),
+    book: wait.recordset,
+    ...detailOf(t),
   };
 }
 
@@ -623,13 +668,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   let holders: Map<string, unknown> | undefined;
   // why a site is by hand, each looked at once (spec 211 §5)
   let hands: ReturnType<typeof handReasons> | undefined;
-  const byHand = (t: Task, kind: WaitKind, url: string | undefined): { byHand?: ByHandSaid } => {
-    const own = byHandOf(t) ?? (t.awaitsBrowser && !t.awaitsBrowser.names ? ("browser" as const) : undefined);
-    const site = url && (own ? own !== "place" && own !== "browser" : kind === "images" || kind === "web" || kind === "check") ? (hands ??= handReasons({ env: tree.env, tree, ...(o.shared ? { shared: o.shared } : {}) }))(url) : {};
-    // (signed for its images alone: whatever else waits there is by hand for the reason it had before)
-    const why = own ?? (kind === "images" ? undefined : site.beside) ?? site.why;
-    return why ? { byHand: { why, ...(site.archive ? { archive: site.archive } : {}) } } : {};
-  };
+  const byHand = (t: Task, kind: WaitKind, url: string | undefined) => byHandSaid(t, kind, url, () => (hands ??= handReasons({ env: tree.env, tree, ...(o.shared ? { shared: o.shared } : {}) })));
   // what returning a task to the agent reads (spec 089), once for all
   const rc: RetryCache = { shared: o.shared };
   // the sample research (strom demo, spec 143 K2.2): an agent may work on it, but nothing offers one — no chat with the

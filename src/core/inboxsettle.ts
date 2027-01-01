@@ -12,7 +12,7 @@ import { allSaves } from "./browser.ts";
 import { imagesIndex } from "./mediaindex.ts";
 import { statOf } from "./inboxscan.ts";
 import { parseImageList } from "./media.ts";
-import { againPending, awaitedMissing, bookTimes, folderBusy, folderFiles, inboxWaits, numberFiles, registeredImages, type InboxWait } from "./inboxwait.ts";
+import { againPending, awaitedMissing, bookTimes, folderBusy, folderFiles, inboxWaits, numberForTasks, registeredImages, type InboxWait } from "./inboxwait.ts";
 
 /**
  * How long a folder lies untouched before it counts as settled: far longer than a slow scan saved by hand (half a
@@ -115,8 +115,7 @@ export function dueAfterQuiet(tree: Tree, shared: string, now = Date.now(), env:
     if (files.length && folderBusy(dir, files, now)) continue;
     if (!settled(tree, dir, files, ws, now, env)) continue;
     const have = registeredImages(tree, w.recordset);
-    const asked = ws.some((x) => x.want?.length) ? [...new Set(ws.flatMap((x) => x.want ?? []))] : undefined;
-    const later = files.length > 0 && "later" in numberFiles(files, asked, have, w.recordset, bookTimes(tree, w.recordset));
+    const later = files.length > 0 && "later" in numberForTasks(files, ws, have, w.recordset, bookTimes(tree, w.recordset));
     if (later || backAfterQuiet(tree, ws, have).length) due.add(dir);
   }
   return due;

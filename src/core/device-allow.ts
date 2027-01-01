@@ -119,7 +119,8 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       // a reading and the pages of its scan
       return n === 2 || (n === 4 && act === "page" && /^\d{1,5}\.jpg$/.test(rest ?? ""));
     case "waiting":
-      return n === 3 && (act === "fix" || (act === "preview" && ofSend(sub ?? "") !== undefined));
+      // a task put aside over its images, to save them by hand (waiting.later); a wait's fix, a send's preview
+      return (n === 2 && /^T\d{1,9}$/iu.test(sub ?? "")) || (n === 3 && (act === "fix" || (act === "preview" && ofSend(sub ?? "") !== undefined)));
     case "group":
       return n === 3 && act === "note";
     case "offline":

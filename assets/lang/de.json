@@ -4669,6 +4669,8 @@
   "browser.wait.goes": "das Speichern der Aufnahmen {images} des Buches {book} über den Browser des Agenten hielt bei Aufnahme {n} an ({url}) – es geht von selbst weiter",
   "browser.later": "zurückgestellt bis {time}, dann der nächste Versuch – Aufnahmen {images} des Buches {book} über den Browser des Agenten nicht gespeichert (Versuche: {n})",
   "browser.later.held": "zurückgestellt bis {time}, dann der nächste Versuch – der Browser hat die Dateien von {host} zurückgehalten, Aufnahmen {images} des Buches {book} nicht gespeichert (Versuche: {n})",
+  "browser.later.hand": "die Aufnahmen {images} lassen sich inzwischen auch von Hand speichern: Seite {url}, Ordner {dir}",
+  "browser.later.hand.folder": "die Aufnahmen {images} lassen sich inzwischen auch von Hand speichern: Ordner {dir}",
   "browser.gaveup": "Aufnahmen {images} des Buches {book} von Hand von {url} in den Ordner der Aufgabe speichern: über den Browser des Agenten wurde nichts gespeichert (Versuche: {n}, seit {since})",
   "browser.gaveup.held": "im Browser das Herunterladen mehrerer Dateien von {host} erlauben – im Profil, in dem der Agent arbeitet, einmal (das Symbol rechts in der Adressleiste); oder die Aufnahmen {images} des Buches {book} von Hand von {url} in den Ordner der Aufgabe speichern: der Browser hat sie jedes Mal zurückgehalten (Versuche: {n}, seit {since})",
   "retry.held": "der Browser hat das Herunterladen von {host} zurückgehalten – im Profil, in dem der Agent arbeitet, das Herunterladen mehrerer Dateien erlauben (das Symbol rechts in der Adressleiste), dann an den Agenten zurückgeben",

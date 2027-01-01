@@ -36,7 +36,9 @@ import { workingCopyOf } from "../core/material.ts";
 import { makeThumb, THUMB_SIZES } from "../core/thumbs.ts";
 import { batchPath } from "../core/batches.ts";
 import { fileBy, handFiles, heldImage, heldSaid, taskForFile, taskPeople } from "../core/taskfiles.ts";
-import { againPending, awaitedMissing, askedNow, bookFolders, bookTimes, folderFiles, handedImages, inboxState, inboxWaitOf, inboxWaits, numberBookFiles, numberFiles, numbersForTask, registeredImages, type Numbered, SETTLE_MS, unsettled, webWaitBook, DOWNLOADING, folderBusy, STALLED_MS, asideFiles, type AsideFile, type InboxWait } from "../core/inboxwait.ts";
+import { savedImageOf } from "../core/savednames.ts";
+import { awaitsNextTry } from "../core/putoff.ts";
+import { againPending, askedOf, numberForTasks, waitedFirst, awaitedMissing, oldCopies, askedNow, bookFolders, bookTimes, folderFiles, handedImages, inboxState, inboxWaitOf, inboxWaits, numberBookFiles, numberFiles, numbersForTask, registeredImages, type Numbered, SETTLE_MS, unsettled, webWaitBook, DOWNLOADING, folderBusy, STALLED_MS, asideFiles, type AsideFile, type InboxWait } from "../core/inboxwait.ts";
 import { pictureKind } from "../image/index.ts";
 import { tiffPageAlone, tiffPages } from "../image/tiff.ts";
 import { pdfScans } from "../image/pdf.ts";
@@ -217,7 +219,7 @@ export function wakeWaiting(tree: Tree, recordset: string, count: number, o: { e
         ? `image${same.length > 1 ? "s" : ""} ${runs(same)} of ${recordset} came again as the same file as the one registered — nothing sharper there (it waited for images ${asked}): read ${same.length > 1 ? "them" : "it"} as ${same.length > 1 ? "they are" : "it is"}, or a part zoomed in where the archive's viewer gives it (strom media save ${t.id} --image ${same[0]} --recordset ${recordset} --crop x,y,w,h --at <its page>)`
         : `${counted(count, "image")} of ${recordset} registered${asked ? ` (it waited for images ${asked})` : ""}`;
       // the person's own images of a task that waited for them: ahead in the queue, once (a letter, the family: never)
-      const next = !!o.ahead && (!!t.awaits || waitKindOf(t) === "web") && (ahead ??= goesAhead(tree))(t);
+      const next = !!o.ahead && (!!t.awaits || t.state === "parked" || waitKindOf(t) === "web") && (ahead ??= goesAhead(tree))(t);
       update<Task>(tree, t.id, "task", (x) => {
         const { awaits: _, awaitsPermission: _p, wait: _w, sent: _s, postponed: _pp, ...kept } = x;
         const { parkedUntil: _u, parkedReason: _r, ...back } = kept;
@@ -284,15 +286,24 @@ export interface TakenFolder {
  * Under the tree's lock from the first look at the folders to the last file registered: another strom taking them at
  * the same moment (the bridge, the agent's own command) finds them taken — nothing to take, never a file gone under it.
  */
-export function takeWaiting(tree: Tree, shared: string, o: { now?: number; folder?: string; downloads?: string } = {}): TakenFolder[] {
+export function takeWaiting(tree: Tree, shared: string, o: TakeWaiting = {}): TakenFolder[] {
   return tree.dryRun ? takeWaitingNow(tree, shared, o) : tree.withTreeLock(() => takeWaitingNow(tree, shared, o));
 }
 
-function takeWaitingNow(tree: Tree, shared: string, o: { now?: number; folder?: string; downloads?: string }): TakenFolder[] {
+/** `downloads`: what the agent's browser saved there for these tasks first; `late`: only for those put aside over it. */
+export interface TakeWaiting {
+  now?: number;
+  folder?: string;
+  downloads?: string;
+  late?: string;
+}
+
+function takeWaitingNow(tree: Tree, shared: string, o: TakeWaiting): TakenFolder[] {
   const out: TakenFolder[] = [];
   const byFolder = new Map<string, InboxWait[]>();
   // what the agent's browser saved (strom media save) is the agent's download, not the person's images
-  const agents = o.downloads && !tree.dryRun ? fromDownloads(tree, shared, o.downloads, inboxWaits(tree)) : new Map<string, string>();
+  const from = o.downloads ?? o.late;
+  const agents = from && !tree.dryRun ? fromDownloads(tree, shared, from, inboxWaits(tree).filter((w) => o.downloads || w.later)) : new Map<string, string>();
   // the tasks the person's images wake in this look go ahead in the queue, all with one time (core/queue.ts goesAhead)
   const at = new Date().toISOString();
   let saves: SaveRecord[] | undefined;
@@ -308,7 +319,8 @@ function takeWaitingNow(tree: Tree, shared: string, o: { now?: number; folder?: 
     const w = ws[0]!;
     const dir = path.join(shared, "inbox", w.folder);
     if (!fs.existsSync(dir)) {
-      if (!tree.dryRun) fs.mkdirSync(dir, { recursive: true });
+      // (one a person may save into, nothing asked of them: made when they open it)
+      if (!tree.dryRun && ws.some((x) => !x.later)) fs.mkdirSync(dir, { recursive: true });
       continue;
     }
     const base = { folder: w.folder, recordset: w.recordset, tasks: ws.map((x) => x.task) };
@@ -333,9 +345,9 @@ function takeWaitingNow(tree: Tree, shared: string, o: { now?: number; folder?: 
       continue;
     }
     // what the tasks of the folder asked for, together
-    const asked = ws.some((x) => x.want?.length) ? [...new Set(ws.flatMap((x) => x.want ?? []))].sort((a, b) => a - b) : undefined;
+    const asked = askedOf(waitedFirst(ws));
     const before = registeredImages(tree, w.recordset);
-    const numbered = numberFiles(files, asked, before, w.recordset, bookTimes(tree, w.recordset), { quiet: settled(tree, dir, files, ws, o.now) });
+    const numbered = numberForTasks(files, ws, before, w.recordset, bookTimes(tree, w.recordset), { quiet: settled(tree, dir, files, ws, o.now) });
     // of what they asked for, what is missing: not registered, or saved once more and its new copy not here (awaitedMissing)
     const lacking = () => (asked ?? []).filter((n) => !before.has(n) || ws.some((x) => awaitedMissing(tree, x.task, [n], { have: before }).length));
     if ("problem" in numbered) {
@@ -426,31 +438,16 @@ function fromDownloads(tree: Tree, shared: string, downloads: string, waits: Inb
   } catch {
     return moved;
   }
-  const esc = (x: string) => x.normalize("NFC").replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   const saves = loadSaves(tree.root);
   const got = new Map<string, string>();
   for (const w of waits) {
-    const base = waitFileBase(tree.config.id, w.task, 0).slice(0, -4);
-    const re = new RegExp(`^${esc(base)}(\\p{Nd}{4,})(?: \\(\\p{Nd}+\\))?\\.([\\p{L}\\p{N}]{2,5})$`, "u");
-    // the names given before the research's mark, each of its image: only as this research's records give them
-    const given = saves
-      .filter((r) => r.task === w.task && !r.file.normalize("NFC").startsWith(base.normalize("NFC")))
-      .map((r) => ({ n: r.n, re: new RegExp(`^${esc(r.file)}(?: \\(\\p{Nd}+\\))?\\.([\\p{L}\\p{N}]{2,5})$`, "u") }));
-    const numberOf = (name: string): number | undefined => {
-      const m = re.exec(name);
-      if (m) return IMAGE_FILE_EXT.has(`.${m[2]!.toLowerCase()}`) ? Number(m[1]) : undefined;
-      for (const g of given) {
-        const o = g.re.exec(name);
-        if (o) return IMAGE_FILE_EXT.has(`.${o[1]!.toLowerCase()}`) ? g.n : undefined;
-      }
-      return undefined;
-    };
+    const numberOf = savedImageOf(tree.config.id, w.task, saves);
     const byNumber = new Map<number, string[]>();
     const still = new Set(unsettled(names.map((n) => path.join(downloads, n))));
     for (const name of names) {
       // a download still being written: the next look
       if (still.has(path.join(downloads, name))) continue;
-      const n = numberOf(name.normalize("NFC"));
+      const n = numberOf(name);
       if (n === undefined) continue;
       if (n < 1 || (w.want?.length && !w.want.includes(n))) continue;
       byNumber.set(n, [...(byNumber.get(n) ?? []), path.join(downloads, name)]);
@@ -471,7 +468,19 @@ function fromDownloads(tree: Tree, shared: string, downloads: string, waits: Inb
       const files = all.filter((f) => mtime(f) !== undefined);
       if (!files.length) continue;
       const [newest, ...rest] = files.sort((a, b) => (mtime(b) ?? 0) - (mtime(a) ?? 0));
-      const to = path.join(dir, `${n}${path.extname(newest!).toLowerCase()}`);
+      const ext = path.extname(newest!).toLowerCase();
+      let to = path.join(dir, `${n}${ext}`);
+      // a file of that name there already (the person saved the same image by hand): never written over — the same
+      // content is one file, another one lies beside it as a copy of its number
+      if (fs.existsSync(to)) {
+        const sha = fileSha256(to);
+        if (sha === fileSha256(newest!)) {
+          for (const f of files) fs.rmSync(f, { force: true });
+          if (saves.some((r) => r.again && r.taken === undefined && r.task === w.task && r.n === n)) got.set(`${w.task}:${n}`, sha);
+          continue;
+        }
+        for (let k = 1; fs.existsSync(to); k++) to = path.join(dir, `${n} (${k})${ext}`);
+      }
       try {
         fs.renameSync(newest!, to);
       } catch {
@@ -749,13 +758,14 @@ function settleAgain(tree: Tree, recordset: string, numbers: number[]): number {
 
 /**
  * The images of a book the tasks wait for a sharper copy of (awaits.again, 1202) — those of the tasks given that are
- * waiting for images of it.
+ * waiting for images of it, or put aside over one saved once more that did not come.
  */
 function againWanted(tree: Tree, tasks: readonly string[], recordset: string): Set<number> {
   const out = new Set<number>();
   const live = liveBook(tree, recordset)?.id ?? recordset;
   for (const id of tasks) {
     const t = id ? tree.get<Task>(id) : undefined;
+    if (t?.state === "parked" && t.postponed?.recordset === recordset) for (const n of oldCopies(tree, t, registeredImages(tree, recordset))) out.add(n);
     if (t?.state !== "waiting" || !t.awaits?.again || (liveBook(tree, t.awaits.recordset)?.id ?? t.awaits.recordset) !== live) continue;
     for (const n of parseImageList(t.awaits.again) ?? []) out.add(n);
   }
@@ -851,10 +861,12 @@ function wakeBack(tree: Tree, back: { task: string; note: string; why: string }[
   let goes: ((t: Task) => boolean) | undefined;
   for (const b of back) {
     const t = tree.get<Task>(b.task);
-    if (!t || t.state !== "waiting") continue;
+    if (!t || (t.state !== "waiting" && !awaitsNextTry(t))) continue;
     const next = (goes ??= goesAhead(tree))(t);
     update<Task>(tree, t.id, "task", (x) => {
-      const { awaits: _, wait: _w, sent: _s, ...rest } = x;
+      const { awaits: _, wait: _w, sent: _s, postponed: _pp, ...kept } = x;
+      const { parkedUntil: _u, parkedReason: _r, parkedFor: _f, ...back } = kept;
+      const rest = x.state === "parked" ? back : kept;
       return { ...rest, state: "open", notes: [...x.notes, ...makeNotes(tree, b.note)], ...(next ? { queueAt: { do: "next" as const, at: ahead } } : {}) };
     }, { op: "task.wake", summary: `${t.id} wake: ${b.why}${next ? " — next in the queue, once" : ""}` });
     woken.push(t.id);
@@ -910,7 +922,7 @@ function afterTaken(tree: Tree, t: TakenFolder, o: { dir: string; ws: InboxWait[
     t.byFolder = o.files.map((f, i) => `${fileName(f)} → image ${o.numbered.numbers[i]}${entries[i] ? ` (entries ${entriesText(entries[i]!)})` : ""}`);
     const woken = wakeBack(
       tree,
-      o.ws.map((w) => ({
+      waitedFirst(o.ws).map((w) => ({
         task: w.task,
         why: `images of ${rs} named not by their numbers, taken in the folder's order`,
         note:
@@ -2574,7 +2586,7 @@ register(
         const tidied = tidyDownloads(tree, downloads);
         // what this session's task waits for first, the others in one line beside it
         const mine = currentSession(tree, ctx.env)?.task;
-        const waits = inboxWaits(tree).filter((x) => x.by === "images");
+        const waits = inboxWaits(tree).filter((x) => x.by === "images" && !x.later);
         const saves = loadSaves(tree.root);
         const pending = againPending(tree);
         const missingOf = (x: InboxWait) => awaitedMissing(tree, x.task, x.want ?? [], { have: registeredImages(tree, x.recordset), pending });
@@ -3681,7 +3693,7 @@ register({
     if ((image !== undefined || opts.replace) && forTask === undefined) throw new UsageError("--image and --replace go with --task (images a task waits for)");
     if (opts["answer-follows"] && forTask === undefined) throw new UsageError("--answer-follows goes with --task (its answer comes after the file)", { code: "media.bad-header", params: { header: "X-Strom-Answer-Follows" } });
     if (forTask !== undefined) {
-      const task = taskForFile(tree, forTask);
+      const task = taskForFile(tree, forTask, { images: true });
       // images of a book the task waits for: into its folder of the inbox, registered from there (never material)
       if (inboxWaitOf(tree, task)) {
         try {
@@ -3694,6 +3706,7 @@ register({
           fs.rmSync(file, { force: true });
         }
       }
+      taskForFile(tree, forTask); // put aside over images of a book that is gone: it takes no other file
       if (image !== undefined || opts.replace) throw new UsageError(`${task.id} waits for no images of a book: a file for it is no image`, { code: "task.no-images" });
       persons.push(...taskPeople(tree, task));
       const got = tree.withTreeLock(() => {

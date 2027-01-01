@@ -387,6 +387,8 @@ const TO_COME: [string, string, unknown][] = [
   ["GET", "houses/portraits", undefined],
   ["GET", `houses/portraits/${"a".repeat(64)}`, undefined],
   ["POST", "houses/portrait", { house: "lhota|12", remove: true }],
+  // a task put aside over images not saved, to save them by hand (waiting.later)
+  ["GET", "waiting/T0007", undefined],
 ];
 
 /** The computer's alone, with the action a device's refusal names. */

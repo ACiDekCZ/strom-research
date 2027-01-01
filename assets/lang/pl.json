@@ -4669,6 +4669,8 @@
   "browser.wait.goes": "zapisywanie skanów {images} księgi {book} przez przeglądarkę agenta zatrzymane na skanie {n} ({url}) – ruszy dalej samo",
   "browser.later": "odłożone do {time}, wtedy kolejna próba – skanów {images} księgi {book} nie udało się zapisać przez przeglądarkę agenta (prób: {n})",
   "browser.later.held": "odłożone do {time}, wtedy kolejna próba – przeglądarka wstrzymała pliki z witryny {host}, skanów {images} księgi {book} nie udało się zapisać (prób: {n})",
+  "browser.later.hand": "skany {images} można tymczasem zapisać też ręcznie: strona {url}, folder {dir}",
+  "browser.later.hand.folder": "skany {images} można tymczasem zapisać też ręcznie: folder {dir}",
   "browser.gaveup": "skany {images} księgi {book} zapisać ręcznie z {url} do folderu zadania: przez przeglądarkę agenta nie zapisano niczego (prób: {n}, od {since})",
   "browser.gaveup.held": "w przeglądarce zezwolić na pobieranie wielu plików z witryny {host} – w profilu, w którym pracuje agent, jednorazowo (ikona po prawej stronie paska adresu); albo skany {images} księgi {book} zapisać ręcznie z {url} do folderu zadania: przeglądarka wstrzymała je za każdym razem (prób: {n}, od {since})",
   "retry.held": "przeglądarka wstrzymała pobieranie z {host} – w profilu, w którym pracuje agent, zezwolić na pobieranie wielu plików (ikona po prawej stronie paska adresu), potem zwrócić agentowi",

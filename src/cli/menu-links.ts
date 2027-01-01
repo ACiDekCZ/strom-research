@@ -5,6 +5,7 @@
 // in the research's terminal and done on the person's word, as the menu does.
 
 import fs from "node:fs";
+import { awaitsNextTry } from "../core/putoff.ts";
 import path from "node:path";
 import type { Context } from "./context.ts";
 import { droppedPaths, outOfAnswers, pause, translator, type Run } from "./menu-parts.ts";
@@ -251,7 +252,8 @@ export async function waitingDo(ctx: Context, run: Run, lang: string, root: stri
   const tree = Tree.open(root, ctx.env);
   const task = tree.get<Task>(id);
   if (!task || task.type !== "task" || task.retracted) return stop(ctx, t("ui.link.task.none", { task: id }));
-  if (task.state !== "waiting") return stop(ctx, t("ui.link.notask"));
+  // one put aside over its images has its folder too: saved there by hand meanwhile (feature waiting.later)
+  if (task.state !== "waiting" && !(what === "folder" && awaitsNextTry(task))) return stop(ctx, t("ui.link.notask"));
   if (isHanded(task)) return stopHanded(ctx, lang, task);
   const shown = humanTask(tree, task.what, lang);
   if (what === "chat") {
@@ -271,6 +273,7 @@ export async function waitingDo(ctx: Context, run: Run, lang: string, root: stri
   if (what === "folder") {
     const inbox = inboxOf(tree, ctx.settings.shared()?.value, task);
     if (!inbox) return stop(ctx, t("ui.link.folder.none", { task: task.id }));
+    fs.mkdirSync(inbox.dir, { recursive: true });
     openForUser(inbox.dir, ctx.env);
     out(ctx, t("ui.waiting.opened", { dir: ctx.display(inbox.dir) }));
     return true;

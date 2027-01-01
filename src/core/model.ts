@@ -988,9 +988,10 @@ export interface Task extends BaseRecord {
    * Images its agent's browser was to save and did not (core/saveagain.ts): the tries so far with none of them saved
    * (0: one that is no try yet), since when, and — put aside over them (`parkedUntil` its day) — when the next one is
    * due. Kept while the task is at work; gone once one of them is saved, or with the person's word on the task.
+   * `at`: their pages (core/imageat.ts keptPages) — where a person saves them by hand meanwhile.
    * Optional: an older strom keeps it and goes by the day.
    */
-  postponed?: { until?: string; since: string; tries: number; recordset: string; images: string; why: "held" | "stopped" };
+  postponed?: { until?: string; since: string; tries: number; recordset: string; images: string; why: "held" | "stopped"; at?: string[] };
   /**
    * A task of history for these kinds of events alone (strom history align: a kind turned on, looked for where the
    * history was looked for without it). Optional: an older strom keeps it and looks for every kind.

@@ -11,6 +11,11 @@ export function timeUp(t: Pick<Task, "parkedUntil" | "postponed">, today: string
   return at !== undefined ? at <= now : t.parkedUntil <= today;
 }
 
+/** Whether it lies put aside over images its agent's browser did not save: the person may save them by hand meanwhile. */
+export function awaitsNextTry(t: Pick<Task, "state" | "postponed" | "retracted">): boolean {
+  return t.state === "parked" && !!t.postponed && !t.retracted;
+}
+
 /** When its images are tried again (ms): of a task put aside over them alone — its day another's since, none. */
 export function retryAt(t: Pick<Task, "parkedUntil" | "postponed">): number | undefined {
   const until = t.postponed?.until;

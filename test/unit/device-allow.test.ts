@@ -60,6 +60,7 @@ const ALLOWED: Case[] = [
   ["GET", "reads"],
   ["GET", "fixes"],
   ["GET", "waiting/T0007/fix"],
+  ["GET", "waiting/T0007"],
   ["GET", "group/place%3ALhota/note"],
   ["GET", "offline/B3"],
   // what only reads, though asked by POST

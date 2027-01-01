@@ -4669,6 +4669,8 @@
   "browser.wait.goes": "ukládání snímků {images} knihy {book} přes prohlížeč agenta zastaveno na snímku {n} ({url}) – pokračuje se samo",
   "browser.later": "odloženo do {time}, zkusí se znovu – snímky {images} knihy {book} se přes prohlížeč agenta nepodařilo uložit (pokusů: {n})",
   "browser.later.held": "odloženo do {time}, zkusí se znovu – prohlížeč zadržel soubory z webu {host}, snímky {images} knihy {book} se nepodařilo uložit (pokusů: {n})",
+  "browser.later.hand": "snímky {images} jde mezitím uložit i ručně: stránka {url}, složka {dir}",
+  "browser.later.hand.folder": "snímky {images} jde mezitím uložit i ručně: složka {dir}",
   "browser.gaveup": "snímky {images} knihy {book} uložit ručně z {url} do složky úkolu: přes prohlížeč agenta se nepodařilo uložit nic (pokusů: {n}, od {since})",
   "browser.gaveup.held": "v prohlížeči povolit stahování více souborů z webu {host} – v profilu, ve kterém agent pracuje, jednou (ikona vpravo v adresním řádku); nebo snímky {images} knihy {book} uložit ručně z {url} do složky úkolu: prohlížeč je pokaždé zadržel (pokusů: {n}, od {since})",
   "retry.held": "prohlížeč zadržel stahování z {host} – v profilu, ve kterém agent pracuje, povolit stahování více souborů (ikona vpravo v adresním řádku), pak vrátit agentovi",

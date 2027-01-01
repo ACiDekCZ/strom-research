@@ -14,7 +14,8 @@ import { saveNeverOpened } from "./ownsave.ts";
 import { HELD_AFTER_MS, allSaves, storeSaves, type SaveRecord } from "./browser.ts";
 import { registeredImages } from "./inboxwait.ts";
 import { inboxFolderFor, parseImageList } from "./media.ts";
-import { knownPages, pageOfImage } from "./imagepages.ts";
+import { pageToSave } from "./imagepages.ts";
+import { keptPages } from "./imageat.ts";
 import type { Unsaved } from "./idlesessions.ts";
 import { askTrouble, levelAt } from "./archivetrouble.ts";
 import { phrase } from "./phrases.ts";
@@ -65,7 +66,9 @@ export function afterUnsaved(tree: Tree, t: Task, own: AgentSaveWait, o: { steps
   const saved = savedSince(tree, t, own, o.since ?? began);
   const base = was?.recordset === own.recordset && !saved ? was : undefined;
   const since = base?.since ?? new Date(began).toISOString();
-  const kept = (tries: number): NonNullable<Task["postponed"]> => ({ since, tries, recordset: own.recordset, images, why: held ? "held" : "stopped" });
+  // (their pages kept with them: the saves go with the session, and a person may save them by hand meanwhile)
+  const at = keptPages(own.missing, own.saves);
+  const kept = (tries: number): NonNullable<Task["postponed"]> => ({ since, tries, recordset: own.recordset, images, why: held ? "held" : "stopped", ...(at ? { at } : {}) });
   const open = (tries: number | undefined): AfterUnsaved => ({ how: "open", task: { ...rest, state: "open", ...(tries !== undefined ? { postponed: kept(tries) } : {}) } as Task, tries: tries ?? 0, since });
   // no try at all: its pages kept back by the site's pace (the run waits for that itself), or its files lie there
   if (o.uncounted) return open(base?.tries);
@@ -84,12 +87,12 @@ export function afterUnsaved(tree: Tree, t: Task, own: AgentSaveWait, o: { steps
   const book = b ? `${b.id} ${b.title}` : own.recordset;
   // all the tries gone, and the time between them (one returned before its time gives nothing up early)
   if (tries > o.steps.length && o.now - Date.parse(since) >= all) {
-    const first = held ?? own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
-    const waitingOn = phrase(tree.lang, held ? "browser.gaveup.held" : "browser.gaveup", { images, book, url: first.url, host: first.host, n: tries, since: humanWhen(since, tree.lang) });
+    // from the page of the first image missing, whichever of them the browser held back
+    const first = own.saves.find((r) => r.n === own.missing[0]) ?? held ?? own.saves[0]!;
+    const waitingOn = phrase(tree.lang, held ? "browser.gaveup.held" : "browser.gaveup", { images, book, url: first.url, host: held?.host ?? first.host, n: tries, since: humanWhen(since, tree.lang) });
     return { how: "hand", task: { ...rest, state: "waiting", awaits: t.awaits, waitingOn } as Task, ...(held ? { held } : {}), tries, since };
   }
-  const at = from + o.steps[Math.min(tries, o.steps.length) - 1]! * MINUTE;
-  if (at <= o.now) return open(tries);
+  if (from + o.steps[Math.min(tries, o.steps.length) - 1]! * MINUTE <= o.now) return open(tries);
   return putAside(tree, t, kept(tries), { steps: o.steps, now: from }, own.saves[0]!.host);
 }
 
@@ -115,9 +118,11 @@ function putAside(tree: Tree, t: Task, p: Unsaved, o: { steps: number[]; now: nu
 export function afterIdle(tree: Tree, t: Task, p: Unsaved, o: { steps: number[]; now: number }): AfterUnsaved {
   const tries = p.tries + 1;
   const b = tree.get<RecordSet>(p.recordset);
-  const n = parseImageList(p.images)?.[0];
-  const page = b && n !== undefined ? pageOfImage(n, knownPages(tree).get(b.id) ?? [], b) : undefined;
-  const url = page && "url" in page ? page.url : b?.url;
+  // the page of the first image still missing (a part of them may be here already), never the book's first page for it
+  const have = registeredImages(tree, p.recordset);
+  const ns = parseImageList(p.images) ?? [];
+  const n = ns.find((x) => !have.has(x)) ?? ns[0];
+  const url = n !== undefined ? pageToSave(tree, p, n) : b?.url;
   const host = url && URL.canParse(url) ? new URL(url).hostname : "";
   const all = o.steps.reduce((sum, m) => sum + m, 0) * MINUTE;
   // all the tries gone: by hand, where its page is known

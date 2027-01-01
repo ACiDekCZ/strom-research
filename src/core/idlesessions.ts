@@ -13,6 +13,7 @@ import { allSaves } from "./browser.ts";
 import { consentOver } from "./signedsave.ts";
 import { registeredImages } from "./inboxwait.ts";
 import { parseImageList } from "./media.ts";
+import { keptPages } from "./imageat.ts";
 import { runs } from "../cli/format.ts";
 
 /** Sessions in a row that worked on a task without writing anything to the research before it is parked. */
@@ -116,15 +117,20 @@ export function stillUnsaved(tree: Tree, t: Task): Unsaved | undefined {
     const missing = [...new Set(ns)].filter((n) => !have.has(n)).sort((a, b) => a - b);
     return missing.length ? runs(missing) : undefined;
   };
+  // (their pages as the saves of them say, where they are still kept)
+  const pages = (recordset: string, images: string): { at?: string[] } => {
+    const at = keptPages(parseImageList(images) ?? [], allSaves(tree.root).filter((r) => r.task === t.id && r.recordset === recordset).sort((a, b) => b.at - a.at));
+    return at ? { at } : {};
+  };
   const note = unsavedNotes(t).at(-1);
   if (note) {
     const images = left(note.recordset, parseImageList(note.images) ?? []);
     const sessions = endedSessions(tree, t.id);
     const at = sessions.findIndex((x) => x.id === note.session);
-    if (images && at >= 0 && !sessions.slice(0, at).some((x) => sessionWrites(tree, x.id) > 0)) return { since: note.at, tries: 0, recordset: note.recordset, images, why: "stopped" };
+    if (images && at >= 0 && !sessions.slice(0, at).some((x) => sessionWrites(tree, x.id) > 0)) return { since: note.at, tries: 0, recordset: note.recordset, images, why: "stopped", ...pages(note.recordset, images) };
   }
   const saves = allSaves(tree.root).filter((r) => r.task === t.id && r.taken === undefined && !consentOver(tree, r));
   const last = saves.reduce<(typeof saves)[number] | undefined>((a, b) => (a && a.at >= b.at ? a : b), undefined);
   const images = last && left(last.recordset, saves.filter((r) => r.recordset === last.recordset).map((r) => r.n));
-  return last && images ? { since: new Date(last.at).toISOString(), tries: 0, recordset: last.recordset, images, why: "stopped" } : undefined;
+  return last && images ? { since: new Date(last.at).toISOString(), tries: 0, recordset: last.recordset, images, why: "stopped", ...pages(last.recordset, images) } : undefined;
 }

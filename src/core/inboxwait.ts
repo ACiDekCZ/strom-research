@@ -9,6 +9,10 @@
 //     waiting so is woken the same way: nothing of it to rewrite. The book to be searched, when it is not that one
 //     (core/books.ts waitTarget: the book given with --book, else the one its words name beyond its where): its folder;
 //     a book still to be found (a place in words beside the book of the trail): no folder.
+//   - images the agent's browser did not save, their task put aside until the next try (core/saveagain.ts): a person may
+//     save them by hand meanwhile, into the book's folder as for a task of theirs (`later`). Nothing waits for them:
+//     never counted nor asked for, no folder made for it; all of them there, the task comes back — a part, its next try
+//     stays as it is, for the rest.
 //
 // The files of a folder are numbered by their names (the number the portal's viewer counts; a copy's suffix a file
 // manager added aside, "33 2.jpg") — only a number the name gives unambiguously (personNumbers: one number, or one
@@ -39,6 +43,8 @@ import { entriesOf, sheetNamed, type Entries } from "./scannames.ts";
 import { settlesAt } from "./inboxsettle.ts";
 import { scanMemo, scannedFiles, scannedNames, statOf } from "./inboxscan.ts";
 import { DOWNLOADING, STALLED_MS } from "./downloading.ts";
+import { awaitsNextTry } from "./putoff.ts";
+import { isHanded } from "./handover.ts";
 export { DOWNLOADING, STALLED_MS };
 import { allSaves, type SaveRecord } from "./browser.ts";
 
@@ -55,6 +61,8 @@ export interface InboxWait {
   want?: number[];
   /** How it waits: images by their numbers, or a site the person looks at with one book. */
   by: "images" | "web";
+  /** Put aside until its images are tried again: the person may save them, nothing waits for them (Task.postponed). */
+  later?: true;
 }
 
 /** The one book a task's `where` names (an existing record set), else none. */
@@ -76,6 +84,10 @@ export function webWaitBook(tree: Tree, t: Task): RecordSet | undefined {
 
 /** What a task waits for in the shared inbox, if it does. */
 export function inboxWaitOf(tree: Tree, t: Task): InboxWait | undefined {
+  if (awaitsNextTry(t)) {
+    const b = isHanded(t) ? undefined : tree.get<RecordSet>(t.postponed!.recordset);
+    return b && !b.retracted ? { task: t.id, recordset: b.id, folder: inboxFolderFor(b), want: parseImageList(t.postponed!.images) ?? [], by: "images", later: true } : undefined;
+  }
   if (t.state !== "waiting") return undefined;
   if (t.awaits) return { task: t.id, recordset: t.awaits.recordset, folder: t.awaits.folder, want: parseImageList(t.awaits.images) ?? [], by: "images" };
   if (t.awaitsCheck || t.awaitsPermission || waitKindOf(t) !== "web") return undefined;
@@ -83,7 +95,7 @@ export function inboxWaitOf(tree: Tree, t: Task): InboxWait | undefined {
   return b ? { task: t.id, recordset: b.id, folder: inboxFolderFor(b), by: "web" } : undefined;
 }
 
-/** Every task of the research waiting for images in the shared inbox. */
+/** Every task of the research waiting for images in the shared inbox, and those put aside over theirs (`later`). */
 export function inboxWaits(tree: Tree): InboxWait[] {
   return tree.list<Task>("task").map((t) => inboxWaitOf(tree, t)).filter((w): w is InboxWait => !!w);
 }
@@ -118,9 +130,22 @@ export function awaitedMissing(tree: Tree, task: Task | string, want: readonly n
   const id = typeof task === "string" ? task : task.id;
   if (!want.length) return [];
   const have = o.have ?? (t?.awaits ? registeredImages(tree, t.awaits.recordset) : new Set<number>());
-  const again = new Set(t?.awaits?.again ? (parseImageList(t.awaits.again) ?? []) : []);
+  const again = new Set(t?.awaits?.again ? (parseImageList(t.awaits.again) ?? []) : t ? oldCopies(tree, t, have) : []);
   let pending = o.pending;
   return want.filter((n) => !have.has(n) || again.has(n) || (pending ??= againPending(tree)).has(`${id}:${n}`));
+}
+
+/**
+ * Of the images a task was put aside over (Task.postponed), those registered only by a copy older than its tries: they
+ * were to be saved once more (strom media save --again), their new copy did not come.
+ */
+export function oldCopies(tree: Tree, t: Task, have: ReadonlySet<number>): number[] {
+  if (!awaitsNextTry(t)) return [];
+  const p = t.postponed!;
+  const here = (parseImageList(p.images) ?? []).filter((n) => have.has(n));
+  if (!here.length) return [];
+  const came = new Set(tree.list<Media>("media").filter((m) => !m.retracted && m.recordset === p.recordset && m.created >= p.since).map((m) => m.image));
+  return here.filter((n) => !came.has(n));
 }
 
 /** The image files lying in a folder of the inbox, in their order (as a person sorts them: 2 before 10). */
@@ -447,6 +472,26 @@ export function numberFiles(files: string[], want: number[] | undefined, have: R
   if (!rest.length) return taking([], [], "names");
   if (missing.length && rest.length === missing.length) return taking(rest, missing, "order");
   return folder(rest);
+}
+
+/** The images the tasks of one folder ask for, together; which ones not known by any: undefined. */
+export const askedOf = (ws: readonly InboxWait[]): number[] | undefined => (ws.some((x) => x.want?.length) ? [...new Set(ws.flatMap((x) => x.want ?? []))].sort((a, b) => a - b) : undefined);
+
+/** The tasks of a folder that wait for its files; where none does, those put aside over their images (`later`). */
+export const waitedFirst = (ws: InboxWait[]): InboxWait[] => (ws.some((w) => !w.later) ? ws.filter((w) => !w.later) : ws);
+
+/**
+ * The files of a folder numbered for its tasks (numberFiles). One put aside over its images never changes what a task
+ * that waits gets: files it takes as they are (by their names, onto its images in order) go to it as if it were alone;
+ * only what it would not take is read with the images of the other ones too.
+ */
+export function numberForTasks(files: string[], ws: InboxWait[], have: ReadonlySet<number>, recordset: string, times?: number, o: { quiet?: boolean } = {}): Numbered {
+  const first = waitedFirst(ws);
+  if (first.length < ws.length) {
+    const own = numberFiles(files, askedOf(first), have, recordset, times, o);
+    if ("numbers" in own && own.by !== "folder" && own.numbers.length) return own;
+  }
+  return numberFiles(files, askedOf(ws), have, recordset, times, o);
 }
 
 /** How far a task's images saved by hand got: its folder, how many of what it asked for are there, what is missing. */

@@ -24,10 +24,11 @@ The changes of each version in short. The full notes and the install lines are o
   may be alive, nor in the years archives usually still keep closed. Tasks an older version put into such a line by
   mistake leave it, and nothing is deleted.
 - **Images the browser did not save are tried again by themselves:** an image the agent's browser did not save is no
-  longer a task for a person at once. strom puts its task aside, goes on with others and tries again after an hour, six
-  hours and a day (`browser.again` in the settings); only then it asks a person. A page closed before its image was
-  saved, and the rest of a range saved in parts, stay the agent's work, and requests to allow downloads that came up by
-  mistake go away by themselves.
+  longer a task for a person at once. strom puts its task aside, goes on with others and tries again after an hour,
+  six hours and a day (`browser.again` in the settings); only then it asks a person. Meanwhile the images can be saved
+  by hand as well: `strom task show` says from which page and into which folder, and once all are there the task goes
+  on at once. A page closed before its image was saved, and the rest of a range saved in parts, stay the agent's work,
+  and requests to allow downloads that came up by mistake go away by themselves.
 - **A family tree of another program brings what stands at its citations:** the note and the transcript at a citation
   become a source at the same fact, marked as from another family tree and unverified. The images and PDFs the file
   names are taken in only once a person agrees to the folders shown; what is missing or not certain is listed. A family

@@ -551,6 +551,8 @@ export const PHRASES = {
   "browser.wait.goes": "saving images {images} of {book} through the agent's browser stopped at image {n} ({url}) — it goes on by itself",
   "browser.later": "put aside until {time}, tried again by itself then — images {images} of {book} not saved through the agent's browser (tries: {n})",
   "browser.later.held": "put aside until {time}, tried again by itself then — the browser held back the files from {host}: images {images} of {book} not saved (tries: {n})",
+  "browser.later.hand": "images {images} can be saved by hand meanwhile too: page {url}, folder {dir}",
+  "browser.later.hand.folder": "images {images} can be saved by hand meanwhile too: folder {dir}",
   "browser.gaveup": "images {images} of {book} to be saved by hand from {url} into the task's folder: nothing saved through the agent's browser (tries: {n}, since {since})",
   "browser.gaveup.held": "downloading several files from {host} to be allowed in the browser — in the profile the agent works in, once (the icon at the right end of the address bar); or images {images} of {book} to be saved by hand from {url} into the task's folder: the browser held them back every time (tries: {n}, since {since})",
   "retry.held": "the browser held back the downloads from {host} — downloading several files to be allowed in the profile the agent works in (the icon at the right end of the address bar), then back to the agent",
