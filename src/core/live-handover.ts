@@ -25,6 +25,7 @@ import { answeredBefore, askedWhat, forgetOld, handoverDir, issueTicket, keepAns
 import { HAND_TASKS_MAX, taskOfHandover } from "./handover.ts";
 import type { Env } from "./paths.ts";
 import { committed, errorText, forApp, refusal } from "./receive.ts";
+import { errorSaid } from "./errorsaid.ts";
 import { keptNames, reviewAtWork, reviewBefore, reviewOf, reviewSaid, reviewState, stopReview, type Judged } from "./resultreview.ts";
 import { stromLauncher } from "./self.ts";
 import { viaEnv } from "./devicevia.ts";
@@ -185,6 +186,12 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
 
   // ------------------------------------------------------------------------------------------------- strom of its own
 
+  /** An error of strom's own: where it happened is the log's, the app reads its sentence. */
+  const broke = (e: unknown): DecideAnswer => {
+    b.note(`a request of the tasks handed over failed: ${errorText(e)}`);
+    return [500, refusal(errorSaid(e), "handover.failed")];
+  };
+
   /** A strom that reads, ended when nobody waits for its answer any more. */
   const look = (args: string[], res: http.ServerResponse, done: (a: DecideAnswer) => void) => {
     let child: ChildProcess | undefined;
@@ -193,7 +200,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       if (!res.writableFinished) child?.kill();
     });
     const ask = (again: boolean) => run(["handover", "look", ...args, "--json"], (r) => {
-      if (r.error) return done([500, refusal(errorText(r.error), "handover.failed")]);
+      if (r.error) return done(broke(r.error));
       const data = jsonOf(r.stdout);
       if (r.code === 0 && data) return done([200, data]);
       const no = refusalFrom(r);
@@ -210,7 +217,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     new Promise<DecideAnswer>((resolve) => {
       const run = spawnRun(b.root, { ...forApp(b.env, b.root), ...viaEnv(via), [TICKET_ENV]: issueTicket(t, act, request) }, b.track);
       run(["handover", "do", act, "--json"], (r) => {
-        if (r.error) return resolve([500, refusal(errorText(r.error), "handover.failed")]);
+        if (r.error) return resolve(broke(r.error));
         const data = jsonOf(r.stdout);
         if (r.code !== 0 || !data) return resolve(refusalFrom(r));
         const c = committed(data, b.head);
@@ -258,7 +265,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
         resolve(a);
       };
       const child = detached(t, act, request, request.job, via, (said) => {
-        if (said instanceof Error) return answer([500, refusal(errorText(said), "handover.failed")]);
+        if (said instanceof Error) return answer(broke(said));
         const j = readJob(t, request.job);
         const [done, not] = MADE[act]!;
         b.note(j ? `${j.id} (${j.tasks.join(", ")} ${done} by the Strom app): ${j.state}${j.code ? ` — ${j.code}` : ""}` : `${not} by the Strom app: ${String(refusalFrom(said)[1].code)}`);
@@ -325,16 +332,15 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       const begun = (): boolean => (reviewOf(t, sha)?.started ?? 0) >= from;
       const looking = setInterval(() => begun() && over([202, reviewState(t, sha)]), 40);
       const over = (a: DecideAnswer) => (clearInterval(looking), resolve(a));
-      const failed = (e: unknown): DecideAnswer => [500, refusal(errorText(e), "handover.failed")];
       try {
         detached(t, "review", request, `review-${sha.slice(0, 16)}-${from}`, via, (said) => {
           const r = begun() ? reviewState(t, sha) : undefined;
-          const no = r ? undefined : said instanceof Error ? failed(said) : refusalFrom(said);
+          const no = r ? undefined : said instanceof Error ? broke(said) : refusalFrom(said);
           b.note(r ? `a result looked at by the agent: ${r.state}, ${r.done}/${r.total}${r.code ? ` — ${r.code}` : ""}` : `a result was not looked at: ${String((no![1] as Json).code)}`);
           over(no ?? [202, r!]);
         });
       } catch (e) {
-        over(failed(e));
+        over(broke(e));
       }
     });
 
@@ -365,7 +371,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     try {
       return [200, await stopReview(tree(), sha)];
     } catch (e) {
-      return e instanceof StromError && e.code === "review.none" ? [404, refusal(e.message, e.code)] : [500, refusal(errorText(e), "handover.failed")];
+      return e instanceof StromError && e.code === "review.none" ? [404, refusal(e.message, e.code)] : broke(e);
     }
   };
 
@@ -661,7 +667,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
         if (!keys || (items !== undefined && !keys.length)) return send(res, bad('"items": the keys of the items looked at again', "items"));
         const held = putAside(b.shared(), act) ? busyNow() : fileGone;
         if (held) return send(res, held);
-        startReview(act, { file: act, base, ...(items === undefined ? {} : { items: keys }) }).then((a) => send(res, a), (e: unknown) => send(res, [500, refusal(errorText(e), "handover.failed")]));
+        startReview(act, { file: act, base, ...(items === undefined ? {} : { items: keys }) }).then((a) => send(res, a), (e: unknown) => send(res, broke(e)));
       });
       return true;
     }

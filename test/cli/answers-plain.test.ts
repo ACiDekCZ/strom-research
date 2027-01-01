@@ -1,0 +1,93 @@
+// What an answer of the bridge says of an error (core/errorsaid.ts): a code and a sentence — never where in strom it
+// happened (the stack) nor a folder of this computer; those are in the bridge's log.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { World, hasGit, bridgeLogSince, notBusy } from "../helpers.ts";
+import { FREE, jpeg, lhota, url as pictured } from "../house-portraits.helpers.ts";
+import { errorSaid, pathless } from "../../src/core/errorsaid.ts";
+import { refusal } from "../../src/core/receive.ts";
+import { UsageError } from "../../src/core/errors.ts";
+import { liveStopFile } from "../../src/core/live.ts";
+
+const opts = { skip: !hasGit || process.platform === "win32", timeout: 240_000 };
+
+test("a sentence without the paths of this computer: names, addresses and the rest as they were", () => {
+  const home = os.homedir();
+  for (const [said, want] of [
+    [`no file ${path.join(home, "Lhota", "strom.ged")}, another one`, "no file …, another one"],
+    [`bad '${path.join(home, "Strom research", "Лгота a b.json")}' here`, "bad '…' here"],
+    ["EACCES: permission denied, open '/srv/výzkum Lhota/x.json'", "EACCES: permission denied, open '…'"],
+    ['"C:\\Uživatelé\\Jan Lhoták\\strom.json" held', '"…" held'],
+    ['no person "/Lhoták/" nor \'/Lhoták/ ml.\'', 'no person "/Lhoták/" nor \'/Lhoták/ ml.\''],
+    [`PUT lists/l-1, https://archiv.example${home}/x`, `PUT lists/l-1, https://archiv.example${home}/x`],
+    [`${os.tmpdir()}ová/x`, `${os.tmpdir()}ová/x`],
+  ] as const)
+    assert.equal(pathless(said), want);
+  assert.equal(refusal(`no folder ${home}`, "x").text, "no folder …");
+});
+
+test("an error's own sentence: no stack, no path; a program not started by its code alone", async () => {
+  const thrown = (fn: () => unknown): unknown => {
+    try {
+      fn();
+    } catch (e) {
+      return e;
+    }
+    throw new Error("nothing thrown");
+  };
+  assert.equal(errorSaid(thrown(() => fs.readFileSync(path.join(os.homedir(), "není", "a b.json")))), "ENOENT: no such file or directory, open '…'");
+  assert.equal(errorSaid(new UsageError("no house lhota|777")), "no house lhota|777");
+  const e = new Error(`Command failed: x\n    at Object.<anonymous> (${import.meta.url}:1:1)`);
+  assert.equal(errorSaid(e), "Command failed: x");
+  const gone = await new Promise((resolve) => spawn(path.join(os.tmpdir(), "není tu"), []).on("error", resolve));
+  assert.equal(errorSaid(gone), "a program of this computer did not start (ENOENT)");
+});
+
+test("the bridge: a picture too large and a stop it cannot write answered by a code and a sentence; where it happened is in its log", opts, async (t) => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  await lhota(w);
+  t.after(async () => {
+    fs.rmSync(liveStopFile(w.cwd), { recursive: true, force: true });
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  });
+  const url = (await w.ok(["live", "start", "--json"])).json.url as string;
+  const post = (where: string, body: unknown): Promise<{ status: number; text: string }> =>
+    new Promise((resolve, reject) => {
+      const data = Buffer.from(JSON.stringify(body));
+      const req = http.request(`${url}/${where}`, { agent: false, method: "POST", headers: { Origin: "https://stromapp.info", "Content-Type": "text/plain;charset=UTF-8", "Content-Length": String(data.length) } }, (res) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (d) => (text += d));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, text }));
+      });
+      req.on("error", reject);
+      req.end(data);
+    });
+  const plain = (text: string) => {
+    assert.doesNotMatch(text, /\\n|\bat [\p{L}.<>]+ \(|\.ts:\d|file:\/\//u, text);
+    for (const dir of [w.cwd, w.home, os.homedir(), os.tmpdir(), fs.realpathSync(os.tmpdir())]) assert.ok(!text.includes(dir), text);
+  };
+  const from = Date.now();
+  const large = await notBusy(() => post("houses/portrait", { house: "lhota|12", portrait: pictured(jpeg(1601, 8)), source: FREE }));
+  assert.deepEqual([large.status, JSON.parse(large.text).code], [413, "portrait.large"], large.text);
+  plain(large.text);
+
+  // the file it asks its own stop by cannot be written: a folder with something in it is there
+  fs.mkdirSync(path.join(liveStopFile(w.cwd), "x"), { recursive: true });
+  const stop = await notBusy(() => post("live", { do: "stop" }));
+  assert.deepEqual([stop.status, JSON.parse(stop.text).code], [500, "live.failed"], stop.text);
+  plain(stop.text);
+
+  const log = bridgeLogSince(w.cwd, from).join("\n");
+  assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /\n\s+at .*live\.ts:\d+/, "where it happened: the log");
+  assert.match(log, /the picture of a house not kept/);
+  assert.match(log, /the stop asked in the Strom app not written/);
+});

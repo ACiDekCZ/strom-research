@@ -1798,6 +1798,7 @@ import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { answeredOf, answerWhole, fileAnswerable, sessionStarts, type Answered, type SessionStarts } from "./answered.ts";
+import { errorSaid, pathless } from "./errorsaid.ts";
 import { DISK_FULL, diskFull, EXIT, isDiskFull, LockedError, StromError, UsageError } from "./errors.ts";
 import { acquireLock, liveHolder, type LockInfo } from "./lock.ts";
 import { checkAsked, checkEdit, material, MATERIAL_MOST_EDIT, MATERIAL_MOST_FILES, MATERIAL_MOST_PEOPLE, materialUses, peopleOf, workingCopyBySha, workingCopyOf } from "./material.ts";
@@ -5522,7 +5523,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return;
         }
         const code = what === "sync" ? CODES["ui.sync.bridge.failed"] : what === "adopt" ? CODES["ui.sync.bridge.adopt"] : undefined;
-        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify({ error: (e as Error)?.message ?? String(e), ...(code ? { code } : {}) }));
+        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify({ error: errorSaid(e), ...(code ? { code } : {}) }));
       }
     } catch {
       res.destroy();
@@ -7615,7 +7616,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         let keptAs: string | undefined;
         try {
           // answered as it came (202): its record says why, the app finds it in /status `sends`
-          keptAs = refuseReceived(root, sent.intake, sent.told ? { reason: why, code: data.code, params: data.params } : undefined);
+          keptAs = refuseReceived(root, sent.intake, sent.told ? { reason: pathless(why), code: data.code, params: data.params } : undefined);
         } catch (e) {
           noteLive(root, `the send ${sent.intake} refused was not kept aside: ${errorText(e)}`);
         }
@@ -7629,7 +7630,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           }
           const key = data.code ? REFUSED[data.code] : undefined;
           if (data.code === DISK_FULL || isDiskFull(why)) reply(507, { ...diskFullSaid(lang, root), ...(keptAs ? { keptAs } : {}) });
-          else reply(400, { ...(key ? said(lang, key) : { error: why, code: "tree.refused", text: why }), ...(keptAs ? { keptAs } : {}) });
+          else reply(400, { ...(key ? said(lang, key) : refusal(why, "tree.refused")), ...(keptAs ? { keptAs } : {}) });
         }
         return done();
       }
@@ -7644,8 +7645,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // the same file as a sync before (sent again unchanged): nothing new, the input it was then only named
       else noteLive(root, `the send ${sent.intake} ${data.input && data.changes?.length ? `written: ${data.input}` : `brought nothing new${data.input ? ` (the same as ${data.input})` : ""}`}${data.skipped?.length ? `, ${counted(data.skipped.length, "change")} left out` : ""}`);
       if (code !== 0) {
-        const r = failReceived(root, sent.intake, why, busy, { code: data.code, params: data.params });
-        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `the research was busy ${RETRIES} times: ${why}`, false);
+        const r = failReceived(root, sent.intake, pathless(why), busy, { code: data.code, params: data.params });
+        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `the research was busy ${RETRIES} times: ${pathless(why)}`, false);
       }
       if (!answered) {
         if (code === 0) {
@@ -7744,7 +7745,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         markAdopted(root, undefined, app);
       } catch (e) {
         noteLive(root, `the app's tree was not taken in: ${errorText(e)}`);
-        reply(500, { ...said(lang, "ui.sync.bridge.adopt"), reason: errorText(e) });
+        reply(500, { ...said(lang, "ui.sync.bridge.adopt"), reason: errorSaid(e) });
         return;
       }
       noteLive(root, "the app's tree taken in: no people in it yet");
@@ -7769,8 +7770,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       answered = true;
       reply(202, { tree, pending: true });
     }, ADOPT_ANSWER_MS);
-    const failed = (why: string, full = false) => {
-      noteLive(root, `the app's tree was not taken in: ${why}`);
+    // (the log: all of it; the app and what it reads of it later: the sentence)
+    const failed = (e: unknown, full = false) => {
+      const why = errorSaid(e);
+      noteLive(root, `the app's tree was not taken in: ${errorText(e)}`);
       noteAdoptFailed(root, "other", why);
       if (!answered) reply(full ? 507 : 500, full ? { ...diskFullSaid(lang, root), reason: why } : { ...said(lang, "ui.sync.bridge.adopt"), reason: why });
     };
@@ -7779,7 +7782,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       clearTimeout(timer);
       adopting = false;
       gone = true;
-      failed(errorText(e));
+      failed(e);
     });
     child.on("close", (code, signal) => {
       clearTimeout(timer);
@@ -7800,7 +7803,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       try {
         markAdopted(root, data.input ?? undefined, app);
       } catch (e) {
-        return failed(errorText(e));
+        return failed(e);
       }
       noteLive(root, `the app's tree taken in${data.input ? ` (${data.input})` : ""}`);
       // what each of the app's people and sources is in the research (its xref → P…, S…): the app keeps them as their
@@ -8376,7 +8379,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
     const codes = how.codes ?? { badBody: "waiting.bad-body", busy: "research.busy", failed: "waiting.failed" };
     const busy = (why: string) => reply(how.codes ? (how.busyStatus ?? 409) : 503, { ...refusal(why, codes.busy), retry: WRITE_RETRY_S, holding: holdingKind() });
-    const failure = (why: string): Record<string, unknown> => (how.failedSaid ? { ...refusal(ui("en", how.failedSaid), codes.failed), error: ui(Tree.open(root, env).lang, how.failedSaid), detail: why } : refusal(why, codes.failed));
+    const failure = (why: string): Record<string, unknown> => (how.failedSaid ? { ...refusal(ui("en", how.failedSaid), codes.failed), error: ui(Tree.open(root, env).lang, how.failedSaid), detail: pathless(why) } : refusal(why, codes.failed));
     const max = how.max ?? 8192;
     if (!origin) {
       req.resume();
@@ -8467,7 +8470,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")));
           child.on("error", (e) => {
             letGo();
-            reply(500, failure(errorText(e)));
+            noteLive(root, `${how.what} was not written: ${errorText(e)}`);
+            reply(500, failure(errorSaid(e)));
           });
           child.on("close", (code, signal) => {
             letGo();
@@ -10735,7 +10739,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const code = e instanceof UsageError ? e.code : undefined;
       return code === "house.unknown" || !code
         ? { code: 404, body: refusal(`no house "${ref.slice(0, 80)}" in this research`, "house.unknown") }
-        : { code: 400, body: { ...refusal(errorText(e), "house.body"), reasonCode: code } };
+        : { code: 400, body: { ...refusal(errorSaid(e), "house.body"), reasonCode: code } };
     }
   };
   /** A house whole as GET /houses/<key> gives it (its rev with it), after a write. */
@@ -10868,7 +10872,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             if (plan?.none) return nothingLeft();
             share = scopeShare(tree, [row, ...others], plan?.scope);
           } catch (e) {
-            const no = e instanceof UsageError && e.code ? scopeRefused(e.code, errorText(e), e.details) : undefined;
+            const no = e instanceof UsageError && e.code ? scopeRefused(e.code, errorSaid(e), e.details) : undefined;
             if (no) return no;
             throw e;
           }
@@ -11682,7 +11686,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const code = (e as { code?: unknown }).code;
         const status = typeof code === "string" ? PORTRAIT_REFUSED[code] : undefined;
         if (!status) throw e;
-        return { code: status, body: refusal(errorText(e), code as string, (e as StromError).params ?? {}) };
+        noteLive(root, `the picture of a house not kept: ${errorText(e)}`);
+        return { code: status, body: refusal(errorSaid(e), code as string, (e as StromError).params ?? {}) };
       }
     },
     done: () => ({}), // (never: it is answered above, no strom of its own writes it)
@@ -12377,7 +12382,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           writeInto(`${liveStopFile(root)}.${process.pid}`, JSON.stringify({ pid: process.pid, why: "stopped in the Strom app", back: false, by: "app" } satisfies StopAsk));
           fs.renameSync(`${liveStopFile(root)}.${process.pid}`, liveStopFile(root));
         } catch (e) {
-          return { code: 500, body: refusal(`the bridge could not be asked to end: ${errorText(e)}`, "live.failed") };
+          noteLive(root, `the stop asked in the Strom app not written: ${errorText(e)}`);
+          return { code: 500, body: refusal(`the bridge could not be asked to end: ${errorSaid(e)}`, "live.failed") };
         }
         return { code: 202, body: { stopping: true } };
       }
@@ -13305,7 +13311,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         clearTimeout(timer);
         done(r);
       };
-      child.on("error", (e) => end({ code: 500, body: refusal(errorText(e), "thumb.failed") }));
+      child.on("error", (e) => {
+        noteLive(root, `the preview of ${known.id} was not made: ${errorText(e)}`);
+        end({ code: 500, body: refusal(errorSaid(e), "thumb.failed") });
+      });
       child.on("close", (code) => {
         let data: Record<string, unknown> = {};
         try {

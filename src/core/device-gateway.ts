@@ -24,7 +24,8 @@ import type { Env } from "./paths.ts";
 import { Settings } from "./config.ts";
 import { knownTreesIn, Tree, type KnownTree } from "./tree.ts";
 import { actsAsArchive, stateOf } from "./state.ts";
-import { forApp, langOf, refusal, stromBy } from "./receive.ts";
+import { errorSaid } from "./errorsaid.ts";
+import { errorText, forApp, langOf, refusal, stromBy } from "./receive.ts";
 import { ui } from "../cli/ui.ts";
 import { DEVICE_TICKET, issueTicket, TICKET_HEADER } from "./handkept.ts";
 import { handInMax } from "./handin.ts";
@@ -1261,8 +1262,8 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
           if (said.status === 200 && (answer.state === "started" || answer.state === "computer")) note(`agent started by the device ${via.id} (${action})`);
           return resolve([said.status, answer]);
         }
-        note(`the device ${via.id} asked the agent (${action}), not taken (exit ${code ?? "none"})`);
-        resolve([500, refusal(typeof said.message === "string" ? said.message : error ? String(error.message) : "the link was not taken", "device.failed")]);
+        note(`the device ${via.id} asked the agent (${action}), not taken (exit ${code ?? "none"})${error ? `: ${errorText(error)}` : ""}`);
+        resolve([500, refusal(typeof said.message === "string" ? said.message : error ? errorSaid(error) : "the link was not taken", "device.failed")]);
       }),
     );
   };

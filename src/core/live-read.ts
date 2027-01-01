@@ -29,7 +29,8 @@ import { hasDesktopApp } from "./apps.ts";
 import { CLI_MISSING } from "./agentcli.ts";
 import { assetPath } from "./assets.ts";
 import { EXIT } from "./errors.ts";
-import { forApp, refusal } from "./receive.ts";
+import { errorSaid } from "./errorsaid.ts";
+import { errorText, forApp, refusal } from "./receive.ts";
 import { stromLauncher } from "./self.ts";
 import { normId } from "./records.ts";
 import { metricsDir } from "./metrics.ts";
@@ -873,7 +874,8 @@ export class AppReadings {
     child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")));
     child.on("error", (e) => {
       uncount();
-      reply(500, refusal(e.message, "read.failed"));
+      this.b.note(`${asked.what} not asked: ${errorText(e)}`);
+      reply(500, refusal(errorSaid(e), "read.failed"));
     });
     child.on("close", (code) => {
       let data: Record<string, unknown> = {};
