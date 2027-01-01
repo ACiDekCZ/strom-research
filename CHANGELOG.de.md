@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.49.0
 
-*In Vorbereitung: die Betas bis 1.49.0-beta.6. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.49.0-beta.7. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Ein Telefon, ein Tablet oder ein weiterer Computer kann mehr:** Ein verbundenes Gerät im Heimnetz kann jetzt fast
   alles, was die Strom-App auf diesem Computer mit einer Forschung tut: die Fragen zu gesendeten Änderungen beantworten,
