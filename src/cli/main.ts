@@ -11,7 +11,7 @@ import { followSigned, followSignedAll } from "../core/signedwait.ts";
 import { theirsNamed } from "../core/theirs.ts";
 import { agentInAncestry, ancestryUnread, notePersonFolder } from "../core/trust.ts";
 import { netTrust } from "../core/net.ts";
-import { connectorsDir, listConnectors } from "../core/connector.ts";
+import { connectorsDir, ensurePluginsDir, listConnectors } from "../core/connector.ts";
 import path from "node:path";
 import { Cancelled, diskFull, DISK_FULL, EXIT, folderOf, isDiskFull, notFound, StromError, UsageError } from "../core/errors.ts";
 import { ownCommand, type Env } from "../core/paths.ts";
@@ -483,6 +483,14 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         takeOverConnectors(env, sharedNow && fs.existsSync(connectorsDir(sharedNow)) ? listConnectors(sharedNow, env) : [], last === undefined);
       } catch {
         // asked again at the first look at an archive
+      }
+      // …and strom's own files beside the connectors (the contract, the SDK to copy) are this version's: here, as reading
+      // the connectors writes nothing
+      try {
+        const sharedNow = ctx.settings.shared()?.value;
+        if (sharedNow && fs.existsSync(connectorsDir(sharedNow))) ensurePluginsDir(sharedNow);
+      } catch {
+        // the next new or added connector brings them
       }
       // …and its channel: another one than last time is a change of channel (npm's: a beta installed after strom update
       // --channel stable, or an older release after --channel beta, is a choice made with npm since — taken as it is;

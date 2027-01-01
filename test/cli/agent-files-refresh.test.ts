@@ -73,9 +73,14 @@ test("the first run of another strom writes the tree's .strom/bin again for this
   // an older strom's shim (its broken strom.cmd)
   fs.writeFileSync(files[0]!, "#!/bin/sh\nexec /old/node /old/cli.js \"$@\"\n", { mode: 0o755 });
   fs.writeFileSync(files[1]!, '@echo off\r\n"%LOCALAPPDATA%\\old\\node.exe" "%LOCALAPPDATA%\\old\\cli.js" %*\r\nexit /b\r\n');
+  // …and its files beside the connectors (reading them writes nothing: this first run brings them up to date)
+  const contract = path.join(w.home, "shared", "plugins", "connectors", "README.md");
+  const shipped = fs.readFileSync(contract, "utf8");
+  fs.writeFileSync(contract, "an older contract");
   lower();
   await w.ok(["stats"]);
   assert.deepEqual(files.map((f) => fs.readFileSync(f, "utf8")), now, "this strom's");
+  assert.equal(fs.readFileSync(contract, "utf8"), shipped, "the connectors' contract: this strom's");
   if (process.platform !== "win32") assert.equal(fs.statSync(files[0]!).mode & 0o111, 0o111, "runnable");
   assert.deepEqual(fs.readdirSync(bin).filter((f) => f.endsWith(".tmp")), [], "no temporary file left");
   // strom agents sync: one line when it wrote it, none when it was as it is

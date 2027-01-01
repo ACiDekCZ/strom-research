@@ -292,13 +292,24 @@ export function readManifest(dir: string, env: Env = process.env): ConnectorMani
   return m;
 }
 
-/** Every folder in the plugins folder: the connectors that work, and those that do not (and why). */
+/**
+ * Every folder in the plugins folder: the connectors that work, and those that do not (and why). Reading writes nothing:
+ * strom's own files there are brought to this version by the setup, a new or added connector and the first run of a new
+ * version (src/cli/main.ts) — no folder yet: no connector.
+ */
 export function scanConnectors(shared: string | undefined, env: Env = process.env): { connectors: Connector[]; broken: BrokenConnector[] } {
   const connectors: Connector[] = [];
   const broken: BrokenConnector[] = [];
   if (!shared) return { connectors, broken };
-  const base = ensurePluginsDir(shared);
-  for (const e of fs.readdirSync(base, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  const base = connectorsDir(shared);
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(base, { withFileTypes: true });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    return { connectors, broken };
+  }
+  for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (!e.isDirectory() || e.name.startsWith(".") || e.name.startsWith("_")) continue;
     const dir = path.join(base, e.name);
     if (!NAME_RE.test(e.name)) {
