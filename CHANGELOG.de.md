@@ -27,15 +27,13 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   der noch leben kann, und nie in Jahren, deren Einträge die Archive gewöhnlich noch sperren. Aufgaben, die eine ältere
   Version einer solchen Linie irrtümlich gab, werden von ihr gelöst, und nichts wird gelöscht.
 - **Was gerade nicht geht, wird von selbst erneut versucht:** Ein Bild, das der Browser des Agenten nicht gespeichert
-  hat, kein verbundener Browser des Agenten und ein Archiv oder ein Katalog, der nicht antwortet, sind nicht mehr
-  sofort eine Aufgabe oder eine Frage für einen Menschen. strom stellt die Aufgabe zurück, macht mit anderen weiter
-  und versucht es nach einer Stunde, sechs Stunden und einem Tag erneut (`browser.again` in den Einstellungen); erst
-  dann fragt es einen Menschen. Ohne Browser sucht ihn eine Aufgabe für die übrigen, und alle kommen zurück, sobald er
-  verbunden ist. Eine Anmeldung, eine Prüfung, ob ein Mensch da ist, bezahlter Zugang und eine Ablehnung bleiben
-  sofort Sache eines Menschen. Bilder lassen sich inzwischen auch von Hand speichern: `strom task show` nennt die
-  Seite und den Ordner, und sobald alle da sind, geht die Aufgabe sofort weiter. Aufgaben, die eine ältere Version
-  deshalb einem Menschen überließ, werden von selbst zurückgestellt, und irrtümlich entstandene Bitten, Downloads zu
-  erlauben, verschwinden.
+  hat, kein verbundener Browser und ein Archiv oder ein Katalog, der nicht antwortet, gehen nicht mehr sofort an einen
+  Menschen. strom macht mit anderen Aufgaben weiter und versucht es nach einer Stunde, sechs Stunden und einem Tag
+  erneut (`browser.again` in den Einstellungen). Eine Aufgabe sucht den Browser oder versucht das stumme Archiv für
+  alle übrigen, und sobald es geht, kommen alle zurück; eine einzige Frage kommt erst nach vier Versuchen und mehr als
+  einem Tag. Die Liste der Aufgaben zeigt, was wartet und wann der nächste Versuch kommt. Nach einer Anmeldung, einer
+  Prüfung, ob ein Mensch da ist, bezahltem Zugang und einer Ablehnung fragt strom weiterhin sofort. Bilder lassen sich
+  inzwischen auch von Hand speichern: `strom task show` nennt die Seite und den Ordner.
 - **Ein Stammbaum aus einem anderen Programm bringt mit, was bei seinen Zitaten steht:** Die Notiz und die Abschrift bei
   einem Zitat werden zu einer Quelle bei derselben Angabe, gekennzeichnet als aus einem fremden Stammbaum und nicht
   geprüft. Die Bilder und PDFs, die die Datei nennt, werden erst übernommen, wenn ein Mensch den angezeigten Ordnern

@@ -22,14 +22,13 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   úkoly dojdou, řekne, kolik jich tam je. Linie potomků nově také sama navrhuje hledání chybějících sňatků, dalších dětí
   a úmrtí, nejvýš deset úkolů naráz; nikdy u nikoho, kdo může žít, ani v letech, jejichž zápisy archivy obvykle ještě
   nezpřístupňují. Úkoly, které starší verze takové linii přidělila omylem, se od ní odpojí a nic se nemaže.
-- **Co zrovna nejde, zkusí se znovu samo:** snímek, který prohlížeč agenta neuložil, nepřipojený prohlížeč agenta a
-  archiv nebo katalog, který neodpovídá, už nejsou hned úkolem nebo otázkou pro člověka. Strom úkol odloží, pokračuje
-  jinými a zkusí to znovu po hodině, šesti hodinách a dni (`browser.again` v nastavení); teprve potom požádá člověka.
-  Bez prohlížeče ho za ostatní hledá jeden úkol a všechny se vrátí, jakmile je připojený. Přihlášení, kontrola, zda je
-  u počítače člověk, placený přístup a odmítnutí zůstávají hned na člověku. Snímky jde mezitím uložit i ručně: `strom
-  task show` řekne, ze které stránky a do které složky, a jakmile jsou všechny, úkol hned pokračuje. Úkoly, které
-  kvůli tomu starší verze nechala na člověku, se odloží samy a žádosti o povolení stahování, které vznikly omylem,
-  zmizí.
+- **Co zrovna nejde, zkusí se znovu samo:** snímek, který prohlížeč agenta neuložil, nepřipojený prohlížeč a archiv
+  nebo katalog, který neodpovídá, už nejdou hned za člověkem. Strom pokračuje jinými úkoly a zkusí to znovu po hodině,
+  šesti hodinách a dni (`browser.again` v nastavení). Prohlížeč hledá nebo mlčící archiv zkouší jeden úkol za všechny
+  ostatní, a jakmile to jde, vrátí se všechny; jediná otázka přijde až po čtyřech pokusech a víc než dni. Seznam úkolů
+  ukazuje, co čeká a kdy bude další pokus. Na přihlášení, kontrolu, zda je u počítače člověk, placený přístup a
+  odmítnutí se strom ptá dál hned. Snímky jde mezitím uložit i ručně: `strom task show` řekne, ze které stránky a do
+  které složky.
 - **Rodokmen z jiného programu přinese i to, co má u citací:** poznámka a přepis u citace se stanou pramenem u téhož
   údaje, s označením, že jsou z cizího rodokmenu a neověřené. Obrázky a PDF, které soubor uvádí, se převezmou až po
   souhlasu člověka s vypsanými složkami; co chybí nebo není jisté, strom vypíše. U dříve převzatého rodokmenu: `strom

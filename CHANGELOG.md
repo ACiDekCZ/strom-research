@@ -23,14 +23,13 @@ The changes of each version in short. The full notes and the install lines are o
   itself for marriages, further children and deaths that are missing, at most ten tasks at a time; never of anybody who
   may be alive, nor in the years archives usually still keep closed. Tasks an older version put into such a line by
   mistake leave it, and nothing is deleted.
-- **What does not go just now is tried again by itself:** an image the agent's browser did not save, no browser of the
-  agent's connected, and an archive or a catalogue that does not answer are no longer a task or a question for a
-  person at once. strom puts the task aside, goes on with others and tries again after an hour, six hours and a day
-  (`browser.again` in the settings); only then it asks a person. Without a browser one task looks for it on behalf of
-  the others, and all are back as soon as it is connected. A login, a check whether a person is there, paid access and
-  a refusal stay a person's at once. Images can meanwhile be saved by hand as well: `strom task show` says from which
-  page and into which folder, and once all are there the task goes on at once. Tasks an older version left to a person
-  over this are put aside by themselves, and requests to allow downloads that came up by mistake go away.
+- **What does not go just now is tried again by itself:** an image the agent's browser did not save, no browser
+  connected, and an archive or a catalogue that does not answer no longer go to a person at once. strom goes on with
+  other tasks and tries again after an hour, six hours and a day (`browser.again` in the settings). One task looks for
+  the browser or tries a silent archive on behalf of all the others, and all come back once it works; a single
+  question comes only after four tries and more than a day. The list of tasks shows what waits and when the next try
+  comes. A login, a check whether a person is there, paid access and a refusal are still asked at once. Images can
+  meanwhile be saved by hand: `strom task show` says from which page and into which folder.
 - **A family tree of another program brings what stands at its citations:** the note and the transcript at a citation
   become a source at the same fact, marked as from another family tree and unverified. The images and PDFs the file
   names are taken in only once a person agrees to the folders shown; what is missing or not certain is listed. A family
