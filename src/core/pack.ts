@@ -35,6 +35,7 @@ import { freeBytes } from "./originals.ts";
 import { dropReflogs, historyHas, rewriteWithout } from "./historyfilter.ts";
 import { MACHINE_AGENT_FILES } from "../agents/files.ts";
 import { copyInto, writeInto } from "./inside.ts";
+import { addAll } from "./longlists.ts";
 
 export const PACK_MANIFEST = "strom-pack.json";
 const MB = 1024 * 1024;
@@ -144,7 +145,7 @@ function walk(dir: string, rel = ""): string[] {
     const r = rel ? `${rel}/${e.name}` : e.name;
     if (e.isDirectory()) {
       if (e.name === "node_modules") continue;
-      out.push(...walk(dir, r));
+      addAll(out, walk(dir, r));
     } else if (e.isFile() && e.name !== ".DS_Store") out.push(r);
   }
   if (rel && !entries.length) out.push(`${rel}/`);

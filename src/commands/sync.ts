@@ -394,9 +394,9 @@ function planText(tree: Tree, plan: Plan, incoming: Snapshot, file: string, lang
     plan.partial ? ui(lang, "ui.sync.partial") : undefined,
     plan.identity.strangers.length ? ui(lang, "ui.sync.strangers", { ids: plan.identity.strangers.join(", ") }) : undefined,
     "",
-    ...plan.changes.map((c) => `  ${changeLine(tree, c, incoming, lang, plan.readings, decidePerson)}`),
+    plan.changes.map((c) => `  ${changeLine(tree, c, incoming, lang, plan.readings, decidePerson)}`),
     "",
-    ...goneLines(plan.changes, lang, file, "ui.sync.gone"),
+    goneLines(plan.changes, lang, file, "ui.sync.gone"),
     // an archive mirrors the app whatever the setting says (planSync)
     actsAsArchive(tree) ? ui(lang, "ui.sync.edits.archive") : ui(lang, "ui.sync.edits", { mode: ui(lang, edits === "user" ? "ui.sync.mode.user" : "ui.sync.mode.conflict") }),
     ui(lang, "ui.sync.next", { file: shown }),
@@ -508,8 +508,8 @@ function sentText(tree: Tree, sent: Received, lang: string): { text: string; set
       : ui(lang, "ui.sync.app.nothing");
   // what was taken off in the app and stays in the research (spec 195 K1.1): said, never "nothing new"
   const gone = goneLines((sent.notWritten ?? []).map(({ fact: _, ...x }) => x), lang, sent.file, "ui.sync.app.gone");
-  if (gone.length && sent.state !== "written") return { text: lines(...gone).trimEnd(), settled: true, written };
-  return { text: gone.length ? lines(text, ...gone).trimEnd() : text, settled: true, written };
+  if (gone.length && sent.state !== "written") return { text: lines(gone).trimEnd(), settled: true, written };
+  return { text: gone.length ? lines(text, gone).trimEnd() : text, settled: true, written };
 }
 
 /** A family tree file without the images written into it (core/sync.ts). */
@@ -572,10 +572,10 @@ function asImportPreview(tree: Tree, plan: SendPlan, lang: string): string {
     ui(lang, "ui.sync.asimport.head", { input: plan.input, day: humanDay(`${plan.day}T12:00:00.000Z`, lang), persons: plan.persons }),
     plan.answer ? ui(lang, `ui.sync.asimport.answered.${plan.answer}` as UIKey) : undefined,
     change.length ? ui(lang, "ui.sync.asimport.change", { n: plan.change.values, p: plan.change.persons, names: plan.change.names, sexes: plan.change.sexes, facts: plan.change.facts }) : ui(lang, "ui.sync.asimport.change.none"),
-    ...changeLines.slice(0, AS_IMPORT_SHOWN).map(([owner, vs]) => ui(lang, "ui.sync.asimport.line", { who: who(owner), what: vs.map(what).join(", ") })),
+    changeLines.slice(0, AS_IMPORT_SHOWN).map(([owner, vs]) => ui(lang, "ui.sync.asimport.line", { who: who(owner), what: vs.map(what).join(", ") })),
     changeLines.length > AS_IMPORT_SHOWN ? ui(lang, "ui.sync.asimport.more", { n: changeLines.length - AS_IMPORT_SHOWN }) : undefined,
     stays.length ? ui(lang, "ui.sync.asimport.stay", { n: plan.stay.values, changed: plan.stay.changed, confirmed: plan.stay.confirmed, was: plan.stay.was, other: plan.stay.other }) : undefined,
-    ...stayLines.slice(0, AS_IMPORT_SHOWN),
+    stayLines.slice(0, AS_IMPORT_SHOWN),
     stayLines.length > AS_IMPORT_SHOWN ? ui(lang, "ui.sync.asimport.more", { n: stayLines.length - AS_IMPORT_SHOWN }) : undefined,
     plan.done ? ui(lang, "ui.sync.asimport.done", { n: plan.done }) : undefined,
     change.length ? ui(lang, "ui.sync.asimport.next", { input: plan.input }) : undefined,
@@ -638,7 +638,7 @@ register(
           text: waiting.length
             ? lines(
                 ui(lang, "ui.sync.inbox.title", { n: waiting.length }),
-                ...waiting.map((r) => `  ${r.intake}  ${humanDay(r.at, lang)} ${r.at.slice(11, 16)}  ${ui(lang, "ui.sync.inbox.changes", { n: r.changes })}  ${at(r)}`),
+                waiting.map((r) => `  ${r.intake}  ${humanDay(r.at, lang)} ${r.at.slice(11, 16)}  ${ui(lang, "ui.sync.inbox.changes", { n: r.changes })}  ${at(r)}`),
                 "",
                 ui(lang, "ui.sync.inbox.next", { file: at(waiting[0]!) }),
               )
@@ -738,7 +738,7 @@ register(
       if (!opts.apply || !plan.changes.length || tree.dryRun) {
         if (opts.only !== undefined && !opts.apply) throw new UsageError("--only goes with --apply");
         return {
-          text: lines(got ? ui(lang, "ui.sync.got") : undefined, ...said, planText(tree, plan, incoming, shownAs, lang, edits, ctx.settings.hypothesesDecide(tree.config) === "person")),
+          text: lines(got ? ui(lang, "ui.sync.got") : undefined, said, planText(tree, plan, incoming, shownAs, lang, edits, ctx.settings.hypothesesDecide(tree.config) === "person")),
           data: { ...(got ? { received: got } : {}), ...decoding, base: plan.base, head: plan.head ?? null, partial: plan.partial, changes: plan.changes, strangers: plan.identity.strangers, ...(plan.mended ? { mended: plan.mended } : {}), ...(plan.waiting ? { waiting: plan.waiting } : {}), ...(plan.decided ? { keptByDecision: plan.decided } : {}), ...missingData(tree, plan.missing?.people.length ? plan.missing.was : undefined), ...appSaid(), ...timing() },
         };
       }
@@ -840,7 +840,7 @@ register(
       if (!input) {
         clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", changes: 0, kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, unwritten: unwrittenOf(written.changes, skipped, []), waiting: written.waiting, keptByDecision: written.decided, missing: written.missing?.people.length ? written.missing.was : undefined }));
         noteRetried(tree.root, written, skipped);
-        return { text: lines(...said, planText(tree, written, incoming, shownAs, lang, edits), "", ui(lang, "ui.sync.nothing.taken", { file: path.basename(file) })), data: { input: null, ...decoding, applied: [], changes: written.changes, ...missingData(tree, written.missing?.people.length ? written.missing.was : undefined), ...appSaid(), ...timing() } };
+        return { text: lines(said, planText(tree, written, incoming, shownAs, lang, edits), "", ui(lang, "ui.sync.nothing.taken", { file: path.basename(file) })), data: { input: null, ...decoding, applied: [], changes: written.changes, ...missingData(tree, written.missing?.people.length ? written.missing.was : undefined), ...appSaid(), ...timing() } };
       }
       // a send of the app waited in the inbox: written now (the app hears it through the bridge)
       // the app's files it wrote, with the records they are (the bridge's answer: `media`)
@@ -857,15 +857,15 @@ register(
       const changed = Math.max(0, applied - asks);
       return {
         text: lines(
-          ...opsFor(ctx, tree),
+          opsFor(ctx, tree),
           "",
-          ...said,
+          said,
           asks && !changed
             ? ui(lang, "ui.sync.done.asks", { q: asks, file: path.basename(file), input: input.id })
             : ui(lang, "ui.sync.done", { n: changed, file: path.basename(file), input: input.id }),
           asks > 0 && changed > 0 ? ui(lang, "ui.sync.done.asked", { q: asks }) : undefined,
-          ...skipped.map((x) => ui(lang, "ui.sync.skipped", { n: x.n, why: skippedWhy(x, lang) })),
-          ...(proposed.length
+          skipped.map((x) => ui(lang, "ui.sync.skipped", { n: x.n, why: skippedWhy(x, lang) })),
+          (proposed.length
             ? [`${proposed.length} change(s) of the user's or an imported family tree's values proposed, not written — the user decides (strom conflict list):`, ...proposed.map((x) => `  change ${x.n}: ${x.line}`)]
             : []),
         ),
@@ -914,7 +914,7 @@ register(
       // whose each part left is: a send (its device), the person, the research
       const by = keptBy(tree, kept);
       return {
-        text: lines(...opsFor(ctx, tree), "", ui(tree.lang, "ui.sync.undone", { input: id, n }), ...keptLines(tree, kept), ...still.map((r) => ui(tree.lang, "ui.sync.undone.stillRemoved", { name: r.name, person: r.person, id: r.conflict }))),
+        text: lines(opsFor(ctx, tree), "", ui(tree.lang, "ui.sync.undone", { input: id, n }), keptLines(tree, kept), still.map((r) => ui(tree.lang, "ui.sync.undone.stillRemoved", { name: r.name, person: r.person, id: r.conflict }))),
         data: { input: id, undone: n, fields, ...(kept.length ? { kept: kept.map((k, i) => ({ ...k, ...by[i] })) } : {}), ...(still.length ? { stillRemoved: still.map((r) => ({ person: r.person, conflict: r.conflict, back: `strom conflict resolve ${r.conflict} --take research --reasoning "<why>" --reason "<why>"` })) } : {}) },
       };
     },
@@ -1028,7 +1028,7 @@ register(
       if (!w) return { text: ui(lang, "ui.sync.missing.none"), data: { count: 0, items: [] } };
       const items = missingItems(tree, w);
       return {
-        text: lines(ui(lang, "ui.waiting.missing", { count: items.length, of: w.of }), ...items.map((x) => `${x.id}  ${x.name}${x.backed ? ` · ${ui(lang, "ui.wait.deleted.backed")}` : ""}`), "", ui(lang, "ui.sync.missing.next", { input: w.input })),
+        text: lines(ui(lang, "ui.waiting.missing", { count: items.length, of: w.of }), items.map((x) => `${x.id}  ${x.name}${x.backed ? ` · ${ui(lang, "ui.wait.deleted.backed")}` : ""}`), "", ui(lang, "ui.sync.missing.next", { input: w.input })),
         data: { input: w.input, day: w.at.slice(0, 10), count: items.length, of: w.of, items },
       };
     },
@@ -1077,7 +1077,7 @@ register(
       const items = deletionsNoted(tree);
       const more = items.length ? deletionsUntold(tree) : 0;
       return {
-        text: items.length ? lines(...items.map((d) => `${d.key}  ${deletionLine(d, lang)}`), more ? ui(lang, "ui.wait.deleted.more", { n: more }) : undefined, "", ui(lang, "ui.sync.deleted.next")) : ui(lang, "ui.sync.deleted.none"),
+        text: items.length ? lines(items.map((d) => `${d.key}  ${deletionLine(d, lang)}`), more ? ui(lang, "ui.wait.deleted.more", { n: more }) : undefined, "", ui(lang, "ui.sync.deleted.next")) : ui(lang, "ui.sync.deleted.none"),
         data: { count: items.length, items, ...(more ? { more } : {}) },
       };
     },

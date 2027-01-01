@@ -870,7 +870,8 @@ export class AppReadings {
     const child: ChildProcess = spawn(command, [...args, ...asked.args, ...(early ? ["--id", early.id] : []), "--json"], { cwd: this.b.root, env: forApp(this.b.env, this.b.root), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let out = "";
     let err = "";
-    child.stdout!.on("data", (d: Buffer) => (out += d.toString("utf8")));
+    child.stdout!.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    child.stdout!.on("data", (d: string) => (out += d));
     child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")));
     child.on("error", (e) => {
       uncount();

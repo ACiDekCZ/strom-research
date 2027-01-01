@@ -1957,6 +1957,7 @@ import { ofFolder, ofOne } from "./remembered.ts";
 import { handedError, isHanded, leftByResult } from "./handover.ts";
 import { theirsBeside } from "./theirs.ts";
 import { appendInto, writeInto } from "./inside.ts";
+import { greatestOf } from "./longlists.ts";
 
 export interface LiveInfo {
   port: number;
@@ -3895,7 +3896,7 @@ function directions(tree: Tree, all: Scope[], queued: Task[], workingOn: (string
     let generations: number[] | undefined;
     if (r.direction === "ancestors" && tree.get(r.focus)) {
       const gens = ancestorGenerations(tree, r.focus, DIRECTION_GENERATIONS + 1);
-      const deepest = Math.min(Math.max(2, ...gens.values()), DIRECTION_GENERATIONS + 1);
+      const deepest = Math.min(Math.max(2, greatestOf(gens.values())), DIRECTION_GENERATIONS + 1);
       generations = [];
       for (let g = 2; g <= deepest; g++) generations.push([...gens.values()].filter((n) => n === g).length);
     }
@@ -7651,7 +7652,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       }, WRITE_ANSWER_MS);
     };
     if (count !== undefined) wait();
-    child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
+    child.stdout.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    child.stdout.on("data", (d: string) => (out += d));
     child.stderr.on("data", (d: Buffer) => {
       err += d.toString("utf8");
       if (count !== undefined && reading) return;
@@ -7844,7 +7846,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     track(child);
     let out = "";
     let err = "";
-    child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
+    child.stdout.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    child.stdout.on("data", (d: string) => (out += d));
     child.stderr.on("data", (d: Buffer) => (err += d.toString("utf8")));
     let answered = false;
     const timer = setTimeout(() => {
@@ -8547,7 +8550,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           }
           let out = "";
           let err = "";
-          child.stdout!.on("data", (d: Buffer) => (out += d.toString("utf8")));
+          child.stdout!.setEncoding("utf8"); // a letter cut between two chunks stays whole
+          child.stdout!.on("data", (d: string) => (out += d));
           child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")));
           child.on("error", (e) => {
             letGo();
@@ -13383,7 +13387,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const child = spawn(command, [...args, "media", "thumb", sha, "--px", String(px), "--json"], { cwd: root, env: forApp(env, root), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       track(child);
       let out = "";
-      child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
+      child.stdout.setEncoding("utf8"); // a letter cut between two chunks stays whole
+      child.stdout.on("data", (d: string) => (out += d));
       child.stderr.on("data", () => {
         // said by its --json
       });
@@ -14361,7 +14366,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           track(child);
           let out = "";
           let err = "";
-          child.stdout?.on("data", (d: Buffer) => (out += d.toString("utf8")));
+          child.stdout?.setEncoding("utf8");
+          child.stdout?.on("data", (d: string) => (out += d));
           child.stderr?.on("data", (d: Buffer) => (err += d.toString("utf8")));
           let gone = false;
           child.on("error", (e) => {

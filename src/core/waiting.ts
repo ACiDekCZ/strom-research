@@ -69,6 +69,7 @@ import { importOffers, type ImportOffer } from "./sendimport.ts";
 import { idOrder } from "./idorder.ts";
 import { askedSame, liesThere, resultsLeft } from "./handleft.ts";
 import { handedGroups, handedLong, handedSaid, isHanded, type HandedSaid } from "./handover.ts";
+import { addAll } from "./longlists.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
 export type WaitingKind = WaitKind | "same" | "result-left" | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "missing" | "move" | "moved";
@@ -924,11 +925,11 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   // a send of the Strom app that added many people as the person's own (an older app marked no import): did they come
   // of a family tree taken over — an import, a merge in the app? (1127; sync.importAsk) The person's data, no agent and
   // no network: asked in an archive too
-  out.push(...importItems(tree));
+  addAll(out, importItems(tree));
   // what was deleted in the app earlier and an older strom only noted (1222): the person's, never in an archive
-  out.push(...deletedItems(tree));
+  addAll(out, deletedItems(tree));
   // many people a send of the app lacks at once: one question of all of them, in an archive too (archiveWaiting)
-  out.push(...missingAskedItems(tree, o.missing));
+  addAll(out, missingAskedItems(tree, o.missing));
   // what the Strom app sent on its own, waiting to be written or thrown away: the person's own edits
   if (o.sends)
     for (const r of receivedPending(tree.root))
@@ -950,7 +951,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
       });
   // the open conflicts the person decides: their own edits against the research, every one where no agent works — one
   // decided by side shown in a Strom app that decides it (spec 174 U3: conflictsApp), with what it needs of it
-  if (o.conflicts || o.conflictsApp) out.push(...conflictItems(tree, o));
+  if (o.conflicts || o.conflictsApp) addAll(out, conflictItems(tree, o));
   // the hypotheses an agent proposes how to decide: only the person decides one (an archive says nothing of an agent) —
   // then, where the person decides them (hypotheses.decide person), the open ones with no proposal they did not leave
   // open: after the proposals (priority below theirs), until an agent proposes how to decide one

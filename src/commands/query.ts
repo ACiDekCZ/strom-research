@@ -21,6 +21,7 @@ import { personUrl, treeUrl } from "../core/widget.ts";
 import { wordsFor } from "./people.ts";
 import { pieceSaid, theirsView } from "../core/theirs.ts";
 import type { Tree } from "../core/tree.ts";
+import { addAll } from "../core/longlists.ts";
 
 const WIDER: Record<KinSet, KinSet | undefined> = { ancestors: "blood", blood: "family", family: "all", all: undefined };
 
@@ -263,7 +264,7 @@ register({
           }
           body.push(`  ${text(r)}`);
         }
-      } else body.push(...page.items.map(text));
+      } else addAll(body, page.items.map(text));
       return { page, body };
     };
     const tries = (word: string | undefined) => [...(word ? [`strom find ${shellArg(word)}`] : []), ...(WIDER[kin] ? [command(["--kin", WIDER[kin]!])] : [])];
@@ -339,12 +340,12 @@ register({
       const groupsData = groups?.map(({ facts, ...g }) => ({ ...g, stories: facts }));
       if (opts.count)
         return {
-          text: lines(head, ...(groups ?? []).map((g, i) => `  ${heading(g.label, grouped!.groups[i]!.rows)}: ${countStories(g.people, g.facts)}`), elsewhere, listNote),
+          text: lines(head, (groups ?? []).map((g, i) => `  ${heading(g.label, grouped!.groups[i]!.rows)}: ${countStories(g.people, g.facts)}`), elsewhere, listNote),
           data: { ...data, ...(groupsData ? { groups: groupsData } : {}) },
         };
       const { page, body } = pageOf(st.rows, grouped, groups, storyText, countStories);
       return {
-        text: lines(head, ...body, elsewhere, listNote, moreLine(page, command(kinArg.concat(by ? ["--by", by] : [])), w.lang)),
+        text: lines(head, body, elsewhere, listNote, moreLine(page, command(kinArg.concat(by ? ["--by", by] : [])), w.lang)),
         data: { ...data, ...(groupsData ? { groups: groupsData } : {}), page: page.page, pages: page.pages, rows: page.items.map(storyData) },
       };
     }
@@ -424,7 +425,7 @@ register({
     const groups = grouped?.groups.map((g) => ({ key: g.key, label: groupLabel(g.key, grouped.labels), people: g.people, facts: g.facts }));
     if (opts.count) {
       return {
-        text: lines(head, possible, ...(groups ?? []).map((g, i) => `  ${heading(g.label, grouped!.groups[i]!.rows)}: ${countText(g.people, g.facts)}`), elsewhere, occNote, listNote),
+        text: lines(head, possible, (groups ?? []).map((g, i) => `  ${heading(g.label, grouped!.groups[i]!.rows)}: ${countText(g.people, g.facts)}`), elsewhere, occNote, listNote),
         data: { ...data, ...(groups ? { groups } : {}) },
       };
     }
@@ -432,7 +433,7 @@ register({
     // the rows (by group: in the order of the groups), a page at a time
     const { page, body } = pageOf(fa.rows, grouped, groups, rowText, countText);
     return {
-      text: lines(head, possible, ...body, elsewhere, occNote, listNote, moreLine(page, command(kinArg.concat(by ? ["--by", by] : [])), w.lang)),
+      text: lines(head, possible, body, elsewhere, occNote, listNote, moreLine(page, command(kinArg.concat(by ? ["--by", by] : [])), w.lang)),
       data: { ...data, ...(groups ? { groups } : {}), page: page.page, pages: page.pages, rows: page.items.map(rowData) },
     };
   },

@@ -27,6 +27,7 @@ import { counted } from "../cli/format.ts";
 import { liveHolder } from "./lock.ts";
 import { ofFolder } from "./remembered.ts";
 import { giveNotesBack, guard, notesTakenOffByApp } from "./guard.ts";
+import { addAll, keepOnly } from "./longlists.ts";
 
 /** What changed since HEAD, with the committed versions — shared by verify and guard. */
 export interface Snapshot {
@@ -464,7 +465,7 @@ export function verifyFast(tree: Tree, snap: Snapshot = snapshot(tree)): Integri
     const added = parseOps(now.slice(before.length), c.path, findings, prior.length);
     checkOps(tree, added, prior.at(-1)?.sig ?? "", c.path, findings, keys);
     for (const op of added) logOf.set(op, c.path);
-    addedAll.push(...added);
+    addAll(addedAll, added);
   }
   addedAll.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   const lastLog = new Map<string, string>();
@@ -599,7 +600,7 @@ function sealedByEveryLog(tree: Tree): Map<string, string> {
     } catch {
       continue;
     }
-    all.push(...parseOps(text, file, ignored));
+    addAll(all, parseOps(text, file, ignored));
   }
   all.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   const out = new Map<string, string>();
@@ -648,7 +649,7 @@ export function verifyFull(tree: Tree, o: { trust?: Buffer[] } = {}): Integrity 
   findings.unshift(...headFindings);
   for (const { rel, ops } of logs) {
     checkOps(tree, ops, "", rel, findings, keys);
-    all.push(...ops);
+    addAll(all, ops);
   }
   // Logs are per session: the last word on a file is the newest operation across all of them.
   all.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
@@ -690,9 +691,9 @@ export function verifyFull(tree: Tree, o: { trust?: Buffer[] } = {}): Integrity 
   if (cloud.size) findings.unshift(notDownloadedFinding([...cloud].sort()));
   // a log of the history only in the cloud: what it sealed cannot be told here — no record said edited for it
   if ([...cloud].some((p) => p.startsWith("data/ops/"))) {
-    const unjudged = findings.filter((f) => (f.code === "unsealed" || f.code === "manual-edit") && f.file);
+    const unjudged = new Set(findings.filter((f) => (f.code === "unsealed" || f.code === "manual-edit") && f.file));
     for (const f of unjudged) tampered.delete(f.file!);
-    findings.splice(0, findings.length, ...findings.filter((f) => !unjudged.includes(f)));
+    keepOnly(findings, (f) => !unjudged.has(f));
   }
   const cfg = latest.get("strom.json");
   if (cfg && fileSha(path.join(tree.root, "strom.json")) !== cfg) {

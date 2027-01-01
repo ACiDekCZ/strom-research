@@ -14,6 +14,7 @@ import { historyOn } from "../core/pastevents.ts";
 import { othersRecords, type PlaceSigns } from "../core/placeadopt.ts";
 import { foldText } from "../core/text.ts";
 import type { Settings } from "../core/config.ts";
+import { greatestOf, leastOf } from "../core/longlists.ts";
 
 /** A task of identifying places. */
 export function forPlaces(t: Pick<Task, "origin">): boolean {
@@ -27,8 +28,8 @@ function cmd(words: string[]): string | undefined {
 
 function span(ys: number[]): string {
   if (!ys.length) return "undated";
-  const a = Math.min(...ys);
-  const b = Math.max(...ys);
+  const a = leastOf(ys);
+  const b = greatestOf(ys);
   return a === b ? String(a) : `${a}–${b}`;
 }
 

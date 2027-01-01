@@ -58,6 +58,7 @@ import {
 import { adoptPlaces } from "./placeadopt.ts";
 import { idOrder } from "./idorder.ts";
 import { isSmall } from "./smalltree.ts";
+import { leastOf } from "./longlists.ts";
 
 /** The task of a tree that maps its places to regions (core/queue: level enrich, one a tree). */
 export const HISTORY_PLACES_ORIGIN = "history:places";
@@ -2532,7 +2533,7 @@ export function regionPeriod(tree: Tree, region: string, read?: Reading): Region
 
 /** The oldest year of a region's places (their facts' years, else the year a place came to it; never before 1600). */
 function oldestYear(places: RegionPeriod["places"], to: number): number {
-  const oldest = Math.min(...places.flatMap((p) => (p.years.length ? p.years : p.from !== undefined ? [p.from] : [])));
+  const oldest = leastOf(places.flatMap((p) => (p.years.length ? p.years : p.from !== undefined ? [p.from] : [])));
   return Number.isFinite(oldest) ? Math.min(to, Math.max(EARLIEST_YEAR, oldest)) : EARLIEST_YEAR;
 }
 

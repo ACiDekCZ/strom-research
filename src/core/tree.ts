@@ -22,7 +22,7 @@ import { idOrder } from "./idorder.ts";
 
 /** How long a writer waits for the tree while another one works (a long intake, a batch). */
 const LOCK_WAIT_MS = 120_000;
-import { RECORD_TYPES, ALL_PREFIXES, SCHEMA_VERSION, type AnyRecord, type AppClient, type RecordType, type TreeConfig } from "./model.ts";
+import { RECORD_TYPES, ALL_PREFIXES, SCHEMA_VERSION, type AnyRecord, type AppClient, type Family, type RecordType, type TreeConfig } from "./model.ts";
 import { factMarksAfter, settledRecord, validateRecord } from "./validate.ts";
 import { imageRecordsOf } from "./mediaindex.ts";
 import { NeedsConsentError, StromError, UsageError } from "./errors.ts";
@@ -36,6 +36,7 @@ import { diskVersion } from "./self.ts";
 import { compareVersions } from "./semver.ts";
 import { ofFolder } from "./remembered.ts";
 import { isResearch, keepOwnFolders, writeInto } from "./inside.ts";
+import { addAll } from "./longlists.ts";
 
 export const TREE_FILE = "strom.json";
 /** The code of a write refused because the research is sealed on another computer (CLI, the bridge: 409). */
@@ -313,6 +314,12 @@ export class Tree {
   readonly env: Env;
   /** Bumped on every write; lets derived indexes know they are stale. */
   version = 0;
+  /**
+   * The families added one after another with nothing else changed between them: the first raised the version from
+   * `from`, each next by one. What is built of every family (core/people.ts relatives) takes them in, never built anew
+   * for each — a large tree sent brings nine thousand.
+   */
+  addedFamilies: { from: number; list: Family[] } | undefined = undefined;
   /**
    * Bumped whenever this process forgets what it read (the lock taken, a rollback, a savepoint put back): what is derived
    * from the files (core/shaindex.ts) is checked against them again.
@@ -738,13 +745,18 @@ export class Tree {
    * What lies outside its pathspec, or what git ignores there, stays to be taken back.
    */
   private settleCommitted(pathspec: string[]): void {
-    const specs = pathspec.map((p) => p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, ""));
-    const held = (rel: string) => specs.some((p) => p === "." || p === "" || rel === p || rel.startsWith(`${p}/`));
+    const specs = new Set(pathspec.map((p) => p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "")));
+    const all = specs.has(".") || specs.has("");
+    // itself, or a folder it lies in (looked up, never each of the pathspec for each file: a large tree names tens of thousands)
+    const held = (rel: string) => {
+      if (all || specs.has(rel)) return true;
+      for (let i = rel.indexOf("/"); i >= 0; i = rel.indexOf("/", i + 1)) if (specs.has(rel.slice(0, i))) return true;
+      return false;
+    };
     const files = [...new Set([...this.undo.keys(), ...(this.lineUndo?.keys() ?? [])])].filter((f) => held(this.relative(f)));
     if (!files.length) return;
     // a file there named itself (not by its folder) was taken by git add, which refuses one git ignores: only the rest is asked about
-    const named = new Set(specs);
-    const ignored = git.ignoredOf(this.root, files.filter((f) => !named.has(this.relative(f)) || !fs.existsSync(f)).map((f) => this.relative(f)));
+    const ignored = git.ignoredOf(this.root, files.filter((f) => !specs.has(this.relative(f)) || !fs.existsSync(f)).map((f) => this.relative(f)));
     for (const f of files) {
       if (ignored.has(this.relative(f))) continue;
       this.undo.delete(f);
@@ -1239,6 +1251,11 @@ export class Tree {
       this.remember(file);
       writeFileAtomic(file, content);
     }
+    if (record.type === "family" && this.cache.has("family") && !this.cache.get("family")!.has(record.id)) {
+      const run = this.addedFamilies;
+      if (run && run.from + run.list.length === this.version) run.list.push(record as Family);
+      else this.addedFamilies = { from: this.version, list: [record as Family] };
+    }
     this.version++;
     this.collected?.records.set(record.id, record);
     this.single.set(record.id, record);
@@ -1390,7 +1407,7 @@ export class Tree {
       // a log of a closed day looked at already: as it was then
       if (day && before && was?.day === day && was.size === before.size && was.mtimeNs === before.mtimeNs && Array.isArray(before.ops)) {
         logs[rel] = before;
-        out.push(...before.ops);
+        addAll(out, before.ops);
         continue;
       }
       opsLooked.count++;
@@ -1405,11 +1422,11 @@ export class Tree {
       if (held && held.size === Number(st.size) && held.mtimeNs === String(st.mtimeNs) && Array.isArray(held.ops)) {
         logs[rel] = held;
         if (day) seen.set(rel, { day, size: held.size, mtimeNs: held.mtimeNs });
-        out.push(...held.ops);
+        addAll(out, held.ops);
         continue;
       }
       const ops = pick(opsOfFile(f));
-      out.push(...ops);
+      addAll(out, ops);
       changed = true;
       // kept only as read whole (opsOfFile keeps it only when it did not change while it was read)
       const after = opsRead.get(f);

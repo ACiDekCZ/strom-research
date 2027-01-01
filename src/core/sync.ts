@@ -90,6 +90,7 @@ import { isAgent } from "./which.ts";
 import { idOrder } from "./idorder.ts";
 import { ofFolder } from "./remembered.ts";
 import { writeInto } from "./inside.ts";
+import { addAll, keepOnly } from "./longlists.ts";
 
 // ── snapshots ────────────────────────────────────────────────────────────────
 
@@ -4364,7 +4365,11 @@ function eventById(tree: Tree, id: string | undefined, of?: string): Event | und
   return owner ? tree.get<Person | Family>(owner)?.events.find((x) => x.id === id) : undefined;
 }
 
-const famKey = (partners: string[]) => [...partners].sort().join("+");
+const famKey = (partners: string[]): string => {
+  // (one or two nearly always, and asked for each family of a large tree many times over: no copy, no sort)
+  if (partners.length === 2) return partners[0]! <= partners[1]! ? `${partners[0]}+${partners[1]}` : `${partners[1]}+${partners[0]}`;
+  return partners.length === 1 ? partners[0]! : [...partners].sort().join("+");
+};
 
 /**
  * The witnesses the app has of a couple with no marriage (spec 1222 D4; the app writes no MARR of nothing but them, and
@@ -6721,7 +6726,7 @@ function planned(
       const all = [...people.values()].sort((a, b) => idOrder(a.id, b.id));
       missingNow = { of, people: all, ...was };
       const off = new Set(fresh);
-      changes.splice(0, changes.length, ...changes.filter((c) => !off.has(c)));
+      keepOnly(changes, (c) => !off.has(c));
       const same = asked1 && asked1.people.length === all.length && asked1.people.every((x) => people.has(x.id));
       if (!same) push({ kind: "people.missing", action: "conflict", missing: { of, people: all } });
     } else if (asked1) {
@@ -6765,7 +6770,7 @@ function planned(
         gatherAlong(drop);
       }
     }
-    if (drop.size) changes.splice(0, changes.length, ...changes.filter((c) => !drop.has(c)));
+    if (drop.size) keepOnly(changes, (c) => !drop.has(c));
     couplesGone();
     missingAtOnce();
   };
@@ -6958,7 +6963,7 @@ function planned(
         if (g && waits.some((x) => sameGone(x, g))) drop.add(c);
       }
     gatherAlong(drop);
-    if (drop.size) changes.splice(0, changes.length, ...changes.filter((c) => !drop.has(c)));
+    if (drop.size) keepOnly(changes, (c) => !drop.has(c));
     changes.forEach((c, i) => (c.n = i + 1));
     missingAtOnce();
   };
@@ -7037,7 +7042,7 @@ function planned(
       for (const h of housesGone(tree, incoming.houses, base!.houses, loaded()?.houses))
         goes(h.known && sentField(`house:${h.key}:${h.what}`), !h.changed, { house: { what: h.what, key: h.key, town: h.town, house: h.house, id: h.id }, ...(h.text ? { text: h.text } : {}) }, { what: "house", ref: h.id, details: [h.item], ...(h.what === "name" || h.what === "location" ? { text: h.text! } : {}) });
     for (const c of changes) if (c.kind === "field.gone" && c.action !== "report" && !drop.has(c) && c.deleted && c.deleted.what !== "person") ask(c);
-    if (drop.size) changes.splice(0, changes.length, ...changes.filter((c) => !drop.has(c)));
+    if (drop.size) keepOnly(changes, (c) => !drop.has(c));
     changes.forEach((c, i) => (c.n = i + 1));
   };
 
@@ -9136,32 +9141,63 @@ function partText(p: SPart, snap: Snapshot): string {
  */
 function knownNewcomers(incoming: Snapshot, ours: Snapshot): void {
   const birth = (p: SPerson) => p.facts.find((f) => kindOf(f.kind) === "BIRT" || kindOf(f.kind) === "BAPM");
-  const parents = (snap: Snapshot, key: string) => new Set(snap.families.filter((f) => f.children.includes(key)).flatMap((f) => f.partners));
-  const partners = (snap: Snapshot, key: string) => new Set(snap.families.filter((f) => f.partners.includes(key)).flatMap((f) => f.partners.filter((x) => x !== key)));
+  // who is in which family, and ours by their names: looked up, never every family and person for each of the file's
+  // (a large tree sent again: 28 000 people × 9 000 families)
+  const [families, oursFamilies] = [familiesOf(incoming.families), familiesOf(ours.families)];
+  const parents = (of: Map<string, SFamily[]>, key: string) => new Set((of.get(key) ?? []).filter((f) => f.children.includes(key)).flatMap((f) => f.partners));
+  const partners = (of: Map<string, SFamily[]>, key: string) => new Set((of.get(key) ?? []).filter((f) => f.partners.includes(key)).flatMap((f) => f.partners.filter((x) => x !== key)));
+  const named = new Map<string, { at: number; o: SPerson }[]>();
+  let at = 0;
+  for (const o of ours.persons.values()) {
+    for (const n of new Set(o.names.map(nameKey))) {
+      const same = named.get(n);
+      if (same) same.push({ at, o });
+      else named.set(n, [{ at, o }]);
+    }
+    at++;
+  }
   for (const [key, p] of [...incoming.persons]) {
     if (!key.startsWith("x:")) continue;
     const names = new Set(p.names.map(nameKey));
+    const alike = [...names].flatMap((n) => named.get(n) ?? []);
+    if (!alike.length) continue;
+    // of more names of theirs: in the research's order, as it lists its people
+    if (names.size > 1) alike.sort((a, b) => a.at - b.at);
     const b = birth(p);
-    const theirParents = parents(incoming, key);
-    const theirPartners = [...partners(incoming, key)].filter((x) => !x.startsWith("x:"));
-    const hit = [...ours.persons.values()].find((o) => {
-      if (!o.names.some((n) => names.has(nameKey(n)))) return false;
+    const theirParents = parents(families, key);
+    const theirPartners = [...partners(families, key)].filter((x) => !x.startsWith("x:"));
+    const hit = alike.find(({ o }) => {
       const ob = birth(o);
       if (b && ob) return factKey(b) === factKey(ob);
-      const op = parents(ours, o.key);
+      const op = parents(oursFamilies, o.key);
       if (theirParents.size > 0 && [...theirParents].every((x) => op.has(x))) return true;
       // or the wife or husband of the same one of ours (a spouse the user added, sent again before the app had them back)
-      const os = partners(ours, o.key);
+      const os = partners(oursFamilies, o.key);
       return !b && !ob && theirPartners.length > 0 && theirPartners.every((x) => os.has(x));
-    });
+    })?.o;
     if (!hit || incoming.persons.has(hit.key)) continue;
     incoming.persons.delete(key);
     incoming.persons.set(hit.key, { ...p, key: hit.key });
-    for (const f of incoming.families) {
+    const theirs = families.get(key) ?? [];
+    for (const f of theirs) {
       f.partners = f.partners.map((k) => (k === key ? hit.key : k));
       f.children = f.children.map((k) => (k === key ? hit.key : k));
     }
+    families.delete(key);
+    families.set(hit.key, [...new Set([...(families.get(hit.key) ?? []), ...theirs])]);
   }
+}
+
+/** The families each person is in, as a partner or a child. */
+function familiesOf(families: readonly SFamily[]): Map<string, SFamily[]> {
+  const of = new Map<string, SFamily[]>();
+  for (const f of families)
+    for (const k of new Set([...f.partners, ...f.children])) {
+      const had = of.get(k);
+      if (had) had.push(f);
+      else of.set(k, [f]);
+    }
+  return of;
 }
 
 /** The kind a fact is of: its tag, or for an event of its own (EVEN) the kind its label names, if it names one. */
@@ -12671,7 +12707,7 @@ export function applySync(
     });
     if (ok.length) {
       const r = retractSources(tree, ok.map((x) => x.sourceId!), { via: tree.env.STROM_FOR_APP === "1" ? "bridge" : "terminal" });
-      retracted.push(...r.retracted);
+      addAll(retracted, r.retracted);
       for (const id of r.retracted) applied.push({ do: "source.retract", id });
     }
   }

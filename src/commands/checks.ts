@@ -79,7 +79,7 @@ export function report(findings: Finding[], okText: string, lang?: string, perso
     shown.length === 0
       ? okText
       : lines(table(shown.map(row)), "", lang ? ui(lang, "ui.check.found", sum) : `${counted(sum.errors, "error")}, ${counted(sum.warnings, "warning")}`),
-    ...(hints.length ? ["", lang ? ui(lang, "ui.check.hints", { n: hints.length }) : `${counted(hints.length, "hint")} — leads, nothing wrong:`, table(hints.map(row))] : []),
+    (hints.length ? ["", lang ? ui(lang, "ui.check.hints", { n: hints.length }) : `${counted(hints.length, "hint")} — leads, nothing wrong:`, table(hints.map(row))] : []),
   );
   return { text, data: { ok: errors.length === 0, findings }, exitCode: errors.length ? 1 : 0 };
 }
@@ -232,14 +232,14 @@ register(
       const text =
         r.restored.length + r.quarantined.length === 0
           ? r.resealed
-            ? lines(...index, ui(lang, "ui.repair.resealed"), next)
+            ? lines(index, ui(lang, "ui.repair.resealed"), next)
             : index.length
-              ? lines(...index, after.length ? ui(lang, "ui.repair.still", { n: after.length }) : next)
+              ? lines(index, after.length ? ui(lang, "ui.repair.still", { n: after.length }) : next)
               : lines(ui(lang, "ui.repair.nothing"), next)
           : lines(
-              ...index,
-              ...r.restored.map((file) => ui(lang, "ui.repair.restored", { file })),
-              ...r.quarantined.map((file) => ui(lang, "ui.repair.removed", { file })),
+              index,
+              r.restored.map((file) => ui(lang, "ui.repair.restored", { file })),
+              r.quarantined.map((file) => ui(lang, "ui.repair.removed", { file })),
               ui(lang, "ui.repair.from", { commit: r.from.slice(0, 8) }),
               r.stamp ? ui(lang, "ui.repair.undo.how", { command: `strom repair undo ${r.stamp}` }) : undefined,
               after.length ? ui(lang, "ui.repair.still", { n: after.length }) : next,
@@ -276,7 +276,7 @@ register(
         const list = quarantines(tree.root);
         if (!list.length) return { text: ui(lang, "ui.repair.undo.none"), data: { quarantines: [] } };
         return {
-          text: lines(ui(lang, "ui.repair.undo.list"), ...list.map((q) => ui(lang, "ui.repair.undo.item", { stamp: q.stamp, n: q.files, records: q.records }))),
+          text: lines(ui(lang, "ui.repair.undo.list"), list.map((q) => ui(lang, "ui.repair.undo.item", { stamp: q.stamp, n: q.files, records: q.records }))),
           data: { quarantines: list },
         };
       }
@@ -495,9 +495,9 @@ function backPreview(tree: Tree, plan: ReturnPlan, lang: string): string {
   return lines(
     ui(lang, "ui.back.title", { when: humanWhen(plan.target.at, lang), change: plan.target.hash.slice(0, 8) }),
     what ? `  ${what}` : undefined,
-    ...(plan.same ? [] : ["", ...rows, "", ui(lang, actsAsArchive(tree) ? "ui.back.kept.archive" : "ui.back.kept")]),
+    (plan.same ? [] : ["", ...rows, "", ui(lang, actsAsArchive(tree) ? "ui.back.kept.archive" : "ui.back.kept")]),
     // trees the app sent that wait in the inbox (sync.review on): the return leaves them, decided after it they come on top
-    ...(plan.same || !waiting ? [] : [ui(lang, "ui.back.inbox", { n: waiting })]),
+    (plan.same || !waiting ? [] : [ui(lang, "ui.back.inbox", { n: waiting })]),
   );
 }
 

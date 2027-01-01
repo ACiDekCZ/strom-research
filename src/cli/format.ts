@@ -102,8 +102,9 @@ export function counted(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-export function lines(...parts: (string | undefined | false)[]): string {
-  return parts.filter((p): p is string => typeof p === "string").join("\n");
+/** A list may be given whole: one as long as the tree must never be spread into the call (core/longlists.ts). */
+export function lines(...parts: (string | undefined | false | readonly (string | undefined | false)[])[]): string {
+  return parts.flat().filter((p): p is string => typeof p === "string").join("\n");
 }
 
 /** Runs of numbers as ranges: [1, 2, 3, 7] → "1–3, 7". */

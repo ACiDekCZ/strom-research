@@ -11,6 +11,7 @@ import type { Tree } from "./tree.ts";
 import { factForms, identifyEstimate, identifyingNow, offMapForms, otherNames, placedForms, placeState, queueBatches, readPlacesFile, recordIndex, type FactForm, type PlaceState, type PlacesFile } from "./placeid.ts";
 import { stringifyCanonical } from "./json.ts";
 import { idOrder } from "./idorder.ts";
+import { greatestOf, leastOf } from "./longlists.ts";
 
 /** One place record as the app reads it (GET /places `places[L…]`). */
 export interface PlaceView {
@@ -201,7 +202,7 @@ export function placeQuestions(tree: Tree): PlaceAsked[] {
       forms: keys.map((x) => k.forms.get(x)!.form),
       persons: persons.size,
       ...(persons.size === 1 ? { person: [...persons][0]! } : {}),
-      ...(years.length ? { years: [Math.min(...years), Math.max(...years)] as [number, number] } : {}),
+      ...(years.length ? { years: [leastOf(years), greatestOf(years)] as [number, number] } : {}),
     });
   }
   return out.sort((a, b) => a.question.at.localeCompare(b.question.at) || idOrder(a.place.id, b.place.id));
