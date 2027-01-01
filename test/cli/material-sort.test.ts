@@ -186,6 +186,9 @@ done: 4 files`,
       [{ ids: many, text: "" }, "material.body", 400],
       [{ ids: [photo], text: "ž".repeat(2001) }, "material.body", 400],
       [{ ids: [photo], text: "a\ud800b" }, "material.body", 400],
+      // (a NUL, refused as in every write of the app's: the text went to the readers with a space in its place)
+      [{ ids: [photo], text: "Lho\0ta" }, "material.body", 400],
+      [{ ids: [photo], text: "", other: { "a\0": 1 } }, "material.body", 400],
       [{ ids: [] }, "material.body", 400],
       [{ ids: [photo, "I0099"] }, "material.file", 404],
     ] as const) {

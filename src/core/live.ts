@@ -1935,6 +1935,7 @@ import { EVENT_KINDS, kindsAdded, kindsNamed, kindsOf, kindsSetting, type EventK
 import { factsByRecord, placeEstimate, placeKeyOf, placeLabel, placeRecord } from "./placehistory.ts";
 import { PLACE_FLAGS, PLACE_TAKES, REQUEST_MAX } from "./placeid.ts";
 import { placesView, placeView, queueView } from "./placesview.ts";
+import { unfitBody } from "./nul.ts";
 import { decodeGedcom, looksLikeGedcom } from "../gedcom/encoding.ts";
 import { utf8Env } from "./utf8env.ts";
 import { WRITE_PHASES } from "./writeclock.ts";
@@ -2001,13 +2002,6 @@ const REGION_ID = /^[a-z0-9][a-z0-9-]{0,23}$/u;
 /** A place as the app sends it: one line of text, at most 300 characters. */
 function placeOk(v: unknown): v is string {
   return typeof v === "string" && !!v.trim() && v.length <= 300 && !/[\u0000-\u001f\u007f]/u.test(v);
-}
-
-/** Whether any text of a body (its keys, whatever it holds inside) has a NUL: no argument of a command may. */
-function hasNul(v: unknown): boolean {
-  if (typeof v === "string") return v.includes("\0");
-  if (Array.isArray(v)) return v.some(hasNul);
-  return !!v && typeof v === "object" && Object.entries(v).some(([k, x]) => k.includes("\0") || hasNul(x));
 }
 
 const APP_WRITES = new Set(["health", "audit", "sync", "adopt", "media", "lists", "batch", "waiting", "group", "material", "read", "history", "experiments", "quality", "places", "directions", "offline", "queue", "census", "intake", "houses", "tasks", "review"]);
@@ -8130,6 +8124,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       } catch {
         body = undefined;
       }
+      const unfit = unfitBody(body);
+      if (unfit) return json(400, refusal(unfit, "list.bad-body"));
       const l = checkSentList(id, body);
       if ("code" in l) return json(l.code === "list.large" ? 413 : 400, refusal(l.why, l.code));
       keepSentList(root, l);
@@ -8214,6 +8210,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       } catch {
         return reply(400, { ...refusal("the body: JSON {name, files, person, note, sort, house}", "batch.bad-body"), batch: id });
       }
+      const unfit = unfitBody(said);
+      if (unfit) return reply(400, { ...refusal(unfit, "batch.bad-body"), batch: id });
       // the house its files are material of (spec 030 §4.2 question 7, feature house.material): known before anything
       // is closed — an unknown one, an archive's: the batch stays open, nothing written
       let house: string | undefined;
@@ -8412,7 +8410,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (over) return reply(400, saidOf(Tree.open(root, env), refusal(size > max ? `the body: at most ${max} bytes` : `the body: a JSON object {"do": …}`, codes.badBody)));
       // a NUL in a text of it: no command takes it as an argument (the spawn threw, the app was told 500) — refused as
       // what the body may not be, before anything is asked or written
-      if (hasNul(body)) return reply(400, saidOf(Tree.open(root, env), refusal("the body: a text of it has a NUL character (U+0000) — send it without", codes.badBody)));
+      // (and a body nested too deep to be gone through)
+      const unfit = unfitBody(body);
+      if (unfit) return reply(400, saidOf(Tree.open(root, env), refusal(unfit, codes.badBody)));
       let asked = how.ask(Tree.open(root, env), body);
       if ("code" in asked) return reply(asked.code, saidOf(Tree.open(root, env), asked.body));
       const reads = asked.reads === true;

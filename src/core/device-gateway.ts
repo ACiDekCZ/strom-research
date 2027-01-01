@@ -46,6 +46,7 @@ import { fromDeviceEnv } from "./deviceagent.ts";
 import { withoutAgentMarks } from "./which.ts";
 import { deviceAllows } from "./device-allow.ts";
 import { linkScheme } from "./links.ts";
+import { BODY_DEPTH_MAX, tooDeep } from "./nul.ts";
 import { appGate, deviceAppFailed, deviceAppSource, ensureDeviceApp, servableDeviceApp, type DeviceAppFiles } from "./deviceapp.ts";
 import { isAppVersion, STROM_APP_URL } from "./stromapp.ts";
 import {
@@ -1341,6 +1342,8 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       const sealed = (response: DeviceResponse) => answer(res, 200, sealResponse(key, device.id, envelope.n, response) as unknown as Record<string, unknown>);
       const inner = (status: number, body: Record<string, unknown>) => sealed(responseOf(status, { "Content-Type": "application/json; charset=utf-8" }, Buffer.from(JSON.stringify(body)), { identity }));
       const who: Device = device;
+      // (said as JSON in its envelope and nested too deep to be written out again: refused, never an error of the gateway)
+      if (tooDeep(r.b)) return inner(400, refusal(`the body: nested more than ${BODY_DEPTH_MAX} deep`, "device.body"));
       const sent = r.b64 !== undefined ? Buffer.from(r.b64, "base64url") : r.b !== undefined ? Buffer.from(typeof r.b === "string" ? r.b : JSON.stringify(r.b)) : undefined;
       // a body gzipped (z): unpacked before anything looks at it, never past what the bridge takes at most (a bomb stops there)
       if (r.z === "gzip") {

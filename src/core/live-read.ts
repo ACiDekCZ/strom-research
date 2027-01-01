@@ -35,6 +35,7 @@ import { normId } from "./records.ts";
 import { metricsDir } from "./metrics.ts";
 import { readJournal } from "./readstats.ts";
 import type { Input, Media, Person, Source } from "./model.ts";
+import { unfitBody } from "./nul.ts";
 import { checkWith, readChoices, whoForApp, withArgs, type AgentHeld, type ReadChoices } from "./readchoice.ts";
 import { notAgain, readingOfSource, sourceReadForApp } from "./sourceread.ts";
 import { ofFolder } from "./remembered.ts";
@@ -689,6 +690,8 @@ export class AppReadings {
           over = true;
         }
         if (over) return this.json(res, 400, refusal(`the body: a JSON object of at most ${BODY_MAX / 1024} KB`, "read.bad-body"));
+        const unfit = unfitBody(body);
+        if (unfit) return this.json(res, 400, refusal(unfit, "read.bad-body"));
         const asked = ask(body, tree);
         if ("code" in asked) return this.json(res, asked.code, asked.body);
         this.run(asked, (code, out) => this.json(res, code, out));
