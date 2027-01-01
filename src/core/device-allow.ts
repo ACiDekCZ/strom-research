@@ -126,7 +126,8 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       return n === 2;
     case "houses":
       // the houses of the research, one house whole (spec 157 K1.1); a region's list of sources is the computer's (spec 210)
-      return n === 1 || (n === 2 && sub !== "sources");
+      // — and a picture of a house the person chose by hand (spec 145 T38), by its hash
+      return n === 1 || (n === 2 && sub !== "sources") || (n === 3 && sub === "portraits" && SHA.test(act ?? ""));
     case "health":
       // the tree check's reports, one of them, the built-in part (spec 091: read only)
       return n <= 2;
@@ -254,10 +255,11 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // its street panorama by hand (T15), where houses stand and several houses at once (T18, as its story); the history of
       // the houses by itself on or off (POST houses) is a setting: the computer's; its history looked for further (T35,
       // as its history asked for); a contradiction read again (spec 208); its family found and checked, a resident linked to a person of the tree (T34);
+      // the picture of a house chosen by hand, for the person's other devices (T38);
       // the sources of regions looked for (POST houses/regions, spec 209), their lists (POST houses/sources, spec 210) as a
       // setting: the computer's; which sources of a house are gone through too — a house asked for without it is anyone's
       if (n === 2 && sub === "request" && (body?.scope !== undefined || body?.what !== undefined)) return deny("houses.scope");
-      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "reread" || sub === "family" || sub === "resident")) return undefined;
+      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "reread" || sub === "family" || sub === "resident" || sub === "portrait")) return undefined;
       return deny(n === 1 ? "houses.auto" : "houses");
     case "runs":
       // a run asked to stop, or to finish now (spec 157 K3.3: {finish: true})

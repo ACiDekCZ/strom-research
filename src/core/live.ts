@@ -1394,6 +1394,25 @@
 //                          draft? (a new version beside an approved one: title?, text, facts, sources?, at, people),
 //                          task? {id, state}} — none when the house has neither a story nor its task. It comes by itself
 //                          (the setting stories on) after a house's last research step when the house tells enough.
+//   POST <token>/houses/portrait  the picture of a house the person chose by hand, for their other devices (spec 145
+//                          T38, feature house.portrait): {house: <key|A…>, portrait: data:image/jpeg;base64,… (at most 1600
+//                          px, 1 MB), source: <the app's portraitSource, by user>, photo? (2400 px, 2 MB), top?: {image,
+//                          source}, at?: when it was chosen, base?: the rev it was chosen knowing of}, {house, remove: true,
+//                          at?, base?} (taken off) or {house, restore: <a rev of earlier>}. Kept under .strom/portraits/
+//                          sealed by a key of the research's seal (core/houseportraits.ts): nothing of the research — no
+//                          commit, the head as it was, never in the GEDCOM, a package, a task handed over nor anything an
+//                          agent is shown. base the rev that holds: it holds now; else the newer by at, the older kept in
+//                          earlier; without at (nobody knows when): only where nothing was ever chosen. → {applied: current |
+//                          earlier | same, entry, rev}. 400 house.body | portrait.auto (an automatic one) | portrait.image
+//                          (no JPEG), 404 house.unknown | portrait.unknown (restore: not kept any more), 409 portrait.no-key
+//                          | seal.foreign, 413 portrait.large, 423 locked, 503 research.busy (+ Retry-After), 507 disk.full.
+//                          In an archive too.
+//   GET <token>/houses/portraits  {rev, portraits: [{house (its key now), id?, rev, at | null, source, private?: true,
+//                          portrait {sha, bytes, width, height}, photo?, top?, earlier: [the same, at most 5]}]}; taken off:
+//                          removed: true in place of its picture. /status houses.portraits {rev, count} (none while none was
+//                          given): read again when rev changes. A house that is not in it says nothing: no picture is
+//                          ever taken away for it. private: for private use alone, or nobody can be sure it is not. 503
+//                          research.busy. GET <token>/houses/portraits/<sha>: the JPEG (404 portrait.unknown).
 //   POST <token>/houses/story  {house: <key|A…>}: the story of a house asked for — strom house story --yes (the person's
 //                          word in the app): its task on top of the queue, never an agent started — {house (as GET
 //                          /houses/<ref>), task, made, head, parent}. 404 house.unknown, 400 house.body (+ reasonCode
@@ -1779,7 +1798,7 @@ import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { answeredOf, answerWhole, fileAnswerable, sessionStarts, type Answered, type SessionStarts } from "./answered.ts";
-import { DISK_FULL, diskFull, EXIT, isDiskFull, StromError, UsageError } from "./errors.ts";
+import { DISK_FULL, diskFull, EXIT, isDiskFull, LockedError, StromError, UsageError } from "./errors.ts";
 import { acquireLock, liveHolder, type LockInfo } from "./lock.ts";
 import { checkAsked, checkEdit, material, MATERIAL_MOST_EDIT, MATERIAL_MOST_FILES, MATERIAL_MOST_PEOPLE, materialUses, peopleOf, workingCopyBySha, workingCopyOf } from "./material.ts";
 import { findPlan, photoAsked, regionsOf, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES } from "./regions.ts";
@@ -1864,6 +1883,7 @@ import { autoTidy } from "./tidy.ts";
 import { askPhoneOn, endPhoneLater, pairCode, pairUrl, phoneConfig, phoneProbe, phoneRunning, phoneState, phoneSummary, phoneTestPortRefused, phoneTestYesHint, removePhone, restorePhone, revivePhone, stopPhone, type PairedPhone } from "./phone.ts";
 import { qrSvg } from "./qr.ts";
 import { handoverRoutes } from "./live-handover.ts";
+import { PORTRAIT_BODY_MAX, portraitBytes, portraitList, takePortrait } from "./houseportraits.ts";
 import { hereRoutes } from "./live-here.ts";
 import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow, devicePairShown, devicePairUrl, deviceRows, devicesList, devicesOn, hostOf, removeDevice, renameDevice, restoreDevice, type Device, type DeviceRow } from "./devices.ts";
 import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionKnown, noteDeviceAppVersion } from "./deviceapp.ts";
@@ -3293,13 +3313,16 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
+/** The refusals of POST /houses/portrait (spec 145 T38), each with its status. */
+const PORTRAIT_REFUSED: Record<string, number> = { "house.body": 400, "house.ambiguous": 400, "portrait.auto": 400, "portrait.image": 400, "house.unknown": 404, "portrait.unknown": 404, "portrait.no-key": 409, "portrait.large": 413, "research.link": 409 };
+
 /** So many deletions one answer names (POST /waiting/W-D). */
 const DELETED_MAX = 2000;
 
 /** The most of a body of POST /material/save: 500 files with their titles and people. */
 export const MATERIAL_SAVE_BODY_MAX = 4 * 1024 * 1024;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.ownNote", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "task.review.decided", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.lookTask", "house.researched", "house.reread", "house.regions", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "archives.sign.scope", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device", "decide.app", "house.sources", "house.request.scope", "house.request.scope.link", "ged.imageThumbs"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.ownNote", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "task.review.decided", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.portrait", "house.lookTask", "house.researched", "house.reread", "house.regions", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "archives.sign.scope", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device", "decide.app", "house.sources", "house.request.scope", "house.request.scope.link", "ged.imageThumbs"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -6599,8 +6622,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return;
     }
     // census records as a source (spec 106)
-    if (req.method === "POST" && t === token && what === "houses" && (sub === "confirm" || sub === "material" || sub === "request" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "reread" || sub === "regions" || sub === "sources" || sub === "family" || sub === "resident") && !act) {
-      writeFor(req, res, origin, sub === "family" ? houseFamilyWrite() : sub === "resident" ? houseResidentWrite() : sub === "confirm" ? houseConfirmWrite() : sub === "material" ? houseMaterialWrite() : sub === "story" ? houseStoryWrite() : sub === "picture" ? housePictureWrite() : sub === "manual" ? houseManualWrite() : sub === "locate" ? houseLocateWrite() : sub === "extend" ? houseExtendWrite() : sub === "reread" ? houseRereadWrite() : sub === "regions" ? houseRegionsWrite() : sub === "sources" ? houseSourcesWrite() : houseRequestWrite());
+    if (req.method === "POST" && t === token && what === "houses" && (sub === "confirm" || sub === "material" || sub === "request" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "reread" || sub === "regions" || sub === "sources" || sub === "family" || sub === "resident" || sub === "portrait") && !act) {
+      writeFor(req, res, origin, sub === "portrait" ? housePortraitWrite() : sub === "family" ? houseFamilyWrite() : sub === "resident" ? houseResidentWrite() : sub === "confirm" ? houseConfirmWrite() : sub === "material" ? houseMaterialWrite() : sub === "story" ? houseStoryWrite() : sub === "picture" ? housePictureWrite() : sub === "manual" ? houseManualWrite() : sub === "locate" ? houseLocateWrite() : sub === "extend" ? houseExtendWrite() : sub === "reread" ? houseRereadWrite() : sub === "regions" ? houseRegionsWrite() : sub === "sources" ? houseSourcesWrite() : houseRequestWrite());
       return;
     }
     // the history of the houses by itself (spec 030 part 2, feature house.auto)
@@ -7155,12 +7178,19 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             else json(200, { report: runInfo(tree, r, { builtin: true, decisions }), findings: (r.findings ?? []).map((f) => findingView(tree, r, f, decisions)) });
           }
         }
+      } else if (what === "houses" && sub === "portraits" && act && !rest) {
+        // a picture of a house the person chose by hand (spec 145 T38), by its hash: read even while the research is
+        // written (it is none of its data)
+        const bytes = portraitBytes(Tree.open(root, env), act.toLowerCase());
+        if (!bytes) res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(refusal("no such picture of a house here", "portrait.unknown")));
+        else res.writeHead(200, { "Content-Type": "image/jpeg", "Content-Length": String(bytes.length), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).end(bytes);
       } else if (what === "houses" && (!sub || !act)) {
         // the research's houses (spec 030 §4.2, feature house): the list, or one house whole by its key (| as %7C) or A…
         // — read in an archive too, never while the research is written
         const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
+        else if (sub === "portraits") json(200, portraitList(Tree.open(root, env)));
         else if (sub === "sources") {
           // the sources of the history of houses in one region (spec 210 K2.1, feature house.sources)
           const tree = Tree.open(root, env);
@@ -11619,6 +11649,35 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       refused: houseRefused,
     };
   };
+
+  /**
+   * The picture of a house the person chose by hand, for their other devices (POST /houses/portrait; spec 145 T38):
+   * kept beside the research (core/houseportraits.ts), nothing of it written into it — no commit, its head as it was,
+   * in an archive too. {applied, entry, rev}. 400 house.body | portrait.auto | portrait.image, 404 house.unknown |
+   * portrait.unknown, 409 portrait.no-key, 413 portrait.large, 503 research.busy, 507 disk.full.
+   */
+  const housePortraitWrite = (): AppWrite => ({
+    what: "the picture of a house",
+    codes: HOUSE_WRITE_CODES,
+    busyStatus: 503,
+    max: PORTRAIT_BODY_MAX,
+    ask(tree, body) {
+      const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
+      if (writing || adopting || personWriting || heldByOther(holder)) return { code: 503, body: { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: WRITE_RETRY_S, holding: holdingKind(holder) } };
+      try {
+        return { code: 200, body: { ...takePortrait(tree, body) } };
+      } catch (e) {
+        if (isDiskFull(e)) return { code: 507, body: diskFullSaid(tree.lang, root) };
+        if (e instanceof LockedError) return { code: 503, body: { ...refusal(e.message, "research.busy"), retry: WRITE_RETRY_S } }; // another picture being kept just now
+        const code = (e as { code?: unknown }).code;
+        const status = typeof code === "string" ? PORTRAIT_REFUSED[code] : undefined;
+        if (!status) throw e;
+        return { code: status, body: refusal(errorText(e), code as string, (e as StromError).params ?? {}) };
+      }
+    },
+    done: () => ({}), // (never: it is answered above, no strom of its own writes it)
+    refused: () => undefined,
+  });
 
   /**
    * What the person gives a house in the app (POST /houses/material {house, memory?: {text, witness?, witnessConsent},

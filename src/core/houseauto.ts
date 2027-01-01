@@ -43,6 +43,7 @@ import { lateSources, scopeChecklist, sourceChecklist } from "./housesources.ts"
 import { sessionsShort } from "./sessionshort.ts";
 import { houseSourceStates, planScope, scopeSources, type HouseScopeAsk, type HouseScopePlan, type HouseSourceState } from "./housescope.ts";
 import { layersFor } from "./maplayers.ts";
+import { portraitsStatus } from "./houseportraits.ts";
 import { familiesAsChild } from "./people.ts";
 import { create, update } from "./records.ts";
 import { ownTurn } from "./queue.ts";
@@ -196,7 +197,9 @@ export function houseEstimate(
 export function housesBridgeStatus(tree: Tree, settings: Settings, archive: boolean = actsAsArchive(tree)): Record<string, unknown> {
   const on = !archive && settings.houses(tree.config);
   const rows = houseRows(tree, { on });
-  const base = housesStatus(tree, archive, on, rows);
+  // the pictures the person chose by hand, for their other devices (spec 145 T38): an archive's too
+  const portraits = portraitsStatus(tree, rows);
+  const base = { ...housesStatus(tree, archive, on, rows), ...(portraits ? { portraits } : {}) };
   if (archive) return base;
   // the look of the houses (spec 145 T1): a task of its look after a house's research, the person's switch (houses.look)
   // pictures of a house for private use (spec 145 T15 V7): the person's switch (houses.privatePictures)

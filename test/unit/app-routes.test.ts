@@ -380,9 +380,14 @@ const GATEWAY = [
   "POST device/handover/snooze {}",
 ];
 
-// what this strom takes from a device that the app does not call yet at that commit: none now. A route added here goes to
+// what this strom takes from a device that the app does not call yet at that commit. A route added here goes to
 // the lists above (and to the fixture) once the app calls it
-const TO_COME: [string, string, unknown][] = [];
+const TO_COME: [string, string, unknown][] = [
+  // the picture of a house the person chose by hand, for their other devices (spec 145 T38)
+  ["GET", "houses/portraits", undefined],
+  ["GET", `houses/portraits/${"a".repeat(64)}`, undefined],
+  ["POST", "houses/portrait", { house: "lhota|12", remove: true }],
+];
 
 /** The computer's alone, with the action a device's refusal names. */
 const COMPUTER_ACTION: [string, string, unknown, string][] = [
