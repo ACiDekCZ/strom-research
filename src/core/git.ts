@@ -839,7 +839,7 @@ function commitTree(dir: string, tree: string, parent: string | undefined, messa
  * What git add says of a file another process changed between git's look at it and git's reading of it: gone (renamed,
  * removed), or shorter than it was. Nothing is staged then.
  */
-const CHANGED_MEANWHILE = /short read while indexing|(?:unable to stat '.*'|open\(".*"\)): No such file or directory/u;
+const CHANGED_MEANWHILE = /short read while indexing|(?:unable to stat '.*'|open\(".*"\)|could not open '.*' for reading): No such file or directory/u;
 /** How many times git add looks at the paths before a file changing under it counts (a report is written in a moment). */
 const ADD_TRIES = 10;
 
@@ -852,12 +852,33 @@ function addAll(dir: string, paths: string[]): void {
   for (let n = 1; ; n++) {
     try {
       git(dir, ["add", "-A", "--", ...paths]);
+      stageWhole(dir, paths);
       return;
     } catch (e) {
       if (n >= ADD_TRIES || !(e instanceof StromError) || !CHANGED_MEANWHILE.test(e.message)) throw e;
       sleepSync(n * 5);
     }
   }
+}
+
+/**
+ * The files replaced while git add read them, staged whole. git add takes as many bytes of a file as it had when git
+ * looked at it: one replaced by a longer text before git opened it is staged cut off, and git says nothing. Such a file
+ * is no more the one the index has the stamp of (git diff-files); git hash-object measures the file it has open, and a
+ * file put in its place by a rename is whole whenever it is opened — so once is enough, however often it is written.
+ */
+export function stageWhole(dir: string, paths: string[]): void {
+  const fields = git(dir, ["diff-files", "-z", "--raw", "--no-renames", "--", ...paths]).split("\0");
+  const files: { mode: string; file: string }[] = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [, mode, , , status] = fields[i]!.split(" ");
+    const file = fields[i + 1]!;
+    // a name git reads no list of (a line end, a quote first) stays as git add has it
+    if (status === "M" && mode!.startsWith("100") && !/[\r\n]|^"/u.test(file)) files.push({ mode: mode!, file });
+  }
+  if (!files.length) return;
+  const hashes = git(dir, ["hash-object", "-w", "--stdin-paths"], files.map((f) => `${f.file}\n`).join("")).trim().split("\n");
+  git(dir, ["update-index", "-z", "--index-info"], files.map((f, i) => `${f.mode} ${hashes[i]}\t${f.file}\0`).join(""));
 }
 
 /**
