@@ -15,7 +15,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   eine Erzählung freigeben, eine Hypothese wieder öffnen oder ihr widersprechen, eine neue Linie der Forschung anlegen,
   dem Agenten eine Aufgabe geben und zurücknehmen, was er geändert hat. Eine nach einem Verbindungsabbruch erneut
   gesendete Anfrage wird nicht zweimal geschrieben. Einwilligungen, die Einstellungen der Archive und das Koppeln
-  bleiben auf dem Computer. Die Strom-App bietet das ab 3.44.0.
+  bleiben auf dem Computer. Die Strom-App bietet das ab 3.44.0. Ein in der App von Hand gewähltes Bild eines Hauses
+  kommt mit Ausschnitt, Quelle und Autor auch auf die anderen Geräte derselben Forschung; ein privates geht nirgendwo
+  sonst hin.
 - **Eine Linie der Forschung nimmt nur, was zu ihr gehört:** Eine Linie der Nachkommen oder einer einzelnen Frage nahm
   Aufgaben zu beliebigen Personen des Stammbaums; jetzt nimmt sie nur die ihrer eigenen Personen, und auch die Prüfung
   des Stammbaums und die gesammelte Überprüfung der Linie richten sich nach ihnen. Aufgaben zu Häusern, Büchern, Quellen

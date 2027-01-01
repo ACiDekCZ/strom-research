@@ -14,7 +14,8 @@ The changes of each version in short. The full notes and the install lines are o
   an original to a person, have pages of a document read, approve a story, open a hypothesis again or argue with it,
   start a new line, give the agent a task and take back what it changed. A request sent again after a lost connection is
   not written twice. Consents, the settings of archives and pairing stay on the computer. The Strom app offers it from
-  3.44.0.
+  3.44.0. A picture of a house chosen by hand in the app, with its cut, source and author, also reaches the other
+  devices of the same research; a private one goes nowhere else.
 - **A line of research takes only what belongs to it:** a line of descendants or of one question took tasks about
   anybody in the family tree; now it takes only those of its own people, and so do its tree check and its verification
   in bulk. Tasks about houses, books, sources and places go to the line whose people they serve; the others stay in the

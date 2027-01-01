@@ -14,7 +14,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   originál k osobě, nechat přečíst stránky dokumentu, schválit vyprávění, znovu otevřít hypotézu nebo k ní přidat
   námitku, založit novou linii výzkumu, zadat agentovi úkol a vrátit, co změnil. Požadavek poslaný znovu po výpadku
   spojení se nezapíše dvakrát. Souhlasy, nastavení archivů a párování zůstávají na počítači. Aplikace Strom to nabízí od
-  3.44.0.
+  3.44.0. Obrázek domu vybraný v aplikaci ručně se i s výřezem, zdrojem a autorem dostane také na další zařízení téhož
+  výzkumu; soukromý nejde nikam jinam.
 - **Linie výzkumu bere jen to, co k ní patří:** linie potomků a linie jedné otázky braly úkoly o komkoli z rodokmenu;
   nově berou jen úkoly svých osob a stejně jde podle nich i kontrola stromu a hromadné ověření linie. Úkoly o domech,
   knihách, pramenech a místech dostane linie, jejímž osobám slouží; ostatní zůstávají ve společné frontě a linie, které
