@@ -2,8 +2,8 @@
 // brings it back) and that never came: found in a live run — the page of the image was refused by the hook (the site's
 // pages used up), the script never ran, the session ended and the task stayed waiting for ever, out of the queue, its
 // wait woken by nothing (no file comes). So a session closing (its agent's close, an interruption, a takeover) puts
-// such a task back in the queue with a note of the images left — never handed to the person; and such a save is never
-// said held back by the browser (the person asked to allow downloads of a page that never opened).
+// such a task back in the queue with a note of the images left, now or later (core/saveagain.ts) — never handed to the
+// person at once; and such a save is never said held back by the browser.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -14,27 +14,33 @@ import { againPending, awaitedMissing, folderFiles, registeredImages } from "./i
 import { parseImageList } from "./media.ts";
 import { siteRefusedSince, webDomain } from "./metrics.ts";
 import { consentOver } from "./signedsave.ts";
+import { phrase } from "./phrases.ts";
 
 /**
- * The saves through the agent's browser a waiting task still waits for, when they are all it waits for and none of them
- * came or is on its way: no file in the downloads folder (nor one being written), none in the task's folder, none said
- * held back by the browser (that one is the person's: allowing the downloads). Else undefined: the wait stays.
+ * Images a waiting task waits for that lie here already, or are on their way: a file of the agent's browser in the
+ * downloads folder (or one being written), any file in the task's own folder — to be taken, never saved once more.
  */
-export function unsavedOwnWait(tree: Tree, t: Task, o: { shared: string | undefined; downloads: string | undefined }): SaveRecord[] | undefined {
-  if (t.state !== "waiting" || !t.awaits?.recordset) return undefined;
-  const b = t.awaits.recordset;
-  const all = allSaves(tree.root);
-  const saves = all.filter((r) => r.task === t.id && r.recordset === b && r.taken === undefined && !consentOver(tree, r));
-  if (!saves.length) return undefined;
-  const missing = awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, b), pending: againPending(tree, all) });
-  const mine = saves.filter((r) => missing.includes(r.n));
-  // an image it waits for that no save of the agent's browser is for (the person's hand): the wait is theirs
-  if (!missing.length || missing.some((n) => !mine.some((r) => r.n === n))) return undefined;
-  if (mine.some((r) => heldBack(r, all))) return undefined;
-  if (o.downloads && mine.some((r) => { const d = findDownload(o.downloads!, r.file); return !!d.file || !!d.unfinished; })) return undefined;
-  const dir = o.shared && t.awaits.folder ? path.join(o.shared, "inbox", t.awaits.folder) : undefined;
-  if (dir && fs.existsSync(dir) && folderFiles(dir).length > 0) return undefined;
-  return mine;
+export function savesLie(own: AgentSaveWait, t: Task, o: { shared: string | undefined; downloads: string | undefined }): boolean {
+  if (o.downloads && own.saves.some((r) => { const d = findDownload(o.downloads!, r.file); return !!d.file || !!d.unfinished; })) return true;
+  const dir = o.shared && t.awaits?.folder ? path.join(o.shared, "inbox", t.awaits.folder) : undefined;
+  return !!dir && fs.existsSync(dir) && folderFiles(dir).length > 0;
+}
+
+/**
+ * Whether a wait is strom's own of images the agent's browser saves (strom media save, its browser held back, its session
+ * ended): then an image of it with no save given is the agent's still to come — never the person's, whom strom asked
+ * for none of them. In the research language or in English (a research whose language was changed since).
+ */
+function saidByStrom(tree: Tree, t: Task): boolean {
+  const on = t.waitingOn;
+  if (!on) return false;
+  const any = "\u0001";
+  const values = { images: any, book: any, url: any, host: any, n: any };
+  return [...new Set([tree.lang, "en"])].some((lang) =>
+    (["browser.wait", "browser.wait.held", "browser.wait.stopped"] as const).some((key) =>
+      new RegExp(`^${phrase(lang, key, values).split(any).map((x) => x.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join(".+")}$`, "su").test(on),
+    ),
+  );
 }
 
 /** A save whose page the hook refused since it was given, with none of its site let through since: its script never ran. */
@@ -45,7 +51,7 @@ export function saveNeverOpened(tree: Tree, r: SaveRecord): boolean {
 /**
  * A waiting task whose every image still missing is one its agent's browser was given a script for (strom media save)
  * and that was not taken yet — the agent's own work, not the person's: which images are missing (in order), the saves of
- * them, and those the browser held back (the person's: allowing the downloads). Else undefined (an image the person is
+ * them, and those the browser held back. Else undefined (an image the person is
  * to save, a range the archive stopped — its saves gone —, nothing missing).
  */
 export interface AgentSaveWait {
@@ -62,14 +68,16 @@ export function agentSaveWait(tree: Tree, t: Task, all?: SaveRecord[]): AgentSav
   const saves = every.filter((r) => r.task === t.id && r.recordset === b && r.taken === undefined && !consentOver(tree, r));
   if (!saves.length) return undefined;
   const missing = awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, b), pending: againPending(tree, every) });
-  if (!missing.length || missing.some((n) => !saves.some((r) => r.n === n))) return undefined;
+  if (!saves.some((r) => missing.includes(r.n))) return undefined;
+  if (missing.some((n) => !saves.some((r) => r.n === n)) && !saidByStrom(tree, t)) return undefined;
   const mine = saves.filter((r) => missing.includes(r.n));
   return { recordset: b, missing: [...new Set(missing)].sort((x, y) => x - y), saves: mine, held: mine.filter((r) => heldBack(r, every)) };
 }
 
 /**
- * Whether a task waits for a person (spec 211 U4): any wait but one of images its agent's own browser saves, none of
- * them held back by the browser, and one whose images all came. The end of a session never makes such a task done.
+ * Whether a waiting task is not done when its agent says so at the end of a session (spec 211 U4): any wait for a
+ * person, and one of images the browser held back (tried again later, core/saveagain.ts). One of images its agent's own
+ * browser saves otherwise, and one whose images all came, its agent may end.
  */
 export function waitsForPerson(tree: Tree, t: Task): boolean {
   if (t.state !== "waiting") return false;
@@ -93,8 +101,7 @@ export interface SavingView {
 
 /**
  * What the agent's browser saves for its session's task now (feature working.saving): the book, of the images given to
- * it since the session started how many came (saved of of) — while the task waits for them (none held back by the
- * browser: that one waits for the person), or is back at work between two of them a while. Else undefined.
+ * it since the session started how many came (saved of of) — while the task waits for them, or is back at work between two of them a while. Else undefined.
  */
 export function savingView(tree: Tree, s: { started: string }, t: Task | undefined, all?: SaveRecord[], now = Date.now()): SavingView | undefined {
   if (!t || (t.state !== "waiting" && t.state !== "open" && t.state !== "doing")) return undefined;
@@ -102,8 +109,7 @@ export function savingView(tree: Tree, s: { started: string }, t: Task | undefin
   const saves = (all ?? allSaves(tree.root)).filter((r) => r.task === t.id && (!Number.isFinite(since) || r.at >= since));
   if (!saves.length) return undefined;
   if (t.state === "waiting") {
-    const own = agentSaveWait(tree, t, all);
-    if (!own || own.held.length) return undefined;
+    if (!agentSaveWait(tree, t, all)) return undefined;
   } else if (now - Math.max(...saves.map((r) => Math.min(r.at, now))) > SAVING_GAP_MS) return undefined;
   const latest = saves.reduce((a, b) => (b.at > a.at ? b : a));
   const book = saves.filter((r) => r.recordset === latest.recordset);

@@ -67,6 +67,12 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   mehr; statt des Ordners der Forschung, etwa bei vollem Datenträger, nennen sie nur ihren Namen.
   Ein Ereignis mit einem Punkt zwischen den Wörtern seiner Beschreibung oder seines Ortes („groß · blaue Augen“) fügt der
   Person beim Senden ohne Änderung keine zusätzliche Notiz mehr hinzu.
+  Ein Bild, das der Browser des Agenten nicht gespeichert hat, ist nicht mehr sofort eine Aufgabe von Hand: strom
+  stellt die Aufgabe zurück, versucht es nach einer Stunde, sechs Stunden und einem Tag erneut (`browser.again` in den
+  Einstellungen) und fragt erst dann einen Menschen. Eine Seite, die vor dem Speichern geschlossen wurde, und der Rest
+  eines in Teilen gespeicherten Bereichs bleiben Arbeit des Agenten, und irrtümlich entstandene Bitten, Downloads zu
+  erlauben, verschwinden von selbst. Text, der in der Strom-App hinter der Zeile mit der Ursache einer Geburt ergänzt
+  wurde, geht nicht mehr verloren.
 
 ## 1.48.0
 

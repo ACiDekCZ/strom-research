@@ -16,7 +16,7 @@ import { bareHost, listConnectors, routesOf, type Connector } from "./connector.
 import { ui, type UIKey } from "../cli/ui.ts";
 import { CLAUDE_IN_CHROME_URL } from "./browser.ts";
 import { waysOf } from "./archivetrouble.ts";
-import { humanDate, humanDay } from "../cli/human.ts";
+import { humanDate, humanDay, humanWhen } from "../cli/human.ts";
 import { floorItem, floorNotes, floorSince } from "./floor.ts";
 
 const ORDER: Record<PendingQuestion["kind"], number> = { permission: 0, takeover: 1, milder: 2 };
@@ -139,7 +139,9 @@ export function troubleWhat(lang: string, q: PendingQuestion): string | undefine
 /** What happened there, and what the person does about it (where to log in, where to let the browser save the files). */
 export function troubleText(lang: string, x: Trouble, claude: boolean): string {
   if (x.kind === "browser") return claude ? ui(lang, "ui.archive.trouble.on.browser", { url: CLAUDE_IN_CHROME_URL }) : ui(lang, "ui.archive.trouble.on.browser.agent");
-  return ui(lang, `ui.archive.trouble.on.${x.kind}` as UIKey, { host: x.host });
+  const on = ui(lang, `ui.archive.trouble.on.${x.kind}` as UIKey, { host: x.host });
+  // held back in every try there was (core/saveagain.ts): how many, and since when
+  return x.tries && x.since ? `${on} ${ui(lang, "ui.archive.trouble.tried", { n: x.tries, since: humanWhen(x.since, lang) })}` : on;
 }
 
 /** What the person reads of the archive's terms: strom's quote with its address, else the connector's reading (said so). */

@@ -120,7 +120,7 @@ for (const a of [
   { name: "Lhota", archive: LHOTA, book: "B0001", page: (n: number) => LHOTA.page(11, n) },
   { name: "Podhradí", archive: PODHRADI, book: "B0002", page: (n: number) => PODHRADI.page(22, n) },
 ]) {
-  test(`the agent's browser saving images (${a.name}): held by a live session — not in What waits, work going on (k of n); held back by the browser — waits for the person to allow the downloads; the session gone — saving stopped at its image`, opts, async () => {
+  test(`the agent's browser saving images (${a.name}): held by a live session — not in What waits, work going on (k of n); held back by the browser, or the session gone — the agent's all the same, nothing for the person`, opts, async () => {
     const w = new World();
     try {
       const { downloads, records } = await setup(w);
@@ -157,21 +157,16 @@ for (const a of [
       assert.equal(l.item, undefined);
       assert.deepEqual(l.saving, { recordset: a.book, saved: 1, of: 2 });
 
-      // the browser held image 6 back: the person's — to allow downloading several files from its site, said first
+      // the browser held image 6 back: the agent's still — tried once more, then later by strom (save-postponed.test.ts)
       const saves = readJsonFile(records) as unknown as { n: number; held?: boolean }[];
       fs.writeFileSync(records, JSON.stringify(saves.map((r) => (r.n === 6 ? { ...r, answer: { saved: true, at: Date.now() }, held: true } : r))));
       l = look();
-      assert.ok(l.item, "waits for the person");
-      assert.equal(l.user?.on, l.item.on, "the terminal says the same");
-      assert.equal(l.now, false);
-      assert.equal(l.saving, undefined, "no work going on: it waits for the person");
-      // (the research's language: Czech)
-      // how scans go into the inbox: not under the person's word in the browser (1201)
-      assert.doesNotMatch(l.said, /snímky patří do schránky/u, l.said);
-      assert.match(String(l.item.on), new RegExp(`^v prohlížeči povolit stahování více souborů z webu ${a.archive.host.replace(/\./g, "\\.")} – .*: prohlížeč zadržel snímek 6 knihy ${a.book} `), String(l.item.on));
+      assert.equal(l.item, undefined, "nothing for the person");
+      assert.equal(l.user, undefined);
+      assert.ok(l.now);
+      assert.deepEqual(l.saving, { recordset: a.book, saved: 1, of: 2 });
 
-      // not held back after all, but the session gone (its agent's conversation ended mid-way, no sign of life since):
-      // only now for the person — saving stopped at image 6, how it goes on
+      // the session gone (its agent's conversation ended mid-way, no sign of life since): the same
       fs.writeFileSync(records, JSON.stringify(saves));
       const hold = holdFile(w.cwd, session);
       const old = new Date(Date.now() - 3 * 24 * 3600_000);
@@ -179,10 +174,9 @@ for (const a of [
       fs.writeFileSync(hold, JSON.stringify({ ...h, since: old.toISOString(), beat: old.toISOString() }));
       fs.utimesSync(hold, old, old);
       l = look();
-      assert.ok(l.item, "nobody holds it: waits for the person");
-      assert.equal(l.now, false);
-      assert.match(l.said, /snímky patří do schránky/u, "saved by hand now: how, said again");
-      assert.match(String(l.item.on), new RegExp(`^ukládání přes prohlížeč agenta zastaveno na snímku 6 knihy ${a.book} .*: sezení agenta skončilo – pokračuje v něm příští sezení; nebo snímky 6 uložit ručně z `), String(l.item.on));
+      assert.equal(l.item, undefined, "nobody holds it: the next session's work, nothing for the person");
+      assert.equal(l.user, undefined);
+      assert.ok(l.now);
       assert.deepEqual(out, [], "nothing left this computer");
     } finally {
       w.cleanup();
@@ -315,8 +309,8 @@ test("the page of an image opened, its tab gone before the script ran (1.1.2027)
     changeSaves(records, ({ held: _, ...x }) => (x.n === 5 ? { ...x, answer: { saved: true, at: Date.now() - 60_000 } } : x));
     const held = await w.ok(["media", "add", "--inbox", "--waiting", "--json"], { env: QUICK });
     assert.deepEqual(held.json.held.map((x: { image: number }) => x.image), [5]);
-    assert.equal(loadArchives(w.env).pending[0]?.trouble?.kind, "downloads");
-    assert.equal(archiveQuestions(Tree.open(w.cwd, w.env)).length, 1);
+    // (tried again later by strom: nothing asked before the last try, save-postponed.test.ts)
+    assert.deepEqual(loadArchives(w.env).pending, []);
   } finally {
     w.cleanup();
   }

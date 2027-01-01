@@ -7,6 +7,8 @@ import { settleEventWords } from "../core/eventwords.ts";
 import fs from "node:fs";
 import { signEnded, takeOverConnectors } from "../core/terms.ts";
 import { wakeSettled } from "../core/archivewait.ts";
+import { resumeStoppedSaves } from "../core/retry.ts";
+import { settleConsentSaves } from "../core/signedsave.ts";
 import { followSigned, followSignedAll } from "../core/signedwait.ts";
 import { theirsNamed } from "../core/theirs.ts";
 import { agentInAncestry, ancestryUnread, notePersonFolder } from "../core/trust.ts";
@@ -534,6 +536,9 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           // …and the tasks that waited for a decision about an archive's images this version asks nobody for
           wakeSettled(Tree.open(k.root, env), ctx.settings.shared()?.value);
           followSigned(Tree.open(k.root, env), ctx.settings.shared()?.value);
+          // …and images the agent's browser did not save are tried again by themselves, no more the person's at once
+          settleConsentSaves(Tree.open(k.root, env));
+          resumeStoppedSaves(Tree.open(k.root, env));
         } catch {
           // another computer's seal, a tree at work: its next bridge or switch settles it
         }

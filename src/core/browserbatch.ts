@@ -19,7 +19,7 @@
 //     WAIT_CALL_MS (Claude in Chrome ends a call at 40 s), the next one goes on with it;
 //   - after each call the hook keeps every image's answer (K6.4): a refusal, slow down, a check or a login stops all
 //     (core/net.ts browserStopped: the host left alone, through the browser too); a file the script saved that never
-//     came is held back by the browser (the person allows downloads); an archive whose pages do not open in a frame
+//     came is held back by the browser (tried again later: core/saveagain.ts); an archive whose pages do not open in a frame
 //     goes one at a time from then on, with no error (K6.5); a page that goes to another site in its frame (a login, a
 //     check elsewhere — the frames' box lets it show only the archive's pages) is one at a time for now, never that.
 
@@ -937,7 +937,7 @@ function heldBack(st: BatchState, saves: SaveRecord[], registered: Set<number>, 
 }
 
 const heldSaid = (st: BatchState, held: SaveRecord[], c: Pick<BatchHookContext, "runs">) =>
-  `Chrome held back the files of images ${c.runs(held.map((r) => r.n))} — strom media add --inbox --waiting says what the user allows (once for ${st.host}); then go on with other work`;
+  `Chrome held back the files of images ${c.runs(held.map((r) => r.n))} — strom media add --inbox --waiting says how they are tried once more; then go on with other work, strom tries them again by itself`;
 
 /** When a batch's slots end: said to the agent in clock time. */
 export function batchUntil(st: BatchState): string {

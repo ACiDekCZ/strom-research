@@ -123,6 +123,8 @@ export interface UserConfig {
   archiveHold?: number;
   /** Minutes a run waits for a restricted archive another session holds before it stops (archive.wait). */
   archiveWait?: number;
+  /** After how long images the agent's browser did not save are tried again, one time after another (browser.again). */
+  browserAgain?: string;
   /** Web requests to one server in one session through an agent's own web fetch before strom refuses or asks (web.perHost). */
   webPerHost?: number;
   /** Readers of strom read at the same time (read.parallel). */
@@ -305,6 +307,15 @@ export function parseDuration(raw: string): number | undefined {
   if (!m || (m[1] === undefined && m[2] === undefined)) return undefined;
   return Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);
 }
+/** browser.again: an hour, six hours and a day after a try that saved nothing; then the images are the person's. */
+export const DEFAULT_SAVE_AGAIN = "1h 6h 24h";
+const SAVE_AGAIN_MAX_MINUTES = 30 * 24 * 60;
+
+/** The times of browser.again as typed ("1h 6h 24h": one to ten, each from 5 minutes to 30 days) in minutes; undefined: none. */
+export function parseSaveAgain(raw: string): number[] | undefined {
+  const list = raw.trim().split(/[\s,;]+/u).filter(Boolean).map(parseDuration);
+  return list.length >= 1 && list.length <= 10 && list.every((n) => n !== undefined && n >= HOLD_MIN_MINUTES && n <= SAVE_AGAIN_MAX_MINUTES) ? (list as number[]) : undefined;
+}
 /** How often the experiment of history takes a session of strom run, from the most often (core/pastevents.ts historyTurn). */
 export const HISTORY_PACES = ["sometimes", "rare", "idle"] as const;
 export type HistoryPace = (typeof HISTORY_PACES)[number];
@@ -344,7 +355,7 @@ export interface SettingDef {
   env: string;
   /** Can a tree carry its own value (strom.json)? */
   tree: boolean;
-  kind: "path" | "lang" | "agent" | "model" | "number" | "choice" | "version" | "person" | "url" | "plugin" | "views" | "tuned" | "pace" | "limits" | "kinds" | "duration" | "text";
+  kind: "path" | "lang" | "agent" | "model" | "number" | "choice" | "version" | "person" | "url" | "plugin" | "views" | "tuned" | "pace" | "limits" | "kinds" | "duration" | "durations" | "text";
   /** The values a "choice" allows. */
   choices?: readonly string[];
   description: string;
@@ -421,6 +432,7 @@ export const SETTINGS: SettingDef[] = [
   // Read from the config file only, changed by the user alone: how fast the agent's browser saves the images of an
   // archive only a person's browser goes to, once the user allowed it "through the browser" (core/terms.ts browserPace).
   { key: "browser.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images the agent's browser saves at an archive only a person's browser goes to, once you allowed it \"through the browser\": seconds between two images (a small random part on top of each), then images from the archive an hour, every session and research on this computer counted together, then images in a row and the pause after them in seconds (default \"5 120 20 180\": at most 20 in a row, then 3 minutes; in a row 0: no such limit; auto: the default) — one archive's own: strom allow host <host> --pace/--per-hour/--burst — — never faster than the archive's own pace, never more an hour than its own cap; past the hour the agent works on other things and goes on later — only you set it" },
+  { key: "browser.again", env: "", tree: false, kind: "durations", description: `after how long images the agent's browser did not save are tried again, one time after another, each counted from the try before (default "${DEFAULT_SAVE_AGAIN}"; one to ten times, each from 5 minutes to 30 days; auto: the default) — meanwhile the task is put aside and comes back by itself; only when the last try saves nothing either does it wait for you` },
   // Read from the config file only, changed by the user alone (their answer in What waits sets it too): which browser
   // the agent drives when several are connected and none is this computer's — another's may be somebody's at work.
   { key: "browser.name", env: "", tree: false, kind: "text", description: "the browser the agent uses through Claude in Chrome when several are connected and none is on this computer, as its list of connected browsers names it (default: none — the agent asks, or a task waits for the answer in What waits, which sets it) — only you set it" },
@@ -571,6 +583,7 @@ const FIELDS: Record<string, string> = {
   "archive.way": "archiveWay",
   "browser.pace": "browserPace",
   "browser.name": "browserName",
+  "browser.again": "browserAgain",
   "read.app": "readApp",
   "tune.transcripts": "tuneTranscripts",
   "tune.auto": "tuneAuto",
@@ -718,6 +731,11 @@ export function checkValue(def: SettingDef, raw: string, resolvePath: (p: string
       return normalizeKinds(v, def.key);
     case "tuned":
       throw new UsageError(`${def.key} is set by strom itself from the reading of scans, not typed`, { hint: `strom media calibrate --report says why · strom config unset ${def.key} returns to the default` });
+    case "durations": {
+      if (v.toLowerCase() === "auto") return "auto";
+      if (!parseSaveAgain(v)) throw new UsageError(`invalid ${def.key} "${raw}"`, { hint: `one to ten times, each from 5 minutes to 30 days: "${DEFAULT_SAVE_AGAIN}" — or auto` });
+      return v.split(/[\s,;]+/u).filter(Boolean).join(" ").toLowerCase();
+    }
     case "duration": {
       const n = parseDuration(v);
       const range = `from ${HOLD_MIN_MINUTES} minutes to 24 hours`;
@@ -997,6 +1015,12 @@ export class Settings {
     const v = readStored(this.config, key, "");
     const n = typeof v === "number" ? v : typeof v === "string" ? (parseDuration(v) ?? NaN) : NaN;
     return Number.isFinite(n) ? Math.min(HOLD_MAX_MINUTES, Math.max(HOLD_MIN_MINUTES, n)) : DEFAULT_HOLD_MINUTES;
+  }
+
+  /** When images the agent's browser did not save are tried again (browser.again: the user config alone), in minutes. */
+  saveAgainMinutes(): number[] {
+    const v = this.config.browserAgain;
+    return (typeof v === "string" && v !== "auto" ? parseSaveAgain(v) : undefined) ?? parseSaveAgain(DEFAULT_SAVE_AGAIN)!;
   }
 
   /** How the task queue is ordered (core/queue.ts). */

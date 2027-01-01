@@ -3389,7 +3389,7 @@ export function planRegion(tree: Tree, shared: string | undefined, region: strin
 export function firstInQueue(tree: Tree, id: string): void {
   const at = new Date().toISOString();
   update<Task>(tree, id, "task", (x) => {
-    const { parkedUntil: _u, parkedReason: _r, parkedFor: _f, ...rest } = x;
+    const { parkedUntil: _u, parkedReason: _r, parkedFor: _f, postponed: _pp, ...rest } = x;
     return { ...(x.state === "parked" ? rest : x), ...(x.state === "parked" ? { state: "open" as const } : {}), queueAt: { do: "next" as const, at } };
   }, { op: "task.order", summary: `${id} first in the queue (history planned)` });
 }

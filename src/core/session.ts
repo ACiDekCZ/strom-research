@@ -34,7 +34,8 @@ import { clearBrowserNext } from "./browsernext.ts";
 import { forgetLeftAlone } from "./leftalone.ts";
 import { endedNote } from "./endednote.ts";
 import { Settings } from "./config.ts";
-import { unsavedOwnWait } from "./ownsave.ts";
+import { agentSaveWait, savesLie } from "./ownsave.ts";
+import { afterUnsaved, askHeld, forgetUnsaved, type AfterUnsaved } from "./saveagain.ts";
 import { consentSavesByHand } from "./signedsave.ts";
 import { runs } from "../cli/format.ts";
 import { claimSite, heldSiteOfTask, heldSites, holderWords, releaseHolder, restrictedSiteOfTask, transferSite, type Holder, type SiteClaim } from "./archiveholds.ts";
@@ -679,6 +680,7 @@ function onceDone(t: Task): Task {
 export function closeSession(tree: Tree, s: Session, input: CloseInput): Session {
   if (!input.interrupted && (!input.summary.trim() || !input.next.trim()))
     throw new UsageError("closing needs --summary and --next", { hint: 'e.g. --summary "found the baptism, parents Josef and Marie" --next "marriage of Josef ~1898 in B0002"' });
+  let asks: { id: string; x: AfterUnsaved; shared: string | undefined } | undefined;
   const closed = tree.withTreeLock(() => {
     s = tree.get<Session>(s.id) ?? s;
     const task = s.task ? tree.get<Task>(s.task) : undefined;
@@ -700,17 +702,24 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
       }
     } else if (task && task.state === "waiting") {
       // waiting for images its own agent's browser was to save, none of which came (core/ownsave.ts): back in the queue
-      // with the images left — a wait no file would ever end, never the person's
+      // with the images left, now or after a while — a wait no file would ever end, the person's only when every try
+      // saved nothing (core/saveagain.ts)
       const settings = new Settings(tree.env, {});
       // (given under the person's consent to the archive's images that holds no more: theirs to save by hand)
       consentSavesByHand(tree);
-      const left = unsavedOwnWait(tree, task, { shared: settings.shared()?.value, downloads: settings.downloads() });
-      if (left) {
-        const images = runs(left.map((r) => r.n));
-        const note = makeNote(tree, endedNote(input.interrupted ? "interrupted" : "closed", s.id, `image ${images} of ${task.awaits!.recordset} still to be saved through the browser (strom media save) — nothing came`));
-        const back: Task = { ...onceDone(task), state: "open", notes: [...task.notes, note], updated: now() };
-        for (const k of ["waitingOn", "awaits", "awaitsCheck", "awaitsPermission", "wait", "sent"] as const) delete back[k];
-        tree.put(back, { op: "task.continue", targets: [task.id, s.id], summary: `${task.id} back to the queue: image ${images} of ${task.awaits!.recordset} not saved through the browser` });
+      const own = agentSaveWait(tree, task);
+      if (own && !savesLie(own, task, { shared: settings.shared()?.value, downloads: settings.downloads() })) {
+        const images = runs(own.missing);
+        const x = afterUnsaved(tree, task, own, { steps: settings.saveAgainMinutes(), now: Date.now(), since: Date.parse(s.started) });
+        const note = makeNote(tree, endedNote(input.interrupted ? "interrupted" : "closed", s.id, `image ${images} of ${own.recordset} still to be saved through the browser (strom media save) — nothing came${x.how === "later" ? `; tried again at ${x.until}` : x.how === "hand" ? `: ${x.tries} tries since ${x.since}, the person's now` : ""}`));
+        const at = now();
+        tree.put({ ...onceDone(x.task), notes: [...task.notes, note], updated: at } as Task, {
+          op: x.how === "hand" ? "task.wait" : x.how === "later" ? "task.park" : "task.continue",
+          targets: [task.id, s.id],
+          summary: x.how === "later" ? `${task.id} put aside until ${x.until}: image ${images} of ${own.recordset} not saved through the browser (tries: ${x.tries})` : x.how === "hand" ? `${task.id} wait: image ${images} of ${own.recordset} not saved through the browser in ${x.tries} tries` : `${task.id} back to the queue: image ${images} of ${own.recordset} not saved through the browser`,
+        });
+        forgetUnsaved(tree, [task.id]);
+        if (x.held) asks = { id: task.id, x, shared: settings.shared()?.value };
       }
     }
     // a session on the places: what it did counted by strom (identified, verified, asked …) before the agent's words
@@ -734,6 +743,8 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
     setCurrent(tree, undefined, s);
     return closed;
   });
+  // its browser held the files back every time: the person's question, once the tree's lock is let go
+  if (asks) askHeld(tree, asks.id, asks.x, asks.shared);
   // asked to finish (strom session finish): done
   if (!tree.dryRun) {
     removeHold(tree.root, closed.id);

@@ -51,20 +51,20 @@ test("media save --again: the task waits for the new copies (awaits.again) — /
       return { inbox: st && { have: st.have, missing: st.missing }, status: status && { have: status.have, missing: status.missing } };
     };
 
-    // one image once more: the old copy registered is not what it waits for
+    // one image once more: the old copy registered is not what it waits for — its agent's browser saves it: nothing for the person
     await w.ok(["media", "save", "T1", "--image", "23", "--at", PAGE(23), "--again"], { env: CLAUDE });
     let t = await task();
     assert.equal(t.state, "waiting");
     assert.equal(t.awaits?.images, "23");
     assert.equal(t.awaits?.again, "23");
-    assert.deepEqual(states(), { inbox: { have: 0, missing: [23] }, status: { have: 0, missing: [23] } });
+    assert.deepEqual(states(), { inbox: { have: 0, missing: [23] }, status: undefined });
 
     // every image it needs in one call, once more: its wait holds them all
     await w.ok(["media", "save", "T1", "--image", "23-25", "--at", PAGE("{n}"), "--again"], { env: CLAUDE });
     t = await task();
     assert.equal(t.awaits?.images, "23–25");
     assert.equal(t.awaits?.again, "23–25");
-    assert.deepEqual(states(), { inbox: { have: 0, missing: [23, 24, 25] }, status: { have: 0, missing: [23, 24, 25] } });
+    assert.deepEqual(states(), { inbox: { have: 0, missing: [23, 24, 25] }, status: undefined });
 
     // a minute on, no page opened yet: nothing held back by the browser (the old copies registered are no sign)
     const records = path.join(w.cwd, ".strom", "browser-saves.json");
@@ -87,7 +87,7 @@ test("media save --again: the task waits for the new copies (awaits.again) — /
     t = await task();
     assert.equal(t.state, "waiting", "never woken while a new copy is still to come");
     assert.equal(t.awaits?.again, "24–25");
-    assert.deepEqual(states(), { inbox: { have: 1, missing: [24, 25] }, status: { have: 1, missing: [24, 25] } });
+    assert.deepEqual(states(), { inbox: { have: 1, missing: [24, 25] }, status: undefined });
 
     // the rest came: back in the queue
     came(24);
@@ -145,14 +145,14 @@ test("an image held back by the browser: its wait said as its wait — only imag
     for (const [n, f] of Object.entries(SCANS)) fs.copyFileSync(path.join(fixtures, f), path.join(first, `${n}.jpg`));
     await w.ok(["media", "add", "--inbox", "lhota-n", "--recordset", "B1"]);
     const records = path.join(root, ".strom", "browser-saves.json");
-    const aged = () => fs.writeFileSync(records, JSON.stringify((readJsonFile(records) as unknown as { at: number }[]).map((r) => ({ ...r, at: r.at - 60_000 }))));
+    const aged = () => fs.writeFileSync(records, JSON.stringify((readJsonFile(records) as unknown as { at: number }[]).map((r) => ({ ...r, at: r.at - 60_000, answer: { at: r.at - 60_000, saved: true } }))));
     const heldOf = (out: string, n: number | string) => out.split("\n").find((l) => l.startsWith(`⚠ ${typeof n === "number" ? "image" : "images"} ${n} of B0001`)) ?? "";
 
     // its wait holds 23 alone: only 24–25, named by its text, are to be added
     await w.ok(["media", "save", "T1", "--image", "23", "--at", PAGE(23), "--again"], { env: CLAUDE });
     aged();
     let held = heldOf((await w.ok(["media", "add", "--inbox", "--waiting"], { env: NOW })).out, 23);
-    assert.match(held, /Its wait holds images 23; its text names images 24–25 too, not in its wait yet: add them now — strom media save T0001 --image 24-25 --recordset B0001/, held);
+    assert.match(held, /Its wait holds images 23; its text names images 24–25 too, not in its wait yet: say so in the close's --next \(strom media save T0001 --image 24-25 --recordset B0001/, held);
     assert.doesNotMatch(held, /not in its wait \(/);
 
     // its wait holds every image its text names: nothing to add
@@ -162,9 +162,8 @@ test("an image held back by the browser: its wait said as its wait — only imag
     aged();
     // the three held back said in one line, one command for them all once allowed
     held = heldOf((await w.ok(["media", "add", "--inbox", "--waiting"], { env: NOW })).out, "23–25");
-    assert.match(held, /Once allowed: strom media save T0001 --image 23-25 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=\{n\}", what it prints in that tab/, held);
-    assert.match(held, /Its wait \(images 23–25\) holds every image its text names: nothing more to save for it now/, held);
-    assert.doesNotMatch(held, /add them now/);
+    assert.match(held, /Once more now: strom media save T0001 --image 23-25 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=\{n\}", what it prints in that tab/, held);
+    assert.doesNotMatch(held, /not in its wait yet/);
   } finally {
     w.cleanup();
   }

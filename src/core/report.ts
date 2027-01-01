@@ -644,7 +644,7 @@ export function launchedFrom(env: Env, tty: boolean): Record<string, unknown> {
 
 /** The settings that say nothing of a person (a whitelist: anything else of the settings never goes). */
 const CONFIG_PLAIN = [
-  "lang", "mode", "stromVersion", "lastVersion", "lastChannel", "npmChannel", "stories", "runGate", "runGateOff", "runGateAnyway", "runConfirm", "archivePace", "archiveWay", "browserPace", "readApp", "briefBudget", "runMinutes", "runParallel",
+  "lang", "mode", "stromVersion", "lastVersion", "lastChannel", "npmChannel", "stories", "runGate", "runGateOff", "runGateAnyway", "runConfirm", "archivePace", "archiveWay", "browserPace", "browserAgain", "readApp", "briefBudget", "runMinutes", "runParallel",
   "taskHold", "archiveHold", "archiveWait",
   "webPerHost", "readParallel", "queueStrategy", "queueOffLine", "queueOffLineShare", "queueSuggestLines", "queueSuggestTasks", "queueSuggestPersons", "queueSuggestAgainDays", "queueSameBook", "booksMinTasks", "syncImportAsk",
   "connectorsConsent", "browserDownloads", "experimentsHistory", "experimentsHistoryPace", "experimentsHistoryPlaces", "experimentsHistoryMode", "experimentsPlaceHistory",

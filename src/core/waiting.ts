@@ -532,60 +532,54 @@ function archiveGroup(tree: Tree, host: string, title: string | undefined, ownOn
 }
 
 /**
- * What a wait for images of the agent's own browser says to the person, as it is now (computed, so a wait written by an
- * older strom says it too): the browser held one back — to allow the downloads of its site, the person's; else no
- * session holds the task any more — the saving stopped at its first image missing, how it goes on.
+ * What a wait for images of the agent's own browser says, as it is now (computed, so a wait written by an older strom —
+ * "to be allowed in the browser" — says it too): its session saves them, or the saving stopped at its first image
+ * missing and goes on by itself. Never a thing for the person: that is written only once every try saved nothing
+ * (core/saveagain.ts), its saves gone then.
  */
-function ownSaveSaid(tree: Tree, own: AgentSaveWait): string {
+function ownSaveSaid(tree: Tree, own: AgentSaveWait, held: boolean): string {
   const b = tree.get<RecordSet>(own.recordset);
   const book = b ? `${b.id} ${b.title}` : own.recordset;
-  const first = own.held[0] ?? own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
-  if (own.held.length) return phrase(tree.lang, "browser.wait.held", { images: runs(own.missing), book, url: first.url, n: runs(own.held.map((r) => r.n)), host: first.host });
-  return phrase(tree.lang, "browser.wait.stopped", { images: runs(own.missing), book, url: first.url, n: String(own.missing[0]) });
+  const first = own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
+  return phrase(tree.lang, held ? "browser.wait" : "browser.wait.goes", { images: runs(own.missing), book, url: first.url, n: String(own.missing[0]) });
 }
 
 /**
  * What a waiting task says to the person (strom's terminal lines): a wait for images of the agent's own browser as it is
- * now (held back, stopped), else what was written.
+ * now, else what was written.
  */
 export function waitOnNow(tree: Tree, t: Task, saves?: SaveRecord[]): string {
   const own = t.awaits ? agentSaveWait(tree, t, saves) : undefined;
-  return own ? ownSaveSaid(tree, own) : (t.waitingOn ?? "");
+  return own ? ownSaveSaid(tree, own, heldTasks(tree).has(t.id)) : (t.waitingOn ?? "");
 }
 
 /**
  * A wait for images of the agent's own browser as strom task show says it (1130): computed as strom media add --inbox
- * --waiting decides it, never the text an older strom wrote ("to be allowed" for a save that saved nothing) — the
- * browser held one back (the person's), its session saves them now (the agent's; those whose script saved nothing it
- * saves once more), or no session holds it any more (stopped). Undefined: no such wait, the written text stays.
+ * --waiting decides it, never the text an older strom wrote ("to be allowed" for a save that saved nothing): the
+ * agent's own work, its session at it or the next one. Undefined: no such wait, the written text stays.
  */
 export function ownWaitNow(tree: Tree, t: Task): { on: string; agent: boolean; again: number[] } | undefined {
   const own = t.awaits ? agentSaveWait(tree, t) : undefined;
   if (!own) return undefined;
-  if (own.held.length || !heldTasks(tree).has(t.id)) return { on: ownSaveSaid(tree, own), agent: false, again: [] };
-  const b = tree.get<RecordSet>(own.recordset);
-  const first = own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
+  const held = heldTasks(tree).has(t.id);
   const every = allSaves(tree.root);
-  const again = [...new Set(own.saves.filter((r) => savedNothing(r, every)).map((r) => r.n))].sort((x, y) => x - y);
-  return { on: phrase(tree.lang, "browser.wait", { images: runs(own.missing), book: b ? `${b.id} ${b.title}` : own.recordset, url: first.url }), agent: true, again };
+  const again = held ? [...new Set(own.saves.filter((r) => savedNothing(r, every)).map((r) => r.n))].sort((x, y) => x - y) : [];
+  return { on: ownSaveSaid(tree, own, held), agent: true, again };
 }
 
 /**
- * The tasks whose images the agent's own browser saves now (strom media save) while an open session holds them — the
- * agent's work, none of them waiting for the person (not in waitingFor, nor in a count of what waits); one the browser
- * held an image of back waits for the person (allowing the downloads), one nobody holds any more as well.
+ * The tasks whose images the agent's own browser saves (strom media save) — the agent's work, none of them waiting for
+ * the person (not in waitingFor, nor in a count of what waits): an open session holds them, or the next one goes on
+ * (core/retry.ts resumeStoppedSaves). One the browser held back as well: tried again later, the person's only when
+ * every try saved nothing. In an archive no agent goes on: none.
  */
 export function savedByAgentNow(tree: Tree, tasks: Task[] = tree.list<Task>("task")): Set<string> {
   const out = new Set<string>();
   const waiting = tasks.filter((t) => t.state === "waiting" && t.awaits);
   if (!waiting.length) return out;
   const saves = allSaves(tree.root);
-  if (!saves.length) return out;
-  let holders: Map<string, unknown> | undefined;
-  for (const t of waiting) {
-    const own = agentSaveWait(tree, t, saves);
-    if (own && !own.held.length && (holders ??= heldTasks(tree)).has(t.id)) out.add(t.id);
-  }
+  if (!saves.length || actsAsArchive(tree)) return out;
+  for (const t of waiting) if (agentSaveWait(tree, t, saves)) out.add(t.id);
   return out;
 }
 
@@ -614,7 +608,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   const censusHide = censusHidden(new Settings(tree.env, {}).census(tree.config));
   // the history of the houses off: its tasks raised by themselves held, none of them waits for the person (spec 030 part 2)
   const houseHide = houseHidden(tree, new Settings(tree.env, {}).houses(tree.config));
-  const tasks = actsAsArchive(tree) ? [] : tree.list<Task>("task").filter((t) => t.state === "waiting" && !(t.awaitsPermission && !t.awaits && standing.has(t.id)) && !(t.awaits && !t.awaitsCheck && troubled.has(t.id)) && !censusHide(t) && !houseHide(t));
+  const asArchive = actsAsArchive(tree);
+  const tasks = asArchive ? [] : tree.list<Task>("task").filter((t) => t.state === "waiting" && !(t.awaitsPermission && !t.awaits && standing.has(t.id)) && !(t.awaits && !t.awaitsCheck && troubled.has(t.id)) && !censusHide(t) && !houseHide(t));
   let all = o.scopes;
   // where each stands among the lines, as the queue has it: worked out once for all of them (core/offline.ts)
   let stands: ReturnType<typeof waitStanding> | undefined;
@@ -675,9 +670,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
       });
       continue;
     }
-    // images its agent's browser saves while its session holds it: the agent's work, nothing for the person (1124)
+    // images its agent's browser saves: the agent's work, nothing for the person (1124; core/saveagain.ts)
     const own = t.awaits ? agentSaveWait(tree, t, (saves ??= rc.saves ??= allSaves(tree.root))) : undefined;
-    if (own && !own.held.length && (holders ??= heldTasks(tree)).has(t.id)) continue;
+    if (own && !asArchive) continue;
     const kind = waitKindOf(t);
     const group = waitGroupOf(tree, t, lang);
     const phase = SENDABLE.includes(kind) ? waitPhaseOf(t) : "todo";
@@ -694,7 +689,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
       item: {
         id: t.id,
         what: t.what,
-        on: own ? ownSaveSaid(tree, own) : (t.waitingOn ?? ""),
+        on: own ? ownSaveSaid(tree, own, false) : (t.waitingOn ?? ""),
         // since when it waits: its last change is the one that made it wait
         at: t.updated,
         kind,

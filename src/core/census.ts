@@ -20,6 +20,7 @@ import { assetPath } from "./assets.ts";
 import { readJsonIfExists } from "./json.ts";
 import { shippedTerms } from "./knownterms.ts";
 import { isHanded } from "./handover.ts";
+import { timeUp } from "./putoff.ts";
 
 /** What every census task's origin begins with: census:<year>, census:<year>:<house>… */
 export const CENSUS_PREFIX = "census:";
@@ -45,7 +46,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /** Open as the queue takes it: open, or parked until a day gone by. */
 function openNow(t: Task, day: string): boolean {
-  return t.state === "open" || (t.state === "parked" && !!t.parkedUntil && t.parkedUntil <= day);
+  return t.state === "open" || (t.state === "parked" && timeUp(t, day));
 }
 
 /**

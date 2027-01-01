@@ -17,8 +17,10 @@ import type { Tree } from "./tree.ts";
 import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
 import { firstUrlIn, taskUrlOf, waitKindOf, waitPhaseOf, type WaitGroup } from "./waitkind.ts";
-import { agentSaveWait } from "./ownsave.ts";
-import { allSaves, storeSaves, type SaveRecord } from "./browser.ts";
+import { agentSaveWait, savesLie } from "./ownsave.ts";
+import { afterUnsaved, askHeld, forgetUnsaved, type AfterUnsaved } from "./saveagain.ts";
+import { settleDownloadsAsked } from "./archivewait.ts";
+import { allSaves, type SaveRecord } from "./browser.ts";
 import { isArchive } from "./mode.ts";
 import { writableUnasked } from "./integrity.ts";
 import { heldTasks, type HeldByView } from "./holdsview.ts";
@@ -26,7 +28,7 @@ import { bookBrowserArchive, browserState, signedImages, type BrowserState } fro
 import { levelAt } from "./archivetrouble.ts";
 import { browserConnectors } from "./connector.ts";
 import { knownScreenOnly, type KnownTerms } from "./knownterms.ts";
-import { knownTerms, wayOf, type ArchiveLevel } from "./terms.ts";
+import { knownTerms, loadArchives, wayOf, type ArchiveLevel } from "./terms.ts";
 import { asideFiles, awaitedMissing, inboxState, type AsideFile } from "./inboxwait.ts";
 import { parseImageList } from "./media.ts";
 import { phrase } from "./phrases.ts";
@@ -97,48 +99,54 @@ function viaConnector(tree: Tree, c: RetryCache, url: string | undefined): boole
 }
 
 /**
- * The tasks whose images the agent's browser was saving when its session ended mid-way (stopped: none held back by the
- * browser, no open session holds them — a run stopped by hand, a time limit): back in the queue for the agent starting
- * now (strom session start, strom run), the images not saved given anew — the agent's own work, nothing the person
- * decides or allows (1130: such a task waited for the person until returned from What waits). Counted as a return
- * (Task.retried, RETRY_MAX a day), so a cause that lasts never loops; then What waits, as before. Committed.
+ * The tasks whose images the agent's browser was to save and no open session holds any more (a run stopped by hand, a
+ * time limit, a computer switched off; the browser held the files back): the agent's own work, nothing the person
+ * decides or allows — back in the queue for the agent starting now, or put aside until their next try (core/saveagain.ts),
+ * the person's only once every try saved nothing. Waits of an older strom too (its "to be allowed in the browser" of an
+ * image never tried again). At the start of a session, a run and the bridge, and once strom was updated. Committed.
  */
 export function resumeStoppedSaves(tree: Tree, now = Date.now()): string[] {
   if (isArchive(tree) || tree.dryRun || !tree.key) return [];
-  const waiting = tree.list<Task>("task").filter((t) => t.state === "waiting" && t.awaits && !t.proposal && !isHanded(t));
+  const mayBe = (t: Task) => t.state === "waiting" && !!t.awaits && !t.proposal && !t.awaitsCheck && !isHanded(t);
+  const waiting = tree.list<Task>("task").filter(mayBe);
   if (!waiting.length) return [];
   const saves = allSaves(tree.root);
   if (!saves.length) return [];
   let holders: Map<string, HeldByView> | undefined;
-  const stopped = waiting.filter((t) => {
-    const own = agentSaveWait(tree, t, saves);
-    return !!own && !own.held.length && !(holders ??= heldTasks(tree)).has(t.id) && retryLimit(t, now).can;
-  });
+  const stopped = waiting.filter((t) => !!agentSaveWait(tree, t, saves) && !(holders ??= heldTasks(tree)).has(t.id));
   if (!stopped.length) return [];
+  const settings = new Settings(tree.env, {});
+  const shared = settings.shared()?.value;
   const back: string[] = [];
+  const asks: { id: string; x: AfterUnsaved }[] = [];
   tree.atomically(() => {
     if (!writableUnasked(tree)) return;
     const at = new Date(now).toISOString();
     for (const id of stopped.map((t) => t.id)) {
       const t = tree.get<Task>(id);
-      if (t?.state !== "waiting") continue;
-      const { waitingOn: _w, awaits: _a, awaitsCheck: _c, wait: _x, sent: _s, parkedFor: _p, ...rest } = t;
-      const note = { text: phrase(tree.lang, "retry.note.resumed"), at, by: tree.actor };
-      const retried: NonNullable<Task["retried"]> = { at, by: tree.actor, times: [...(t.retried?.times ?? []), at].slice(-RETRY_KEPT) };
-      tree.put({ ...rest, state: "open", queueAt: { do: "next", at }, retried, notes: [...t.notes, note], updated: at } as Task, {
-        op: "task.wake",
+      const own = t && mayBe(t) ? agentSaveWait(tree, t) : undefined;
+      if (!t || !own) continue;
+      const x = afterUnsaved(tree, t, own, { steps: settings.saveAgainMinutes(), now, from: Math.max(...own.saves.map((r) => r.at)), uncounted: savesLie(own, t, { shared, downloads: settings.downloads() }) });
+      const text = x.how === "open" ? phrase(tree.lang, "retry.note.resumed") : x.how === "later" ? x.task.parkedReason! : x.task.waitingOn!;
+      tree.put({ ...x.task, ...(x.how === "open" ? { queueAt: { do: "next", at } } : {}), notes: [...t.notes, { text, at, by: tree.actor }], updated: at } as Task, {
+        op: x.how === "open" ? "task.wake" : x.how === "later" ? "task.park" : "task.wait",
         targets: [id],
-        summary: `${id} back in the queue: saving its images through the agent's browser goes on (its session ended mid-way)`,
-        reason: "the agent's session ended while its browser was saving",
+        summary: x.how === "open" ? `${id} back in the queue: saving its images through the agent's browser goes on (its session ended mid-way)` : x.how === "later" ? `${id} put aside until ${x.until}: its images not saved through the agent's browser (tries: ${x.tries})` : `${id} wait: its images not saved through the agent's browser in ${x.tries} tries`,
+        reason: own.held.length ? "the browser held the files back" : "the agent's session ended while its browser was saving",
       });
+      if (x.held) asks.push({ id, x });
       back.push(id);
     }
     if (!back.length) return;
     // what the agent's browser was to save for them and never did: the next session saves it anew
-    storeSaves(tree.root, allSaves(tree.root).filter((r) => !back.includes(r.task) || r.taken !== undefined));
+    forgetUnsaved(tree, back);
     tree.commit(`Tasks back: saving through the agent's browser goes on (${back.join(", ")})`);
   });
-  return back;
+  if (!back.length) return back;
+  for (const a of asks) if (askHeld(tree, a.id, a.x, shared)) tree.commit(`Task waits: the browser holds the files back (${a.id})`);
+  // a question of an older strom whose images are only put aside now: over
+  settleDownloadsAsked(tree);
+  return back.filter((id) => tree.get<Task>(id)?.state === "open");
 }
 
 /** The book a task works in: its images', the one its wait names, the one its --where names. */
@@ -223,13 +231,19 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
   c.saves ??= allSaves(tree.root);
   const own = agentSaveWait(tree, t, c.saves);
   if (own) {
+    c.holders ??= heldTasks(tree);
+    if (c.holders.has(t.id)) return undefined; // its session goes on with it
     if (own.held.length) view = { why: "held", host: own.held[0]!.host, images: own.missing.length, says: phrase(lang, "retry.held", { host: own.held[0]!.host }) };
     else {
-      c.holders ??= heldTasks(tree);
-      if (c.holders.has(t.id)) return undefined; // its session goes on with it
       view = { why: "stopped", host: own.saves[0]?.host ?? "", images: own.missing.length, says: phrase(lang, "retry.stopped") };
       if (!view.host) delete view.host;
     }
+  }
+  // held back in every try there was (core/saveagain.ts): the site's downloads to be allowed is what it waits for
+  const heldAt = !view && t.awaits && t.awaitsPermission ? loadArchives(tree.env).pending.find((q) => q.trouble?.kind === "downloads" && t.awaitsPermission!.hosts.includes(q.host ?? q.trouble.host))?.trouble?.host : undefined;
+  if (heldAt) {
+    const images = missingImages(tree, c, t);
+    view = { why: "held", host: heldAt, ...(images !== undefined ? { images } : {}), says: phrase(lang, "retry.held", { host: heldAt }) };
   }
   // another wait (kind other): only by the address it gives itself — its book's archive says nothing of what it waits on
   const other = kind === "other" && !t.awaits && !t.awaitsBrowser;

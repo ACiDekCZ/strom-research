@@ -76,7 +76,8 @@ function held(w: World, task: string, recordset: string, n: number, more: Record
 /**
  * Lhota (the person allowed it "through the browser", its land registers under /aron/ only read from the screen) and
  * Podhradí (not allowed), both only through a browser; the extension in Chrome. Tasks: T1 images of B1 by hand, T2 a
- * letter, T3 a land register of /aron/ (words only), T4 an image of B1 the browser held back, T5 images of B2
+ * letter, T3 a land register of /aron/ (words only), T4 an image of B1 the agent's browser
+ * did not save in any of its tries (the person's since: core/saveagain.ts), T5 images of B2
  * (Podhradí), T6 the family.
  */
 async function world(): Promise<World> {
@@ -107,8 +108,7 @@ async function world(): Promise<World> {
     await add("Pozemková kniha Lhota", "pozemkové knihy", "--anyway"); // T3
     await w.ok(["task", "wait", "T3", "--on", `Pozemková kniha ${ARON} – jen v prohlížeči archivu`]);
     await add("Úmrtí Jana Lhotáka", "B0001", "--anyway"); // T4
-    await w.ok(["task", "wait", "T4", "--images", "B1:8", "--on", "Snímek 8 knihy Lhota"]);
-    held(w, "T0004", "B0001", 8);
+    await w.ok(["task", "wait", "T4", "--images", "B1:8", "--on", "Snímky 8 knihy Lhota uložit ručně: přes prohlížeč agenta se nepodařilo uložit nic (pokusů: 4)"]);
     await add("Křest v Podhradí", "B0002", "--anyway"); // T5
     await w.ok(["task", "wait", "T5", "--images", "B2:3", "--on", "Snímek 3 knihy Podhradí uložit ručně"]);
     await w.ok(["task", "add", "Vzpomínky na Jana", "--level", "locate", "--where", "rodina", "--why", "a", "--done-when", "b", "--anyway"]); // T6
@@ -155,12 +155,11 @@ test("What waits: return to the agent offered only for images the agent could ma
     assert.deepEqual([t3.why, t3.screen, t3.images, t3.can], ["screen", true, undefined, true]);
     assert.match(t3.says, /jen čtení z obrazovky, snímky se neuloží/u);
     const t4 = r.T0004!;
-    assert.deepEqual([t4.why, t4.host, t4.images], ["held", LHOTA.host, 1]);
-    assert.match(t4.says, new RegExp(`^prohlížeč zadržel stahování z ${LHOTA.host.replace(/\./g, "\\.")} – `, "u"));
+    assert.deepEqual([t4.why, t4.host, t4.images], ["ready", LHOTA.host, 1]);
     // the extension gone: what waits now said so — the screen's with its note
     extension(w, false);
     r = retries(w);
-    assert.deepEqual([r.T0001?.why, r.T0003?.why, r.T0003?.screen, r.T0004?.why], ["no-extension", "no-extension", true, "held"]);
+    assert.deepEqual([r.T0001?.why, r.T0003?.why, r.T0003?.screen, r.T0004?.why], ["no-extension", "no-extension", true, "no-extension"]);
     assert.match(r.T0001!.says, /rozšíření Claude in Chrome není připojené/u);
     assert.match(r.T0003!.says, /; jen čtení z obrazovky, snímky se neuloží$/u);
     // the archive by hand since — the person's word, then strom's list: nothing the browser began there is offered to go
@@ -171,7 +170,7 @@ test("What waits: return to the agent offered only for images the agent could ma
     assert.ok(grantWay(w.env, [LHOTA.host], "manual", { by: "terminal" }));
     assert.deepEqual(Object.values(retries(w)).filter(Boolean), []);
     fs.writeFileSync(settings, kept);
-    assert.equal(retries(w).T0004?.why, "held");
+    assert.equal(retries(w).T0004?.why, "ready");
     await w.ok(["config", "unset", "archive.way"], { tty: true, answers: ["y"] });
     askLater(w.env, archiveLevel(w.env, { url: PODHRADI.page(22, 1), readOnly: true }), { way: "browser", choices: ["browser", "manual"], trouble: { kind: "login", host: PODHRADI.host } });
     const asked = () => archiveWaitingItems(Tree.open(w.cwd, w.env), shared(w), () => true).map((x) => [x.host, x.choices]);
@@ -212,6 +211,7 @@ test("strom task wake --retry: the person's alone, all or none; open, first in t
     assert.equal((await fail(w, ["task", "wake", "T7", "--retry"])).code, "task.not-waiting");
     assert.equal((await task(w, "T1")).state, "waiting");
 
+    held(w, "T0004", "B0001", 8);
     const done = (await w.ok(["task", "wake", "T4", "T1", "--retry", "--json"])).json;
     assert.deepEqual(done.tasks.map((t: Task) => t.id), ["T0004", "T0001"]);
     for (const id of ["T1", "T4"]) {
@@ -222,7 +222,7 @@ test("strom task wake --retry: the person's alone, all or none; open, first in t
       assert.equal(t.answers, undefined, "nothing written as the person's answer");
       assert.match(t.notes.at(-1)!.text, /^vráceno agentovi z Co čeká; čekalo na: /u);
     }
-    assert.match((await task(w, "T4")).notes.at(-1)!.text, /zadržel snímek 8/u, "what it waited on then");
+    assert.match((await task(w, "T4")).notes.at(-1)!.text, /čekalo na: .*snímků 8 knihy B0001/u, "what it waited on then");
     assert.equal(fs.existsSync(records(w)), false, "the browser's saves of it dropped");
     const r = retries(w);
     assert.equal("T0001" in r || "T0004" in r, false, "gone from What waits");
@@ -236,10 +236,9 @@ test("strom task wake --retry: the person's alone, all or none; open, first in t
       assert.doesNotMatch(x.why, /needs images the user has to download/);
     }
 
-    // held back again: back in What waits, saying it was tried again
+    // waits again: back in What waits, saying it was tried again
     const again = async () => {
       await w.ok(["task", "wait", "T4", "--images", "B1:8", "--on", "Snímek 8 knihy Lhota"]);
-      held(w, "T0004", "B0001", 8);
       return retries(w).T0004!;
     };
     let v = await again();
@@ -248,7 +247,7 @@ test("strom task wake --retry: the person's alone, all or none; open, first in t
     assert.deepEqual(v.again, { at: first });
     const d = new Date(first);
     const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    assert.ok(v.says.endsWith(`; zkoušeno znovu ${hm}, zase zadrženo`), v.says);
+    assert.ok(v.says.endsWith(`; zkoušeno znovu ${hm}, zase čeká`), v.says);
     // returned twice more: the fourth within a day refused, said when
     for (let i = 0; i < RETRY_MAX - 1; i++) {
       await w.ok(["task", "wake", "T4", "--retry"]);
@@ -307,7 +306,7 @@ test("retryLimit: RETRY_MAX returns within RETRY_WINDOW_MS, then not before the 
   assert.equal(typeof retryOf, "function");
 });
 
-test("the bridge: waiting.retry — one task and one place returned to the agent as the person's in the app (givenIn app); refused: none offered (a letter), changed, no task that waits, a bad body, the limit; waiting[].retry says held, ready, the screen with no images named, and again once held back again (K1.4, K2.1, K3.1)", { skip: !hasGit || process.platform === "win32" }, async () => {
+test("the bridge: waiting.retry — one task and one place returned to the agent as the person's in the app (givenIn app); refused: none offered (a letter), changed, no task that waits, a bad body, the limit; waiting[].retry says ready, the screen with no images named, and again once it waits again (K1.4, K2.1, K3.1)", { skip: !hasGit || process.platform === "win32" }, async () => {
   // "tried again HH:MM" is said of today alone: a fixed clock (the bridge's too), never across midnight
   const clock = fixedClock();
   const w = await world();
@@ -327,7 +326,7 @@ test("the bridge: waiting.retry — one task and one place returned to the agent
     let it = await items();
     assert.deepEqual([it.get("T0001")?.retry?.why, it.get("T0001")?.retry?.images, it.get("T0001")?.retry?.can], ["ready", 3, true]);
     assert.deepEqual([it.get("T0003")?.retry?.why, it.get("T0003")?.retry?.screen, "images" in (it.get("T0003")?.retry ?? {})], ["screen", true, false]);
-    assert.deepEqual([it.get("T0004")?.retry?.why, it.get("T0004")?.retry?.host], ["held", LHOTA.host]);
+    assert.deepEqual([it.get("T0004")?.retry?.why, it.get("T0004")?.retry?.host], ["ready", LHOTA.host]);
     for (const id of ["T0002", "T0005", "T0006"]) assert.equal(it.get(id)?.retry, undefined, id);
 
     // refused, nothing written
@@ -365,12 +364,11 @@ test("the bridge: waiting.retry — one task and one place returned to the agent
     for (const id of offered) assert.equal((await task(w, id)).state, "open");
     assert.equal((await send("nikde-ž", { do: "retry" }, "group")).status, 404);
 
-    // held back again: waits saying it was tried again
+    // not saved again: waits saying it was tried again
     await w.ok(["task", "wait", "T4", "--images", "B1:8", "--on", "Snímek 8 knihy Lhota"]);
-    held(w, "T0004", "B0001", 8);
     it = await items();
     assert.deepEqual(it.get("T0004")?.retry?.again, { at: (await task(w, "T4")).retried!.at });
-    assert.match(it.get("T0004")!.retry.says, /zkoušeno znovu \d\d:\d\d, zase zadrženo$/u);
+    assert.match(it.get("T0004")!.retry.says, /zkoušeno znovu \d\d:\d\d, zase čeká$/u);
     // the place again with nothing else offered there now but T4 … and once nothing is, nothing written
     const g2 = JSON.parse((await send(key, { do: "retry" }, "group")).body);
     assert.deepEqual(g2.retried, ["T0004"]);

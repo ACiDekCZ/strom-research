@@ -1873,6 +1873,9 @@ import { decidedAsk, decidedPage } from "./decidedlist.ts";
 import { allDecidedByAgent, decidedItem, decidedStatus, DECIDED_MAX, LIST_MAX as REVIEW_LIST_MAX, markedTasks, queueMark, reviewItem, reviewRev, reviewStatus, waitingForReview } from "./taskreview.ts";
 import { AUDIT_TYPES, REPORTS_LISTED, decisionsOf, findingView, healthRev, isAuditType, isFindingId, isReportId, listReports, readReport, runInfo, scopeOf, type HealthScope } from "./audit.ts";
 import { wakeSettled } from "./archivewait.ts";
+import { retryAt } from "./putoff.ts";
+import { resumeStoppedSaves } from "./retry.ts";
+import { settleConsentSaves } from "./signedsave.ts";
 import { BOOKS_MIN_TASKS, BOOKS_MIN_TASKS_MAX, configFile, DEFAULT_RUN_MINUTES, RUN_PARALLEL_MAX, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES, loadUserConfig, readStored, Settings } from "./config.ts";
 import { asideFiles, folderFiles } from "./inboxwait.ts";
 import { zipsIn } from "./inboxzip.ts";
@@ -4107,6 +4110,12 @@ interface QueueItem {
   review?: { count: number };
   /** Somebody else's result was taken in and the task goes on here (spec 201): how many, from whom, when, what they said is left. */
   result?: NonNullable<ReturnType<typeof leftByResult>>;
+  /**
+   * Put aside until its images are tried again through the agent's browser (core/saveagain.ts): when (ISO), how many
+   * tries saved nothing so far and since when, the book's images, and the same as a sentence in the research's language.
+   * It comes back by itself; nothing for the person.
+   */
+  later?: { at: string; tries: number; since: string; recordset: string; images: string; says: string };
   /** Its place in the whole queue (1: the next one, the one at work first): none for a task put aside (feature queue.page). */
   pos?: number;
   person?: string;
@@ -4178,7 +4187,14 @@ function whereInQueue(place: (t: Task) => Placed, offLine: OffLine, file: Offlin
 
 /** One task as the queue has it: ranked (in the queue: its place, its why, its own turn), else as it stands among the lines alone. */
 function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, file: OfflineFile, state: "next" | "parked", t: Task, r?: Ranked, pos?: number, holds?: QueueHolds): QueueItem {
-  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t), ...((m) => (m ? { review: m } : {}))(queueMark(t)), ...((x) => (x ? { result: x } : {}))(leftByResult(t)) };
+  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...(state === "parked" ? laterPart(t) : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t), ...((m) => (m ? { review: m } : {}))(queueMark(t)), ...((x) => (x ? { result: x } : {}))(leftByResult(t)) };
+}
+
+/** When a task put aside over its images is tried again (core/putoff.ts): none of any other put aside. */
+function laterPart(t: Task): Pick<QueueItem, "later"> {
+  const at = retryAt(t);
+  const p = t.postponed;
+  return at === undefined || !p ? {} : { later: { at: new Date(at).toISOString(), tries: p.tries, since: p.since, recordset: p.recordset, images: p.images, says: t.parkedReason ?? "" } };
 }
 
 /** The latest session on each task, read once for a tree's state (the items' `answered`). */
@@ -5317,6 +5333,16 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (back.length) noteLive(root, `a question about an archive nobody asks any more: ${counted(back.length, "task")} back in the queue (${back.join(", ")})`);
   } catch (e) {
     noteLive(root, `the questions about archives not settled now: ${errorText(e)}`);
+  }
+  // images the agent's browser did not save, made the person's by an older strom at once: tried again by themselves
+  // now, put aside between the tries (core/saveagain.ts)
+  try {
+    const tree = Tree.open(root, env);
+    settleConsentSaves(tree);
+    const back = resumeStoppedSaves(tree);
+    if (back.length) noteLive(root, `saving through the agent's browser goes on: ${counted(back.length, "task")} back in the queue (${back.join(", ")})`);
+  } catch (e) {
+    noteLive(root, `the tasks whose images the agent's browser did not save not settled now: ${errorText(e)}`);
   }
   // the tasks an older strom made to say those links: first in the queue (once)
   try {

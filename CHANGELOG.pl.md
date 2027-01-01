@@ -59,6 +59,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   błędach na sparowanym urządzeniu nie pokazują już ścieżek do folderów na komputerze; zamiast folderu badania, na
   przykład przy pełnym dysku, podają tylko jego nazwę. Wydarzenie z kropką między słowami opisu lub miejsca („wysoki ·
   niebieskie oczy”) nie dodaje już osobie dodatkowej notatki przy wysłaniu bez zmian.
+  Obraz, którego przeglądarka agenta nie zapisała, nie jest już od razu zadaniem ręcznym: strom odkłada zadanie,
+  próbuje ponownie po godzinie, sześciu godzinach i dniu (`browser.again` w ustawieniach) i dopiero potem prosi
+  człowieka. Strona zamknięta przed zapisaniem obrazu i reszta zakresu zapisywanego częściami pozostają pracą agenta,
+  a prośby o zezwolenie na pobieranie, które powstały przez pomyłkę, znikają same. Tekst dopisany w aplikacji Strom za
+  wierszem z przyczyną urodzenia już się nie gubi.
 
 ## 1.48.0
 

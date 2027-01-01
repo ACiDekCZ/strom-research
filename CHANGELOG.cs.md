@@ -54,6 +54,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   ke složkám na počítači; místo složky výzkumu, třeba při plném disku, uvádějí jen jeho název.
   Událost, která má ve svém popisu nebo místě tečku mezi slovy („vysoký · modré oči“), už při odeslání beze změny nepřidá
   k osobě poznámku navíc.
+  Snímek, který prohlížeč agenta neuložil, už není hned ručním úkolem: strom úkol odloží, zkusí to znovu po hodině,
+  šesti hodinách a dni (`browser.again` v nastavení) a teprve potom požádá člověka. Stránka zavřená před uložením
+  snímku a zbytek rozsahu ukládaného po částech zůstávají prací agenta a žádosti o povolení stahování, které vznikly
+  omylem, zmizí samy. Text připsaný v aplikaci Strom za řádek s příčinou narození se už neztratí.
 
 ## 1.48.0
 

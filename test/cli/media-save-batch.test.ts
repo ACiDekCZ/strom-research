@@ -252,7 +252,7 @@ test("K6.4: a file the batch's script said it saved that never came is held back
     const stopText = String(stop.updatedInput?.text);
     assert.match(stopText, /^\/\* strom-batch T0001 \*\/ await \(async \(\) => \{ const l = window\.__stromBatch; if \(l && !l\.done\) \{ l\.cancel = true;/u, "the script at work stopped by strom");
     const said = await hookAfter(w, stopText, "strom-batch over 2:200:41234 3:200:41234 4:200:41234 — stopped: strom stopped it, what next is said beside this answer", "b1");
-    assert.match(String(said), /^strom: Chrome held back the files of images 3 — strom media add --inbox --waiting says what the user allows \(once for genbaza\.pl\)/u, said);
+    assert.match(String(said), /^strom: Chrome held back the files of images 3 — strom media add --inbox --waiting says how they are tried once more; then go on with other work/u, said);
     const net = netState(w);
     for (const it of plan.items.filter((x) => x.n > 4)) assert.ok(!net.recent.includes(it.at), `the slot of image ${it.n} given back`);
     const next = await call(w, "b2");
@@ -271,7 +271,7 @@ test("K6.4: a batch whose last call says all saved, its earlier files never come
     // one call for the whole batch: each image's age as the script said it — only image 2's file came
     downloaded(w, downloads, [2]);
     const said = await hookAfter(w, String(g.updatedInput?.text), "strom-batch over 2:200:41234:24 3:200:41234:18 4:200:41234:12 5:200:41234:6 6:200:41234:0", "b0");
-    assert.match(String(said), /^strom: Chrome held back the files of images 3–5 — strom media add --inbox --waiting says what the user allows \(once for genbaza\.pl\)/u, said);
+    assert.match(String(said), /^strom: Chrome held back the files of images 3–5 — strom media add --inbox --waiting says how they are tried once more; then go on with other work/u, said);
     assert.equal(batchOf(w).over?.why, "held");
     const next = await call(w, "b1");
     assert.equal(next.permissionDecision, "deny");
@@ -286,7 +286,7 @@ test("K6.4: a batch whose last call says all saved, its earlier files never come
     const add = (await w.ok(["media", "add", "--inbox", "--waiting"], { env: CLAUDE })).out;
     const lines = add.split("\n").filter((l) => l.startsWith("⚠ image"));
     assert.equal(lines.length, 1, add);
-    assert.match(lines[0]!, /^⚠ images 3–6 of B0001 \(T0001\): .*Once allowed: strom media save T0001 --image 3-40 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=\{n\}", what it prints in that tab/u, add);
+    assert.match(lines[0]!, /^⚠ images 3–6 of B0001 \(T0001\): .*Once more now: strom media save T0001 --image 3-40 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=\{n\}", what it prints in that tab/u, add);
     assert.doesNotMatch(add, /the script of [^)]*7[^)]* given at/u, add);
   } finally {
     w.cleanup();

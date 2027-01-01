@@ -63,6 +63,7 @@ import { isBulkTry, readsOriginals, VERIFY_EVERY, verifiesInTurn, verifyLacksIma
 import { booksOfTask } from "./books.ts";
 import { idOrder } from "./idorder.ts";
 import { inHandedWork, isSmall } from "./smalltree.ts";
+import { timeUp } from "./putoff.ts";
 
 export const LEVEL_ORDER: Record<string, number> = { intake: 0, locate: 1, link: 2, verify: 3, enrich: 4, request: 5, narrate: 6 };
 
@@ -232,7 +233,7 @@ export function lacksImages(tree: Tree, t: Task, withImages: Set<string | undefi
 }
 
 export function effectiveState(t: Task, today: string): Task["state"] {
-  if (t.state === "parked" && t.parkedUntil && t.parkedUntil <= today) return "open";
+  if (t.state === "parked" && timeUp(t, today)) return "open";
   return t.state;
 }
 

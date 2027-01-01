@@ -11,7 +11,7 @@ import { APP_URL_INVALID_SETTING, register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, secondsIn, shellArg, table } from "../cli/format.ts";
 import { decidesOf, decideSource, keepDecide, letsAgent, type Decides } from "../core/handoverdecide.ts";
-import { appWebPages, ARCHIVE_WAYS, GATE_OFF, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
+import { appWebPages, ARCHIVE_WAYS, GATE_OFF, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, DEFAULT_SAVE_AGAIN, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import type { Input, Media, Task, TreeConfig } from "../core/model.ts";
 import type { UserConfig } from "../core/config.ts";
@@ -1472,6 +1472,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "archive.pace": () => "auto",
   "archive.way": () => "auto",
   "browser.pace": () => "auto",
+  "browser.again": () => DEFAULT_SAVE_AGAIN,
   "read.app": () => "auto",
   "live.idleMinutes": () => DEFAULT_LIVE_IDLE_MINUTES,
   "task.hold": (s) => s.holdMinutes("task.hold"),

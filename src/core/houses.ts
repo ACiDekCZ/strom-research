@@ -56,6 +56,7 @@ import { Settings } from "./config.ts";
 import { idOrder } from "./idorder.ts";
 import { isHanded } from "./handover.ts";
 import { manualLeft } from "./housemanual.ts";
+import { timeUp } from "./putoff.ts";
 
 /** What every task of a house begins its origin with. */
 export const HOUSE_TASK_PREFIX = "house:";
@@ -189,7 +190,7 @@ export const regionsTried = (tree: Pick<Tree, "list">): Set<string> => {
   return new Set(regions.size ? tree.list<Session>("session").filter((s) => s.task && regions.has(s.task) && s.state !== "open" && !s.from).map((s) => s.task!) : []);
 };
 
-const openNow = (t: Task, day: string): boolean => t.state === "open" || (t.state === "parked" && !!t.parkedUntil && t.parkedUntil <= day);
+const openNow = (t: Task, day: string): boolean => t.state === "open" || (t.state === "parked" && timeUp(t, day));
 
 /**
  * Held because the history of the houses is off (spec 030 part 2, as census records): a task of a house raised by

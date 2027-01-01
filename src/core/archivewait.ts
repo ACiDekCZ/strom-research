@@ -241,7 +241,7 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
             }
             for (const id of r.woken) {
               const t = tree.get<Task>(id)!;
-              const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, wait: _k, sent: _s, ...rest } = t;
+              const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, postponed: _pp, wait: _k, sent: _s, ...rest } = t;
               tree.put({ ...rest, state: "open", updated: now() } as Task, { op: "task.wake", targets: [id], summary: `${id} wake: the person decided the images of ${host}` });
             }
             tree.commit(`Tasks back in the queue: the person decided the images of ${host} (${r.woken.join(", ")})`);
@@ -260,8 +260,8 @@ const tasksOf = (q: PendingQuestion): { tree: string; task: string }[] => q.task
 
 /**
  * Whether a question about files the browser holds back still has its reason, as this research sees it: another
- * research's task asked it, or a save of one of its tasks here is held back still. Asked by mistake (an image whose
- * script never ran, 1.1.2027) or its tasks gone on since: none — shown nowhere, its question taken off at the next look
+ * research's task asked it, or a task here waits for its answer — every try of its browser held back (core/saveagain.ts),
+ * or handed over by the agent. Asked by an older strom the first time a file did not come, or its tasks gone on since: none — shown nowhere, its question taken off at the next look
  * (settleDownloadsAsked). Any other question: true.
  */
 export function downloadsStand(tree: Tree, q: PendingQuestion): boolean {
@@ -273,9 +273,7 @@ export function downloadsStand(tree: Tree, q: PendingQuestion): boolean {
     const t = tree.get<Task>(id);
     return t?.state === "waiting" && !!t.awaitsPermission?.hosts.some((h) => h === (q.host ?? q.trouble!.host));
   };
-  if (tasks.some((x) => waits(x.task))) return true;
-  const saves = allSaves(tree.root);
-  return saves.some((r) => r.taken === undefined && tasks.some((x) => x.task === r.task) && heldBack(r, saves));
+  return tasks.some((x) => waits(x.task));
 }
 
 /** The questions about files held back by the browser with no reason left (downloadsStand): over, their hosts. */
@@ -335,7 +333,7 @@ export function wakeSettled(tree: Tree, shared?: string): string[] {
       for (const id of settledWaits(tree, shared)) {
         const t = tree.get<Task>(id)!;
         const hosts = t.awaitsPermission!.hosts.join(", ");
-        const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, wait: _k, sent: _s, ...rest } = t;
+        const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, postponed: _pp, wait: _k, sent: _s, ...rest } = t;
         tree.put({ ...rest, state: "open", updated: now() } as Task, { op: "task.wake", targets: [id], summary: `${id} wake: no question about the images of ${hosts} waits for the person any more` });
         back.push(id);
       }

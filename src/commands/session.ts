@@ -19,7 +19,7 @@ import { register, type CommandDef, type Input } from "../cli/registry.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import type { Context } from "../cli/context.ts";
 import { addressesPerson } from "../core/impersonal.ts";
-import { waitsForPerson } from "../core/ownsave.ts";
+import { agentSaveWait, waitsForPerson } from "../core/ownsave.ts";
 import { counted, lines, shellArg, table, truncate } from "../cli/format.ts";
 import { humanTask } from "../cli/human.ts";
 import { ArchiveHeld, Cancelled, InputEnded, LockedError, NeedsConsentError, NeedsInputError, TaskTaken, UsageError, StromError } from "../core/errors.ts";
@@ -48,9 +48,10 @@ import { label, parentsOf, resolvePerson } from "../core/people.ts";
 import { storyProposals } from "../core/stories.ts";
 import { OFF_MAP_HOW, offMapLine, placesOffMap } from "../core/places.ts";
 import { create, csvOpt, normId, requireRecord, update } from "../core/records.ts";
-import { finishTask, nextAwake, offTreeLine, taskQueue, waitingLines, wakesBy } from "./tasks.ts";
+import { againSaid, finishTask, nextAgain, nextAwake, offTreeLine, taskQueue, waitingLines, wakesBy } from "./tasks.ts";
 import { heldSaves, takenLines, takeWaiting, type TakenFolder } from "./media.ts";
 import { clockUp } from "../core/net.ts";
+import { retryAt } from "../core/putoff.ts";
 import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../core/webfull.ts";
 import { resolveResearch } from "./research.ts";
 import { AFTER_SESSION_MS, gedFile, unreadableLines, writeGedcoms, writeTreeGed } from "./output.ts";
@@ -431,7 +432,7 @@ register(
           if (t.state === "done" || t.state === "dropped") throw new UsageError(`${id} is ${t.state} already`, { hint: "leave it out of --also-done" });
           // what only the person ends is not ended by the way (spec 211 U4)
           if (waitsForPerson(tree, t))
-            throw new UsageError(`${id} waits for the user (${truncate(t.waitingOn ?? "", 120)}) — a session's close does not end it`, {
+            throw new UsageError(agentSaveWait(tree, t) ? `${id} waits for its images, tried again through the browser by themselves — a session's close does not end it` : `${id} waits for the user (${truncate(t.waitingOn ?? "", 120)}) — a session's close does not end it`, {
               hint: `leave it out of --also-done; its aim met without what it waits for: strom task done ${id} --result "<what met it>"`,
               code: "session.waiting",
             });
@@ -480,7 +481,7 @@ register(
         }
       }
       let finished: { task: Task; said: string[] } | undefined;
-      // its task waits for the person: it stays so, --done says what the session did (spec 211 U4)
+      // its task waits for the person, or for images the browser held back: it stays so, --done says what the session did (spec 211 U4)
       let stays: Task | undefined;
       if (done) {
         if (!s.task) throw new UsageError(`${s.id} has no task to close`, { hint: 'strom session close --summary "…" --next "…"' });
@@ -528,7 +529,9 @@ register(
         text: lines(
           wrote,
           ...(finished?.said ?? []),
-          stays ? `${stays.id} is not done: it waits for the user (${truncate(stays.waitingOn ?? "", 120)}) and stays so — the session is closed, its --done is the session's summary; the task's aim met without what it waits for: strom task done ${stays.id} --result "<what met it>"` : undefined,
+          // what became of images the browser did not save (core/saveagain.ts): later, now, or the person's
+          ...saveAgainLines(s.task ? tree.get<Task>(s.task) : undefined, !!stays),
+          stays && tree.get<Task>(stays.id)?.state === "waiting" ? `${stays.id} is not done: it waits for the user (${truncate(tree.get<Task>(stays.id)!.waitingOn ?? "", 120)}) and stays so — the session is closed, its --done is the session's summary; the task's aim met without what it waits for: strom task done ${stays.id} --result "<what met it>"` : undefined,
           ...alsoDone.flatMap((a) => a.said),
           ...sessionFindingLines(unfit),
           ...coverage.map(coverageLine),
@@ -1480,10 +1483,11 @@ register(
     // in its own (K071: tens of seconds to minutes on a big research, nothing said what).
     const between = new Stretch();
     let firstSession = true;
+    let laterSaid: number | undefined;
     // Why the run stopped: a code for the exit status and for data, words for the user (their language — the run's
     // --lang or STROM_LANG before the tree's own, as for every command)
     const lang = ctx.settings.lang(Tree.open(root, runEnv).config).value;
-    type Stop = "done" | "tasks" | "sessions" | "user" | "time" | "empty" | "asleep" | "web" | "archive" | "problems" | "denied" | "denied.codex" | "limit" | "auth" | "model" | "failed" | "gate" | "gate.error" | "gate.declined" | "gate.cap" | "brief";
+    type Stop = "done" | "tasks" | "sessions" | "user" | "time" | "empty" | "asleep" | "web" | "later" | "archive" | "problems" | "denied" | "denied.codex" | "limit" | "auth" | "model" | "failed" | "gate" | "gate.error" | "gate.declined" | "gate.cap" | "brief";
     // The plan's limits as the agent said them last (Claude Code), for the gate; and the window a cap of the gate holds.
     let lastLimits: AgentLimit[] | undefined;
     let watch: GateAnswer["watch"];
@@ -1911,6 +1915,34 @@ register(
             }
             leaveQueues();
             stopCode = "archive";
+            stopValues = values;
+            break;
+          }
+          // Nothing now but tasks put aside until their images are tried again through the browser (core/saveagain.ts): a
+          // run that goes on by itself waits for the first of them, looking at the queue meanwhile (what the user or a
+          // closing session adds goes first); one the user started for a session or a few ends and says when.
+          const later = i < picked.length || historyOnly || placesOnly ? undefined : nextAgain(tree, research ? { research: research.id } : {}, others);
+          if (later !== undefined) {
+            const values = { at: clockUp(later) };
+            if (gateHolds && !(until && later > until)) {
+              if (laterSaid !== later) out(ui(lang, "ui.run.later.wait", values));
+              laterSaid = later;
+              stopAwake(); // nothing to do meanwhile: the computer may sleep
+              markPaused(root, worker, { until: new Date(later).toISOString(), reason: ui(lang, "ui.run.later.why", values) });
+              try {
+                await pause(Math.min(later + 1000 - Date.now(), LATER_LOOK_MS), stopWaits);
+              } finally {
+                markPaused(root, worker, undefined);
+              }
+              stopAwake = keepAwake(ctx.env);
+              if (stop.signal.aborted || finishing || stopAsked) {
+                stopCode = "user";
+                break;
+              }
+              i--; // this was no session: the queue again, as it is then
+              continue;
+            }
+            stopCode = "later";
             stopValues = values;
             break;
           }
@@ -2802,6 +2834,8 @@ async function startAnyway(ctx: Context, name: string, reason: string, lang: str
 
 /** How often a run waiting for a restricted archive looks whether it is free (a file read, nothing asked of the archive). */
 const ARCHIVE_POLL_MS = 1000;
+/** A run waiting for images to be tried again looks at the queue so often: another task may have come. */
+const LATER_LOOK_MS = 5 * 60_000;
 /** How often a run looks whether it was asked to stop (a file read: core/runstate.ts). */
 const STOP_POLL_MS = 1000;
 /** How often a run waiting for a fetch in the background of its own looks whether it ended (a file read). */
@@ -2878,11 +2912,19 @@ function freshContext(ctx: Context, tree: Tree, s: Session): string {
   );
 }
 
+/** A closed session's task put aside or back in the queue over images the browser did not save: when it goes on. */
+function saveAgainLines(t: Task | undefined, asked: boolean): string[] {
+  const at = t && t.state === "parked" ? retryAt(t) : undefined;
+  const done = asked ? " — not done; the session's --done is its summary" : "";
+  if (t && at !== undefined) return [`${t.id}: images ${t.postponed!.images} of ${t.postponed!.recordset} did not come through the browser — put aside, tried again by itself from ${againSaid(at)}${done}. Nothing for the user to do`];
+  return t?.state === "open" && t.postponed ? [`${t.id}: images ${t.postponed.images} of ${t.postponed.recordset} did not come through the browser — back in the queue, the next session tries them again${done}`] : [];
+}
+
 /**
  * The tasks whose images the agent's browser was saving when its session ended, back in the queue for the agent
- * starting now (core/retry.ts resumeStoppedSaves). What the browser held back is looked at first, as strom media add
- * --inbox --waiting does: such a task waits for the person to allow the downloads, never given to the archive again.
- * No shared folder or downloads folder known: nothing to tell held from stopped — nothing returned.
+ * starting now, or put aside until they are tried again (core/retry.ts resumeStoppedSaves). What the browser held back
+ * is looked at first, as strom media add --inbox --waiting does. No shared folder or downloads folder known: nothing to
+ * tell held from stopped — nothing returned.
  */
 function resumeStopped(ctx: Context, tree: Tree): void {
   const shared = ctx.settings.shared()?.value;

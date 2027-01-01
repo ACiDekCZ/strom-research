@@ -293,6 +293,9 @@ export interface Trouble {
   status?: number;
   /** browser: the research whose agent has no browser. */
   root?: string;
+  /** downloads: how many times the agent's browser was tried, and since when (core/saveagain.ts). */
+  tries?: number;
+  since?: string;
 }
 
 /** A question for the person that waits (the menu's What waits for you shows them; core/terms.ts only keeps them). */

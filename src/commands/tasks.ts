@@ -50,6 +50,7 @@ import { phrase } from "../core/phrases.ts";
 import { readJsonLines } from "../core/json.ts";
 import { goesAhead, lacksImages, rankTasks, waitsForArchive, waitsForDecision, type Ranked } from "../core/queue.ts";
 import { clockUp, stamp } from "../core/net.ts";
+import { retryAt } from "../core/putoff.ts";
 import type { Asleep } from "../core/leftalone.ts";
 import { joiningHypotheses, offTree } from "../core/kin.ts";
 import { aboutPeople } from "../core/directions.ts";
@@ -232,9 +233,9 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
     ];
   };
   const shown = w.slice(0, max);
-  // images a person saves into the inbox: any but those the browser held back from the agent's saving (the person allows
+  // images a person saves into the inbox: any but those an archive's question is about (the browser held them back: the person allows
   // the downloads there), or a site looked at for a book
-  const byHand = (t: Task) => (t.awaits ? !agentSaveWait(tree, t)?.held.length : !!inboxWaitOf(tree, t));
+  const byHand = (t: Task) => (t.awaits ? !t.awaitsPermission : !!inboxWaitOf(tree, t));
   return lines(
     ui(lang, "ui.wait.title", { n: w.length + others }),
     sentLine,
@@ -423,8 +424,26 @@ export function nextAwake(tree: Tree, filter: { research?: string; strategy?: St
     .sort((a, b) => a.until - b.until)[0];
 }
 
+/** The day and the minute, as an agent reads them: 2026-11-18 13:05. */
+export const againSaid = (ms: number): string => {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+
+/** The queue empty now: when the first task put aside over images its browser did not save is tried again (ms) — what strom run waits for. */
+export function nextAgain(tree: Tree, filter: { research?: string }, others: Set<string> = new Set()): number | undefined {
+  const at = tree
+    .list<Task>("task")
+    .filter((t) => t.state === "parked" && !t.retracted && !isHanded(t) && !others.has(t.id) && (!filter.research || t.research === filter.research))
+    .map((t) => retryAt(t))
+    .filter((x): x is number => x !== undefined && x > Date.now());
+  return at.length ? Math.min(...at) : undefined;
+}
+
 function taskLine(t: Task): string[] {
-  const state = isHanded(t) ? `[handed to ${handedTo(t)!.to}]` : t.state === "waiting" ? `[waiting ${waitKindOf(t)}${t.sent ? " sent" : ""}]` : `[${t.state}]`;
+  const again = t.state === "parked" ? retryAt(t) : undefined;
+  const state = isHanded(t) ? `[handed to ${handedTo(t)!.to}]` : t.state === "waiting" ? `[waiting ${waitKindOf(t)}${t.sent ? " sent" : ""}]` : again !== undefined ? `[put aside, tried again ${againSaid(again)}]` : `[${t.state}]`;
   return [t.id, `p${t.priority}`, t.level, t.state === "open" ? "" : state, truncate(t.what, 70)];
 }
 
@@ -452,6 +471,8 @@ export function parkedWhy(tree: Tree, t: Task): string | undefined {
 const handedSaid = (h: { to: string; since: string; results: number }) => `to ${h.to} · since ${h.since} · ${h.results ? `results ${h.results}` : "no result yet"}`;
 
 function taskDetail(tree: Tree, t: Task): string {
+  // put aside until its images are tried again through the browser: to the minute (core/saveagain.ts)
+  const again = t.state === "parked" ? retryAt(t) : undefined;
   // the request's text: the file it was given, else the one its words name (a task that waited before it could say so)
   const request = t.state === "waiting" ? requestNote(tree, t) : undefined;
   // a wait for images of the agent's own browser as it is now, as strom media add --inbox --waiting says it (1130)
@@ -468,9 +489,9 @@ function taskDetail(tree: Tree, t: Task): string {
   const lessons = tree.list<Lesson>("lesson").filter((l) => !l.retracted && l.target && t.where.includes(l.target));
   return lines(
     `${t.id} ${t.what}`,
-    `level ${t.level} · priority ${t.priority} · ${t.state}${t.research ? ` · research ${t.research}` : ""}${t.parkedUntil ? ` · parked until ${t.parkedUntil}` : ""}${waitingOn ? ` · waiting on ${waitingOn}` : ""}`,
+    `level ${t.level} · priority ${t.priority} · ${t.state}${t.research ? ` · research ${t.research}` : ""}${t.parkedUntil ? ` · parked until ${again !== undefined ? againSaid(again) : t.parkedUntil}` : ""}${waitingOn ? ` · waiting on ${waitingOn}` : ""}`,
     // put aside by the archive: its own sentence in the research's language (back when research is switched on, no wake)
-    t.state === "parked" ? (t.heldBy === "archive" && t.parkedReason ? t.parkedReason : `parked ${parkedWhy(tree, t) ?? "(no reason recorded)"} — strom task wake ${t.id} to go on`) : undefined,
+    again !== undefined ? `later  ${t.parkedReason ?? `images ${t.postponed!.images} tried again`} — comes back by itself then, nothing for the user; at once: strom task wake ${t.id}` : t.state === "parked" ? (t.heldBy === "archive" && t.parkedReason ? t.parkedReason : `parked ${parkedWhy(tree, t) ?? "(no reason recorded)"} — strom task wake ${t.id} to go on`) : undefined,
     `where  ${where.join("\n       ")}`,
     // the other tasks of its books: done in one session, their images downloaded once
     ...(needsBooks(t) ? booksOfTask(tree, t).map((b, _, all) => sameBookLine(tree, t, b.id)?.replace(/^/u, all.length > 1 ? `book   ${b.id}: ` : "book   ")) : []),

@@ -59,6 +59,11 @@ The changes of each version in short. The full notes and the install lines are o
   longer show paths of folders on the computer; instead of the research's folder, such as when the disk is full, they
   say only its name. An event with a dot between the words of its description or place ("tall · blue eyes") no longer
   adds an extra note to the person when sent with no change.
+  An image the agent's browser did not save is no longer a task for a person at once: strom puts the task aside, tries
+  it again after an hour, six hours and a day (`browser.again` in the settings), and only then asks a person. A page
+  closed before its image was saved, and the rest of a range saved in parts, stay the agent's work, and requests to
+  allow downloads that came up by mistake go away by themselves. Text added in the Strom app after the line with the
+  cause of a birth is no longer lost.
 
 ## 1.48.0
 
