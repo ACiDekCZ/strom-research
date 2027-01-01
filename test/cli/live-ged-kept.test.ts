@@ -147,6 +147,49 @@ test("?stale=1: the last tree made at once with its own head, the new one told b
   }
 });
 
+test("a window new to the research right after another one's send: what it gets is the tree with that send, or an older one said to be older (X-Strom-Stale with both heads) and the new one told by change — never an older one as the newest", opts, async () => {
+  const w = new World();
+  await w.withTree();
+  await w.ok(["lang", "cs"]);
+  w.env.STROM_LIVE_POLL_MS = "200";
+  w.env.STROM_LIVE_QUIET_MS = "700";
+  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1950"]);
+  noAgent(w);
+  const info = (await w.ok(["live", "start", "--json"])).json;
+  const events = follow(info.url);
+  try {
+    await events.ready;
+    const before = await ask(`${info.url}/tree.ged?stale=1`);
+    const sent = await post(`${info.url}/sync`, before.body.replace(/(1 BIRT\r?\n2 DATE )1950/, "$11951"), { Origin: APP });
+    assert.equal(sent.status, 200, sent.body);
+    // new windows one after another from the moment the sender has its answer
+    let older = 0;
+    const by = Date.now() + 30_000;
+    for (;;) {
+      const got = await ask(`${info.url}/tree.ged?stale=1`);
+      assert.equal(got.status, 200);
+      assert.equal(got.headers["x-strom-head"], headOf(got.body), "the head said is the file's own");
+      if (/2 DATE 1951/.test(got.body)) {
+        assert.equal(got.headers["x-strom-stale"], undefined);
+        break;
+      }
+      older++;
+      assert.equal(got.headers["x-strom-stale"], "1", "an older tree says it is older");
+      assert.equal(got.headers["x-strom-head"], before.headers["x-strom-head"]);
+      assert.notEqual(got.headers["x-strom-head-now"], got.headers["x-strom-head"]);
+      // asked without it, as the app does for the newer one: the tree with the send
+      if (older === 1) assert.match((await ask(`${info.url}/tree.ged`)).body, /2 DATE 1951/);
+      assert.ok(Date.now() < by, "the newer tree never came");
+    }
+    assert.ok(older > 0, "the older one was given while the newer one was made");
+    await until("the newer tree told", () => changes(events.text()).length > 0);
+  } finally {
+    events.end();
+    await w.ok(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
 test("the trees kept on disk: the newest three variants of this strom (the app's with its images in it and by reference, one more), none of another", { skip: !hasGit }, async () => {
   const w = new World();
   await w.withTree();

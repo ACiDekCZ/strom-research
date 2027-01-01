@@ -78,6 +78,32 @@ test("the same as the Strom app has it taken in (no lock of a whole command)", o
   }
 });
 
+test("with the research's bridge running and the research read all the while by it and by other stroms, the result is taken in", { ...opts, skip: opts.skip || process.platform === "win32" }, async () => {
+  const { w, tree } = await handedWorld("person");
+  const at = { cwd: tree.root } as Parameters<World["run"]>[1];
+  try {
+    const { url } = (await w.ok(["live", "start", "--json"], at)).json as { url: string };
+    let over = false;
+    let reads = 0;
+    const reader = (read: () => Promise<unknown>) => (async () => {
+      while (!over) {
+        await read();
+        reads++;
+      }
+    })();
+    const readers = [reader(async () => (await fetch(`${url}/status`)).text()), reader(async () => (await fetch(`${url}/tree.ged`)).text()), reader(() => w.run(["check"], at)), reader(() => w.run(["task", "list", "--json"], at))];
+    const r = await w.run(["task", "accept", RESULT.person, "--yes"], { tty: true, cwd: tree.root } as Parameters<World["run"]>[1]);
+    over = true;
+    await Promise.all(readers);
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.ok(reads > 3, "read meanwhile");
+    assert.equal(status(w, tree.root), "");
+  } finally {
+    await w.run(["live", "stop"], at);
+    w.cleanup();
+  }
+});
+
 test("written and left by a strom that ended: refused as before, nothing written; a file changed by hand is not waited for", opts, async () => {
   const x = await offered(CUT_WORK);
   try {
