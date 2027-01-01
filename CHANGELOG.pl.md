@@ -57,7 +57,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   badaniu szybsze. `strom source add` wskazuje teraz źródło, które badanie już ma z tej samej księgi, tego samego
   rodzaju, daty i strony. Bardzo długa notatka osoby nie wstrzymuje już wysyłania zmian z aplikacji Strom. Komunikaty o
   błędach na sparowanym urządzeniu nie pokazują już ścieżek do folderów na komputerze; zamiast folderu badania, na
-  przykład przy pełnym dysku, podają tylko jego nazwę.
+  przykład przy pełnym dysku, podają tylko jego nazwę. Wydarzenie z kropką między słowami opisu lub miejsca („wysoki ·
+  niebieskie oczy”) nie dodaje już osobie dodatkowej notatki przy wysłaniu bez zmian.
 
 ## 1.48.0
 

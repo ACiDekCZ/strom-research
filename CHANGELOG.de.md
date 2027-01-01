@@ -65,6 +65,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   demselben Datum und derselben Seite schon hat. Eine sehr lange Notiz einer Person hält das Senden der Änderungen aus
   der Strom-App nicht mehr auf. Fehlermeldungen auf einem verbundenen Gerät zeigen keine Pfade zu Ordnern des Computers
   mehr; statt des Ordners der Forschung, etwa bei vollem Datenträger, nennen sie nur ihren Namen.
+  Ein Ereignis mit einem Punkt zwischen den Wörtern seiner Beschreibung oder seines Ortes („groß · blaue Augen“) fügt der
+  Person beim Senden ohne Änderung keine zusätzliche Notiz mehr hinzu.
 
 ## 1.48.0
 

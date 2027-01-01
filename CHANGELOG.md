@@ -57,7 +57,8 @@ The changes of each version in short. The full notes and the install lines are o
   on a large research. `strom source add` now names a source the research already has of the same book, kind, date and
   page. A very long note of a person no longer holds up a send from the Strom app. Error messages on a paired device no
   longer show paths of folders on the computer; instead of the research's folder, such as when the disk is full, they
-  say only its name.
+  say only its name. An event with a dot between the words of its description or place ("tall · blue eyes") no longer
+  adds an extra note to the person when sent with no change.
 
 ## 1.48.0
 

@@ -52,6 +52,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   `strom source add` nově připomene pramen, který výzkum už má ze stejné knihy, druhu, data a strany. Velmi dlouhá
   poznámka u osoby už nezdrží odeslání změn z aplikace Strom. Chybová hlášení na spárovaném zařízení už neukazují cesty
   ke složkám na počítači; místo složky výzkumu, třeba při plném disku, uvádějí jen jeho název.
+  Událost, která má ve svém popisu nebo místě tečku mezi slovy („vysoký · modré oči“), už při odeslání beze změny nepřidá
+  k osobě poznámku navíc.
 
 ## 1.48.0
 
