@@ -47,12 +47,15 @@ export function psString(s: string): string {
   const quoted = (run: string) => `'${run.replace(/'/gu, "''")}'`;
   const chars = (run: string) => Array.from({ length: run.length }, (_, i) => `[char]0x${run.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0")}`);
   const said = (part: string) => part.split(/([^\x20-\x7E]+)/u).flatMap((run, i) => (i % 2 === 1 ? chars(run) : [quoted(run)]));
-  const pieces = sayable(s).split(/(\r\n|\n|\r)/u).flatMap((part) => (part === "\r\n" ? ["[char]13", "[char]10"] : part === "\n" ? ["[char]10"] : part === "\r" ? ["[char]13"] : said(part)));
+  const pieces = s.split(/(\r\n|\n|\r)/u).flatMap((part) => (part === "\r\n" ? ["[char]13", "[char]10"] : part === "\n" ? ["[char]10"] : part === "\r" ? ["[char]13"] : said(part)));
   const used = pieces.filter((p) => p !== "''");
   // a string from the first piece on: [char]10 + [char]10 alone would be a number
   if (!used[0]?.startsWith("'")) used.unshift("''");
   return used.length === 1 ? used[0]! : `(${used.join(" + ")})`;
 }
+
+/** The same for a window: it would end its text at a NUL, so the words behind would not be seen. */
+const psSaid = (s: string) => psString(sayable(s));
 
 /**
  * Can this computer show a window of the system to ask in? Not with dialogs off (STROM_NO_DIALOG: a test run, a user who
@@ -79,7 +82,7 @@ export function yesNoCommand(text: DialogText, platform: NodeJS.Platform, env: E
     return { cmd: "osascript", args: ["-e", script], answer: (status, stdout) => status === 0 && stdout.includes(`button returned:${text.yes}`) && !stdout.includes("gave up:true") };
   }
   if (platform === "win32") {
-    const ps = `${WIN_OWNER}$r = [System.Windows.Forms.MessageBox]::Show($f, ${psString(text.question)}, ${psString(text.title)}, 'YesNo', 'Warning', 'Button2'); $f.Dispose(); Write-Output $r`;
+    const ps = `${WIN_OWNER}$r = [System.Windows.Forms.MessageBox]::Show($f, ${psSaid(text.question)}, ${psSaid(text.title)}, 'YesNo', 'Warning', 'Button2'); $f.Dispose(); Write-Output $r`;
     return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", ps], answer: (status, stdout) => (status !== 0 ? undefined : stdout.trim() === "Yes") };
   }
   // Linux and others: only with a desktop and a dialog tool.
@@ -134,7 +137,7 @@ export function choiceCommand(text: ChoiceText, platform: NodeJS.Platform, env: 
   }
   if (platform === "win32") {
     const q = text.keys ? `${text.question}\n\n${text.keys}` : text.question;
-    const ps = `${WIN_OWNER}$r = [System.Windows.Forms.MessageBox]::Show($f, ${psString(q)}, ${psString(text.title)}, '${second ? "YesNoCancel" : "OKCancel"}', 'Warning', 'Button1'); $f.Dispose(); Write-Output $r`;
+    const ps = `${WIN_OWNER}$r = [System.Windows.Forms.MessageBox]::Show($f, ${psSaid(q)}, ${psSaid(text.title)}, '${second ? "YesNoCancel" : "OKCancel"}', 'Warning', 'Button1'); $f.Dispose(); Write-Output $r`;
     return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", ps] };
   }
   if (which("zenity", env)) return { cmd: "zenity", args: ["--question", "--no-markup", "--title", text.title, "--text", text.question, "--ok-label", first.label, "--cancel-label", text.later, ...(second ? ["--extra-button", second.label] : []), "--timeout", String(WAIT_SECONDS)].map(sayable) };
@@ -204,7 +207,7 @@ export function systemNotice(title: string, message: string, ok: string, env: En
 export function noticeCommand(title: string, message: string, ok: string, env: Env, platform: NodeJS.Platform = process.platform, seconds: number = WAIT_SECONDS): { cmd: string; args: string[] } | undefined {
   if (env.STROM_NO_DIALOG === "1") return undefined;
   if (platform === "darwin") return { cmd: "osascript", args: ["-e", `display dialog ${appleString(message)} with title ${appleString(title)} buttons {${appleString(ok)}} default button ${appleString(ok)} with icon note giving up after ${seconds}`] };
-  if (platform === "win32") return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, ${psString(message)}, ${psString(title)}, 'OK', 'Information'); $f.Dispose()`] };
+  if (platform === "win32") return { cmd: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, ${psSaid(message)}, ${psSaid(title)}, 'OK', 'Information'); $f.Dispose()`] };
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return undefined;
   if (which("zenity", env)) return { cmd: "zenity", args: ["--info", "--title", title, "--text", message, "--timeout", String(seconds)].map(sayable) };
   if (which("kdialog", env)) return { cmd: "kdialog", args: ["--title", title, "--msgbox", message].map(sayable) };
@@ -224,7 +227,7 @@ export const NOTICE_CLOSED = "strom:notice-closed";
  */
 export function winNoticeScript(title: string, message: string, dry = false): string {
   const show = dry ? "Write-Output ((@($m.ToCharArray()) | ForEach-Object { [int]$_ }) -join ',')" : `${WIN_OWNER}[void][System.Windows.Forms.MessageBox]::Show($f, $m, $t, 'OK', 'Information'); $f.Dispose()`;
-  return `try { $m = ${psString(message)}; $t = ${psString(title)}; ${show}; Write-Output '${NOTICE_CLOSED}' } catch { exit 1 }\n\n`;
+  return `try { $m = ${psSaid(message)}; $t = ${psSaid(title)}; ${show}; Write-Output '${NOTICE_CLOSED}' } catch { exit 1 }\n\n`;
 }
 
 /**

@@ -10,7 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { NOTICE_CLOSED, noticeByInput, psString, winNoticeScript } from "../../src/core/dialog.ts";
+import { NOTICE_CLOSED, noticeByInput, noticeCommand, psString, winNoticeScript } from "../../src/core/dialog.ts";
 import http from "node:http";
 import { HerePairing } from "../../src/core/herepair.ts";
 import { hereRoutes } from "../../src/core/live-here.ts";
@@ -62,6 +62,15 @@ test("a PowerShell string is one line whatever its words, and says them as they 
     assert.equal(evalPs(e), s, JSON.stringify(s));
     // never a number: two line ends alone are [char]10 + [char]10 = 20 in PowerShell
     assert.match(e, /^\(?'/u, JSON.stringify(s));
+  }
+});
+
+test("Windows: a window says a NUL as its picture, never ends its text at it", () => {
+  const text = "Lhoták\0 z Lhoty";
+  const said = [noticeByInput("Strom", text, "Zavřít", {}, "win32")!.input!, noticeCommand("Strom", text, "Zavřít", {}, "win32")!.args.join(" ")];
+  for (const s of said) {
+    assert.match(s, /\[char\]0x2400/u);
+    assert.doesNotMatch(s, /\[char\]0x0000|\0/u);
   }
 });
 
