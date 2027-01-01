@@ -147,9 +147,9 @@ test("a commit takes the removal of a file and of a folder named, one gone and n
     fs.rmSync(path.join(dir, "Kůň.txt"));
     assert.ok(git.commitAll(dir, "Pryč", ["tools", "Kůň.txt", "nikdy", "zůstane.txt"]));
     assert.deepEqual(git.listFiles(dir, "HEAD", "."), ["zůstane.txt"]);
-    // again: neither known any more, no process to learn it (the two of git add and git write-tree alone, the commit's)
+    // again: neither known any more, no process to learn it (the three of git add, git diff-files — a file replaced meanwhile — and git write-tree alone, the commit's)
     assert.equal(git.commitAll(dir, "Nic", ["tools", "nikdy", "zůstane.txt"]), undefined);
-    assert.equal(processesStarted(() => git.commitAll(dir, "Nic", ["tools", "nikdy", "zůstane.txt"])), 2);
+    assert.equal(processesStarted(() => git.commitAll(dir, "Nic", ["tools", "nikdy", "zůstane.txt"])), 3);
   }));
 
 // Where git's files do not say it as git writes it, git is asked — never an older hash found further on.

@@ -50,7 +50,7 @@ import { phrase } from "../core/phrases.ts";
 import { readJsonLines } from "../core/json.ts";
 import { goesAhead, lacksImages, rankTasks, waitsForArchive, waitsForDecision, type Ranked } from "../core/queue.ts";
 import { clockUp, stamp } from "../core/net.ts";
-import { retryAt } from "../core/putoff.ts";
+import { imagesAside, retryAt } from "../core/putoff.ts";
 import { afterNoBrowser, afterSilence, browserOff, silentForPerson, underQuestion, type AfterTry } from "../core/putaside.ts";
 import type { Asleep } from "../core/leftalone.ts";
 import { joiningHypotheses, offTree } from "../core/kin.ts";
@@ -486,7 +486,7 @@ function laterByHand(tree: Tree, t: Task, ctx: Context): string | undefined {
   const shared = ctx.settings.shared()?.value;
   const missing = inboxState(tree, shared, t)?.missing ?? awaitedMissing(tree, t, w.want ?? []);
   if (!missing.length) return undefined;
-  const url = pageToSave(tree, t.postponed!, missing[0]!);
+  const url = pageToSave(tree, imagesAside(t)!, missing[0]!);
   const dir = `${shared ? ctx.display(path.join(shared, "inbox", w.folder)) : `inbox/${w.folder}`}${path.sep}`;
   return phrase(tree.lang, url ? "browser.later.hand" : "browser.later.hand.folder", { images: runs(missing), dir, ...(url ? { url } : {}) });
 }
@@ -660,6 +660,10 @@ function putAside(tree: Tree, id: string, next: (t: Task) => Task, why: string):
   const verb = task.state === "waiting" ? "wait" : "park";
   return update<Task>(tree, id, "task", () => task, { op: `task.${verb}`, summary: `${id} ${verb}: ${why}`, reason: task.waitingOn ?? task.parkedReason });
 }
+
+/** Of the images a task is to wait for, those registered already that count as saved. */
+const savedAlreadySaid = (book: string, ns: number[]): string | undefined =>
+  ns.length ? `image${ns.length > 1 ? "s" : ""} ${runs(ns)} of ${book} registered already: counted saved — a sharper copy of ${ns.length > 1 ? "them" : "it"} asked for: the same command with --again` : undefined;
 
 /** The same for the agent: when it goes on, and that nobody is asked. */
 const putAsideSaid = (x: AfterTry, back: string): string => `put aside until ${againSaid(Date.parse(x.until))}, then tried again by itself (tries so far: ${x.tries})${back} — nothing for the user, nobody is asked; other work, else close the session`;
@@ -2497,10 +2501,13 @@ register(
       }
       // an archive's images only through the browser, the agent has none (strom's own finding): under the archive's
       // question, which the person sees only once the tries of more than a day are gone
-      const quiet = b && task && decision.awaitsPermission && task.state !== "done" ? askQuietUntil(ctx.env, decision.awaitsPermission.hosts, permissionQuestions(ctx.env)) : undefined;
+      const quiet = b && task && decision.awaitsPermission && !awaits?.again && task.state !== "done" ? askQuietUntil(ctx.env, decision.awaitsPermission.hosts, permissionQuestions(ctx.env)) : undefined;
       if (quiet !== undefined) {
         const t = putAside(tree, id, (was) => ({ ...underQuestion(tree, { ...was, ...(awaits ? { awaits, waitingOn: on } : {}) } as Task, decision.awaitsPermission!), ...where }), `no browser for the agent at ${decision.awaitsPermission!.hosts.join(", ")}`);
-        return { text: lines(written(tree), `${id} put aside: its images come only through the agent's browser, and it has none now — back by itself once it has one; the user is asked only after ${againSaid(quiet)}. Other work, else close the session`), data: { task: t } };
+        // (its folder is there: the person may save them by hand meanwhile)
+        const home = ctx.settings.shared()?.value;
+        if (awaits && home && !tree.dryRun) fs.mkdirSync(path.join(home, "inbox", awaits.folder), { recursive: true });
+        return { text: lines(written(tree), savedAlreadySaid(b!.id, registeredAsked), `${id} put aside: its images come only through the agent's browser, and it has none now — back by itself once it has one; the user is asked only after ${againSaid(quiet)}. Other work, else close the session`), data: { task: t } };
       }
       // the agent was let work there and leaves it to the person: theirs until they sign anew (core/signedwait.ts)
       const tried = task ? triedAt(tree, { ...task, state: "waiting", waitingOn: on, wait, awaits, awaitsCheck } as Task, ctx.settings.shared()?.value) : undefined;
@@ -2572,7 +2579,7 @@ register(
           again.length
             ? `image${again.length > 1 ? "s" : ""} ${awaits.again} of ${b!.id} registered already: waited for as a sharper copy — counted missing until one comes (the person's file under its number: the whole scan sharper, or a part of it zoomed in — taken as such, nothing to set aside or answer)`
             : undefined,
-          savedAlready.length ? `image${savedAlready.length > 1 ? "s" : ""} ${runs(savedAlready)} of ${b!.id} registered already: counted saved — a sharper copy of ${savedAlready.length > 1 ? "them" : "it"} asked for: the same command with --again` : undefined,
+          savedAlreadySaid(b!.id, savedAlready),
           `the user saves images ${awaits.images} of ${b!.id} into ${shown}, each named by its number (${parseImageList(awaits.images)![0]}.jpg; the number in the name is enough, __${String(parseImageList(awaits.images)![0]).padStart(4, "0")}.jpg; named otherwise, they are taken by their order when as many as asked for; named by their entries, 001-004.jpg, or as many otherwise: in the folder's order once nothing was saved for ${quietMinutes(tree.env)} minutes, and the task comes back to tell which is which by the content)`,
           `once all of them are saved the task comes back by itself — as they are saved while the bridge runs, else at the next session's start (strom media add --inbox --waiting takes them now); a part of them, it waits on and says which are missing, and once nothing was saved for ${quietMinutes(tree.env)} minutes it comes back with what came and what is missing (a scan on the boundary of two years is one scan); the user sees it in strom's menu (What waits) and the Strom app`,
           // an archive only a person's browser goes to: what the agent's own browser would do there (spec 048 K5.2)

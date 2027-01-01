@@ -487,14 +487,15 @@ register(
         }
       }
       let finished: { task: Task; said: string[] } | undefined;
-      // its task waits for the person, or for images the browser held back: it stays so, --done says what the session did (spec 211 U4)
+      // its task waits for the person, or for images the browser held back, or lies put aside over what did not go just
+      // now (core/putaside.ts): it stays so, --done says what the session did (spec 211 U4)
       let stays: Task | undefined;
       if (done) {
         if (!s.task) throw new UsageError(`${s.id} has no task to close`, { hint: 'strom session close --summary "…" --next "…"' });
         // checked before anything is written: a close that needs more fails whole
         if (!String(opts.next ?? "").trim()) throw new UsageError("closing needs --next", { hint: 'e.g. --next "marriage of Josef ~1898 in B0002"' });
         const t = requireRecord<Task>(tree, s.task, "task");
-        if (waitsForPerson(tree, t)) stays = t;
+        if (waitsForPerson(tree, t) || (t.state === "parked" && t.putOff)) stays = t;
         else if (t.state !== "done") finished = finishTask(tree, t.id, done, csvOpt(opts.produced));
       }
       const alsoDone = also.map((id) => finishTask(tree, id, `fulfilled in ${s.id}${s.task ? ` (${s.task})` : ""}: ${alsoResult}`, csvOpt(opts.produced)));

@@ -69,11 +69,11 @@ test("the places off the map are said by the session close of a conversation, ne
     const run = await close("run-1", "script");
     assert.match(run, /exported by strom run/);
     assert.doesNotMatch(run, /for the map|without coordinates|Horní Lhota/);
-    assert.match(run, new RegExp(`${task} waits for a connected browser`));
+    assert.match(run, new RegExp(`${task}: .*put aside, tried again by itself`));
     await w.ok(["task", "wake", task]);
     const talk = await close("talk-1");
     assert.match(talk, /· for the map — places of facts without coordinates \(\d+\):\n[\s\S]*Horní Lhota/);
-    assert.match(talk, new RegExp(`${task} waits for a connected browser`));
+    assert.match(talk, new RegExp(`${task}: .*put aside, tried again by itself`));
   } finally {
     w.cleanup();
   }

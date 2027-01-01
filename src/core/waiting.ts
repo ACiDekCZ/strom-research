@@ -19,6 +19,7 @@
 // too, as what the decision touches, yet each task one item at most.
 
 import { asideFiles, awaitedMissing, inboxState, inboxWaitOf, type AsideFile, type InboxState } from "./inboxwait.ts";
+import { imagesAside } from "./putoff.ts";
 import { pageToSave } from "./imagepages.ts";
 import { bookOfTask } from "./books.ts";
 import fs from "node:fs";
@@ -482,7 +483,7 @@ function inboxJson(tree: Tree, t: Task, st: InboxState): Record<string, unknown>
     ...(want ? { want } : { next }),
     missing: missing.slice(0, 50),
     ...(title.length ? { book: title.length > 120 ? `${title.slice(0, 119).join("")}…` : title.join("") } : {}),
-    ...((images) => (images ? { images } : {}))(t.awaits?.images ?? (t.state === "parked" ? t.postponed?.images : undefined)),
+    ...((images) => (images ? { images } : {}))(t.awaits?.images ?? imagesAside(t)?.images),
   };
 }
 
@@ -504,7 +505,7 @@ function byHandSaid(t: Task, kind: WaitKind, url: string | undefined, hands: () 
 export function laterItem(tree: Tree, t: Task, shared: string | undefined): Record<string, unknown> | undefined {
   const wait = inboxWaitOf(tree, t);
   if (!wait?.later) return undefined;
-  const p = t.postponed!;
+  const p = imagesAside(t)!;
   const as: Task = { ...t, state: "waiting", awaits: { recordset: p.recordset, images: p.images, folder: wait.folder } };
   const inbox = inboxOf(tree, shared, t);
   const first = inbox?.missing[0] ?? awaitedMissing(tree, t, wait.want ?? [])[0] ?? wait.want?.[0];

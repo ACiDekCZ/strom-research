@@ -20,6 +20,8 @@ import { appendMetric } from "../../src/core/metrics.ts";
 import type { Session, Task } from "../../src/core/model.ts";
 import { runner } from "./save-postponed.helpers.ts";
 import { ask } from "./handover-app.helpers.ts";
+import { encodeJpeg } from "../../src/image/jpeg-encode.ts";
+import { page } from "../scanpages.ts";
 
 const opts = { skip: !hasGit };
 const AGENT = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "lhotak-hleda" };
@@ -160,6 +162,44 @@ test("no browser for the agent at all: the archive's one question kept and not s
     assert.equal(task("T0001").state, "open");
     assert.deepEqual(asked(), []);
     assert.deepEqual(loadArchives(w.env).pending, []);
+  });
+});
+
+test("images asked for while the agent has no browser: put aside, and the person may save them by hand meanwhile — told with its number (later, GET waiting/<T>), taken from its folder, the task back", opts, async () => {
+  await lab({ browser: false }, async ({ w, task, asked }) => {
+    await w.ok(["task", "wait", "T1", "--images", "B1:5", "--on", "snímek 5 křtů Lhoty"], { env: AGENT });
+    const url = ((await w.ok(["live", "start", "--json"])).json as { url: string }).url;
+    try {
+      const q = (await notBusy(() => ask("GET", `${url}/queue?state=parked`))).json as { items: { id: string; later?: unknown }[] };
+      const p = task("T0001").putOff!;
+      assert.deepEqual(q.items.find((x) => x.id === "T0001")!.later, { at: p.until, tries: 0, since: p.since, recordset: "B0001", images: "5", says: task("T0001").parkedReason });
+      const one = (await notBusy(() => ask("GET", `${url}/waiting/T0001`))).json as { item: { id: string; kind: string; inbox: { missing: number[] } } };
+      assert.deepEqual([one.item.id, one.item.kind, one.item.inbox.missing], ["T0001", "images", [5]]);
+    } finally {
+      await w.ok(["live", "stop"]);
+    }
+    assert.deepEqual(asked(), [], "nobody asked");
+    const file = path.join(w.home, "shared", "inbox", task("T0001").awaits!.folder, "5.jpg");
+    fs.writeFileSync(file, encodeJpeg(page(5, 600, 800), 80));
+    const old = new Date(Date.now() - 600_000);
+    fs.utimesSync(file, old, old);
+    const r = await w.ok(["media", "add", "--inbox", "--waiting"], { env: { STROM_DOWNLOAD_WAIT_MS: "0" } });
+    assert.match(r.out, /back in the queue: T0001/);
+    assert.deepEqual([task("T0001").state, task("T0001").awaits, task("T0001").awaitsPermission, task("T0001").putOff], ["open", undefined, undefined, undefined]);
+  });
+});
+
+test("an agent whose browser strom does not keep: none comes by itself — the images are the person's at once, as before; a task put aside under another agent goes over to them", opts, async () => {
+  await lab({ browser: false }, async ({ w, task, tree, asked }) => {
+    await w.ok(["task", "wait", "T1", "--images", "B1:5", "--on", "snímek 5 křtů Lhoty"], { env: AGENT });
+    assert.equal(task("T0001").state, "parked");
+    await w.ok(["config", "set", "agent", "grok"]);
+    settlePutOff(tree());
+    assert.deepEqual([task("T0001").state, task("T0001").waitingOn], ["waiting", "snímek 5 křtů Lhoty"]);
+    assert.equal(asked().filter((x) => x.startsWith("question")).length, 1, asked().join());
+    const r = await w.ok(["task", "wait", "T2", "--images", "B2:7", "--on", "snímek 7 oddaných Lhoty"]);
+    assert.doesNotMatch(r.out, /put aside/);
+    assert.equal(task("T0002").state, "waiting");
   });
 });
 

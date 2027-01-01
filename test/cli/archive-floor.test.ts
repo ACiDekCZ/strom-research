@@ -144,8 +144,8 @@ test("What waits and the Strom app ask once; an agent cannot answer (exit 4, not
     const link = await w.run(["link", "open", `strom-research://archive?tree=${id}&host=www.mza.cz`], { tty: true, answers: ["0", ""] });
     assert.match(link.out, /Moravský zemský archiv \(Acta Publica\) – co platí\?\n {2}\[1\] {2}Ponechat „snímky jen ručně“ – už se neptat\n {2}\[2\] {2}Podle podmínek archivu: archiv pouští automatické nástroje jen přes prohlížeč člověka[^\n]*\n\n {2}\[0\] {2}Zpět – nic se nemění/);
     assert.equal(fs.readFileSync(archivesFile(w.env), "utf8"), before, "0: nothing changed");
-    // the person in What waits: 3 · 1 the archive · 1 the question · 2 as its terms
-    const menu = await w.run([], { tty: true, answers: ["3", "1", "1", "2", "0", "0", "0", "0"] });
+    // the person in What waits: 3 · 1 the archive (its one question) · 2 as its terms
+    const menu = await w.run([], { tty: true, answers: ["3", "1", "2", "0", "0", "0", "0"] });
     assert.match(menu.out, /✓ Moravský zemský archiv \(Acta Publica\): podle podmínek archivu – archiv pouští automatické nástroje jen přes prohlížeč člověka/);
     assert.deepEqual([rec(w).floor, rec(w).floorBy, rec(w).way], ["restricted", "person", "browser"]);
     // strom run's level (no downloader) and the Chrome hook agree now: through the person's browser
@@ -254,7 +254,7 @@ test("held by a downloader or by the research's record of the archive: no questi
   }
 });
 
-test("only what the milder level opens comes back: without the agent's browser the images by hand keep waiting; with it the task goes back to the queue — a check of a site never", opts, async () => {
+test("only what the milder level opens comes back: without the agent's browser the task stays put aside until it has one; with it the task goes back to the queue — a check of a site never", opts, async () => {
   for (const ready of [false, true]) {
     const w = await reporter();
     try {
@@ -265,7 +265,7 @@ test("only what the milder level opens comes back: without the agent's browser t
       const r = await w.run(["allow", "archive", "www.mza.cz", "--level", "restricted"], { tty: true });
       assert.equal(r.code, 0, r.out + r.err);
       const state = async (id: string) => (await w.ok(["task", "show", id, "--json"])).json.task.state as string;
-      assert.equal(await state("T1"), ready ? "open" : "waiting", `browser ready ${ready}: ${r.out}`);
+      assert.equal(await state("T1"), ready ? "open" : "parked", `browser ready ${ready}: ${r.out}`);
       assert.equal(await state("T2"), "waiting", "a check waits for the person's own answer");
       if (ready) assert.match(r.out, /T0001/);
       else assert.doesNotMatch(r.out, /T0001/);

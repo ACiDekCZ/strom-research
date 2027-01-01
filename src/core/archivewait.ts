@@ -25,7 +25,7 @@ import { now, newerTree, Tree } from "./tree.ts";
 import { isArchive } from "./mode.ts";
 import { webDomain } from "./metrics.ts";
 import { collectFiles } from "./media.ts";
-import { archivesMode, loadArchives, pendingQuestions, questionHosts, troubleStands, updateArchives, type PendingQuestion } from "./terms.ts";
+import { archivesMode, browserOfAsked, loadArchives, pendingQuestions, questionHosts, troubleStands, updateArchives, type PendingQuestion } from "./terms.ts";
 import { Settings } from "./config.ts";
 import { allSaves, heldBack } from "./browser.ts";
 import { bare } from "./putoff.ts";
@@ -91,12 +91,13 @@ export function stillAsked(env: Env, host: string, qs: PendingQuestion[] = permi
 /**
  * Until when a question about a missing browser is not the person's yet (ms) — as long as the tries of browser.again
  * take, from the first time it was met (core/putaside.ts): strom looks for the browser itself meanwhile, most of it is
- * over by then. Any other question, and one whose time came: undefined.
+ * over by then. Any other question, one whose time came, and one of an agent whose browser strom does not keep (none
+ * ever comes by itself: the person's at once): undefined.
  */
 export function quietUntil(env: Env, q: PendingQuestion, now = Date.now()): number | undefined {
   if (q.trouble?.kind !== "browser") return undefined;
   const until = Date.parse(q.at) + new Settings(env, {}).saveAgainMinutes().reduce((sum, m) => sum + m, 0) * 60_000;
-  return until > now ? until : undefined;
+  return until > now && browserOfAsked(env, q.trouble) !== "agent-without-browser" ? until : undefined;
 }
 
 /** Until when every question these hosts wait for is one the person is not asked yet (quietUntil): undefined when one is asked, or none waits. */

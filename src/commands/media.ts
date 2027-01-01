@@ -37,7 +37,7 @@ import { makeThumb, THUMB_SIZES } from "../core/thumbs.ts";
 import { batchPath } from "../core/batches.ts";
 import { fileBy, handFiles, heldImage, heldSaid, taskForFile, taskPeople } from "../core/taskfiles.ts";
 import { savedImageOf } from "../core/savednames.ts";
-import { awaitsNextTry } from "../core/putoff.ts";
+import { awaitsNextTry, imagesAside } from "../core/putoff.ts";
 import { againPending, askedOf, numberForTasks, waitedFirst, awaitedMissing, oldCopies, askedNow, bookFolders, bookTimes, folderFiles, handedImages, inboxState, inboxWaitOf, inboxWaits, numberBookFiles, numberFiles, numbersForTask, registeredImages, type Numbered, SETTLE_MS, unsettled, webWaitBook, DOWNLOADING, folderBusy, STALLED_MS, asideFiles, type AsideFile, type InboxWait } from "../core/inboxwait.ts";
 import { pictureKind } from "../image/index.ts";
 import { tiffPageAlone, tiffPages } from "../image/tiff.ts";
@@ -196,7 +196,7 @@ export function wakeWaiting(tree: Tree, recordset: string, count: number, o: { e
   // are what it waited for)
   const wakes = (t: Task, b: string) => {
     // put aside until its images are tried again (core/saveagain.ts), and they are here already: nothing to try
-    if (t.state === "parked") return t.postponed?.recordset === b;
+    if (t.state === "parked") return imagesAside(t)?.recordset === b;
     if (t.awaits) return t.awaits.recordset === b;
     const kind = waitKindOf(t);
     if (kind === "check" || t.awaitsCheck) return false;
@@ -207,8 +207,8 @@ export function wakeWaiting(tree: Tree, recordset: string, count: number, o: { e
   if (count) {
     const have = registeredImages(tree, recordset);
     const pending = againPending(tree);
-    for (const t of tree.list<Task>("task").filter((t) => (t.state === "waiting" || (t.state === "parked" && !!t.postponed)) && t.id !== o.except && wakes(t, recordset))) {
-      const asked = t.state === "parked" ? t.postponed!.images : t.awaits?.images;
+    for (const t of tree.list<Task>("task").filter((t) => (t.state === "waiting" || awaitsNextTry(t)) && t.id !== o.except && wakes(t, recordset))) {
+      const asked = t.state === "parked" ? imagesAside(t)!.images : t.awaits?.images;
       const want = asked ? (parseImageList(asked) ?? []) : [];
       // a part of the images asked for: it waits on for the rest (one saved once more: for its new copy)
       if (awaitedMissing(tree, t, want, { have, pending }).length) continue;
@@ -1609,7 +1609,7 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
       { hint: `strom media save ${t.id} --image ${list} --recordset ${several.length ? several.map((x) => x.id).join("|") : "B…"} --at <their pages>` },
     );
   }
-  if (t.state === "done" || t.state === "parked" || (t.state === "waiting" && (!w || w.recordset !== b.id)))
+  if (t.state === "done" || (t.state === "parked" && t.putOff?.why !== "browser") || ((t.state === "waiting" || t.state === "parked") && (!w || w.recordset !== b.id)))
     throw new UsageError(`${t.id} is ${t.state}${t.state === "waiting" ? ` — for ${waitKindOf(t) === "images" && w ? `images of ${w.recordset}` : "something else"}` : ""}: images of ${b.id} are saved for a task that works in it`, { hint: `strom task show ${t.id}` });
   const registered = registeredImages(tree, b.id);
   let already = ns.filter((n) => registered.has(n));
@@ -2940,7 +2940,7 @@ register(
           { hint: `strom media save ${t.id} --image ${n} --recordset ${several.length ? several.map((x) => x.id).join("|") : "B…"} --at <the archive's page of it>` },
         );
       }
-      if (t.state === "done" || t.state === "parked" || (t.state === "waiting" && (!w || w.recordset !== b.id)))
+      if (t.state === "done" || (t.state === "parked" && t.putOff?.why !== "browser") || ((t.state === "waiting" || t.state === "parked") && (!w || w.recordset !== b.id)))
         throw new UsageError(`${t.id} is ${t.state}${t.state === "waiting" ? ` — for ${waitKindOf(t) === "images" && w ? `images of ${w.recordset}` : "something else"}` : ""}: an image of ${b.id} is saved for a task that works in it`, { hint: `strom task show ${t.id}` });
       const again = registeredImages(tree, b.id).has(n);
       const atArg = String(opts.at ?? "").trim() ? shellArg(String(opts.at).trim()) : "<the archive's page of it>";

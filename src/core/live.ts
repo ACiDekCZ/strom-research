@@ -1881,7 +1881,7 @@ import { decidedAsk, decidedPage } from "./decidedlist.ts";
 import { allDecidedByAgent, decidedItem, decidedStatus, DECIDED_MAX, LIST_MAX as REVIEW_LIST_MAX, markedTasks, queueMark, reviewItem, reviewRev, reviewStatus, waitingForReview } from "./taskreview.ts";
 import { AUDIT_TYPES, REPORTS_LISTED, decisionsOf, findingView, healthRev, isAuditType, isFindingId, isReportId, listReports, readReport, runInfo, scopeOf, type HealthScope } from "./audit.ts";
 import { wakeSettled } from "./archivewait.ts";
-import { retryAt } from "./putoff.ts";
+import { imagesAside, retryAt } from "./putoff.ts";
 import { settlePutOff } from "./putaside.ts";
 import { resumeStoppedSaves } from "./retry.ts";
 import { settleConsentSaves } from "./signedsave.ts";
@@ -4204,7 +4204,8 @@ function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, fil
 function laterPart(t: Task): Pick<QueueItem, "later"> {
   const at = retryAt(t);
   const p = t.postponed ?? t.putOff;
-  const images = t.postponed ? { recordset: t.postponed.recordset, images: t.postponed.images } : {};
+  const aside = imagesAside(t);
+  const images = aside ? { recordset: aside.recordset, images: aside.images } : {};
   return at === undefined || !p ? {} : { later: { at: new Date(at).toISOString(), tries: p.tries, since: p.since, ...images, says: t.parkedReason ?? "" } };
 }
 

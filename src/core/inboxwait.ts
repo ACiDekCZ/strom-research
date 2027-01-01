@@ -43,7 +43,7 @@ import { entriesOf, sheetNamed, type Entries } from "./scannames.ts";
 import { settlesAt } from "./inboxsettle.ts";
 import { scanMemo, scannedFiles, scannedNames, statOf } from "./inboxscan.ts";
 import { DOWNLOADING, STALLED_MS } from "./downloading.ts";
-import { awaitsNextTry } from "./putoff.ts";
+import { awaitsNextTry, imagesAside } from "./putoff.ts";
 import { isHanded } from "./handover.ts";
 export { DOWNLOADING, STALLED_MS };
 import { allSaves, type SaveRecord } from "./browser.ts";
@@ -85,8 +85,9 @@ export function webWaitBook(tree: Tree, t: Task): RecordSet | undefined {
 /** What a task waits for in the shared inbox, if it does. */
 export function inboxWaitOf(tree: Tree, t: Task): InboxWait | undefined {
   if (awaitsNextTry(t)) {
-    const b = isHanded(t) ? undefined : tree.get<RecordSet>(t.postponed!.recordset);
-    return b && !b.retracted ? { task: t.id, recordset: b.id, folder: inboxFolderFor(b), want: parseImageList(t.postponed!.images) ?? [], by: "images", later: true } : undefined;
+    const p = imagesAside(t)!;
+    const b = isHanded(t) ? undefined : tree.get<RecordSet>(p.recordset);
+    return b && !b.retracted ? { task: t.id, recordset: b.id, folder: t.awaits?.folder ?? inboxFolderFor(b), want: parseImageList(p.images) ?? [], by: "images", later: true } : undefined;
   }
   if (t.state !== "waiting") return undefined;
   if (t.awaits) return { task: t.id, recordset: t.awaits.recordset, folder: t.awaits.folder, want: parseImageList(t.awaits.images) ?? [], by: "images" };
@@ -140,8 +141,8 @@ export function awaitedMissing(tree: Tree, task: Task | string, want: readonly n
  * were to be saved once more (strom media save --again), their new copy did not come.
  */
 export function oldCopies(tree: Tree, t: Task, have: ReadonlySet<number>): number[] {
-  if (!awaitsNextTry(t)) return [];
-  const p = t.postponed!;
+  const p = awaitsNextTry(t) ? t.postponed : undefined;
+  if (!p) return [];
   const here = (parseImageList(p.images) ?? []).filter((n) => have.has(n));
   if (!here.length) return [];
   const came = new Set(tree.list<Media>("media").filter((m) => !m.retracted && m.recordset === p.recordset && m.created >= p.since).map((m) => m.image));

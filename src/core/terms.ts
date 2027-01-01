@@ -55,7 +55,7 @@ import { coversOf, shortAnswer, signedOf, signState, type Lapsed, type Paused, t
 import type { ConnectorManifest } from "./connector.ts";
 import type { RecordSet, Repository } from "./model.ts";
 import type { Tree } from "./tree.ts";
-import { browserState } from "./browserhelp.ts";
+import { browserState, type BrowserState } from "./browserhelp.ts";
 import { detectAgent } from "./which.ts";
 
 /** The levels, from the most strom does by itself to the least. */
@@ -463,14 +463,18 @@ export function troubleStands(env: Env, store: ArchivesStore, q: PendingQuestion
   if (archivesMode(env) === "manual" && !rec.way) return false;
   // by hand for a reason of its own since (strom's list said more): no browser to connect nor to log in with there
   if (!rec.way && handByList(env, q.host)) return false;
-  if (x.kind !== "browser") return true;
+  return x.kind !== "browser" || browserOfAsked(env, x) !== "ready";
+}
+
+/** The browser of the agent that works in the research a question about a missing browser comes from, as it is now. */
+export function browserOfAsked(env: Env, x: Pick<Trouble, "root">): BrowserState {
   let config: Tree["config"] | undefined;
   try {
     config = x.root ? readJsonIfExists<Tree["config"]>(path.join(x.root, "strom.json")) : undefined;
   } catch {
     // the research cannot be read now: the person's own setting of the agent
   }
-  return browserState(env, detectAgent(env) ?? new Settings(env, {}).agent(config).value, x.root).state !== "ready";
+  return browserState(env, detectAgent(env) ?? new Settings(env, {}).agent(config).value, x.root).state;
 }
 
 /** Which refusal a question is about: the host, and until when strom leaves it alone. */

@@ -12,9 +12,18 @@ export function timeUp(t: Pick<Task, "parkedUntil" | "postponed" | "putOff">, to
   return at !== undefined ? at <= now : t.parkedUntil <= today;
 }
 
-/** Whether it lies put aside over images its agent's browser did not save: the person may save them by hand meanwhile. */
-export function awaitsNextTry(t: Pick<Task, "state" | "postponed" | "retracted">): boolean {
-  return t.state === "parked" && !!t.postponed && !t.retracted;
+/**
+ * The images a task lies put aside over: those its agent's browser did not save, or those it asked for while the agent
+ * had no browser (core/putaside.ts). Undefined: put aside over none, or not put aside.
+ */
+export function imagesAside(t: Pick<Task, "state" | "postponed" | "putOff" | "awaits">): Pick<NonNullable<Task["postponed"]>, "recordset" | "images" | "at"> | undefined {
+  if (t.state !== "parked") return undefined;
+  return t.postponed ?? (t.putOff ? t.awaits : undefined);
+}
+
+/** Whether it lies put aside over images (imagesAside): the person may save them by hand meanwhile. */
+export function awaitsNextTry(t: Pick<Task, "state" | "postponed" | "putOff" | "awaits" | "retracted">): boolean {
+  return !!imagesAside(t) && !t.retracted;
 }
 
 /** When it is tried again (ms): of a task put aside over its images or over what did not go just now — its day another's since, none. */
