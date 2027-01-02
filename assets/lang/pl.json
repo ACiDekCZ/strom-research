@@ -6480,6 +6480,7 @@
   "ui.error.history.delete.yes.hint": "usunąć naraz bez pytania: {set}",
   "ui.error.tree.git-damaged": "historia (git) badania jest uszkodzona: nic nie zapisano",
   "ui.error.tree.git-damaged.hint": "strom verify   (szczegóły)\npo przejrzeniu zapisów we własnym terminalu: strom seal accept",
+  "ui.error.tree.git-damaged.object.hint": "brakuje jednego jej pliku albo jest on uszkodzony: {file}\nprzywrócić z kopii zapasowej komputera tylko ten plik (nigdy cały folder .git), potem uruchomić polecenie ponownie",
   "ui.error.seal.other-key": "badanie „{name}” jest na tym komputerze zapieczętowane dwoma kluczami strom (strom z aplikacji i z terminala, każdy z własnymi ustawieniami): nic nie zapisano",
   "ui.error.seal.other-key.hint": "połączyć we własnym terminalu: {set} – nigdy strom repair, który cofnąłby tę pracę",
   "ui.check.otherkey": "zapieczętowane dwoma kluczami strom na tym komputerze (strom z aplikacji i z terminala): zapisy obu pochodzą od strom",

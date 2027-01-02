@@ -2326,6 +2326,11 @@ function rebuiltAt(tree: Tree, head: string, only?: Set<string>): Snapshot | und
       writeInto(path.join(dir, file), text);
     }
     return snapshotOfTree(Tree.open(dir, tree.env));
+  } catch (e) {
+    // a record of that state git reads, but not as it was written: said so, never as whatever the export failed of
+    const object = git.alteredAt(tree.root, head, ["strom.json", ...EXPORTED.map((d) => `data/${d}`)]);
+    if (object) throw git.damagedError(object, [e instanceof Error ? e.message : String(e)]);
+    throw e;
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

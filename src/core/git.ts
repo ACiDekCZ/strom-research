@@ -427,7 +427,36 @@ export function runGitLater(cwd: string, args: string[], timeoutMs = 60_000): Pr
 /** A git that failed: interrupted, refused writing into the research (git.unwritable), or its own words. */
 function gitFailed(cwd: string, args: string[], r: GitResult, what = `git ${args[0]}`, kept?: LockKept): StromError {
   const said = r.stderr.trim() || r.stdout.trim();
-  return gitInterrupted(args, r) ?? (gitRefusedWords(said) ? gitUnwritable(gitRefusedWhere(cwd, said), said) : indexLocked(said) ? indexLockedError(what, said, kept) : new StromError(`${what} failed: ${said}`));
+  return gitInterrupted(args, r) ?? (gitRefusedWords(said) ? gitUnwritable(gitRefusedWhere(cwd, said), said) : indexLocked(said) ? indexLockedError(what, said, kept) : (damageSaid(cwd, said) ?? new StromError(`${what} failed: ${said}`)));
+}
+
+/** git's words of an object of the history it cannot read (never of a commit asked for that was never there: "bad object <hash>"). */
+const DAMAGE_WORDS = /corrupt loose object|\bis corrupt\b|object file \S+ is empty|bad (?:tree )?object HEAD\b|error: invalid object \d+|unable to unpack [0-9a-f]{40}|unable to read (?:tree|sha1 file|[0-9a-f]{40})/u;
+
+/** A git that failed over its own history, said as that with the person's way; undefined: it failed of something else. */
+function damageSaid(cwd: string, said: string): StromError | undefined {
+  if (!DAMAGE_WORDS.test(said)) return undefined;
+  const object = /\b([0-9a-f]{40}|[0-9a-f]{64})\b/u.exec(said)?.[1] ?? /objects\/([0-9a-f]{2}\/[0-9a-f]{38,62})\b/u.exec(said)?.[1]?.replace("/", "");
+  if (damaged(cwd)) return damagedError(undefined, [said]);
+  return object ? damagedError(object, [said]) : undefined;
+}
+
+/**
+ * The research's git history cannot be read. Its last state as a whole (damaged): strom repair has nothing to put back;
+ * the person, having looked the records over, accepts the research as it is (strom seal accept), in their terminal.
+ * One `object` of it alone: accepting would change nothing — that one file is put back (never the whole .git from a
+ * backup: what was written since would be gone from the history).
+ */
+export function damagedError(object?: string, details?: string[]): StromError {
+  const file = object && `.git/objects/${object.slice(0, 2)}/${object.slice(2)}`;
+  return new StromError("the history (git) of the research is damaged — nothing written", {
+    hint: file
+      ? `one file of it is missing or damaged: ${file}\nthe user puts that one file back from a backup of the computer (never the whole .git), then run the command again`
+      : "strom verify   (details)\nonce the user looked the records over, the user runs in their terminal: strom seal accept   (an agent never runs it)",
+    code: "tree.git-damaged",
+    ...(file ? { hintCode: "tree.git-damaged.object", params: { file } } : {}),
+    ...(details ? { details } : {}),
+  });
 }
 
 /** git refused because its index is locked ("Unable to create '…/index.lock': File exists"). */
@@ -989,6 +1018,18 @@ export function blobsAt(dir: string, rev: string, folders: string[]): ReadonlyMa
   }
   if (key !== undefined) blobsSaid = { key, blobs: out };
   return out;
+}
+
+/** The first object of these files of a commit that is missing or not what its name says (its bytes are others); undefined: all as they were. */
+export function alteredAt(dir: string, rev: string, files: string[]): string | undefined {
+  const blobs = blobsAt(dir, rev, files);
+  if (!blobs) return undefined;
+  const texts = showFiles(dir, rev, [...blobs.keys()]);
+  for (const [file, blob] of blobs) {
+    const text = texts.get(file);
+    if (blob.length === 40 && (text === undefined || blobName(Buffer.from(text, "utf8")) !== blob)) return blob;
+  }
+  return undefined;
 }
 
 /**

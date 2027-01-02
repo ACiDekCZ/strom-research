@@ -6480,6 +6480,7 @@
   "ui.error.history.delete.yes.hint": "auf einmal ohne Frage löschen: {set}",
   "ui.error.tree.git-damaged": "die Geschichte (git) der Forschung ist beschädigt: nichts geschrieben",
   "ui.error.tree.git-damaged.hint": "strom verify   (Einzelheiten)\nnach Durchsicht der Einträge in einem eigenen Terminal: strom seal accept",
+  "ui.error.tree.git-damaged.object.hint": "eine Datei davon fehlt oder ist beschädigt: {file}\nnur diese eine Datei aus einer Sicherung des Computers zurückholen (nie den ganzen Ordner .git), dann den Befehl erneut ausführen",
   "ui.error.seal.other-key": "die Forschung „{name}“ ist auf diesem Computer mit zwei Schlüsseln von strom versiegelt (strom aus einer App und aus einem Terminal, jedes mit eigenen Einstellungen): nichts wurde geschrieben",
   "ui.error.seal.other-key.hint": "vereinen in einem eigenen Terminal: {set} – nie strom repair, das würde diese Arbeit rückgängig machen",
   "ui.check.otherkey": "mit zwei Schlüsseln von strom auf diesem Computer versiegelt (strom aus einer App und aus einem Terminal): was beide schrieben, ist von strom",

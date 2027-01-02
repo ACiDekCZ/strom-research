@@ -5628,6 +5628,7 @@ export const UI = {
   "ui.error.history.delete.yes.hint": "deleted at once without the question: {set}",
   "ui.error.tree.git-damaged": "the history (git) of the research is damaged: nothing written",
   "ui.error.tree.git-damaged.hint": "strom verify   (details)\nonce the records are looked over, in a terminal of one's own: strom seal accept",
+  "ui.error.tree.git-damaged.object.hint": "one file of it is missing or damaged: {file}\nthat one file put back from a backup of the computer (never the whole .git), then the command run again",
   "ui.error.seal.other-key": "\"{name}\" was sealed with two keys of strom on this computer (strom of an app and of a terminal, each with settings of its own): nothing written",
   "ui.error.seal.other-key.hint": "united in a terminal of its own: {set} — never strom repair, which would undo that work",
   "ui.check.otherkey": "sealed with two keys of strom on this computer (strom of an app and of a terminal): the writes of both are strom's own",
