@@ -9,6 +9,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 *Připravuje se: bety do 1.49.0-beta.11. Oddíl bude úplný s vydáním.*
 
+*2. 1. 2027 · patří k aplikaci Strom 3.44.0.*
+
 - **Telefon, tablet nebo další počítač umí víc:** spárované zařízení v domácí síti nově umí skoro vše, co aplikace Strom
   dělá s výzkumem na tomto počítači: odpovědět na otázky k odeslaným změnám, přidat soubor k čekajícímu úkolu nebo
   originál k osobě, nechat přečíst stránky dokumentu, schválit vyprávění, znovu otevřít hypotézu nebo k ní přidat

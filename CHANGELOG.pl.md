@@ -9,6 +9,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 *W przygotowaniu: bety do 1.49.0-beta.11. Sekcja będzie kompletna z wydaniem.*
 
+*2.01.2027 · współpracuje z aplikacją Strom 3.44.0.*
+
 - **Telefon, tablet lub inny komputer potrafi więcej:** sparowane urządzenie w sieci domowej potrafi teraz prawie
   wszystko, co aplikacja Strom robi z badaniem na tym komputerze: odpowiedzieć na pytania o wysłane zmiany, dodać plik
   do czekającego zadania lub oryginał do osoby, zlecić przeczytanie stron dokumentu, zatwierdzić opowieść, ponownie
