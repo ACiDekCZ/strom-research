@@ -82,7 +82,7 @@ test("the history packed, HEAD on no branch: the same answer", opts, () =>
     assert.equal(r.strom!.hash, first);
   }));
 
-test("another object put in place of the last commit (refs/replace): strom sees what git's status compares with, loose or packed", opts, () =>
+test("another object put in place of the last commit (refs/replace): strom sees the commit itself, loose or packed, and so does its git", opts, () =>
   within((dir) => {
     const first = commit(dir, "První");
     const last = commit(dir, "Druhý");
@@ -90,8 +90,10 @@ test("another object put in place of the last commit (refs/replace): strom sees 
     for (const packed of [false, true]) {
       if (packed) said(dir, "pack-refs", "--all");
       const r = both(dir);
-      assert.deepEqual(r.strom, r.git, `packed refs: ${packed}`);
-      assert.equal(r.strom!.message, "První");
+      assert.equal(r.git.message, "První", "git left to itself follows it");
+      assert.equal(r.strom!.message, "Druhý", `packed refs: ${packed}`);
+      assert.equal(r.strom!.tree, git.runGit(dir, ["rev-parse", "HEAD^{tree}"]).stdout.trim());
+      assert.equal(git.runGit(dir, ["log", "-1", "--format=%s"]).stdout.trim(), "Druhý");
     }
   }));
 

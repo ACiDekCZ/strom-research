@@ -652,16 +652,14 @@ const COMMIT_MAX = 1024 * 1024;
 /**
  * A commit's object read from git's own files, no process started: its bytes whole ("commit <size>\0…"). Only where it is
  * sure to be what git itself would say: a folder of its own (no worktree), the object loose (what strom committed is,
- * until the history is packed), its bytes of the hash they are named by, no other object put in its place (refs/replace:
- * git's status and show would follow it, so the commit checked would not be the one compared with). Undefined: git is asked.
+ * until the history is packed), its bytes of the hash they are named by (an object put in its place by refs/replace is
+ * no matter: GIT_ENV, git itself is asked without them). Undefined: git is asked.
  */
 function looseCommit(dir: string, hash: string): Buffer | undefined {
   try {
     if (!COMMIT_HASH.test(hash)) return undefined;
     const gitDir = path.join(dir, ".git");
-    if (!fs.lstatSync(gitDir).isDirectory() || fs.existsSync(path.join(gitDir, "commondir")) || fs.existsSync(path.join(gitDir, "refs", "replace"))) return undefined;
-    const packed = path.join(gitDir, "packed-refs");
-    if (fs.existsSync(packed) && fs.readFileSync(packed, "latin1").includes("refs/replace/")) return undefined;
+    if (!fs.lstatSync(gitDir).isDirectory() || fs.existsSync(path.join(gitDir, "commondir"))) return undefined;
     const file = path.join(gitDir, "objects", hash.slice(0, 2), hash.slice(2));
     if (onlineOnly(file)) return undefined;
     const raw = zlib.inflateSync(fs.readFileSync(file), { maxOutputLength: COMMIT_MAX });
