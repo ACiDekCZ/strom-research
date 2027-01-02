@@ -158,7 +158,7 @@ test("the devices managed: the computer's name, the rows with their icons, renam
 
     // /status through the gateway: the device's kind and what it may do (a move: it asks at the address)
     const status = await x(me, "GET", "status");
-    assert.deepEqual(status.data.device, { id: me.id, name: "Telefon Lhotáků", kind: "phone", actions: ["device.rename", "device.unpair", "device.home", "device.move", "conflict.decide", "conflict.claims", "conflict.apply", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "waiting.answer.whole", "sync.undo", "media.put", "agent.start", "agent.bridge", ...ANYWHERE, ...RESEARCH], others: 0 });
+    assert.deepEqual(status.data.device, { id: me.id, name: "Telefon Lhotáků", kind: "phone", actions: ["device.rename", "device.unpair", "device.home", "device.move", "conflict.decide", "conflict.claims", "conflict.apply", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "waiting.answer.whole", "sync.undo", "media.put", "agent.start", "agent.bridge", ...ANYWHERE, ...RESEARCH], others: 0, trees: first.said.trees });
 
     // renamed by the device itself: the event renamed, the bridge's row
     const renamed = await x(me, "POST", "device/rename", { name: "Лхота телефон" });

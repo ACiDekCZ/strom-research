@@ -90,6 +90,8 @@ test("the researches a device may open come with its status: one founded since t
   assert.deepEqual(told.device.trees.map((s) => s.id).sort(), [first.id, second.id].sort());
   const asked = await statusOf(phone);
   assert.deepEqual(asked.body.device.trees, told.device.trees);
+  // (in parts, as the app asks it)
+  assert.deepEqual((await phone.x("GET", "status", undefined, { parts: "1" })).body.device.trees, told.device.trees);
   for (const text of [asked.text, JSON.stringify(stream.events)]) for (const where of [first.root, second.root, path.dirname(first.root), w.home]) assert.ok(!text.includes(where), where);
 
   // one this strom cannot open (a newer one's) is not offered, the others are; back as it was, it is there again
