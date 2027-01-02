@@ -7,7 +7,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { World, readJsonFile } from "../helpers.ts";
 import { Tree, type Op } from "../../src/core/tree.ts";
-import { ADOPTED_COMMIT, verifyFull } from "../../src/core/integrity.ts";
+import { ADOPTED_COMMIT, sealedElsewhere, takeOver as takeOverHere, verifyFull } from "../../src/core/integrity.ts";
 import { createKey, fingerprint } from "../../src/core/seal.ts";
 import { opsLogs } from "../../src/core/opslog.ts";
 import * as gitOf from "../../src/core/git.ts";
@@ -30,12 +30,16 @@ export async function made() {
     gitOf.resetCache();
     return Tree.open(root, { ...w.env, ...on(pc) });
   };
-  /** Taken over on a computer, as strom seal adopt does on the person's yes. */
-  const takeOver = async (pc: string) => {
+  /**
+   * Taken over on a computer, as strom seal adopt and strom unpack do on the person's yes: `printed` as strom does today,
+   * else as one before 1.49 did (no print of what was taken).
+   */
+  const takeOver = async (pc: string, printed = false) => {
     await settle(pc);
     const tree = open(pc);
-    assert.deepEqual(errors(tree), [], `before the taking over on ${pc}`);
+    assert.deepEqual(errors(tree, sealedElsewhere(tree)), [], `before the taking over on ${pc}`);
     tree.withTreeLock(() => {
+      if (printed) return takeOverHere(tree, "Tree adopted on this computer");
       if (!tree.key) createKey(tree.env, tree.config.id);
       tree.reloadKey();
       tree.appendOp({ op: "seal.adopt", targets: [], files: [], summary: "Tree adopted on this computer" });
@@ -46,7 +50,7 @@ export async function made() {
   return { w, on, root, open, takeOver, add };
 }
 
-export const errors = (tree: Tree) => verifyFull(tree).findings.filter((f) => f.level === "error").map((f) => `${f.code} ${f.file ?? ""} ${f.message}`);
+export const errors = (tree: Tree, elsewhere = false) => verifyFull(tree, { elsewhere }).findings.filter((f) => f.level === "error").map((f) => `${f.code} ${f.file ?? ""} ${f.message}`);
 export const codes = (tree: Tree) => verifyFull(tree).findings.filter((f) => f.level === "error").map((f) => f.code);
 
 export const readOps = (file: string) => fs.readFileSync(file, "utf8").trimEnd().split("\n").map((l) => JSON.parse(l) as Op);
@@ -64,11 +68,33 @@ export function keyOf(env: Record<string, string>, root: string): string {
 }
 
 /** A → B → C, work on each. */
-export async function twice() {
+export async function twice(printed = false) {
   const s = await made();
-  await s.takeOver("B");
+  await s.takeOver("B", printed);
   await s.add("B", "Eva /Lhotáková/");
-  await s.takeOver("C");
+  await s.takeOver("C", printed);
   await s.add("C", "Anna /Lhotáková/");
   return s;
+}
+
+/** The commit of the taking over on C. */
+export const adoption = (root: string) => git(root, "log", "-1", "--format=%H", `--grep=${ADOPTED_COMMIT}`).trim();
+export const messageOf = (root: string, commit: string) => git(root, "log", "-1", "--format=%B", commit).trim();
+export const commitTree = (root: string, tree: string, message: string, parent: string) => git(root, "commit-tree", tree, "-p", parent, "-m", message).trim();
+
+/** The tree git has of the folder as it is now, the index put back. */
+export function treeNow(root: string): string {
+  git(root, "add", "-A", "data");
+  const tree = git(root, "write-tree").trim();
+  git(root, "reset", "-q");
+  return tree;
+}
+
+/** A commit of this tree and message put into the history below the taking over on C, everything above as it was. */
+export function below(root: string, tree: string, message: string): void {
+  const real = adoption(root);
+  const above = git(root, "rev-list", "--reverse", `${real}^..HEAD`).trim().split("\n");
+  let on = commitTree(root, tree, message, `${real}^`);
+  for (const c of above) on = commitTree(root, `${c}^{tree}`, messageOf(root, c), on);
+  git(root, "update-ref", "HEAD", on);
 }

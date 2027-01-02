@@ -1,8 +1,9 @@
-// What proves a taking over (integrity.ts provenAdoptions; found 2027-01-02: the subject of a commit was enough, so a
-// made-up operation in the log of the taking over passed a full check once anything stood under that subject). Whoever
-// may write into a research's .git may write any commit, put another object in an object's place and take a seal strom
-// really made over to a commit of their own — each of those ways is tried here, and each has to be said as it was
-// before takings over were told apart at all. So has everything of a research whose history cannot be read.
+// What proves a taking over (integrity.ts provenAdoptions; its print: seal-taken-print; found 2027-01-02: the subject of
+// a commit was enough, so a made-up operation in the log of the taking over passed a full check once anything stood
+// under that subject). Whoever may write into a research's .git may write any commit, put another object in an object's
+// place and take a seal strom really made over to a commit of their own — each of those ways is tried here, and each
+// has to be said as it was before takings over were told apart at all. So has everything of a research whose history
+// cannot be read.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,39 +15,17 @@ import { ADOPTED_COMMIT, fromElsewhere, provenAdoptions } from "../../src/core/i
 import { opsLogs } from "../../src/core/opslog.ts";
 import { readCommitSeal } from "../../src/core/seal.ts";
 import * as gitOf from "../../src/core/git.ts";
-import { adoptionLog, codes, errors, git, LATER, made, madeUp, readOps, twice } from "./seal-taken.helpers.ts";
+import { adoption, adoptionLog, below, codes, commitTree, errors, git, LATER, made, madeUp, messageOf, readOps, treeNow, twice } from "./seal-taken.helpers.ts";
 
 const opts = { skip: !hasGit };
 
 type Twice = Awaited<ReturnType<typeof twice>>;
-
-/** The commit of the taking over on C. */
-const adoption = (root: string) => git(root, "log", "-1", "--format=%H", `--grep=${ADOPTED_COMMIT}`).trim();
-const messageOf = (root: string, commit: string) => git(root, "log", "-1", "--format=%B", commit).trim();
-const commitTree = (root: string, tree: string, message: string, parent: string) => git(root, "commit-tree", tree, "-p", parent, "-m", message).trim();
 
 /** A made-up operation below the taking over on C, in its log: what 1.48.0 said and a full check has to say. */
 function forge({ root, open }: Twice): { log: string; rel: string } {
   const log = adoptionLog(open("C"));
   fs.appendFileSync(log, JSON.stringify(madeUp(readOps(log).at(-1)!.sig, LATER)) + "\n");
   return { log, rel: path.relative(root, log).split(path.sep).join("/") };
-}
-
-/** The tree git has of the folder as it is now, the index put back. */
-function treeNow(root: string): string {
-  git(root, "add", "-A", "data");
-  const tree = git(root, "write-tree").trim();
-  git(root, "reset", "-q");
-  return tree;
-}
-
-/** A commit of this tree and message put into the history below the taking over on C, everything above as it was. */
-function below(root: string, tree: string, message: string): void {
-  const real = adoption(root);
-  const above = git(root, "rev-list", "--reverse", `${real}^..HEAD`).trim().split("\n");
-  let on = commitTree(root, tree, message, `${real}^`);
-  for (const c of above) on = commitTree(root, `${c}^{tree}`, messageOf(root, c), on);
-  git(root, "update-ref", "HEAD", on);
 }
 
 const WAYS: [string, (s: Twice) => void][] = [
@@ -111,9 +90,10 @@ const WAYS: [string, (s: Twice) => void][] = [
   ],
 ];
 
-for (const [what, way] of WAYS)
-  test(`no proof of a taking over: ${what}`, opts, async () => {
-    const s = await twice();
+// by a strom before 1.49 (its operation without the print of what was taken) and by one of today
+for (const [printed, what, way] of [false, true].flatMap((p) => WAYS.map(([what, way]) => [p, what, way] as const)))
+  test(`no proof of a taking over${printed ? " with its print" : ""}: ${what}`, opts, async () => {
+    const s = await twice(printed);
     assert.deepEqual(errors(s.open("C")), []);
     way(s);
     assert.ok(codes(s.open("C")).includes("forged-op"), errors(s.open("C")).join("\n") || "nothing said");

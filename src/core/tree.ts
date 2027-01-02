@@ -89,6 +89,11 @@ export interface Op {
   sig: string;
   /** seal.unite: the fingerprints of the other keys of this computer whose operations until then were checked and taken. */
   keys?: string[];
+  /**
+   * seal.adopt: the print of every operation of other computers as the person took them over (core/integrity.ts
+   * takenPrint). None: taken over by a strom before 1.49. Optional — an older strom reads it as any field it signs over.
+   */
+  taken?: string;
 }
 
 const GITIGNORE = `# Strom Research — local state and large files are not versioned

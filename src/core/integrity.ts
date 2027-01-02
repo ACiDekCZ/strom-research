@@ -14,12 +14,13 @@
 
 import { opsLogs } from "./opslog.ts";
 import { historyLostError, lostOnRepair } from "./repair.ts";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import * as git from "./git.ts";
 import type { Finding } from "./check.ts";
 import { RECORD_TYPES } from "./model.ts";
-import { fileSha, fingerprint, loadKey, otherKeys, readCommitSeal, verifyCommitSeal, verifyOp } from "./seal.ts";
+import { createKey, fileSha, fingerprint, loadKey, otherKeys, readCommitSeal, verifyCommitSeal, verifyOp } from "./seal.ts";
 import { settingsHidden } from "./oldsettings.ts";
 import type { Op, Tree } from "./tree.ts";
 import type { Env } from "./paths.ts";
@@ -144,6 +145,14 @@ function parseOps(text: string, file: string, findings: Finding[], startLine = 0
   return out;
 }
 
+/** Every operation log of the tree, oldest first. */
+function readLogs(tree: Tree, findings: Finding[]): Log[] {
+  return opsLogs(tree.dataDir).map((file) => {
+    const rel = path.relative(tree.root, file).split(path.sep).join("/");
+    return { rel, ops: parseOps(fs.readFileSync(file, "utf8"), rel, findings) };
+  });
+}
+
 /**
  * A research sealed with two keys of this computer: the settings' own and another in an old settings folder (strom of
  * an app packaged for Windows and of a terminal each had their own: core/oldsettings.ts). Its writes are the person's,
@@ -204,56 +213,99 @@ function strommade(op: Op): boolean {
   return typeof op.k === "string" && /^[0-9a-f]{12}$/u.test(op.k) && typeof op.sig === "string" && /^[0-9a-f]{32}$/u.test(op.sig);
 }
 
-/** The subject of the commit of every taking over (cli/seal.ts adoptSeal, core/pack.ts unpack), in every version of strom. */
+/** The subject of the commit of every taking over (takeOver), in every version of strom. */
 export const ADOPTED_COMMIT = "Seal: tree adopted on this computer";
 
-/** A taking over of a tree that is proven (provenAdoptions): its commit, and the operations every log held in it. */
+/** A log of operations: tree-relative, and what it holds. */
+interface Log {
+  rel: string;
+  ops: Op[];
+}
+
+/**
+ * The print of every operation in these logs that is not of this key (`fp` its fingerprint; none: of them all), each
+ * with the log it lies in, in its order there. What this computer writes later changes nothing of it, nor does a
+ * history written again (strom pack); an operation more, one less, one changed or moved elsewhere does.
+ */
+function takenPrint(logs: Log[], fp: string | undefined): string {
+  const hash = crypto.createHash("sha256");
+  for (const { rel, ops } of [...logs].sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0)))
+    for (const op of ops) if (op.k !== fp) hash.update(`${JSON.stringify([rel, op])}\n`);
+  return hash.digest("hex");
+}
+
+/** A taking over this key really signed. */
+const isOwnAdoption = (op: Op, key: Buffer, fp: string): boolean => op.op === "seal.adopt" && op.k === fp && verifyOp(op as unknown as Record<string, unknown>, key);
+
+/**
+ * The tree taken over on this computer, after the person's yes: a key of this computer where it has none, the operation
+ * seal.adopt with the print of what is taken (takenPrint) signed in it, its commit. Under the tree's lock.
+ */
+export function takeOver(tree: Tree, summary: string): void {
+  if (!tree.key) createKey(tree.env, tree.config.id);
+  tree.reloadKey();
+  const taken = takenPrint(readLogs(tree, []), fingerprint(tree.requireKey()));
+  tree.appendOp({ op: "seal.adopt", targets: [], files: [], summary, taken });
+  tree.commit(ADOPTED_COMMIT);
+}
+
+/** A taking over of a tree that is proven (provenAdoptions): its commit, and the operations of other computers every log held in it. */
 export interface Adoption {
   commit: git.HeadInfo;
   /** log (tree-relative) → its operations, each as JSON. */
   held: Map<string, Set<string>>;
+  /** By a strom before 1.49, its operation without the print of what was taken: proven by the commit's seal alone. */
+  unprinted: boolean;
 }
 
 /**
- * The takings over of a tree with this key the history proves, newest first. The seal of a commit covers its tree alone,
- * neither its message nor its place in the history, and whoever may write into .git may make a commit of any seal strom
- * ever wrote: so the subject (ADOPTED_COMMIT) only says where to look, the seal is checked, the tree is read by its hash
- * (git.ts provenFiles) — and it is the one of the taking over itself: that operation is the newest this key signed in
- * it, the last one of its log. A later tree of strom's own (an operation written outside strom may have got into it
- * since) is none, nor is one of before. Nothing found, no git, an object missing: no proof.
+ * The takings over of a tree with this key the history proves, newest first. The subject of a commit (ADOPTED_COMMIT)
+ * only says where to look, its tree is read by its hash (git.ts provenFiles). What proves it is the operation the person
+ * said yes to: the print signed in it is the one of the very logs the commit holds. The seal of a commit proves less —
+ * strom seals what lies in git's index, also in a commit without an operation (strom agents sync, strom export), and the
+ * seal covers the tree alone, neither its message nor its place in the history (found 2027-01-02).
+ * A taking over by a strom before 1.49 has no print: there the commit has to be sealed and be the one of the taking over
+ * itself — that operation is the newest this key signed in it, the last one of its log. Nothing found, no git, an object
+ * missing: no proof.
  */
 export function* provenAdoptions(dir: string, key: Buffer): Generator<Adoption> {
   const fp = fingerprint(key);
   for (const commit of git.commitsNamed(dir, ADOPTED_COMMIT)) {
-    if (!verifyCommitSeal(key, commit.tree, commit.message)) continue;
     const files = git.provenFiles(dir, commit.tree, "data/ops");
     if (!files) continue;
-    const held = new Map<string, Set<string>>();
-    let newest: { op: Op; last: boolean } | undefined;
-    let twice = false;
-    for (const [rel, text] of files) {
-      if (!rel.endsWith(".jsonl")) continue;
-      const ops = parseOps(text, rel, []);
-      held.set(rel, new Set(ops.map((op) => JSON.stringify(op))));
-      for (const [i, op] of ops.entries()) {
-        if (op.k !== fp || (newest && op.at < newest.op.at) || !verifyOp(op as unknown as Record<string, unknown>, key)) continue;
-        twice = newest?.op.at === op.at;
-        newest = { op, last: i === ops.length - 1 };
-      }
-    }
-    if (newest?.op.op === "seal.adopt" && newest.last && !twice) yield { commit, held };
+    const logs: Log[] = [...files].filter(([rel]) => rel.endsWith(".jsonl")).map(([rel, text]) => ({ rel, ops: parseOps(text, rel, []) }));
+    const print = takenPrint(logs, fp);
+    const printed = logs.some(({ ops }) => ops.some((op) => op.taken === print && isOwnAdoption(op, key, fp)));
+    if (!printed && !(verifyCommitSeal(key, commit.tree, commit.message) && endsWithAdoption(logs, key, fp))) continue;
+    const held = new Map(logs.map(({ rel, ops }) => [rel, new Set(ops.filter((op) => op.k !== fp).map((op) => JSON.stringify(op)))]));
+    yield { commit, held, unprinted: !printed };
   }
+}
+
+/** Is a taking over without a print the newest operation this key signed in these logs, and the last one of its log? */
+function endsWithAdoption(logs: Log[], key: Buffer, fp: string): boolean {
+  let newest: { op: Op; last: boolean } | undefined;
+  let twice = false;
+  for (const { ops } of logs)
+    for (const [i, op] of ops.entries()) {
+      if (op.k !== fp || (newest && op.at < newest.op.at) || !verifyOp(op as unknown as Record<string, unknown>, key)) continue;
+      twice = newest?.op.at === op.at;
+      newest = { op, last: i === ops.length - 1 };
+    }
+  return newest?.op.op === "seal.adopt" && !("taken" in newest.op) && newest.last && !twice;
 }
 
 /**
  * Which operations of other computers the person took over with the tree: one that went through several computers (A made
  * it, B took it over, C took it from B) holds the takings over of all of them, and what stood in its logs when this
  * computer's key took it over is no work done outside strom (found 2027-01-02: every full check said so for good from
- * the second one on). Only what a proven taking over held, line by line: never an operation's own time or its place in a
- * log — both can be written as one likes. Without that proof (the history lost, damaged or rewritten) everything is said
- * as it was before any of this. Looked for only when such an operation is met.
+ * the second one on). All of them where they are still what the print of a taking over says; else only what a proven
+ * taking over held, line by line (provenAdoptions): never an operation's own time or its place in a log — both can be
+ * written as one likes. One without a print counts only while none with it is as new: that one took everything of
+ * before. Without that proof (the history lost, damaged or rewritten) everything is said as it was before any of this.
+ * Looked for only when such an operation is met.
  */
-function takenOver(tree: Tree): Keys["taken"] {
+function takenOver(tree: Tree, logs: Log[]): Keys["taken"] {
   const key = tree.key;
   if (!key) return () => false;
   const found: Adoption[] = [];
@@ -268,13 +320,29 @@ function takenOver(tree: Tree): Keys["taken"] {
     more = undefined;
     return undefined;
   };
+  let own: { whole: boolean; unprinted: boolean } | undefined;
   return (op, rel) => {
+    own ??= ownAdoptions(logs, key);
+    if (own.whole) return true;
     const line = JSON.stringify(op);
     for (let i = 0; ; i++) {
       const adoption = found[i] ?? next();
       if (!adoption) return false;
+      if (adoption.unprinted && !own.unprinted) continue;
       if (adoption.held.get(rel)?.has(line)) return true;
     }
+  };
+}
+
+/** Of this key's takings over in the logs: does the print of one say the very operations of others there are, and is the newest one without a print? */
+function ownAdoptions(logs: Log[], key: Buffer): { whole: boolean; unprinted: boolean } {
+  const fp = fingerprint(key);
+  const own = logs.flatMap(({ ops }) => ops.filter((op) => isOwnAdoption(op, key, fp)));
+  const printed = own.filter((op) => "taken" in op);
+  const print = printed.length ? takenPrint(logs, fp) : undefined;
+  return {
+    whole: printed.some((op) => op.taken === print),
+    unprinted: own.some((op) => !("taken" in op) && printed.every((p) => p.at < op.at)),
   };
 }
 
@@ -768,11 +836,8 @@ export function verifyFull(tree: Tree, o: { trust?: Buffer[]; elsewhere?: boolea
   const tampered = new Set<string>();
   const latest = new Map<string, string>();
   const all: Op[] = [];
-  const logs = opsLogs(tree.dataDir).map((file) => {
-    const rel = path.relative(tree.root, file).split(path.sep).join("/");
-    return { rel, ops: parseOps(fs.readFileSync(file, "utf8"), rel, findings) };
-  });
-  const keys = keysOf(tree, o.trust, unitedKeys(tree, logs), takenOver(tree), o.elsewhere);
+  const logs = readLogs(tree, findings);
+  const keys = keysOf(tree, o.trust, unitedKeys(tree, logs), takenOver(tree, logs), o.elsewhere);
   // the last commit said first, as ever
   const headFindings: Finding[] = [];
   headSeal(tree, headFindings, keys);

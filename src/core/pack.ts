@@ -21,10 +21,10 @@ import { connectorsDir } from "./connector.ts";
 import { mergeCatalog, regionFile, regionIdOk, regionsOfTree, type Catalog } from "./pastevents.ts";
 import { mergePlaceCatalog, placeFile, placeKeyOf, placeKeyOk, type PlaceCatalog } from "./placehistory.ts";
 import { diskFull, StromError, UsageError } from "./errors.ts";
-import { commitSeal, createKey, verifyCommitSeal } from "./seal.ts";
+import { commitSeal, verifyCommitSeal } from "./seal.ts";
 import { safeFolderName } from "./text.ts";
 import { Tree, VERSION } from "./tree.ts";
-import { ADOPTED_COMMIT, fromElsewhere, provenAdoptions, sealedElsewhere, verifyFull, type FromElsewhere } from "./integrity.ts";
+import { fromElsewhere, provenAdoptions, sealedElsewhere, takeOver, verifyFull, type FromElsewhere } from "./integrity.ts";
 import { BadZip, readEntry, readZip, safeEntryName, unzipTo, ZipOver, ZipTooLarge, ZipWriter, ZIP_MAX_BYTES, ZIP_MAX_FILES, type ZipLimits } from "./zip.ts";
 import { BATCH_ID, listBatches } from "./batches.ts";
 import type { Input, Media, Place, Source } from "./model.ts";
@@ -297,8 +297,8 @@ export function writePack(
  * gone from it and from every commit of its history, into a new repository at `to` (the copy as it is when its history
  * never had one). Sealed again with this computer's key where it was: the last commit (the tree's own hash changed), so
  * that a backup unpacked on this computer again is the tree as it was, never taken over (`strom trees remove`), and the
- * takings over the history proves (integrity.ts provenAdoptions), so that they stay proven. The other commits keep
- * their old seals — nothing checks them.
+ * takings over the history proves (integrity.ts provenAdoptions), so that they stay proven — a commit that was sealed,
+ * never one that only holds the same logs. The other commits keep their old seals — nothing checks them.
  */
 function withoutThisComputer(tree: Tree, clone: string, to: string): string {
   if (!historyHas(clone, MACHINE_AGENT_FILES)) return clone;
@@ -306,8 +306,9 @@ function withoutThisComputer(tree: Tree, clone: string, to: string): string {
   const seals = new Map<string, string>();
   const head = git.headInfo(clone);
   const sealed = !!key && !!head && verifyCommitSeal(key, head.tree, head.message);
+  const adoptions = key ? [...provenAdoptions(clone, key)].map((a) => a.commit).filter((c) => verifyCommitSeal(key, c.tree, c.message)) : [];
   if (key)
-    for (const treeHash of new Set([...(sealed ? [head.tree] : []), ...[...provenAdoptions(clone, key)].map((a) => a.commit.tree)]))
+    for (const treeHash of new Set([...(sealed ? [head.tree] : []), ...adoptions.map((c) => c.tree)]))
       seals.set(commitSeal(key, treeHash), commitSeal(key, treeWithout(clone, treeHash, MACHINE_AGENT_FILES)));
   rewriteWithout(clone, to, MACHINE_AGENT_FILES, seals);
   const last = git.headInfo(to);
@@ -516,10 +517,7 @@ export function unpack(pack: { manifest: PackManifest; dir: string }, treesDir: 
     let adopted = false;
     if (!tree.key || elsewhere) {
       tree.withTreeLock(() => {
-        if (!tree.key) createKey(env, tree.config.id);
-        tree.reloadKey();
-        tree.appendOp({ op: "seal.adopt", targets: [], files: [], summary: "Tree adopted on this computer (unpacked)" });
-        tree.commit(ADOPTED_COMMIT);
+        takeOver(tree, "Tree adopted on this computer (unpacked)");
       });
       adopted = true;
     }
