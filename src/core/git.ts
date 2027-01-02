@@ -30,9 +30,16 @@ export interface GitResult {
   signal?: NodeJS.Signals;
 }
 
+/**
+ * The history is read as it was written, never as a research's .git says it is to be read instead: another object in an
+ * object's place (refs/replace, git replace), other parents of a commit (info/grafts) — either would show a seal above
+ * what it does not cover (found 2027-01-02: a full check content with a made-up operation).
+ */
 const GIT_ENV = {
   GIT_TERMINAL_PROMPT: "0",
   GIT_OPTIONAL_LOCKS: "0",
+  GIT_NO_REPLACE_OBJECTS: "1",
+  GIT_GRAFT_FILE: "/dev/null",
   LC_ALL: "C",
 };
 
@@ -51,6 +58,8 @@ export const GIT_SAFE: ReadonlyArray<readonly [string, string]> = [
   ["commit.gpgSign", "false"],
   ["tag.gpgSign", "false"],
   ["log.showSignature", "false"],
+  // GIT_GRAFT_FILE names a file (an empty one): git's word about grafts is not for this
+  ["advice.graftFileDeprecated", "false"],
 ];
 
 /** The environment strom runs git with: its own (GIT_ENV) and GIT_SAFE after whatever the environment set on git's command line. */
@@ -670,14 +679,18 @@ function looseCommit(dir: string, hash: string): Buffer | undefined {
 function headFromFiles(dir: string): HeadInfo | undefined {
   const hash = headInFiles(dir);
   const raw = hash ? looseCommit(dir, hash) : undefined;
-  if (!hash || !raw) return undefined;
-  const start = raw.indexOf(0) + 1;
-  const end = raw.indexOf("\n\n", start);
-  if (!start || end < 0) return undefined;
-  const headers = raw.toString("latin1", start, end);
+  const start = raw ? raw.indexOf(0) + 1 : 0;
+  return hash && raw && start ? commitOf(hash, raw.subarray(start)) : undefined;
+}
+
+/** A commit by its object's bytes; undefined: none strom reads (a message in another encoding). */
+function commitOf(hash: string, bytes: Buffer): HeadInfo | undefined {
+  const end = bytes.indexOf("\n\n");
+  if (end < 0) return undefined;
+  const headers = bytes.toString("latin1", 0, end);
   const tree = /^tree ([0-9a-f]+)\n/.exec(headers)?.[1];
   if (!tree || /^encoding /m.test(headers)) return undefined;
-  return { hash, tree, message: raw.toString("utf8", end + 2) };
+  return { hash, tree, message: bytes.toString("utf8", end + 2) };
 }
 
 /** Whether the history has this commit (a hash, whole or its beginning). */
@@ -1024,7 +1037,12 @@ export function showAtRevs(dir: string, file: string, revs: string[]): (string |
 
 /** The objects named ("<rev>:<path>"), in their order; none where git has none. Fewer than asked for: git ended on the way (a damaged object). */
 function catBatch(dir: string, specs: string[]): (string | undefined)[] {
-  const out: (string | undefined)[] = [];
+  return catObjects(dir, specs).map((o) => o?.bytes.toString("utf8"));
+}
+
+/** catBatch with each object's type, its bytes as they are. */
+function catObjects(dir: string, specs: string[]): ({ type: string; bytes: Buffer } | undefined)[] {
+  const out: ({ type: string; bytes: Buffer } | undefined)[] = [];
   if (specs.length === 0) return out;
   const args = ["cat-file", "--batch"];
   refuseUnsafeGit(dir);
@@ -1051,8 +1069,9 @@ function catBatch(dir: string, specs: string[]): (string | undefined)[] {
       out.push(undefined);
       continue;
     }
-    const size = Number(header.split(" ")[2]);
-    out.push(buf.subarray(pos, pos + size).toString("utf8"));
+    const [, type = "", bytes] = header.split(" ");
+    const size = Number(bytes);
+    out.push({ type, bytes: buf.subarray(pos, pos + size) });
     pos += size + 1; // content is followed by a newline
   }
   return out;
@@ -1199,10 +1218,81 @@ export function findCommit(dir: string, ok: (tree: string, message: string) => b
   return undefined;
 }
 
-/** The commits whose message has this line, newest first (git's own look over the messages: no tree is read). */
-export function commitsSaying(dir: string, line: string): string[] {
-  const r = runGit(dir, ["log", "--format=%H", "--fixed-strings", `--grep=${line}`]);
-  return r.status === 0 ? r.stdout.split("\n").filter(Boolean) : [];
+/** The commits of this subject, newest first, each read from its own object (provenObjects); none where git cannot go through the history. */
+export function commitsNamed(dir: string, subject: string): HeadInfo[] {
+  const r = runGit(dir, ["log", "--format=%H", "--fixed-strings", `--grep=${subject}`]);
+  const hashes = r.status === 0 ? r.stdout.split("\n").filter(Boolean) : [];
+  const read = provenObjects(dir, hashes, "commit");
+  return hashes.flatMap((h) => {
+    const bytes = read.get(h);
+    const commit = bytes && commitOf(h, bytes);
+    return commit?.message.split("\n")[0] === subject ? [commit] : [];
+  });
+}
+
+/**
+ * These objects, each of this type and with the very bytes its name is the hash of — what a seal over a tree's hash
+ * proves reaches only so far (a file of .git/objects can be written by hand). One not so, or not there, is left out.
+ */
+function provenObjects(dir: string, names: string[], type: "commit" | "tree" | "blob"): Map<string, Buffer> {
+  const out = new Map<string, Buffer>();
+  catObjects(dir, names).forEach((o, i) => {
+    const name = names[i]!;
+    if (o?.type !== type) return;
+    const hash = crypto.createHash(name.length === 64 ? "sha256" : "sha1").update(`${type} ${o.bytes.length}\0`).update(o.bytes).digest("hex");
+    if (hash === name) out.set(name, o.bytes);
+  });
+  return out;
+}
+
+/** The folders and plain files of a tree's object (a link or a repository inside is neither); undefined: no tree's bytes. */
+function treeEntries(bytes: Buffer, hashBytes: number): { name: string; hash: string; dir: boolean }[] | undefined {
+  const out: { name: string; hash: string; dir: boolean }[] = [];
+  for (let at = 0; at < bytes.length; ) {
+    const space = bytes.indexOf(0x20, at);
+    const nul = bytes.indexOf(0, space);
+    if (space < 0 || nul < 0 || nul + 1 + hashBytes > bytes.length) return undefined;
+    const mode = bytes.toString("latin1", at, space);
+    at = nul + 1 + hashBytes;
+    if (mode === "40000" || mode.startsWith("100")) out.push({ name: bytes.toString("utf8", space + 1, nul), hash: bytes.toString("hex", nul + 1, at), dir: mode === "40000" });
+  }
+  return out;
+}
+
+/**
+ * The files a tree (by its hash) has under a folder, path → text, every object on the way there proven by its name
+ * (provenObjects); undefined where one is missing or not what its name says.
+ */
+export function provenFiles(dir: string, tree: string, folder: string): Map<string, string> | undefined {
+  const files = new Map<string, string>();
+  const steps = folder.split("/");
+  let level: { rel: string; hash: string }[] = [{ rel: "", hash: tree }];
+  const blobs: { rel: string; hash: string }[] = [];
+  for (let depth = 0; level.length; depth++) {
+    const read = provenObjects(dir, level.map((x) => x.hash), "tree");
+    const next: typeof level = [];
+    for (const { rel, hash } of level) {
+      const bytes = read.get(hash);
+      if (!bytes) return undefined;
+      // on the way to the folder only its own step is looked at (what else the tree holds is no matter here)
+      const step = steps[depth];
+      const entries = treeEntries(bytes, hash.length / 2);
+      if (!entries) return undefined;
+      for (const e of entries) {
+        if (step !== undefined && e.name !== step) continue;
+        if (e.dir) next.push({ rel: `${rel}${e.name}/`, hash: e.hash });
+        else if (step === undefined) blobs.push({ rel: `${rel}${e.name}`, hash: e.hash });
+      }
+    }
+    level = next;
+  }
+  const read = provenObjects(dir, blobs.map((b) => b.hash), "blob");
+  for (const { rel, hash } of blobs) {
+    const bytes = read.get(hash);
+    if (!bytes) return undefined;
+    files.set(rel, bytes.toString("utf8"));
+  }
+  return files;
 }
 
 export function log(dir: string, limit: number, pathspec: string[] = []): Commit[] {

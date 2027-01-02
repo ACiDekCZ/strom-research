@@ -7,7 +7,7 @@ import type { Context } from "../cli/context.ts";
 import { counted, lines } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
 import { NeedsConsentError, UsageError } from "../core/errors.ts";
-import { findPack, freeRoot, INSTALL_UNIX, INSTALL_WINDOWS, packPlan, unpack, writePack } from "../core/pack.ts";
+import { findPack, freeRoot, INSTALL_UNIX, INSTALL_WINDOWS, packFromElsewhere, packPlan, unpack, writePack } from "../core/pack.ts";
 import { desktopDir, userHome } from "../core/paths.ts";
 import { safeFolderName } from "../core/text.ts";
 import { mb } from "../core/tidy.ts";
@@ -186,6 +186,16 @@ register({
           root: ctx.display(target),
         }) + "\n",
       );
+      // the research was here and another computer worked on it since: said before the yes, which takes it as it came
+      const since = packFromElsewhere(pack, ctx.env);
+      if (since)
+        ctx.io.stdout(
+          lines(
+            ui(lang, "ui.unpack.elsewhere"),
+            since.here ? ui(lang, "ui.unpack.elsewhere.here", { date: since.here.slice(0, 10) }) : undefined,
+            since.last ? ui(lang, "ui.unpack.elsewhere.others", { n: since.others, date: since.last.slice(0, 10) }) : undefined,
+          ) + "\n",
+        );
       if (!(await ctx.confirm(ui(lang, "ui.unpack.ask"), true))) return { text: "", data: { unpacked: false } };
       ensureShared(shared);
       const r = unpack(pack, treesDir, shared, ctx.env);

@@ -1,6 +1,6 @@
 // A research that went through several computers: A made it, B took it over, C took it from B (found 2027-01-02: every
 // full check then said for good that the taking over on B was written outside strom, and nothing could settle it). What
-// other computers wrote before the last taking over with this computer's key was taken with it; anything after it, a
+// a proven taking over with this computer's key held was taken with it (the proof itself: seal-taken-proof); anything after it, a
 // made-up taking over, a changed signature and a broken chain are said as ever. The keys are the test's own, each
 // computer a settings folder of its own; the taking over is made as strom makes it, by its functions.
 
@@ -8,76 +8,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
-import { World, hasGit, readJsonFile } from "../helpers.ts";
-import { Tree, type Op } from "../../src/core/tree.ts";
-import { ADOPTED_COMMIT, verifyFast, verifyFull } from "../../src/core/integrity.ts";
-import { createKey, fingerprint, signOp } from "../../src/core/seal.ts";
+import { hasGit } from "../helpers.ts";
+import type { Op, Tree } from "../../src/core/tree.ts";
+import { verifyFast, verifyFull } from "../../src/core/integrity.ts";
+import { fingerprint, signOp } from "../../src/core/seal.ts";
 import { opsLogs } from "../../src/core/opslog.ts";
 import * as gitOf from "../../src/core/git.ts";
+import { adoptionLog, codes, errors, git, keyOf, LATER, made, madeUp, readOps, twice, writeOps } from "./seal-taken.helpers.ts";
 
 const opts = { skip: !hasGit };
-
-const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Lhoták", "-c", "user.email=l@example.org", ...args], { cwd, encoding: "utf8" });
-
-/** Lhotákovi made on computer A; `on(pc)` is the environment of a computer, `open(pc)` the tree as it sees it. */
-async function made() {
-  const w = new World();
-  const on = (pc: string) => ({ STROM_CONFIG_DIR: path.join(w.dir, `settings ${pc}`) });
-  const settle = async (pc: string) => {
-    await w.ok(["setup", "--yes"], { env: on(pc) });
-    w.historyAsked(on(pc));
-  };
-  await settle("A");
-  await w.ok(["init", "Lhotákovi"], { env: on("A") });
-  const root = (w.cwd = w.treeDir("Lhotákovi"));
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], { env: on("A") });
-  const open = (pc: string) => {
-    gitOf.resetCache();
-    return Tree.open(root, { ...w.env, ...on(pc) });
-  };
-  /** Taken over on a computer, as strom seal adopt does on the person's yes. */
-  const takeOver = async (pc: string) => {
-    await settle(pc);
-    const tree = open(pc);
-    assert.deepEqual(errors(tree), [], `before the taking over on ${pc}`);
-    tree.withTreeLock(() => {
-      if (!tree.key) createKey(tree.env, tree.config.id);
-      tree.reloadKey();
-      tree.appendOp({ op: "seal.adopt", targets: [], files: [], summary: "Tree adopted on this computer" });
-      tree.commit(ADOPTED_COMMIT);
-    });
-  };
-  const add = (pc: string, name: string) => w.ok(["person", "add", name, "--sex", "F"], { env: on(pc) });
-  return { w, on, root, open, takeOver, add };
-}
-
-const errors = (tree: Tree) => verifyFull(tree).findings.filter((f) => f.level === "error").map((f) => `${f.code} ${f.file ?? ""} ${f.message}`);
-const codes = (tree: Tree) => verifyFull(tree).findings.filter((f) => f.level === "error").map((f) => f.code);
-
-const readOps = (file: string) => fs.readFileSync(file, "utf8").trimEnd().split("\n").map((l) => JSON.parse(l) as Op);
-const writeOps = (file: string, ops: Op[]) => fs.writeFileSync(file, ops.map((o) => JSON.stringify(o)).join("\n") + "\n");
-/** The log whose operation is the taking over with this computer's key. */
-const adoptionLog = (tree: Tree) => opsLogs(tree.dataDir).find((f) => readOps(f).some((o) => o.op === "seal.adopt" && o.k === fingerprint(tree.key!)))!;
-/** An operation as an unknown strom would sign it. */
-const madeUp = (prev: string, at: string, op = "person.edit"): Op => ({ at, by: "user", op, targets: [], files: [], summary: "x", prev, k: "ab".repeat(6), sig: "cd".repeat(16) }) as Op;
-const LATER = "2099-01-01T00:00:00.000Z";
-
-/** The fingerprint of a computer's key of the tree. */
-function keyOf(env: Record<string, string>, root: string): string {
-  const id = readJsonFile(path.join(root, "strom.json")).id as string;
-  return fingerprint(Buffer.from(fs.readFileSync(path.join(env.STROM_CONFIG_DIR!, "keys", `${id}.key`), "utf8").trim(), "hex"));
-}
-
-/** A → B → C, work on each. */
-async function twice() {
-  const s = await made();
-  await s.takeOver("B");
-  await s.add("B", "Eva /Lhotáková/");
-  await s.takeOver("C");
-  await s.add("C", "Anna /Lhotáková/");
-  return s;
-}
 
 test("taken over twice: check, verify, doctor and seal accept find nothing, without the keys of before and with nothing written", opts, async () => {
   const { w, on, root, open } = await twice();
@@ -246,18 +185,13 @@ test("after the last taking over everything is said as before: a made-up operati
   w.cleanup();
 });
 
-test("the history lost and begun anew: what was there before the last taking over is told by its time, a later one is said", opts, async () => {
+test("the history lost, or begun anew: no proof of the taking over, so the one on B is said as it was before", opts, async () => {
   const { w, root, open } = await twice();
   // as strom seal accept leaves it: a new history, its commit sealed here
   fs.rmSync(path.join(root, ".git"), { recursive: true });
-  assert.deepEqual(codes(open("C")).filter((c) => c === "forged-op"), [], "no git at all");
+  assert.ok(codes(open("C")).includes("forged-op"), "no git at all");
   gitOf.initRepo(root);
   open("C").commit("Seal: the research accepted as it is");
-  assert.deepEqual(errors(open("C")), []);
-  const fresh = path.join(path.dirname(adoptionLog(open("C"))), "user-2027-01.000000000Z-abcdef.jsonl");
-  for (const at of [LATER, "2026-01-01T00:00:00.000Z"]) {
-    writeOps(fresh, [madeUp("", at, "seal.adopt")]);
-    assert.ok(codes(open("C")).includes("forged-op"), at);
-  }
+  assert.deepEqual(codes(open("C")), ["forged-op"]);
   w.cleanup();
 });

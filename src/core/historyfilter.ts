@@ -45,8 +45,10 @@ export function unquotePath(raw: Buffer): string {
  * Copy a fast-export stream from `inFile` to `outFile` without the changes of the paths in `drop` (forward slashes):
  * their `M <mode> <ref> <path>` (an inline one with its data) and `D <path>` lines left out, everything else byte for
  * byte. The blobs only they used stay in the stream unnamed: fast-import stores them, git gc --prune=now takes them away.
+ * `words`: in a commit's message a line that is one of its keys is written as its value — as long as it (the stream
+ * counts bytes).
  */
-export function filterExport(inFile: string, outFile: string, drop: Set<string>): void {
+export function filterExport(inFile: string, outFile: string, drop: Set<string>, words: ReadonlyMap<string, string> = new Map()): void {
   const inFd = fs.openSync(inFile, "r");
   const outFd = openInto(outFile, "w");
   try {
@@ -80,7 +82,14 @@ export function filterExport(inFile: string, outFile: string, drop: Set<string>)
     };
     const nl = Buffer.from([LF]);
     // the bytes of a data section: copied, or passed by (an inline file left out)
-    const data = (n: number, keep: boolean) => {
+    const data = (n: number, keep: boolean, message = false) => {
+      if (message) {
+        while (buf.length < n) if (!fill()) throw new StromError("the history's export ended inside a message");
+        const text = buf.toString("latin1", 0, n);
+        write(Buffer.from(text.split("\n").map((l) => words.get(l) ?? l).join("\n"), "latin1"));
+        buf = buf.subarray(n);
+        return;
+      }
       let left = n;
       while (left > 0) {
         if (!buf.length && !fill()) throw new StromError("the history's export ended inside a file");
@@ -91,6 +100,8 @@ export function filterExport(inFile: string, outFile: string, drop: Set<string>)
       }
     };
     let skipInline = false;
+    // the first data of a commit is its message
+    let inCommit = false;
     const line = (l: Buffer) => {
       const head = l.subarray(0, 2).toString("latin1");
       if (l.subarray(0, 5).toString("latin1") === "data ") {
@@ -99,11 +110,13 @@ export function filterExport(inFile: string, outFile: string, drop: Set<string>)
         const keep = !skipInline;
         skipInline = false;
         if (keep) write(Buffer.concat([l, nl]));
-        data(Number(size), keep);
+        data(Number(size), keep, inCommit && words.size > 0);
+        inCommit = false;
         // the line feed git may put after a file's data goes with a file left out
         if (!keep && (buf.length || fill()) && buf[0] === LF) buf = buf.subarray(1);
         return;
       }
+      if (l.subarray(0, 7).toString("latin1") === "commit ") inCommit = true;
       if (head === "M ") {
         const sp2 = l.indexOf(0x20, 2);
         const sp3 = sp2 < 0 ? -1 : l.indexOf(0x20, sp2 + 1);
@@ -163,9 +176,10 @@ export function historyHas(dir: string, paths: string[]): boolean {
 /**
  * The history of `from` (its branch checked out, never on none) without the paths in `drop`, as a new repository at
  * `to` with that branch checked out: the same commits (messages, authors, dates), each without those files. No reflog,
- * no object of the old history. `from` is a copy strom made (a clone): its HEAD may be put on a branch.
+ * no object of the old history. `from` is a copy strom made (a clone): its HEAD may be put on a branch. `words`: lines
+ * of the commits' messages written otherwise (filterExport).
  */
-export function rewriteWithout(from: string, to: string, drop: string[]): void {
+export function rewriteWithout(from: string, to: string, drop: string[], words?: ReadonlyMap<string, string>): void {
   const failed = (what: string, said: string) => new StromError(`could not copy the tree (${what}): ${said.trim()}`);
   let branch = git.runGit(from, ["symbolic-ref", "-q", "HEAD"]).stdout.trim();
   if (!branch) {
@@ -183,7 +197,7 @@ export function rewriteWithout(from: string, to: string, drop: string[]): void {
     let r = gitFiles(from, [...base, "--signed-commits=strip"], undefined, exported);
     if (r.status !== 0 && /signed-commits/u.test(r.stderr)) r = gitFiles(from, base, undefined, exported);
     if (r.status !== 0) throw failed("git fast-export", r.stderr);
-    filterExport(exported, filtered, new Set(drop));
+    filterExport(exported, filtered, new Set(drop), words);
     fs.rmSync(exported, { force: true });
     fs.mkdirSync(to, { recursive: true });
     const init = git.runGit(to, ["init", "--quiet"]);
@@ -197,6 +211,23 @@ export function rewriteWithout(from: string, to: string, drop: string[]): void {
       const x = git.runGit(to, args);
       if (x.status !== 0) throw failed(`git ${args[0]}`, x.stderr);
     }
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/** The hash a tree of a repository (a copy strom made) has without these paths, as rewriteWithout makes it. */
+export function treeWithout(dir: string, tree: string, drop: string[]): string {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "strom-index-"));
+  try {
+    const index = { GIT_INDEX_FILE: path.join(work, "index") };
+    let out = "";
+    for (const args of [["read-tree", tree], ["update-index", "--force-remove", "--", ...drop], ["write-tree"]]) {
+      const r = git.runGit(dir, args, undefined, index);
+      if (r.status !== 0) throw new StromError(`could not copy the tree (git ${args[0]}): ${r.stderr.trim()}`);
+      out = r.stdout.trim();
+    }
+    return out;
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

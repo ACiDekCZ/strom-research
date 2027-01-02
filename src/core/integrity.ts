@@ -19,9 +19,10 @@ import path from "node:path";
 import * as git from "./git.ts";
 import type { Finding } from "./check.ts";
 import { RECORD_TYPES } from "./model.ts";
-import { fileSha, fingerprint, otherKeys, readCommitSeal, verifyCommitSeal, verifyOp } from "./seal.ts";
+import { fileSha, fingerprint, loadKey, otherKeys, readCommitSeal, verifyCommitSeal, verifyOp } from "./seal.ts";
 import { settingsHidden } from "./oldsettings.ts";
 import type { Op, Tree } from "./tree.ts";
+import type { Env } from "./paths.ts";
 import { NeedsConsentError, StromError } from "./errors.ts";
 import { counted } from "../cli/format.ts";
 import { liveHolder } from "./lock.ts";
@@ -179,7 +180,7 @@ interface Keys {
   others: () => Map<string, Buffer>;
   /** Started by an app packaged for Windows, the terminal's key out of its sight (oldsettings.ts settingsHidden). */
   hidden: () => boolean;
-  /** Was this operation of another computer there when the person last took the tree over with its key (takenOver)? The full check alone asks. */
+  /** Was this operation of another computer there when the person took the tree over with its key (takenOver)? The full check alone asks. */
   taken: (op: Op, file: string) => boolean;
   /** The tree is being taken over from another computer although its key is here (sealedElsewhere): what other computers signed is as without the key. */
   elsewhere: boolean;
@@ -206,69 +207,74 @@ function strommade(op: Op): boolean {
 /** The subject of the commit of every taking over (cli/seal.ts adoptSeal, core/pack.ts unpack), in every version of strom. */
 export const ADOPTED_COMMIT = "Seal: tree adopted on this computer";
 
-/** A taking over by the person signed with the tree's own key: never one another computer's strom wrote, nor a made-up one. */
-function ownAdoption(op: Op, key: Buffer, fp: string): boolean {
-  return op.op === "seal.adopt" && op.k === fp && verifyOp(op as unknown as Record<string, unknown>, key);
+/** A taking over of a tree that is proven (provenAdoptions): its commit, and the operations every log held in it. */
+export interface Adoption {
+  commit: git.HeadInfo;
+  /** log (tree-relative) → its operations, each as JSON. */
+  held: Map<string, Set<string>>;
 }
 
 /**
- * Which operations of other computers the person took over with the tree when they last did so with its key: a tree that
- * went through several computers (A made it, B took it over, C took it from B) holds the takings over of all of them, and
- * those before the last are no work done outside strom (found 2027-01-02: every full check said so for good from the
- * second one on). Within the log of that last one the order tells (checkOps: the chain); in the others its commit does —
- * what the log held there, never the operation's own time alone: that can be written as one likes, and the clocks of two
- * computers differ. Only where that commit is not to be found (the history lost and begun anew: strom seal accept) the
- * time tells, of what the last commit holds.
+ * The takings over of a tree with this key the history proves, newest first. The seal of a commit covers its tree alone,
+ * neither its message nor its place in the history, and whoever may write into .git may make a commit of any seal strom
+ * ever wrote: so the subject (ADOPTED_COMMIT) only says where to look, the seal is checked, the tree is read by its hash
+ * (git.ts provenFiles) — and it is the one of the taking over itself: that operation is the newest this key signed in
+ * it, the last one of its log. A later tree of strom's own (an operation written outside strom may have got into it
+ * since) is none, nor is one of before. Nothing found, no git, an object missing: no proof.
  */
-function takenOver(tree: Tree, logs: { rel: string; ops: Op[] }[]): Keys["taken"] {
+export function* provenAdoptions(dir: string, key: Buffer): Generator<Adoption> {
+  const fp = fingerprint(key);
+  for (const commit of git.commitsNamed(dir, ADOPTED_COMMIT)) {
+    if (!verifyCommitSeal(key, commit.tree, commit.message)) continue;
+    const files = git.provenFiles(dir, commit.tree, "data/ops");
+    if (!files) continue;
+    const held = new Map<string, Set<string>>();
+    let newest: { op: Op; last: boolean } | undefined;
+    let twice = false;
+    for (const [rel, text] of files) {
+      if (!rel.endsWith(".jsonl")) continue;
+      const ops = parseOps(text, rel, []);
+      held.set(rel, new Set(ops.map((op) => JSON.stringify(op))));
+      for (const [i, op] of ops.entries()) {
+        if (op.k !== fp || (newest && op.at < newest.op.at) || !verifyOp(op as unknown as Record<string, unknown>, key)) continue;
+        twice = newest?.op.at === op.at;
+        newest = { op, last: i === ops.length - 1 };
+      }
+    }
+    if (newest?.op.op === "seal.adopt" && newest.last && !twice) yield { commit, held };
+  }
+}
+
+/**
+ * Which operations of other computers the person took over with the tree: one that went through several computers (A made
+ * it, B took it over, C took it from B) holds the takings over of all of them, and what stood in its logs when this
+ * computer's key took it over is no work done outside strom (found 2027-01-02: every full check said so for good from
+ * the second one on). Only what a proven taking over held, line by line: never an operation's own time or its place in a
+ * log — both can be written as one likes. Without that proof (the history lost, damaged or rewritten) everything is said
+ * as it was before any of this. Looked for only when such an operation is met.
+ */
+function takenOver(tree: Tree): Keys["taken"] {
   const key = tree.key;
   if (!key) return () => false;
-  const fp = fingerprint(key);
-  let last: { op: Op; rel: string } | undefined;
-  for (const { rel, ops } of logs) for (const op of ops) if (ownAdoption(op, key, fp) && (!last || op.at >= last.op.at)) last = { op, rel };
-  if (!last) return () => false;
-  const { op: adoption, rel: adoptionLog } = last;
-  const held = new Map<string, Set<string> | undefined>();
-  /** The operations a log held in a commit, as they were written; undefined: git does not say. */
-  const heldIn = (commit: string, rel: string): Set<string> | undefined => {
-    const at = `${commit}:${rel}`;
-    if (!held.has(at)) {
-      let ops: Set<string> | undefined;
-      try {
-        const text = git.showFiles(tree.root, commit, [rel]).get(rel);
-        // not there, or there and not to be read (an object missing): only the first is an answer
-        const gone = text === undefined && git.listedAt(tree.root, commit, [rel])?.has(rel) === false;
-        if (text !== undefined || gone) ops = new Set(parseOps(text ?? "", rel, []).map((op) => JSON.stringify(op)));
-      } catch {
-        // no git just now
-      }
-      held.set(at, ops);
-    }
-    return held.get(at);
-  };
-  let found: { commit: string | undefined; head: string | undefined } | undefined;
-  const find = () => {
-    if (found) return found;
-    found = { commit: undefined, head: undefined };
+  const found: Adoption[] = [];
+  let more: Generator<Adoption> | undefined = provenAdoptions(tree.root, key);
+  const next = (): Adoption | undefined => {
     try {
-      // the oldest one that holds it: another computer may have taken the tree over since
-      for (const commit of git.commitsSaying(tree.root, ADOPTED_COMMIT)) {
-        if (!heldIn(commit, adoptionLog)?.has(JSON.stringify(adoption))) break;
-        found.commit = commit;
-      }
-      found.head = git.headInfo(tree.root)?.hash;
+      const r = more?.next();
+      if (r && !r.done) return found.push(r.value), r.value;
     } catch {
-      // no git just now: the time alone
+      // no git just now: no proof
     }
-    return found;
+    more = undefined;
+    return undefined;
   };
   return (op, rel) => {
-    const { commit, head } = find();
     const line = JSON.stringify(op);
-    const then = commit && heldIn(commit, rel);
-    if (then) return then.has(line);
-    const now = head ? heldIn(head, rel) : undefined;
-    return op.at <= adoption.at && (now?.has(line) ?? true);
+    for (let i = 0; ; i++) {
+      const adoption = found[i] ?? next();
+      if (!adoption) return false;
+      if (adoption.held.get(rel)?.has(line)) return true;
+    }
   };
 }
 
@@ -278,9 +284,7 @@ function checkOps(tree: Tree, ops: Op[], prevSig: string, file: string, findings
   const fp = key ? fingerprint(key) : undefined;
   let prev = prevSig;
   let adopted = false;
-  // everything above the last taking over with the tree's key in this log was taken with it (the chain binds them)
-  const own = key && fp ? ops.findLastIndex((op) => ownAdoption(op, key, fp)) : -1;
-  for (const [i, op] of ops.entries()) {
+  for (const op of ops) {
     if (op.prev !== prev) findings.push({ level: "error", code: "chain-broken", file, message: `operation ${op.op} at ${op.at}: chain broken (log rewritten or edited)` });
     prev = op.sig ?? "";
     if (op.op === "seal.adopt") adopted = true;
@@ -291,7 +295,7 @@ function checkOps(tree: Tree, ops: Op[], prevSig: string, file: string, findings
         findings.push({ level: "error", code: "forged-op", file, message: `operation ${op.op} at ${op.at} has an invalid signature (written outside strom)` });
     } else if ((keys.united.get(op.k) ?? "") >= op.at) {
       // another key of this computer, its operations until then checked and taken when the person united the keys
-    } else if (keys.elsewhere || i < own) {
+    } else if (keys.elsewhere) {
       // another computer's, taken over with the tree
     } else if (adopted && !keys.taken(op, file)) {
       const other = keys.others().get(op.k);
@@ -353,10 +357,42 @@ function headSeal(tree: Tree, findings: Finding[], keys: Keys = keysOf(tree)): v
  * and comes back. What it is the person says — strom unpack takes it over again on their yes, as on any computer.
  */
 export function sealedElsewhere(tree: Tree): boolean {
-  const head = git.headInfo(tree.root);
-  const key = tree.key;
-  if (!head || !key || readCommitSeal(head.message) === undefined || settingsHidden(tree.env)) return false;
-  return ![key, ...otherKeys(tree.env, tree.config.id, key).map((o) => o.key)].some((k) => verifyCommitSeal(k, head.tree, head.message));
+  return elsewhereOf(tree.root, tree.env, tree.config.id, tree.key);
+}
+
+function elsewhereOf(root: string, env: Env, id: string, key: Buffer | undefined): boolean {
+  const head = git.headInfo(root);
+  if (!head || !key || readCommitSeal(head.message) === undefined || settingsHidden(env)) return false;
+  return ![key, ...otherKeys(env, id, key).map((o) => o.key)].some((k) => verifyCommitSeal(k, head.tree, head.message));
+}
+
+/** What is said of a tree of sealedElsewhere before the person takes it over again. */
+export interface FromElsewhere {
+  /** When this computer's key last signed an operation in it; undefined: none is there. */
+  here?: string;
+  /** Its operations of other computers, and when the last of them says it was. */
+  others: number;
+  last?: string;
+}
+
+/** The same of a tree in a package, before anything of it is put in place: undefined unless it is one of sealedElsewhere. Only read; a line no strom wrote is passed by (the check that follows the yes says it). */
+export function fromElsewhere(root: string, env: Env, id: string): FromElsewhere | undefined {
+  const key = loadKey(env, id);
+  if (!key || !elsewhereOf(root, env, id, key)) return undefined;
+  const fp = fingerprint(key);
+  const out: FromElsewhere = { others: 0 };
+  for (const file of opsLogs(path.join(root, "data")))
+    for (const op of parseOps(fs.readFileSync(file, "utf8"), file, [])) {
+      // another's file, its time shown in a terminal: nothing but a time
+      if (typeof op?.at !== "string" || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/u.test(op.at)) continue;
+      if (op.k === fp && verifyOp(op as unknown as Record<string, unknown>, key)) {
+        if (!out.here || op.at > out.here) out.here = op.at;
+      } else {
+        out.others++;
+        if (!out.last || op.at > out.last) out.last = op.at;
+      }
+    }
+  return out;
 }
 
 /**
@@ -736,7 +772,7 @@ export function verifyFull(tree: Tree, o: { trust?: Buffer[]; elsewhere?: boolea
     const rel = path.relative(tree.root, file).split(path.sep).join("/");
     return { rel, ops: parseOps(fs.readFileSync(file, "utf8"), rel, findings) };
   });
-  const keys = keysOf(tree, o.trust, unitedKeys(tree, logs), takenOver(tree, logs), o.elsewhere);
+  const keys = keysOf(tree, o.trust, unitedKeys(tree, logs), takenOver(tree), o.elsewhere);
   // the last commit said first, as ever
   const headFindings: Finding[] = [];
   headSeal(tree, headFindings, keys);
