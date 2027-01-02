@@ -13,9 +13,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   wszystko, co aplikacja Strom robi z badaniem na tym komputerze: odpowiedzieć na pytania o wysłane zmiany, dodać plik
   do czekającego zadania lub oryginał do osoby, zlecić przeczytanie stron dokumentu, zatwierdzić opowieść, ponownie
   otworzyć hipotezę lub dodać do niej zastrzeżenie, założyć nową linię badania, zlecić agentowi zadanie i cofnąć to, co
-  zmienił. Żądanie wysłane ponownie po utracie połączenia nie zostaje zapisane dwa razy. Zgody, ustawienia archiwów i
-  parowanie zostają na komputerze. Aplikacja Strom oferuje to od 3.44.0. Obraz domu wybrany w aplikacji ręcznie trafia
-  wraz z kadrem, źródłem i autorem także na inne urządzenia tego samego badania; prywatny nie trafia nigdzie indziej.
+  zmienił. Żądanie wysłane ponownie po utracie połączenia nie zostaje zapisane dwa razy. Badanie założone później na tym
+  komputerze pojawia się na urządzeniu samo, bez ponownego parowania. Zgody, ustawienia archiwów i parowanie zostają na
+  komputerze. Aplikacja Strom oferuje to od 3.44.0. Obraz domu wybrany w aplikacji ręcznie trafia wraz z kadrem, źródłem
+  i autorem także na inne urządzenia tego samego badania; prywatny nie trafia nigdzie indziej.
 - **Linia badania bierze tylko to, co do niej należy:** linia potomków i linia jednego pytania brały zadania o
   kimkolwiek z drzewa; teraz biorą tylko zadania swoich osób, a według nich idzie też kontrola drzewa i zbiorcza
   weryfikacja linii. Zadania o domach, księgach, źródłach i miejscach dostaje linia, której osobom służą; pozostałe
