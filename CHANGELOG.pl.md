@@ -7,8 +7,6 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.49.0
 
-*W przygotowaniu: bety do 1.49.0-beta.11. Sekcja będzie kompletna z wydaniem.*
-
 *2.01.2027 · współpracuje z aplikacją Strom 3.44.0.*
 
 - **Telefon, tablet lub inny komputer potrafi więcej:** sparowane urządzenie w sieci domowej potrafi teraz prawie

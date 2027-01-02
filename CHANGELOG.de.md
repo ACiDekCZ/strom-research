@@ -7,8 +7,6 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.49.0
 
-*In Vorbereitung: die Betas bis 1.49.0-beta.11. Der Abschnitt ist mit dem Release vollständig.*
-
 *2.1.2027 · gehört zur Strom-App 3.44.0.*
 
 - **Ein Telefon, ein Tablet oder ein weiterer Computer kann mehr:** Ein verbundenes Gerät im Heimnetz kann jetzt fast
