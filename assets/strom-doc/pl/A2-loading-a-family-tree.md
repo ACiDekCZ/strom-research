@@ -96,7 +96,16 @@ imporcie** i obowiązuje tylko dla tego importu. Bez obrazów zostają transkryp
 - **Od aplikacji 3.33.0:** plik z ochroną osób żyjących ma pod kafelkami wiersz „Plik jest chroniony ({tryb}): brakuje
   w nim danych N osób żyjących.” Kreator importu zaczyna od wyboru **Nowe drzewo**, a drzewo nazywa się „{plik} (kopia
   chroniona)” ([S11.6](S11-protecting-living-people.md#S11.6)).
+- **Od aplikacji 3.44.0:**
+  - **Podłącz pliki multimediów…** proponuje też skany przy cytowaniach; podłączony skan jest dokumentem źródła.
+    **Wybierz folder…** przegląda cały folder z podfolderami i znajduje pliki według nazwy;
+  - gdy do odnośnika równie dobrze pasuje kilka plików, nie podłącza się żaden, a wynik je wymienia („Nie podłączono,
+    bo pasuje kilka plików: …”). Plików z adresów internetowych się nie pobiera;
+  - podsumowanie liczy to, czego się nie wyświetla albo nie przejmuje: „Transkrypcje przy cytowaniach: N. W Stromie
+    nie są wyświetlane…” i „Notatki przy cytowaniach, których Strom nie czyta (na przykład przy miejscu): N. Nie
+    zostały przejęte.”
 
+<!-- zdroj 3.44.0: app:fc9a1655 src/ged-media-attach.ts, src/ui/import-export.ts · strings.ts attachFolder, mediaAmbiguous, citationTexts, citationNotes · docs/GEDCOM-IMPORT.md · dirigent:spec/214 K3.1–K3.4 -->
 <!-- zdroj 3.33.0: app:47500acc src/ui/import-export.ts:977 gedcom-protected, :818 openGedcomGuide protectedImport, :1500 protectedCopyName, :1930 import-tree-protected · src/ui/privacy-block.ts protectedImportLineHtml · strings.ts privacy.importProtected, protectedCopyName -->
 
 <!-- zdroj: app:src/ui/import-export.ts:374 handleGedcomFile, :410 showGedcomResultDialog · app:src/ged-parser.ts:3880 statistiky convertToStrom, :3186 pohlaví · strings.ts gedcom.*, importImages.* · 3.28.0: app:80c2ffb9 strings.ts gedcom.sharedConverted · 3.30.0: app:68c232ad ExternalMediaRef.partnershipId, src/ged-media-attach.ts attachGedcomMediaFile, strings.ts gedcom.externalMediaSplit, mediaAttachedParts -->
@@ -386,7 +395,13 @@ GEDCOM 5.5.1 nie potrafi. Nagłówek `1 SOUR STROM` mówi, że plik napisał Str
   `exhumation`. Ekshumacją jest też `1 EVEN Ekshumacja` bez `2 TYPE`; inny tekst przy `1 EVEN` pozostaje nazwą
   własnego zdarzenia. Starsza aplikacja zachowuje ekshumację w drzewie, tylko bez nazwy rodzaju, i zapisuje ją do
   GEDCOM jako `1 EVEN` bez `2 TYPE` (data i miejsce zostają).
+- **Od aplikacji 3.44.0:** eksport dla innych programów zapisuje zgon także u osoby, która ma wpisany tylko pogrzeb
+  lub kremację (`1 DEAT Y`), o ile nie jest oznaczona jako żyjąca. Data zapisana tylko słowami trafia przy urodzeniu,
+  zgonie, ślubie, rozwodzie i zdarzeniach do `2 DATE` w nawiasie, na przykład `2 DATE (w czasie żniw)`. Przy ponownym
+  wczytaniu Strom przywraca jedno i drugie tak, jak było (`_STROM_DEATH`, `_STROM_DATE`). Pliku dla badania to nie
+  dotyczy.
 
+<!-- zdroj 3.44.0: app:204586cc0, 70c327033 _STROM_DEATH BURIAL|TEXT, _STROM_DATE TEXT -->
 <!-- zdroj 3.40.0: app:ed9c045b src/ged-parser.ts TYPED_EVEN_TYPES (military, exhumation), typedEvenLabel (labelKey NFD bez diakritiky, en/cs/de/pl nebo id typu), src/ged-exporter.ts (EVEN + TYPE), src/version.ts (v32 bez zvýšení verze dat) · app:7fa27502 src/ged-parser.ts bareExhumation (customLabel === tagValue) · src/__tests__/exhumation.test.ts · CHANGELOG.cs.md 3.40.0 „Exhumace“ · dirigent:spec/196 K5.1, prace/1220-app-196-opravy -->
 <!-- zdroj: 3.33.0: app:35ac39dd src/ged-exporter.ts FAMS v marriageOrder (standIns last, bez podmínky backTo), STROM_FAMS_ORDER_TAG (manual a 2+ sňatky v souboru) · src/ged-parser.ts řazení svazků podle FAMS (bez FAMS za nimi), značka jen stromResearch || stromApp · spec 152 -->
 <!-- zdroj: app:src/ged-exporter.ts:506 STROM_SEX_U_LINE, :508 exportToGedcom, :680 TYPE married · app:src/ged-parser.ts:2174 _STROM_VERIFIED/_STROM_READ, :2324 výzkumné bloky, :2574 _DRAFT, :2654 _STROM_STATUS, :1914 _STROM_PLACE · app:src/research-link.ts:2936 researchHeaderLines · 3.27.0: app:c3278633 src/ged-exporter.ts sourceFields (false pro výzkum bez sources.fields, nikdy u backTo), src/ged-parser.ts placeFields (s _STROM_* platí pole) · 3.28.0: app:80c2ffb9 src/ged-shares.ts (_STROM_SHARE + _ROLE/ROLE, _STROM_ROLE + _STROM_AT + 4 TYPE, LINK_REJECTED_TAG _STROM_NOT_LINK), src/ged-exporter.ts (_STROM_SHARE jen s ≥ 2 kopiemi v souboru), strings.ts exportHelp sharedEvents · 3.29.0: app:e361220d, d32eedf1 src/ged-exporter.ts citationMain, citationFileOrder, pushCitations (markMain, ≥ 2 citace, level ≥ 2), 1 DATA / 2 EVEN · ZADANI_VYZKUM_hlavni-citace.md Implementace aplikace (V8) · 3.31.0: app:2e68d373 src/ged-parser.ts _STROM_DERIVED pod _STROM_IMAGE, src/ged-exporter.ts 2 _STROM_DERIVED Y -->

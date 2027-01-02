@@ -295,7 +295,9 @@ erfasst. Die Verbindungen der gewählten Version stehen sofort im Stammbaum.
     …). Der Agent schreibt es bei seiner nächsten Arbeit.“;
   - eine Änderung, bei der die alte Verbindung bleibt, wird zuerst angehalten: „Die alte Verbindung bleibt im
     Stammbaum: Die neue wird nicht geschrieben, nur die Entscheidung.“ mit **Trotzdem entscheiden**;
-  - **Wieder öffnen** bestätigt weiterhin das Terminal der Forschung, nur auf dem Computer mit der Forschung;
+  - **Wieder öffnen** bestätigt weiterhin das Terminal der Forschung, nur auf dem Computer mit der Forschung. Auf
+    einem Gerät bestätigt es ab App 3.44.0 (Forschung 1.49.0) der Dialog **Hypothese wieder öffnen?** mit freiwilliger
+    Begründung;
   - mehrere Hypothesen auf einmal: [R5.6.4](R5-conflicts.md#R5.6.4); auf einem Gerät ebenso
     ([S5.12](S5-phone.md#S5.12)).
 

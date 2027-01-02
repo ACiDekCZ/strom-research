@@ -237,7 +237,11 @@ question and writes only its report.
     `--for-tree`, `--clear-tree`. The app: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
 - **A research newer than 1.47.0:** one reading can also ask the questions of other tasks ([R8.3.8](#R8.3.8)); off by
   default.
+- **From research 1.49.0:** the agent and the readers also read images in WebP, TIFF, GIF and BMP (before only JPEG,
+  PNG, HEIC and PDF); a TIFF of several pages page by page, as a PDF. The file's content decides, not its extension,
+  and the original does not change. A cut-off or damaged image is not read and strom says why; the others are read.
 
+<!-- zdroj 1.49.0: research:e5d872a3 (B102) · CHANGELOG.cs.md 1.49.0 „Snímky ve WebP, TIFF, GIF a BMP“ -->
 <!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
@@ -626,6 +630,7 @@ shows the places where they differ. Nothing read goes into the tree without conf
   rests only on a given name or surname read uncertainly (marked “?”) is preselected on **No**; **Link** stays to
   choose. A match also carried by a date, parents, a partner or a child, and a person written earlier from the same
   entry, stay on **Link**.
+- **From app 3.44.0 (research 1.49.0):** pages to read can be sent from a device too ([S5.12](S5-phone.md#S5.12)).
 
 <!-- zdroj: app:src/ui/read-document-ui.ts · strings.ts read.* (menu, menuPerson, r1/r1Sub, r2/r2Sub, agree, differ, oneReader, variantNote, scanHint, whyText, advice, cancelled, closeNote, limit, propose, historyRow) · research:src/core/document.ts DOC_PAGES=10, SMALL_PX=800 · src/core/live-read.ts READ_MAX_BYTES=50 MB, READ_QUEUE_MAX=3, read.app (20/h, 60/den) · src/commands/document.ts:463 · config model.vision · spec 059 K1.1 · 3.25.0/1.29.0: spec 059 K2.1, K3.1, K6, K7; app:6bd8609e strings.ts read.refine, read.sourceAgain · research:c2a690ea CHANGELOG.cs.md 1.29.0 · 3.27.0: app:2f3cc0c4 src/read-propose.ts matchRestsOnUncertain (reasons jen name, uncertain given/surname, ne fromEntry), initialPropose (skip) · strings.ts read.proposeTitle, choiceLink, choiceSkip · CHANGELOG.cs.md 3.27.0 · dirigent:prace/_drobnosti/app.md ř. 73 -->
 
@@ -675,8 +680,9 @@ change by it: the new reading stays saved with the source next to it.
 - **Enforced by the code:**
   - only for a source whose original the research has on this computer and which has a transcription; otherwise the
     app says why (**The research does not have the source’s original on this computer.**, **The source has no
-    transcript to compare a new reading with.**). On a phone only a sentence that reading again works in the app on
-    the computer with the research;
+    transcript to compare a new reading with.**). On a phone, up to app 3.43.0, only a sentence that reading again
+    works in the app on the computer with the research; from app 3.44.0 (research 1.49.0) reading again works from a
+    paired device too;
   - the readers see neither the transcription nor the names. They get what the research knows about the record: the
     kind, the language, the date and where the entry stands;
   - only the source's entry is compared with the transcription, not neighbouring entries from the edge of the clip.

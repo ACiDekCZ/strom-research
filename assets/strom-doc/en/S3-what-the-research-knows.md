@@ -284,7 +284,8 @@ until it is confirmed nothing changes in the app.
 - **Edge of the tree:** the bubble "?" at an edge with a hypothesis also has **Choose** at the versions.
 - **Limits:**
   - the choices are only with a research on this computer that can do them; on a phone, a tablet and in a browser
-    elsewhere the card only reads ("Decided on the computer with the research."), a read-only copy too;
+    elsewhere the card only reads ("Decided on the computer with the research."), a read-only copy too. On a paired
+    device the decision is possible from app 3.37.0 ([S5.12](S5-phone.md#S5.12));
   - a version that merges people or makes siblings: "Merging people is decided in the research.";
   - with an older research the card stays as before, with **Decide in the research** ([S3.5](#S3.5)).
 - **Controls:** **What the research knows** → **Hypotheses**: **Choose**, **Accept proposal …**, **No version

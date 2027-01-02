@@ -381,8 +381,10 @@ Ein Anhang ist eine Datei bei einer Person: der Scan einer Seite, ein Dokument, 
 belegt für sich nichts; der Beleg ist die Zitation einer Quelle ([A3.2](#A3.2)). Aus einem Bildanhang lässt sich ein
 Ausschnitt des Eintrags ausschneiden ([A3.3](#A3.3)).
 
-- JPG und PNG werden auf ein JPEG mit einer längeren Seite von höchstens 1600 px verkleinert. PDF bleibt, wie es
-  ist, bis 2 MB. Andere Typen lehnt die App ab („Nicht unterstützter Dateityp. Erlaubt sind JPG, PNG oder PDF.“).
+- JPG, PNG, WebP, GIF und BMP werden auf ein JPEG mit einer längeren Seite von höchstens 1600 px verkleinert; von
+  einem animierten GIF bleibt ein Bild, und eine durchsichtige Stelle bekommt einen weißen Hintergrund. PDF bleibt,
+  wie es ist, bis 2 MB. Andere Typen lehnt die App ab („Nicht unterstützter Dateityp. Erlaubt sind JPG, PNG, WebP,
+  GIF, BMP oder PDF.“). WebP, GIF und BMP ab App 3.44.0.
 - Zu einem Anhang lässt sich eine **Notiz (optional)** schreiben. Ein PDF öffnet sich in einem neuen Tab.
 - Unter den Anhängen steht eine Summe: „Bei dieser Person: Foto …, n Anhänge …, n Ausschnitte aus Quellen …“.
 - **Grenzen:** bei einem mit der Forschung verbundenen Stammbaum, dessen Forschung Originale annimmt, lassen sich
@@ -421,9 +423,9 @@ Stelle des Ausschnitts.
   JPEG, PNG, WebP oder PDF bis 50 MB ist; sonst in der Forschung.
 - Löschen eines Anhangs mit wartendem Original: das Original lässt sich verwerfen oder senden; die Forschung trennt
   es dann mit dem Vermerk „in der App entfernt“.
-- **Grenzen:** nur auf dem Computer und nur bei einer Forschung, die Originale annimmt. Ein verschlüsselter
-  Stammbaum lässt das Original nicht im Browser warten: er sendet es direkt an die laufende Forschung, sonst bleibt
-  nur die Vorschau. Safari sendet keine Originale.
+- **Grenzen:** nur bei einer Forschung, die Originale annimmt, und auf dem Computer; auf einem Gerät ab App 3.44.0 mit
+  Forschung 1.49.0 ([S5.15](S5-phone.md#S5.15)). Ein verschlüsselter Stammbaum lässt das Original nicht im Browser
+  warten: er sendet es direkt an die laufende Forschung, sonst bleibt nur die Vorschau. Safari sendet keine Originale.
 - **Bedienung:** **Forschung für diesen Stammbaum → Originaldateien senden** (ausgeschaltet nur Vorschauen);
   **Einstellungen → Daten und Datenschutz → Originale, die auf die Forschung warten** (nur wenn etwas wartet;
   einzeln und alle verwerfen). Das Senden ausführlicher in [S2](S2-edits-from-the-app.md).
@@ -476,8 +478,9 @@ oder Strom-Archiv zeigt es auch Dateien der Forschung, die im Stammbaum nirgends
 - Läuft die Forschung nicht, warten die gesendeten Dateien im Browser. Kennt die Forschung die Person noch nicht,
   werden sie nach dem nächsten Senden des Stammbaums gesendet.
 - **Grenzen:**
-  - Material lässt sich nur am Computer senden, bei einem mit der Forschung verbundenen Stammbaum, dessen Forschung
-    Originale annimmt. Die Forschung nimmt nie Programme, Schlüssel, Archive oder Stammbaumdateien (GEDCOM) an;
+  - Material lässt sich am Computer und von einem gekoppelten Gerät senden ([S5.12](S5-phone.md#S5.12)), bei einem mit
+    der Forschung verbundenen Stammbaum, dessen Forschung Originale annimmt. Die Forschung nimmt nie Programme,
+    Schlüssel, Archive oder Stammbaumdateien (GEDCOM) an;
   - Dateien der Forschung außerhalb des Stammbaums sind nur in der App am Computer zu sehen („Materialien aus der
     Forschung sind in der App am Computer zu sehen.“); auf dem Telefon zeigt das Fenster die Dateien des Stammbaums;
   - bei einem schreibgeschützten Stammbaum lassen sich die Dateien ansehen und herunterladen, nicht ändern;

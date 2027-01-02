@@ -20,7 +20,7 @@ method**. What has not been verified live on a Mac is said in [R12.6](#R12.6).
 | the Claude app (Code tab) and Claude Code in the terminal | the Claude app, Code tab (`strom chat`) | Chrome with Claude in Chrome, or the app's built-in browser ([R12.2](#R12.2)) | the browser in Chrome and the app's built-in browser, the web fetch, commands in the agent's command line and in the app's terminal ([R12.3](#R12.3)) | confirm the folder (Trust workspace) and send the prepared message; an archive's permission | nothing is missing: working alone and reading scans run through Claude Code in the terminal |
 | the Claude app without Claude Code in the terminal | the Claude app, Code tab (`strom chat`) | as in the row above | as in the row above | as in the row above; an installation of Claude Code that strom offers and that can be declined ([R12.4](#R12.4)) | working alone (`strom run`), reading scans by the readers (`strom read`) and work from the Strom app ([R12.4](#R12.4)) |
 | Codex in the terminal | the terminal: Codex in the research folder (`strom chat --where terminal`) | Codex's browser, Chrome and computer use, if its settings have them ([R12.5](#R12.5)) | `strom` commands by the tree's rules for Codex; Codex's browser by the addresses in its code, once a person confirms strom's hook; not Codex's computer use or web search ([R12.5](#R12.5)) | trust the research folder (only then the tree's rules apply) and confirm strom's hook (**Review hooks**, `/hooks`); an archive's permission | – (Codex is in the terminal) |
-| the ChatGPT app (Codex) | the ChatGPT app (`strom chat`) | the ChatGPT app's browser: it runs through ChatGPT's cloud ([R12.5.1](#R12.5.1)) | not the ChatGPT app's browser: the sites are decided by ChatGPT's dialog ([R12.5.1](#R12.5.1)) | as `strom chat` says, confirm the folder and send the prepared message (not verified, [R12.6](#R12.6)); in ChatGPT's “cloud browser” dialog for an archive with restrictions, choose **Deny** ([R12.5.1](#R12.5.1)); an archive's permission | working alone, reading scans by the readers and work from the Strom app ([R12.5](#R12.5)) |
+| the ChatGPT app (Codex) | the ChatGPT app (`strom chat`) | the ChatGPT app's browser ([R12.5.1](#R12.5.1)) | the browser by the addresses in its code, as with Codex in the terminal, when the app works in the research folder on this computer and strom's hooks are confirmed; not a conversation in ChatGPT's cloud ([R12.5.1](#R12.5.1)) | as `strom chat` says, confirm the folder and send the prepared message (not verified, [R12.6](#R12.6)); confirm strom's hooks; in ChatGPT's “cloud browser” dialog for an archive with restrictions, choose **Deny** ([R12.5.1](#R12.5.1)); an archive's permission | working alone, reading scans by the readers and work from the Strom app ([R12.5](#R12.5)) |
 | Antigravity in the terminal | the terminal: Antigravity (`agy`) in the research folder (`strom chat`); strom does not open the Antigravity app ([R12.7](#R12.7)) | Antigravity's browser, if the agent has one; strom does not watch it ([R12.7](#R12.7)) | only what `strom` itself refuses: commands that belong to a person alone; Antigravity has no hook and no rules in the research folder ([R12.7](#R12.7)) | an archive's permission | – (Antigravity is in the terminal) |
 | Grok Build in the terminal | the terminal: Grok (`grok`) in the research folder (`strom chat`); strom opens no Grok app ([R12.8](#R12.8)) | none strom would watch ([R12.8](#R12.8)) | the web fetch ([R9.3](R9-archives.md#R9.3)) and commands in the agent's command line: strom's hooks and rules in `.grok/` ([R12.8](#R12.8)) | nothing more: `strom chat` starts Grok with the research folder as trusted; an archive's permission | – (Grok is in the terminal) |
 | OpenCode in the terminal | the terminal: OpenCode in the research folder (`strom chat --where terminal`) | none strom would watch ([R12.9](#R12.9)) | commands and files by the tree's rules in `opencode.json`; not the web fetch or a browser ([R12.9](#R12.9)) | approve commands other than `strom` that OpenCode asks about (except at the level `full`); an archive's permission | – (OpenCode is in the terminal) |
@@ -29,9 +29,9 @@ method**. What has not been verified live on a Mac is said in [R12.6](#R12.6).
 
 - **Enforced by the code:**
   - strom's hooks in the research's `.claude/settings.json` are run by Claude Code in the terminal and by the Claude
-    app (Code tab); Codex in the terminal reads the tree's rules in `.codex/rules/strom.rules` and strom's hook in `.codex/hooks.json`, Grok Build in `.grok/config.toml` (and strom's
-    hooks in `.grok/hooks/strom.json`), OpenCode in `opencode.json`; Antigravity reads only the instructions in
-    `AGENTS.md`;
+    app (Code tab); Codex in the terminal and in the ChatGPT app reads the tree's rules in `.codex/rules/strom.rules`
+    and strom's hooks in `.codex/hooks.json`, Grok Build in `.grok/config.toml` (and strom's hooks in
+    `.grok/hooks/strom.json`), OpenCode in `opencode.json`; Antigravity reads only the instructions in `AGENTS.md`;
   - commands that belong to a person alone (signing in, the seal, an archive's permission and others) `strom`
     itself refuses to every agent it recognises, with all five agents;
   - nothing of the agents' apps is switched off. The one exception is a run alone with Codex without the agent's
@@ -41,12 +41,12 @@ method**. What has not been verified live on a Mac is said in [R12.6](#R12.6).
 - **Method only:** in every way of working the agent runs `strom` in its command line and does not of its own accord
   use a browser strom does not recommend ([R9.4.2](R9-archives.md#R9.4.2)).
 - **Controls:** terminal: `strom chat` (where, says the setting `agent.where`: `app` the agent's app, `terminal` the
-  terminal; unset: the app when it is installed), `strom chat --where app|terminal` once otherwise,
-  `strom agents use claude|codex|antigravity|grok|opencode`, `strom doctor` (rows **where the conversation is**, **the agent in the
-  terminal**, **browser (Claude in Chrome)**, **desktop apps' browser**, **the ChatGPT app**, **Codex's hooks (browser)**; with the ChatGPT app chosen, the hooks row is named
-  **Codex's hooks (Codex in the terminal)**).
+  terminal; unset: the app when it is installed), `strom chat --where app|terminal` once otherwise, `strom agents use
+  claude|codex|antigravity|grok|opencode`, `strom doctor` (rows **where the conversation is**, **the agent in the
+  terminal**, **browser (Claude in Chrome)**, **desktop apps' browser**, **the ChatGPT app**, **Codex's hooks
+  (browser)**).
 - **Since:** research 1.29.0
-- **From research 1.30.0:** the row the ChatGPT app: strom does not watch its browser ([R12.5.1](#R12.5.1)).
+- **From research 1.49.0:** the row the ChatGPT app: strom watches its browser ([R12.5.1](#R12.5.1)).
 - **From research 1.43.0:** on Windows the agent runs strom from Git Bash where there is one and passes a text
   through a file (`strom --args-file`). strom's hook in Claude Code, Grok Build and the Claude app's terminal refuses
   strom through cmd.exe with characters cmd.exe reads as its own ([R12.12](#R12.12)).
@@ -134,26 +134,30 @@ The Claude app is enough for a conversation. What strom starts by itself, Claude
 
 Codex runs in the terminal, or in the ChatGPT app (the older separate Codex app came before it). The browser, Chrome
 and computer use are its plugins in one Codex setting (`~/.codex/config.toml`), which the terminal and the app share.
-Codex drives the browser by JavaScript code (the tool `js`), not by a page's address. strom's
-hook before the browser applies to Codex in the terminal; the ChatGPT app's browser runs through ChatGPT's cloud and
-calls no strom hook ([R12.5.1](#R12.5.1)).
+Codex drives the browser by JavaScript code (the tool `js`), not by a page's address. strom's hooks apply to Codex in
+the terminal and to the ChatGPT app that works in the research folder on this computer ([R12.5.1](#R12.5.1)).
 
 - **Enforced by the code:**
   - `strom` commands by the tree's rules for Codex (`.codex/rules/strom.rules`): `strom` is allowed; the login, the
     seal, installing and removing a connector, and git are forbidden. Codex reads these rules once a person trusts
     the research folder;
-  - before every call of Codex's browser in the terminal strom's hook runs (`.codex/hooks.json`). Codex runs it once a person trusts
-    the research folder and confirms the hook **strom** in Codex (Trust). strom confirms nothing for the person;
+  - before every call of Codex's browser, and from research 1.49.0 after it too, strom's hook runs
+    (`.codex/hooks.json`). Codex runs it once a person trusts the research folder and confirms the hook **strom** in
+    Codex (Trust). strom confirms nothing for the person;
   - a page's address written in the code: the same decision as for the browser in Chrome ([R9.4](R9-archives.md#R9.4)).
     An archive that lets in only a person's browser is refused without the permission **via the browser**, with the
     same advice; an allowed one is recorded and keeps its pace together with the web fetch of the same site. Two
     archive pages in one call are refused: pages go one at a time. The bridge to the Strom app is always refused;
     local addresses (localhost) the hook does not judge;
-  - code that works with the page without an address (a click, back): the site the hook let through last in the
-    session applies to it;
-  - code without an address strom could see and without such a site: it is never refused. It is recorded as
-    unwatched (`strom net web` counts it), and once per session the agent gets the advice to write each page's address
-    straight into the call;
+  - code that works with the page without an address: the site the hook let through last in the session applies to it;
+  - **after a click** and another step (a key, a filled field, back, an address put together in the code) the page is
+    unknown. The next step is refused until a call of its own reads the page or the page is opened by its full
+    address. Where the step led, the hook after the call tells strom (from research 1.49.0);
+  - on an archive's page one call holds one page opened, one step or one request, never in a loop (from research
+    1.49.0);
+  - code without an address strom could see, when no site was let through in the session yet: it is not refused. It is
+    recorded as unwatched (`strom net web` counts it), and once per session the agent gets the advice to write each
+    page's address straight into the call;
   - Codex does not take a question to a person from a hook: where strom would ask (more requests to one site than the
     session may make), the call is refused;
   - a run alone (`strom run`) with Codex without the agent's personal add-ons (`agent.addons off`, the default)
@@ -195,11 +199,12 @@ calls no strom hook ([R12.5.1](#R12.5.1)).
   or when strom does not count on it (hook not confirmed, the browser plugin without its skill or off, the ChatGPT app,
   a run alone without personal add-ons; [R9.6](R9-archives.md#R9.6)).
 - **Why:** Codex's browser is driven by code, not by a page's address. strom judges only an address it sees in the
-  code; so it does not refuse code without an address, it only records it.
+  code or that Codex tells it after the call.
 - **Controls:** Codex in the terminal in the research folder: **Review hooks** (`/hooks`) → the hook **strom** →
-  **Trust**. Terminal: `strom doctor` (rows **desktop apps' browser**, **Codex's hooks (browser)** and **Codex's browser
-  (terminal)**; with the ChatGPT app chosen, the hooks row is named **Codex's hooks (Codex in the terminal)**),
-  `strom agents sync` (writes a missing hook file), `strom net web` (the number of unwatched calls), `strom config set agent.addons on|off`.
+  **Trust**; the ChatGPT app: Settings › Hooks (or **Review hooks** by the message box) → the hook **strom** →
+  **Trust**. Terminal: `strom doctor` (rows **desktop apps' browser**, **Codex's hooks (browser)** and **Codex's
+  browser (terminal)**), `strom agents sync` (writes a missing hook file), `strom net web` (the number of unwatched
+  calls), `strom config set agent.addons on|off`.
 - **Since:** research 1.27.0 (browser and computer use switched off in a run alone); `agent.addons` since 1.14.0;
   the hook before Codex's browser, Codex missing in the terminal and Codex's browser with a confirmed hook as strom's
   way to an archive reachable only via the browser (the browser's state, the advice to the agent, `strom media save`)
@@ -221,27 +226,35 @@ calls no strom hook ([R12.5.1](#R12.5.1)).
   sandbox through a relay, which `strom run` and `strom chat` open in the terminal ([R8.3](R8-reading-scans.md#R8.3)).
   Only the readers' commands on the same research run outside the sandbox; Codex's level does not change. In the
   ChatGPT app there is no relay: `strom read` prints the command for the person's terminal.
+- **From research 1.49.0:** a hook after a call of the browser was added, and Codex wants it confirmed separately:
+  `strom agents sync`, then `/hooks` → **Trust**. Until then the hook before a call still applies, but strom does not
+  know the page after a click and the agent goes on only by addresses. `strom doctor` says so in the row **Codex's
+  hooks (browser)**.
 
+<!-- zdroj 1.49.0: research:c5cf1664 src/core/codexhook.ts (hlavička: K1.2 stránka po kroku neznámá, K1.3 jeden krok na volání archivu), src/core/codexcode.ts, src/commands/setup.ts codexhooks.after · assets/lang/cs.json ui.doc.codexhooks.after, .how · dirigent:spec/213 -->
 <!-- zdroj: research:8e0271ca src/core/codexhook.ts codexBrowserSkill (CODEX_BROWSER_PLUGINS chrome, browser; [plugins."…"] enabled v config.toml; plugins/cache/<marketplace>/<plugin>/<verze>/skills/*/SKILL.md; skill|no-skill|off; Codex 0.167.0 z aplikace ChatGPT: prázdné skills/), src/core/browserhelp.ts browserKept (trusted && skill), src/commands/setup.ts codexbrowser (jen trusted, ne chatgptApp; codex.browser.no-skill warn s strom doc R12.5, codex.browser.off ok; src/cli/ui.ts ui.doc.codexbrowser.*), src/brief/brief.ts browserRules · research:src/core/browserhelp.ts browserKept (KEPT_WHEN_CONFIRMED codex, codexHookState trusted, od v1.29.0 53dba68d; codexInChatgptApp od v1.30.0; STROM_ADDONS off od bfe05b33), browserState, agentBrowserAdvice (Codex: nástroj js, skript media save v kartě = práce přes strom, e3a84892) · src/agents/global.ts bod 8 (e3a84892) · src/agents/files.ts AGENTS.md bod 10 · src/commands/archives.ts net web --check (browserAdviceFor, browserKept) · src/commands/media.ts saveGate browserKept · src/commands/setup.ts doctor browserState · src/commands/session.ts STROM_ADDONS · research:src/agents/files.ts codexRules (allow strom; forbidden login, seal, connector add/remove, git; „read once the folder is trusted“), CODEX_HOOKS v AGENT_FILES · src/core/codexhook.ts (CODEX_BROWSER_TOOL mcp__node_repl__js, CODEX_HOOK_MATCHER, answerCodexEvent: codeUrls → answerChromeEvent navigate, >1 archiv deny, ask → deny, reachesBridge, loopback, page tool = poslední puštěný host, UNWATCHED + UNWATCHED_HINT jednou za sezení, computerUseOnly sky.* → nic; codexHookState trusted|modified|untrusted|disabled|off|folder|missing jen z config.toml) · src/commands/web.ts (unwatched v strom net web) · src/runners/codex.ts CODEX_CLEAN, codexBrowserOff · src/core/browserhelp.ts GUARDED_BROWSER_AGENTS = claude, codex (codex jen s potvrzeným hookem) · src/core/agentcli.ts cliMissing · src/core/apps.ts codex (Codex.app, ChatGPT.app) · assets/lang/cs.json ui.doc.codexhooks.*, ui.doc.codexhooks.missing (bez varování od commitu 9bd14e84), ui.doc.desktop.codex · CHANGELOG.cs.md 1.27.0, 1.29.0 · dirigent:prace/1106-vyzkum-062-codex/karta.md Výsledek · research:v1.30.0 src/core/codexhook.ts CODEX_HOOK_MATCHER ^mcp__[a-z0-9_]+_repl__js$, createBrowserTab; src/core/browserhelp.ts KEPT_WHEN_CONFIRMED, codexInChatgptApp -->
 
 <a id="R12.5.1"></a>
 ### R12.5.1 The ChatGPT app's browser
 
-The browser of the ChatGPT app (Codex) runs through ChatGPT's cloud and calls no strom hook: strom does not watch it
-and the sites are decided by ChatGPT's dialog. In ChatGPT's “cloud browser” dialog for an archive with restrictions
-([R9.2](R9-archives.md#R9.2)), **Deny** is chosen; access to all relevant sites is never allowed.
+strom watches the browser of the ChatGPT app (Codex) by the same hooks as with Codex in the terminal
+([R12.5](#R12.5)), after a click too, when the app works in the research folder on this computer and strom's hooks are
+confirmed in Codex. The confirmation is one for the app and the terminal. In ChatGPT's “cloud browser” dialog for an
+archive with restrictions ([R9.2](R9-archives.md#R9.2)), **Deny** is chosen; access to all relevant sites is never
+allowed.
 
 - **Limits:**
-  - strom neither watches nor records the ChatGPT app's browser, whether strom's hook in Codex is confirmed or not;
-  - Codex in the terminal stays watched once strom's hook in Codex is confirmed ([R12.5](#R12.5)).
-- **Why:** strom judges only a call the agent shows it through a hook; the browser in ChatGPT's cloud calls no hook.
-  On a Mac on 8 November 2026 (research 1.29.0), strom's hook did not run once while the ChatGPT app worked with
-  its browser.
-- **Controls:** terminal: `strom doctor` (the row **the ChatGPT app** as a warning: “strom does not watch its browser
-  (it runs through ChatGPT's cloud); the sites are decided by ChatGPT's dialog”, with advice on the dialog),
-  `strom setup` (says it once when the ChatGPT app is chosen).
-- **Since:** research 1.30.0
+  - a conversation in ChatGPT's cloud or in another folder strom neither watches nor records;
+  - an archive's images are saved by hand in the ChatGPT app ([R9.6](R9-archives.md#R9.6)); strom does not save them
+    through its browser.
+- **Why:** strom judges only a call the agent shows it through a hook. A conversation in ChatGPT's cloud calls no
+  hook.
+- **Controls:** confirming the hooks: [R12.5](#R12.5). Terminal: `strom doctor` (the row **the ChatGPT app**, a
+  warning until the hooks are confirmed, with advice on the dialog), `strom setup` (says it when the ChatGPT app is
+  chosen).
+- **Since:** research 1.49.0; research 1.30.0 to 1.48.0 stated the ChatGPT app's browser as unwatched
 
+<!-- zdroj 1.49.0: research:c5cf1664 src/core/codexhook.ts (živě 30. 12. 2026), src/core/browserhelp.ts notKept, codexInChatgptApp, src/commands/setup.ts chatgptapp (ok jen s oběma hooky trusted) · assets/lang/cs.json ui.doc.chatgptapp.browser · dirigent:spec/213 K1.5, P2 -->
 <!-- zdroj: research:v1.30.0 (33ac2e38) src/core/browserhelp.ts codexInChatgptApp, browserKept · src/cli/ui.ts ui.doc.chatgptapp, ui.doc.chatgptapp.browser, ui.doc.chatgptapp.advice, ui.setup.chatgpt, ui.doc.desktop.codex · test/cli/browser-advice.test.ts · CHANGELOG.cs.md 1.30.0 · dirigent:spec/062 P6 · dirigent:test/vysledek-062-u4-codex.md (ChatGPT.app 26.1021 a 26.1103: hook-calls.log prázdný) -->
 
 <a id="R12.6"></a>

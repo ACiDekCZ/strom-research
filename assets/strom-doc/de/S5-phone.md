@@ -344,7 +344,8 @@ was auf den Menschen wartet, Funde und Linien. Der Stammbaum wird erst auf das T
   - **Wartet** zeigt höchstens 5 Einträge, der Rest steht in der **Forschungsübersicht** am Computer; ein
     beantworteter Eintrag bleibt 10 Minuten zu sehen; auf Aufgabe, Zweig und Hypothese lässt sich auch vom Telefon
     antworten, der Wert eines Widerspruchs wird am Computer gewählt („Entschieden wird auf …“);
-  - eine Linie lässt sich verschieben, beenden und wieder starten; eine neue Linie wird am Computer angelegt;
+  - eine Linie lässt sich verschieben, beenden und wieder starten; eine neue lässt sich ab App 3.44.0 anlegen
+    ([S5.12](#S5.12));
   - der Bildschirm aktualisiert sich selbst nach Änderungen in der Forschung und zeigt weder das Modell des Agenten
     noch Pfade zu Dateien oder Ausgaben;
   - der Stammbaum (Familie, Tabelle, **Im Stammbaum zeigen**) wird erst beim Öffnen geladen („… · wird beim Öffnen
@@ -358,13 +359,32 @@ was auf den Menschen wartet, Funde und Linien. Der Stammbaum wird erst auf das T
 
 <!-- zdroj: research:1.38.0 src/core/glance.ts (GLANCE_WAITING) · app:3.33.0 src/ui/phone-research-ui.ts PHONE_WAITING_MAX, WAITING_ANSWERED_KEEP_MS, FINDS_OLDER_DAYS, PEOPLE_SEARCH_MAX, phoneComputerOnlyNote · src/device/device-research-data.ts watchDeviceResearch · strings.ts deviceResearch.* · dirigent:spec/094 K3.13 -->
 
+<a id="S5.11.1"></a>
+### S5.11.1 Wann das Telefon die Änderungen der Forschung übernimmt
+
+Ein mit der Forschung verbundenes Telefon lädt Änderungen nur dann von selbst, wenn der Bildschirm **Forschung** oder
+die Übersicht der Forschung offen ist. Anderswo zeigt es nur ihre Zahl („3 neu“), und der Stammbaum ändert sich nicht
+unter der Hand.
+
+- **Grenzen:**
+  - beim Öffnen des Bildschirms **Forschung** werden alle wartenden Änderungen auf einmal geladen. Wird er vorher
+    verlassen, bleibt der Stammbaum unverändert und die Änderungen warten weiter;
+  - Verschieben und Vergrößern des Stammbaums gehen dem Laden vor; Fotos kommen nach dem Stammbaum;
+  - Änderungen von diesem Telefon werden auf jedem Bildschirm zurückgelesen. Trifft eine davon auf eine Änderung aus
+    der Forschung, fragt die App nach und überschreibt nichts;
+  - das gilt für das Telefon (schmales Fenster, [S5.8](#S5.8)). Tablet und Computer übernehmen Änderungen laufend.
+- **Bedienung:** Telefon: **Forschung** in der unteren Leiste öffnen.
+- **Gilt seit:** App 3.44.0
+
+<!-- zdroj: app:8677aa410, 27e261c8d, 96097fbb3, a5ebd1d2b, 657089de3 liveRests, liveOnPhone (body.device-phone) · dirigent:spec/160 U11 -->
+
 <a id="S5.12"></a>
 ## S5.12 Was vom Gerät aus geht und was nur am Computer
 
 Auf dem Gerät lässt sich alles lesen, was die Forschung in der App zeigt, und es lassen sich Änderungen des Menschen
-vornehmen. Zustimmungen, Einstellungen der Forschung und das Anlegen neuer Arbeit bleiben am Computer. Ein Agent lässt sich auch vom Gerät starten; er arbeitet im
-Terminal am Computer ([S5.13](#S5.13)). Was das Gerät
-nicht darf, lehnt die Forschung ab, und die App blendet die Aktion aus („Nur auf dem Computer mit der Forschung.“).
+vornehmen. Zustimmungen und Einstellungen der Forschung bleiben am Computer. Ein Agent lässt sich auch vom Gerät
+starten; er arbeitet im Terminal am Computer ([S5.13](#S5.13)). Was das Gerät nicht darf, lehnt die Forschung ab, und
+die App blendet die Aktion aus („Nur auf dem Computer mit der Forschung.“).
 
 - **Grenzen:**
   - vom Gerät aus geht: **An Forschung senden**, Materialien (zuordnen, ausblenden, bearbeiten, löschen, sortieren),
@@ -372,8 +392,9 @@ nicht darf, lehnt die Forschung ab, und die App blendet die Aktion aus („Nur a
     eines Widerspruchs, Entscheiden einer Hypothese, Reihenfolge und Stand der Linien, Warteschlange, Stoppen eines
     Laufs, Prüfen; bei den Einstellungen der Läufe nur Senken und die Frage vor dem Sortieren nur Einschalten;
   - nur am Computer: Zustimmungen (Siegel, Erlaubnis für Archive und weitere, [R14](R14-seal-and-integrity.md)),
-    Einstellungen der Forschung („Zustimmungen und Forschungseinstellungen sind auf …“), neue Linie, Geschichten,
-    Bücher, neuer Stammbaum, Import und Verwaltung der Stammbäume, die Verbindung mit Geräten selbst;
+    Einstellungen der Forschung („Zustimmungen und Forschungseinstellungen sind auf …“), neuer Stammbaum, Import und
+    Verwaltung der Stammbäume, die Verbindung mit Geräten selbst; bis Forschung 1.48.0 auch neue Linie, Geschichten
+    und Bücher;
   - ein auf dem Gerät ohne Begründung entschiedener Widerspruch bekommt die Begründung „auf dem Gerät …
     entschieden“ (in der Sprache der Forschung); was schon anderswo entschieden ist, lehnt die Forschung ab.
 - **Bedienung:** Gerät: Aktionen der Forschung wie am Computer; eine abgelehnte Aktion zeigt „Nur auf dem Computer
@@ -390,29 +411,30 @@ nicht darf, lehnt die Forschung ab, und die App blendet die Aktion aus („Nur a
   - einen Lauf sofort beenden (**Sofort beenden**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 
   Die Einstellungen der Forschung und was nur der Computer entscheidet, hat das Gerät weiterhin nicht, und die App
-  zeigt sie dort nicht. Vorerst nur am Computer bleiben auch: eine Datei oder die Bilder eines Buchs als Antwort in
-  **Was wartet**, die Übernahme der Datei der Forschung oder das Behalten der eigenen, die Korrektur eines Befunds der
-  Prüfung des Stammbaums aus **Was wartet**, eine zurückgestellte Datei eines Buchs, der Modus eines Zweigs außerhalb
-  der Linien, die Geschichte eines Ortes, das Lesen eines Dokuments durch den Agenten und die Datei des Stammbaums,
-  direkt an die Forschung gesendet. Mit einer älteren Forschung erscheint davon nichts auf dem Gerät.
+  zeigt sie dort nicht. Bis Forschung 1.48.0 bleiben nur am Computer auch: eine Datei oder die Bilder eines Buchs als
+  Antwort in **Was wartet**, die Übernahme der Datei der Forschung oder das Behalten der eigenen, die Korrektur eines
+  Befunds der Prüfung des Stammbaums aus **Was wartet**, eine zurückgestellte Datei eines Buchs, der Modus eines
+  Zweigs außerhalb der Linien, die Geschichte eines Ortes und das Lesen eines Dokuments durch den Agenten. Die Datei
+  des Stammbaums lässt sich weiterhin nur am Computer direkt an die Forschung senden. Mit einer älteren Forschung
+  erscheint davon nichts auf dem Gerät.
 - **Ab Forschung 1.42.0 (App 3.37.0):** die Geschichte der Orte vom Gerät aus: Ereignisse ausblenden, löschen und
   wiederherstellen, auch mehrere auf einmal, und Reihenfolge, Zurückstellen und Abbrechen der Aufgaben zur Geschichte
-  in der Warteschlange ([S4.8](S4-research-from-the-app.md#S4.8)). Nur am Computer: **Planen**, **Suche** und
-  **Ortsgeschichte von selbst** („Planen geht nur auf dem Computer mit der Forschung.“,
-  [S4.8.7](S4-research-from-the-app.md#S4.8.7)).
-  Aufgaben für den Agenten nur zum Lesen: Etiketten an Materialien, **Warteschlange**, **Erledigte Aufgaben für den
-  Agenten** und **Was die Aufgabe geändert hat**; eine Aufgabe stellen oder ihre Änderungen zurücknehmen geht vom
-  Gerät aus nicht ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). Die Markierung **Forschung aus** sagt auf einem
-  Gerät, dass die Forschung auf dem Computer nicht läuft oder der Computer nicht antwortet, und bietet nichts an
+  in der Warteschlange ([S4.8](S4-research-from-the-app.md#S4.8)). Nur am Computer: **Suche** und **Ortsgeschichte von
+  selbst**, bis Forschung 1.48.0 auch **Planen** („Planen geht nur auf dem Computer mit der Forschung.“,
+  [S4.8.7](S4-research-from-the-app.md#S4.8.7)). Aufgaben für den Agenten sind bis Forschung 1.48.0 nur zum Lesen:
+  Etiketten an Materialien, **Warteschlange**, **Erledigte Aufgaben für den Agenten** und **Was die Aufgabe geändert
+  hat**; eine Aufgabe stellen oder ihre Änderungen zurücknehmen geht vom Gerät aus nicht
+  ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). Die Markierung **Forschung aus** sagt auf einem Gerät, dass die
+  Forschung auf dem Computer nicht läuft oder der Computer nicht antwortet, und bietet nichts an
   ([S1.11.2](S1-connecting-app-and-research.md#S1.11.2)). Personenlisten, Tabellenansichten und Porträtausschnitte
   gehen auch vom Gerät auf den Computer, und die Markierungen **Kein Fehler** sind auf dem Gerät wie auf dem Computer
   ([S5.18](#S5.18)).
-- **Ab App 3.37.0 (Forschung 1.42.0):** ein Widerspruch und eine Hypothese werden auf einem Gerät wie auf dem
-  Computer entschieden: die Wahl, eine freiwillige **Begründung** und **Senden**, auch die Eltern eines Kindes, eine
-  in einer Kopie gelöschte Person und mehrere Einträge auf einmal ([R5.6.3](R5-conflicts.md#R5.6.3),
-  [R5.6.4](R5-conflicts.md#R5.6.4)). Ohne Begründung wird „auf dem Gerät … entschieden“ erfasst. Eine Hypothese
-  wieder öffnen geht nur auf dem Computer mit der Forschung. Der Bildschirm **Forschung** auf dem Telefon hat die Wahl
-  des Werts eines Widerspruchs weiterhin nicht ([S5.11](#S5.11)).
+- **Ab App 3.37.0 (Forschung 1.42.0):** ein Widerspruch und eine Hypothese werden auf einem Gerät wie auf dem Computer
+  entschieden: die Wahl, eine freiwillige **Begründung** und **Senden**, auch die Eltern eines Kindes, eine in einer
+  Kopie gelöschte Person und mehrere Einträge auf einmal ([R5.6.3](R5-conflicts.md#R5.6.3),
+  [R5.6.4](R5-conflicts.md#R5.6.4)). Ohne Begründung wird „auf dem Gerät … entschieden“ erfasst. Eine Hypothese wieder
+  öffnen geht bis Forschung 1.48.0 nur auf dem Computer mit der Forschung. Der Bildschirm **Forschung** auf dem
+  Telefon hat die Wahl des Werts eines Widerspruchs weiterhin nicht ([S5.11](#S5.11)).
 - **Ab App 3.37.0 (Forschung 1.42.0):** ein Widerspruch zwischen Quellen wird auf einem Gerät mit der Karte wie auf
   dem Computer entschieden: eine Angabe oder **Anderer Schluss**, eine verpflichtende **Begründung**, **Senden**
   ([R5.6.6](R5-conflicts.md#R5.6.6)). Nur wenn das Gateway der Forschung es erlaubt; der Eintrag trägt den Namen des
@@ -426,7 +448,39 @@ nicht darf, lehnt die Forschung ab, und die App blendet die Aktion aus („Nur a
   wenn das Gateway der Forschung es erlaubt; die Antwort trägt den Namen des Geräts
   ([R6.2.2](R6-awaiting-action.md#R6.2.2)). Die Zeile der Kopplung im Forschungspanel
   ([R5.6.2](R5-conflicts.md#R5.6.2)) hat ein Gerät nicht: ein Gerät koppelt die Verbindung mit Geräten.
+- **Ab App 3.44.0 (Forschung 1.49.0)** geht vom Gerät aus auch:
+  - **Dateien:** eine Datei oder die Bilder eines Buchs als Antwort in **Was wartet**, Originale zu einer Person,
+    einem Paar und einer Quelle, Seiten eines Dokuments zum Lesen durch den Agenten und **Erneut lesen…** bei einer
+    Quelle ([R8.8](R8-reading-scans.md#R8.8)). Schläft der Computer, warten sie auf dem Gerät ([S5.15](#S5.15));
+  - **Fragen zum Senden des Stammbaums:** die Datei der Forschung übernehmen oder die eigene behalten; in der App
+    gelöschte Personen und Angaben und Personen, die im Gesendeten fehlen. Zuerst erscheint eine Vorschau;
+  - die Korrektur eines Befunds der Prüfung des Stammbaums bei einer wartenden Aufgabe und ihre Rücknahme, ebenfalls
+    mit Vorschau;
+  - **Geschichten:** die Freigabe aus dem ganzen Text (**Geschichte freigeben?**, **Neue Fassung der Geschichte**).
+    Ändert sich der Text inzwischen, wird er neu geladen;
+  - **Hypothesen:** **Hypothese wieder öffnen?** mit freiwilliger Begründung und **Argument oder Variante
+    hinzufügen…**;
+  - **neue Arbeit:** eine neue Linie und Vorschläge für Linien, eine Aufgabe für den Agenten und die Rücknahme ihrer
+    Änderungen ([S4.9.5](S4-research-from-the-app.md#S4.9.5)), eine Aufgabe zu einer Personenliste, die Suche von
+    Orten, die Geschichte eines Ortes mit **Planen**, der Modus eines Zweigs außerhalb der Linien und eine
+    zurückgestellte Datei eines Buchs. Die Arbeit kommt nur in die Warteschlange; den Agenten startet sie nicht;
+  - das Terminal am Computer für weitere Schritte ([S5.13](#S5.13)).
 
+  Nur am Computer bleibt:
+  - Siegel, Unterschrift und Erlaubnis für ein Archiv (vom Gerät aus nur ein strengerer Weg,
+    [R9.2.1](R9-archives.md#R9.2.1));
+  - die Kopplung der App und der Geräte, die Übernahme einer Forschung und die Übergabe einer Aufgabe;
+  - die Erforschung vieler Häuser auf einmal, die Quellenlisten der Regionen und die Hausgeschichte von selbst;
+  - der Modus des ganzen Stammbaums ohne Netz, **Suche** und **Ortsgeschichte von selbst**;
+  - **Mit Agent überprüfen** und die KI-Prüfungen des Stammbaums mit der Entscheidung über ihre Befunde;
+  - Installation, Aktualisierung und Einstellungen der Forschung (Standardagent, Modell, private Bilder, Korrekturen
+    der Bücher). Vom Gerät aus lassen sich die Einstellungen nur verschärfen: weniger Läufe zugleich, die Frage vor
+    dem Sortieren einschalten, den zweiten Leser und mehrere Fragen in einem Lesen ausschalten.
+
+  Das Gerät zeigt nur, was die Forschung am Computer als annehmbar meldet. Eine nach einem Ausfall erneut gesendete
+  Anfrage wird nicht zweimal geschrieben.
+
+<!-- zdroj 1.49.0: research:5d3b09fe src/core/device-allow.ts (allowlist, 403 device.computer-only; odpověď držena 24 h) · app:c733ec9f src/research-link.ts DEVICE_ALLOWS (waiting-import, -deleted, -missing, -fix, book-aside, branch-mode, history-place, history-plan, story-approve, hypothesis-reopen, -argue, waiting-file, media-send, read-document, read-again, places-*, agent-task, agent-task-undo, list-task, direction-new, -suggest, review/research/finish; false: archives-sign, seal, archive, here-pair, handover, house-regions, house-sources, houses-auto, offline-tree, history-mode, history-places-self, review-run, health-run, audit-decide, setup, settings-pictures, books-fix) · dirigent:spec/157 U7 -->
 <!-- zdroj 3.37.0 (ověření webu): research:5d187c35 src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/checkapp.ts (device jmenované) · app:5d40004f src/research-link.ts DEVICE_ALLOWS waiting-check: waiting.check · src/ui/here-pair-ui.ts herePairRowShown (inDeviceMode → ne) · dirigent:spec/175 K1.1 -->
 <!-- zdroj 3.37.0: app:research-decide.ts decideMode device (brána dovolí), decide.bulk v device.actions (jinak po jedné) · src/ui/device-decide-ui.ts · src/ui/phone-research-ui.ts phoneComputerOnlyNote conflict (beze změny) · research:src/core/device-gateway.ts device/conflict, device/hypothesis, device/decide · src/core/phrases.ts device.decided · reopen 403 device.computer-only -->
 <!-- zdroj 1.42.0: app:9ae66a9a, 90781add src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, searchSetDevice · dirigent:spec/171 K7, O-B -->
@@ -456,7 +510,11 @@ und Zustimmungen bleiben hier.“
 - **Bedienung:** Gerät: **Auf … starten** / **Auf … öffnen**, **Zurück**; anhalten lässt er sich unter **Jetzt**
   (⋯ → **Lauf stoppen**, **Weiterlaufen lassen**) oder mit Strg-C im Terminal.
 - **Gilt seit:** Forschung 1.38.0, App 3.33.0
+- **Ab App 3.44.0 (Forschung 1.49.0):** vom Gerät aus lässt sich das Terminal am Computer auch für eine Überprüfung,
+  die Suche nach Vorfahren oder Nachkommen einer Person, eine Korrektur und ihre Rücknahme und das Beenden einer
+  Sitzung öffnen.
 
+<!-- zdroj 1.49.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS review: link.review, research: link.research, finish: link.finish, fixes · strings.ts terminalRow · dirigent:spec/157 K3.2 -->
 <!-- zdroj 1129: app:00f4286a strings.ts phoneDevices.intro (agent ze zařízení v terminálu na počítači, souhlasy tady; spec 094 K3.15), device.codeBad, codeBadNote, codeBadHow, homeUnpaired, homeUnpairedHow, moved (Výzkum → Další → Připojit zařízení… / Zařízení) · src/ui/device-offline-ui.ts deviceDownKindOf otherAddress → moved · CHANGELOG.cs.md 3.33.0 -->
 
 <!-- zdroj: research:1.38.0 src/commands/links.ts deviceLink, deviceMay · src/core/deviceagent.ts YES_MS, markAsking · src/core/device-gateway.ts agent.start (jen at.research) · assets/lang/cs.json ui.link.device.* · app:3.33.0 src/device/device-agent.ts DEVICE_AGENT_PROOF_MS · src/ui/device-agent-ui.ts · strings.ts deviceAgent.*, deviceResearch.stopText, live.stopRun · dirigent:spec/094 K3.15 -->
@@ -516,8 +574,48 @@ verworfen.
 - **Bedienung:** Gerät: **Erneut versuchen**; **Wartet auf das Senden: … ›** → **Wartet auf diesem Gerät** →
   **Verwerfen…**; **Fotos auf dem Gerät speichern**.
 - **Gilt seit:** Forschung 1.38.0, App 3.33.0
+- **Ab App 3.44.0 (Forschung 1.49.0)** wartet auf dem Gerät auch, was sich neu senden lässt ([S5.12](#S5.12)), wenn
+  der Computer schläft oder nicht antwortet:
+  - **eine Antwort mit Dateien:** „Die Antwort wartet auf diesem Gerät und wird gesendet, sobald der Computer sie
+    annimmt.“ Hat die Aufgabe inzwischen eine andere Antwort oder wartet sie auf keine mehr, wird sie nicht gesendet,
+    und die Zeile sagt es. Eine Antwort, bei der nicht bekannt ist, ob sie gespeichert wurde, wartet auf den Menschen;
+  - **Originale** werden von selbst gesendet;
+  - **Seiten zum Lesen:** „Seiten zum Lesen warten auf diesem Gerät.“ Das Lesen startet nie von selbst, immer startet
+    es der Mensch aus seinem Dialog (**Öffnen**).
 
+<!-- zdroj 1.49.0: app:c733ec9f strings.ts answerKept, readWaits, readState · dirigent:spec/157 U7 -->
 <!-- zdroj: research:1.38.0 src/core/device-uploads.ts, src/core/tidy.ts DEVICE_UPLOAD_KEEP_MS · src/core/device-gateway.ts ZIP_MAX, device.busy, CLOCK_MS · src/core/phone.ts (jen stejná podsíť) · src/core/devices.ts stale · app:3.33.0 src/device/device-connection.ts (GATEWAY_TIMEOUT_MS, backoff, device.disabled → unreachable, 401 → forgetPairing) · src/device/media-blocks.ts MEDIA_BLOCK · src/ui/device-offline-ui.ts refreshDeviceOffline, askDiscardDeviceWaiting, deviceForgetHeldTree · src/device/device-store.ts forgetPairing · strings.ts device.down, device.homeOnly, device.pending*, device.discardText, device.back, device.unpaired, phoneDevices.rowStale -->
+
+<a id="S5.15.1"></a>
+### S5.15.1 Die Fotos eines großen Stammbaums bleiben in der Forschung
+
+Ein Stammbaum mit vielen Fotos hält auf dem Gerät nur kleine Vorschaubilder. Das ganze Foto wird erst bei Bedarf aus
+der Forschung geladen, etwa beim Öffnen.
+
+| Gerät | Fotos bleiben in der Forschung ab |
+|---|---|
+| Telefon | 500 Fotos oder 150 MB |
+| Computer, Tablet | 5.000 Fotos oder 2 GB |
+
+- **Ohne Verbindung zur Forschung** sind die Vorschaubilder und die ganzen Fotos zu sehen, die schon auf dem Gerät
+  sind. Bei den übrigen steht „Das Foto liegt in der Forschung und erscheint, sobald die Verbindung steht.“
+- **Alle Fotos auf diesem Gerät speichern** in den Einstellungen lädt alle fehlenden Fotos herunter. Nach dem
+  Ausschalten bleiben die geladenen Fotos auf dem Gerät.
+- **Grenzen:**
+  - Ausgaben, Exporte, Kopien und Zusammenführungen holen zuerst die ganzen Fotos aus der Forschung. Lassen sich
+    einige nicht laden, entscheidet der Mensch, ob es ohne sie weitergeht; ein Vorschaubild geht nie anstelle des
+    Fotos in eine Datei;
+  - ein verschlüsselter Stammbaum hat seine Fotos immer ganz auf dem Gerät; ebenso bei einer älteren Forschung, die
+    keine Vorschaubilder liefert;
+  - der Schalter erscheint nur bei einem Stammbaum, dessen Fotos in der Forschung bleiben, oder wenn er eingeschaltet
+    ist.
+- **Bedienung:** App: **Einstellungen** › **Alle Fotos auf diesem Gerät speichern**.
+- **Gilt seit:** App 3.44.0, Forschung 1.49.0
+- **Erstes Laden eines großen Stammbaums:** schließt das System des Telefons dabei die Seite wegen des Speichers, wird der
+  Stammbaum nach der Rückkehr von selbst erneut geladen, höchstens zweimal.
+
+<!-- zdroj: app:5d45d45dc -->
+<!-- zdroj: app:d335a4cf7, 6bc51bbce, 37f419549, f3a60023d src/remote-photos.ts · strings.ts keepAll, keepAllHint, inResearch, continueWithout · research:bcd1843c GET /image/<sha>?thumb=, POST /images · dirigent:spec/160 U10 -->
 
 <a id="S5.16"></a>
 ## S5.16 Die App auf dem Gerät ist eine Kopie vom Computer mit der Forschung

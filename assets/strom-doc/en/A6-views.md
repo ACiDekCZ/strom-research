@@ -53,7 +53,9 @@ The Family view shows the central person within their family, not the whole tree
   narrow row the short words go (“c. 1855 – bef. 1919”), and when even those do not fit, the row is cut by whole dates
   (“c. 1855 – …”): a word is never left without a year and at least one year stays. Person lists and the fan still
   write the signs (“~1855”, “>1919”); a range stays “1925–1928”.
+- **From app 3.44.0:** a large tree is drawn otherwise than a smaller one: [A6.1.9](#A6.1.9).
 
+<!-- zdroj 3.44.0: app:2d8e3a3be src/card-drawing.ts -->
 <!-- zdroj 3.38.0: app:1013bcd3 src/card-fields.ts CardYearForm, cardQualifiedYear, cardYear, cardDate, cardYearsCuts, cardYears · src/renderer.ts (cardYearsCuts u řádku let) · src/export-image.ts · src/fan-labels.ts beze změny (shownYear) · src/ui/person-lists-ui.ts, person-list-*.ts (form 'signs') · strings.ts card.dateWords · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 <!-- zdroj 3.38.0: app:2e1924eb src/card-fields.ts cardLifeYears, shortenYearRanges · src/renderer.ts metaYears · dirigent:prace/1210-app-ux-opravy Z9 -->
 <!-- zdroj 3.36.0: app:c638b6a2 src/dates.ts shownYear, lifeYears · src/card-fields.ts, src/fan-labels.ts, src/person-page.ts (formatFlexDate) · app:0231a5b6 src/privacy.ts presumedDeceasedSet (livingPersonIds, 110 let místo 120), src/renderer.ts:5343 · dirigent:spec/166 C18, C10, K2.8 -->
@@ -392,6 +394,30 @@ without parents, although the parents belong in the view; only a focus on that p
 - **Since:** app 3.37.0
 
 <!-- zdroj: app:4d52c0eb src/layout/pipeline/4-measure.ts parentsWithoutBlock, src/layout/pipeline/index.ts extraDepthFor, types.ts LayoutResult.parentsNotBuilt · src/renderer.ts depthEdge (ancestorDepthEdge + parentsNotBuilt), parentsTab bublina (parentsOtherLine, nestedFocusHtml) · strings.ts focus.parentsOtherLine, nestedFocusRow, nestedFocusHint · e2e/parents-tab.spec.ts · test/implex-inlaws.json · CHANGELOG.cs.md 3.37.0 „Rodiče na místě a fotka na kartě“ · dirigent:spec/176 K1.1–K1.3, tiket K068 (a) -->
+
+<a id="A6.1.9"></a>
+### A6.1.9 A large tree
+
+A tree with thousands of cards can be moved and zoomed like a small one, on a phone too. For that the app draws it more
+sparingly.
+
+| Cards in the view | What is different |
+|---|---|
+| fewer than 1,000 | nothing |
+| from 1,000 | the page holds only the cards and lines on the screen and around it, the others are drawn as the view moves; from far the whole tree is shown as one picture |
+| over 3,000 | besides, families stand closer together and children near their parents; signs of children and tabs in place of long lines are added |
+
+- **Seen from far:** the cards have the same colours, marks and highlights as from near. They have bars in place of text only
+  where it could not be read anyway. A click or a tap opens the person.
+- **The sign of children:** when no child of a couple is on the screen, the number of children on each side stands under the
+  couple ("◂ 3 children"). A click or Enter goes to the nearest one. From very far the sign is not shown.
+- **Tabs in place of a long line:** a line to a relative who stands many screens away is replaced by a tab at both cards. Its
+  bubble says "Parents stand elsewhere in the tree" or "Children stand elsewhere in the tree", and a click goes to the
+  other card.
+- **Controls:** none: it holds by itself by the number of cards in the view.
+- **Since:** app 3.44.0
+
+<!-- zdroj: app:bf6263ff7 CARDS_FROM_LAYOUT 1000 · 5688a7255 LARGE_TREE_CARDS 3000, 0207e0ed4 štítek dětí · 53adeb500, ccf308578 obrázek z dálky · strings.ts linkParentsTooltip, linkChildrenTooltip · CHANGELOG.cs.md 3.44.0 „Stromy s desítkami tisíc osob“ -->
 
 <a id="A6.2"></a>
 ## A6.2 The Descendants view
@@ -1158,7 +1184,10 @@ only after **Queue**.
   opened again, because the tree remembers what the map did not find. On another computer and on a phone the quiet
   line says the same instead of the explaining window. While following, the line of a place without a location
   offers **Open in Places** instead of **Find position**.
+- **From app 3.44.0 (research 1.49.0):** **Look up in the research** and **Check in the research** work from a paired
+  device too ([S5.12](S5-phone.md#S5.12)).
 
+<!-- zdroj 3.44.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS places-queue, places-check, places-unqueue: true · dirigent:spec/157 K3.7 -->
 <!-- zdroj 3.37.0: app:9bf77959, 43f85293 (ověřeno na 9acab771) src/place-actions.ts mapBarState (after = missingTried >= missing) · src/ui/map-ui.ts renderMapStatus (look jen stepAccess ok, stavy none/missed/undet; confirm jen po hledání; barSub, mapBarAwayLine), map-follow-ui.ts (map.locate, mapFollowAwayHtml) · strings.ts map.lookUp, missing, barSub, barSubAway, places.onMap.notFound, lookResearch, lookResearchShort, confirm; places.dialog.mainClosed, steps.old; map.locate (v3.36.0 „Dohledat polohu“) -->
 <!-- zdroj: app:src/ui/map-ui.ts (stavový pruh, lookResearch, lookable), src/ui/place-actions.ts, src/ui/places-research-ui.ts (bulkLook, bulkLookHead, bulkLookGo, nic dvakrát), src/ui/map-follow-ui.ts (noCoords + places.research.look, Undo) · strings.ts map.onMap.notFound, lookResearch, lookResearchShort, lookResearchTitle, confirm; places.dialog.elsewhere, phoneLine, oldResearch · CHANGELOG.cs.md 3.25.0 · commit 2246ca28 · spec 058 -->
 
@@ -1455,8 +1484,8 @@ point filled, or only outlined.
 - **A place's bubble** on the map has the badge of the state and of the source, and at each location **Why here ›**:
   who picked the location and the sentence of sureness, for a location from the research its reasoning. At a
   suspicious location there is the reason ("Suspicious location: …") and **Keep**, **Change location** and **Check in
-  the research**. On a phone and on another computer than the one where the research runs, the last button is
-  replaced by "Check in the research works on the computer with the research."
+  the research**. On a phone and on another computer than the one where the research runs, the last button is replaced
+  by "Check in the research works on the computer with the research." (on a paired device only up to app 3.43.0).
 - **Limits:**
   - the source is written into the tree with the location: the map writes **Map (OpenStreetMap)**, a pick from the
     results **Picked from the map**, placing under the cross **Placed by hand**; the source of a location from the

@@ -124,7 +124,23 @@ Ein Stammbaum (GEDCOM oder eine Datei der Strom-App) sind die Schlüsse eines an
   ohne Zeile bekommen keine `PAGE`. Die Zeile bleibt auch in `DATA` › `TEXT`. Ein Stammbaum, den die App unverändert
   zurückgibt, ist keine Änderung des Benutzers, und nichts wird doppelt zitiert; eine in der App geänderte Zeile ist
   eine Änderung des Benutzers wie bei jeder Quelle.
+- **Ab Forschung 1.49.0:** aus dem Stammbaum eines anderen Programms wird auch übernommen, was an den Quellenangaben
+  steht:
+  - jede Quellenangabe mit einer Notiz, einer Transkription oder einer Datei ist eine eigene Quelle bei derselben
+    Angabe: die Notiz wörtlich, die Transkription mit dem Vermerk „Aus einem fremden Stammbaum, nicht geprüft“. Sie
+    ist ein Hinweis, kein gelesener Eintrag;
+  - die Bilder und Dokumente, die der Stammbaum nennt, werden nicht von selbst gelesen. Übernommen werden sie erst,
+    wenn der Mensch den aufgeführten Ordnern zustimmt; der Agent kann nicht für ihn antworten. Genommen werden nur
+    Bilder und PDFs nach ihrem Inhalt, nicht über einen Verweis, aus dem Netz oder aus den Ordnern des Stammbaums.
+    Eine Frage enthält höchstens 12 Ordner, der Rest kommt beim nächsten Mal an die Reihe;
+  - was nicht gefunden wurde und wo es mehrere Dateien gleichen Namens gibt, führt die Forschung auf und rät nicht.
+    Ein neuer Lauf nimmt nur, was fehlt.
 
+  **Bedienung:** Terminal: `strom input files I…` (was der Stammbaum nennt), `--notes` (nur Notizen und
+  Transkriptionen, auch bei einem früher übernommenen Stammbaum), `--take` (Bilder und Dokumente nach der Zustimmung),
+  `--folder "<Ordner>"` (nach dem Namen auch hier suchen, wenn die Pfade auf einen anderen Computer führen).
+
+<!-- zdroj 1.49.0: research:3dcfabf6 src/core/citedfiles.ts (planCited, foldersOf FOLDERS_ASKED 12, lookFor) · strom help input files · assets/lang/cs.json cited.text, ui.intake.cited* · dirigent:spec/214 -->
 <!-- zdroj: research:src/core/import.ts hlavička ("as LEADS", oursByRefn), source kind family-tree form authored :113-117, status lead :294 · research:src/commands/intake.ts --no-import · research:assets/method/intake.md krok 5 · research:94d75934 src/core/import.ts (soubor aplikace Strom → origin user + tree), src/core/model.ts ValueOrigin.tree · 1.32.0: research:ac489205 src/core/import.ts importStromJson (godparent/weddingWitness → EVEN v jazyce výzkumu s roleAt, participants, partnerships[].participants, shareId/shareRole), src/core/roles.ts, src/gedcom/export.ts (porodní bába RELA Present + poznámka), celá poznámka události · research:f8eb2032 Note.whole, makeNote 500, factDetails, partnersAges, childRelation · research:01125661 appNobody, appMarriedName, appUnionFacts, appLooseFamilies · research:CHANGELOG 1.32.0 „Events shared in the Strom app“ · src/core/live.ts BRIDGE_FEATURES event.share · dirigent:prace/1113-vyzkum-085-json, 1113-vyzkum-json-intake-uplny, 1113-vyzkum-json-intake-drobnosti Výsledek · 1.34.0: research:aa0d53d5 src/core/import.ts gedRoleEventLabel (B6) · 1.36.0: research:519951b3 src/gedcom/export.ts stromPage (family-tree: PAGE = locator citace, ne treePointer), citation where (DATA TEXT i vedle PAGE), src/core/sourcefields.ts treePointer · test/cli/origin-ids.test.ts · CHANGELOG.cs.md 1.36.0 -->
 
 <a id="R11.3.1"></a>

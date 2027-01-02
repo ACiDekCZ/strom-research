@@ -351,8 +351,9 @@ An attachment is a file at a person: a scan of a page, a document, a photo of a 
 supports nothing; the evidence is the citation of a source ([A3.2](#A3.2)). An excerpt of the entry can be cropped
 from an image attachment ([A3.3](#A3.3)).
 
-- JPG and PNG are reduced to a JPEG with the longer side at most 1600 px. A PDF stays as it is, up to 2 MB. The app
-  refuses other types ("Unsupported file type. Use JPG, PNG or PDF.").
+- JPG, PNG, WebP, GIF and BMP are reduced to a JPEG with the longer side at most 1600 px; of an animated GIF one image
+  stays, and a transparent part gets a white background. A PDF stays as it is, up to 2 MB. The app refuses other types
+  ("Unsupported file type. Use JPG, PNG, WebP, GIF, BMP or PDF."). WebP, GIF and BMP from app 3.44.0.
 - An attachment can have a **Note (optional)**. A PDF opens in a new tab.
 - Under the attachments is a total: "This person: photo …, n attachments …, n excerpts from sources …".
 - **Limits:** in a tree connected to a research that accepts originals, TIFF, HEIC and PDF over 2 MB can be added too.
@@ -389,9 +390,9 @@ at the person, and where it applies at the source and the place of the excerpt.
   a JPEG, PNG, WebP or PDF up to 50 MB; otherwise in the research.
 - Deleting an attachment with a waiting original: the original can be discarded or sent; the research then detaches it
   with the note "removed in the app".
-- **Limits:** only on a computer and only with a research that accepts originals. An encrypted tree does not let an
-  original wait in the browser: it sends it straight to the running research, otherwise only the preview stays. Safari
-  does not send originals.
+- **Limits:** only with a research that accepts originals, and on a computer; on a device from app 3.44.0 with
+  research 1.49.0 ([S5.15](S5-phone.md#S5.15)). An encrypted tree does not let an original wait in the browser: it
+  sends it straight to the running research, otherwise only the preview stays. Safari does not send originals.
 - **Controls:** **Research for this tree → Send original files** (turned off: previews only); **Settings → Data and
   privacy → Originals waiting for the research** (only when something is waiting; discard one by one or all). Sending
   in more detail in [S2](S2-edits-from-the-app.md).
@@ -441,8 +442,9 @@ nowhere in the tree (**only in the archive**).
 - When the research is not running, the sent files wait in the browser. When the research does not know the person
   yet, they are sent after the next sending of the tree.
 - **Limits:**
-  - material can be sent only on a computer, in a tree connected to a research that accepts originals. The research
-    never accepts programs, keys, archives or family tree files (GEDCOM);
+  - material can be sent on a computer and from a paired device ([S5.12](S5-phone.md#S5.12)), in a tree connected to a
+    research that accepts originals. The research never accepts programs, keys, archives or family tree files
+    (GEDCOM);
   - the research's files outside the tree are shown only in the app on a computer ("Materials from the research are
     shown in the app on the computer."); on a phone the window shows the tree's files;
   - in a read-only tree the files can be viewed and downloaded, not changed;

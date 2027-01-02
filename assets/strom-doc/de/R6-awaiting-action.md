@@ -113,7 +113,11 @@ gebraucht wird. Die Art des Wartens bestimmt den Abschnitt, die Gruppe und die m
   wird geschrieben, wenn der Browser dort war und es nicht ging (eine Prüfung, ob ein Mensch am Computer ist, eine
   Anmeldung, das Archiv hielt ihn an), oder wenn der Browser nicht bereit ist. Brief und Familie betrifft es nicht,
   auch nicht das Warten auf den Browser (`--browser`, [R6.2.3](#R6.2.3)).
+- **Ab Forschung 1.49.0:** nicht gespeicherte Bilder, ein nicht verbundener Browser des Agenten und ein Archiv, das nicht
+  antwortet, warten nicht sofort auf den Menschen: strom stellt die Aufgabe zurück und versucht sie von selbst erneut. Es
+  fragt erst, wenn auch der letzte Versuch misslingt ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:c1e80a1b, b3ee2b79, d45b142a src/core/putoff.ts, src/core/putaside.ts -->
 <!-- zdroj: research:src/commands/tasks.ts:975-1050 task wait, :497-520 waitOptions, :392-417 stateChange · src/core/model.ts:540 WAIT_KINDS · src/core/waitkind.ts:150 waitKindOf (ASK_USER, firstClause) · assets/method/waiting.md · 1.39.0: research:165dd211 src/commands/tasks.ts refuseOwnBrowserWait (isAgent; ne letter/family; bookBrowserArchive permitted; browserState ready; currentSession; siteAskedSince, lastTabOn; task.wait-own-browser), src/core/metrics.ts siteAskedSince · CHANGELOG.cs.md 1.39.0 (agent už takové snímky či stránky nenechá na člověku dřív, než tam zkusí svůj prohlížeč) -->
 
 <a id="R6.2.1"></a>
@@ -162,7 +166,11 @@ gebraucht wird. Die Art des Wartens bestimmt den Abschnitt, die Gruppe und die m
   anstelle eines Agenten, dessen Browser strom nicht überwacht), nennen diesen Schritt **Was wartet**, `strom status`
   und `strom doctor` ([R9.4.3](R9-archives.md#R9.4.3)). Bei Codex nur, dass die Bilder von Hand gespeichert werden.
 - **Gilt seit:** Forschung 1.0.0. Wecken nach dem Speichern seit 1.15.0.
+- **Ab Forschung 1.49.0:** auch ein vom Browser zurückgehaltenes Bild wartet nicht sofort auf den Menschen. Die Aufgabe wird
+  zurückgestellt und erneut versucht; in **Was wartet** kommt sie erst nach dem letzten Versuch, mit der Wahl, Downloads zu
+  erlauben oder die Bilder von Hand zu speichern ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:43ad920c, c1e80a1b src/core/saveagain.ts -->
 <!-- zdroj: research:src/core/manualtasks.ts manualTask, manualTasks (noFolder) · strom help task manual -->
 <!-- zdroj: research:fd3172b6 src/core/browserfix.ts browserFix, browserFixWords · src/commands/tasks.ts fixOf · src/cli/menu-waiting.ts browserFixHere · dirigent:spec/156 -->
 <!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
@@ -235,7 +243,12 @@ diesem Computer. Die Aufgabe wartet dann auf den Browser, nicht auf von Hand ges
   browser.name` (der Agent fragt erneut), beides nur der Mensch. App: die Antwort beim Eintrag in Wartet auf
   Bearbeitung.
 - **Gilt seit:** Forschung 1.39.0
+- **Ab Forschung 1.49.0:** eine Aufgabe mit `--browser none` wird zurückgestellt, und strom versucht sie von selbst erneut,
+  auch wenn der Browser inzwischen keine Seite geöffnet hat. Sobald er in dieser Forschung eine öffnet, kehren alle solchen
+  Aufgaben sofort zurück. Nach dem letzten Versuch kommt in **Was wartet** eine einzige Frage für die ganze Forschung: den
+  Browser des Agenten verbinden ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:b3ee2b79, d45b142a src/core/putaside.ts · cs.json browser.none.later -->
 <!-- zdroj: research:e8050986 src/commands/tasks.ts task wait --browser (awaitsBrowser, none|"A|B", ≥ 2 názvy, ≤ 200 znaků, ne s --images/--check, wait.kind other, browserWaitSaid), task wake --answer (chosenBrowser, task.browser-name, saveUserConfig browserName, ostatní waitsForBrowser(true) zpět), stateChange (awaitsBrowser smazáno) · src/core/browserwait.ts waitsForBrowser, chosenBrowser (foldText, jednoznačná část), wakeBrowserWaits · src/core/chromehook.ts answerChromeEvent (post, ne app ani codex → wakeBrowserWaits) · src/core/retry.ts retryOf (awaitsBrowser bez názvů → retry.browser; s názvy ne) · src/core/config.ts browser.name (kind text) · src/commands/setup.ts requireHuman browser.name · src/brief/brief.ts browserRules (chosen, --browser) · assets/lang/cs.json browser.none, browser.which, retry.browser · test/cli/browser-wait.test.ts -->
 
 <a id="R6.3"></a>
@@ -271,7 +284,17 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 - **Gilt seit:** Forschung 1.14.0; ohne Frage im Voraus und eine Frage je Archiv in einer Forschung neuer als 1.46.0.
   Bis Forschung 1.46.0, und mit der Einstellung `archive.way ask` weiterhin, wartet eine Aufgabe auf die Entscheidung,
   sobald das Herunterladen auf ein solches Archiv stößt
+- **Ab Forschung 1.49.0:** die Frage steht unter der Website, auf der das Buch ist, nicht unter dem Archiv des Buchs.
+  Eine Website, die die Bücher nur verzeichnet und keine Bilder hat, wird nicht geöffnet: **Was wartet** bietet
+  stattdessen **Die Adressen der Bücher bei ihrem Archiv suchen lassen (Aufgabe für den Agenten)** an. Erlaubt wird
+  damit nichts. Terminal: `strom recordset catalog <Website>` (eine Aufgabe, höchstens 20 Bücher)
+- **Ab Forschung 1.49.0:** fehlt dem Agenten die Browser-Erweiterung, erscheint die Frage erst nach der Zeit, in der strom
+  seine Versuche aufbraucht (ohne andere Einstellung nach mehr als einem Tag). Bei einem Agenten, dessen Browser strom nicht
+  überwacht, erscheint sie sofort. Anmeldung, die Prüfung, ob ein Mensch am Computer ist, und die Zustimmung des Archivs
+  werden nicht aufgeschoben ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:src/core/archivewait.ts quietUntil (trouble browser, saveAgainMinutes; agent-without-browser hned) -->
+<!-- zdroj 1.49.0: research:789b49d0 src/core/catalogs.ts ADDRESS_BOOKS 20 · assets/lang/cs.json ui.archive.floor.catalog.* · strom help recordset catalog -->
 <!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, src/core/archivetrouble.ts, browsernext.ts · cs.json ui.archive.trouble.* · dirigent:spec/205 -->
 <!-- zdroj: research:src/core/archivewait.ts:188-215 wakeForArchive (way "manual", check :205), waitingForDecision · src/core/waiting.ts:303-340 · assets/lang/cs.json wait.group.takeover -->
 
@@ -679,7 +702,10 @@ Eine Antwort bringt die Aufgabe in die Warteschlange zurück, und der Agent vera
     woken-waits` wieder ins Warten: die Aufgabe wartet wie vorher, samt dem Senden. Eine Aufgabe, an der
     inzwischen gearbeitet wurde, bleibt. Die Korrektur startet nur der Mensch im Terminal, im Strom-Archiv gibt es sie
     nicht. Solange sie nicht gelaufen ist, weist `strom check` auf solche Aufgaben hin.
+- **Ab Forschung 1.49.0:** was gerade nicht geht, stellt strom selbst zurück und holt es auch selbst wieder; ein Datum wird
+  nicht angegeben ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:d45b142a src/core/putoff.ts -->
 <!-- zdroj: research:src/commands/media.ts:135-170 wakeWaiting (1.26.0: awaits jen ta kniha, check nikdy, letter/family/web jen waitingOn; 1.27.0: web i singleBook) · src/commands/fixes.ts:835 woken-waits (commit 740e1893) · src/core/archivewait.ts:188 wakeForArchive · src/commands/tasks.ts:880-895 task park · src/core/queue.ts:112 effectiveState · app:src/ui/research-ui.ts:3473-3500 -->
 
 <a id="R6.7.3"></a>
@@ -760,7 +786,11 @@ als Antwort des Menschen geschrieben, und die Aufgabe kommt sofort an die Reihe.
   `strom task wake T… [T…] --retry`. App: **Erneut über den Agenten versuchen**
   ([S4.4.14](S4-research-from-the-app.md#S4.4.14)).
 - **Gilt seit:** Forschung 1.37.0 (App 3.32.0)
+- **Ab Forschung 1.49.0:** zurückgehaltene Downloads und einen nicht verbundenen Browser versucht strom zuerst mehrmals
+  selbst ([R6.7.5](#R6.7.5)); der Mensch gibt die Aufgabe zurück, wenn er nicht warten will. Gibt er eine der Aufgaben
+  zurück, die auf dasselbe warten (den Browser oder dasselbe Archiv), kehren alle zurück, und die Versuche zählen von vorn.
 
+<!-- zdroj 1.49.0: research:26546d8e, e5c059de src/core/putaside.ts, src/commands/tasks.ts -->
 <!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 · 1.39.0: research:c696ed2e src/core/retry.ts retryOf (kind letter/family/permission → nic; web/check/other bez awaits u bookBrowserArchive permitted → retry.web, jinak stav prohlížeče; other jen ownUrlOf; aside → retry.aside), resumeStoppedSaves (stopped bez held, heldTasks, retryLimit; open, queueAt next, retried, retry.note.resumed; neuložené SaveRecord zahozeny) · src/commands/session.ts resumeStopped (session start, strom run) · src/core/browserhelp.ts bookBrowserArchive (cesta z knownDisallow) · src/commands/tasks.ts retryWake (task.retry-not: „a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to“), help task wake --retry · assets/lang/cs.json retry.web, retry.aside, retry.note.resumed · commits 165dd211, 9cdc7b7e · CHANGELOG.cs.md 1.39.0 (Zpět agentovi i víc z „Co čeká“) · dirigent:spec/089 K1.6–K1.9 -->
 
 <a id="R6.7.4"></a>
@@ -792,6 +822,43 @@ berichtigen oder zurücknehmen.
 
 <!-- zdroj 1.45.0: research:1df9c09a GET tasks/<T…>/answer, feature waiting.answer.whole, c6ca1109 i brána zařízení · CHANGELOG.cs.md 1.45.0 „Celá odpověď“ -->
 <!-- zdroj: strom help task answer, strom help task wake (--first) · research 1.44.0 CHANGELOG.cs.md „Odpovědi z aplikace Strom“ (research:4bb83f65) · dirigent:spec/185 -->
+
+<a id="R6.7.5"></a>
+### R6.7.5 Was gerade nicht geht, wird von selbst erneut versucht
+
+Wenn einer Aufgabe etwas im Weg steht, das sich von selbst beheben kann, stellt strom sie zurück und versucht sie später von
+selbst erneut. Den Menschen fragt es erst, wenn auch der letzte Versuch misslungen ist.
+
+| Was gerade nicht geht | Wann die Aufgabe zurückgestellt wird | Was sie früher zurückholt | Die Frage nach dem letzten Versuch |
+|---|---|---|---|
+| Bilder wurden über den Browser des Agenten nicht gespeichert | sofort, wenn der Browser die Dateien zurückgehalten hat; ist das Speichern gar nicht angelaufen, kommt die Aufgabe beim ersten Mal sofort wieder an die Reihe und wird erst beim zweiten Mal zurückgestellt | Speichern der Bilder von Hand | Downloads erlauben oder die Bilder von Hand speichern |
+| kein Browser des Agenten ist verbunden | nach `strom task wait T… --browser none` | der Browser des Agenten öffnet in dieser Forschung eine Seite | den Browser verbinden |
+| ein Archiv oder ein Katalog antwortet nicht | nach zwei Sitzungen, die nichts geschrieben haben, oder wenn der Agent es bei der Aufgabe vermerkt | das Archiv antwortet wieder | wie es mit dem Archiv weitergeht |
+
+- **Prüft der Code:**
+  - erneut versucht wird nach 1 Stunde, dann nach 6 und dann nach 24 Stunden; jede Zeit zählt vom vorigen Versuch an. Die
+    Frage kommt also frühestens nach dem vierten Versuch und nach mehr als einem Tag. Die Zeiten ändert die Einstellung
+    `browser.again`, die für alle drei Zeilen der Tabelle gilt;
+  - eine Aufgabe versucht es für alle: ein nicht verbundener Browser hat eine Uhr für die ganze Forschung, ein Archiv eine
+    für alle seine Aufgaben. Klappt es bei einer, kehren alle sofort zurück;
+  - auch die Frage ist dann nur eine. Beim Browser bleiben die übrigen Aufgaben zurückgestellt, und eine davon versucht es
+    weiter, ohne andere Einstellung einmal am Tag;
+  - ein einziges gespeichertes Bild oder eine Sitzung, die etwas geschrieben hat, beginnt die Zählung neu.
+- **Wonach strom sofort fragt:** Anmeldung, die Prüfung, ob ein Mensch am Computer ist, bezahlter Zugang, eine Ablehnung, die
+  Zustimmung des Archivs, ein Brief und die Wahl unter mehreren verbundenen Browsern. Das behebt kein Warten.
+- **Inzwischen von Hand:** nicht gespeicherte Bilder lassen sich auch früher speichern. `strom task show` nennt die Seite und
+  den Ordner, die App hat neben der Zeit des nächsten Versuchs **Manuell speichern**. Nach dem Speichern steht die Aufgabe
+  wieder in der Warteschlange.
+- **Grenzen:** eine zurückgestellte Aufgabe steht weder in der Warteschlange noch in **Was wartet**. Grund und Zeit des
+  nächsten Versuchs stehen bei ihr im Terminal und in der App. Verstreicht die Zeit, während die Forschung nicht läuft,
+  folgt der Versuch beim nächsten Lauf.
+- **Bedienung:** Terminal: `strom config set browser.again "1h 6h 24h"` (1 bis 10 Zeiten, jede von 5 Minuten bis 30 Tagen),
+  `auto` stellt die Vorgabe wieder her; `strom task show T…`; `strom task park T… --down <Adresse> --reason "<warum>"` (das
+  Archiv antwortet nicht, schreibt der Agent). App: **Manuell speichern** bei einer zurückgestellten Aufgabe in der
+  Warteschlange, im Zweig und beim Material ([S4.2](S4-research-from-the-app.md#S4.2)).
+- **Gilt seit:** Forschung 1.49.0; **Manuell speichern** App 3.44.0
+
+<!-- zdroj: research:43ad920c, c1e80a1b, b3ee2b79, d45b142a, 26546d8e, e5c059de, 2c16c1b1 src/core/putoff.ts, src/core/putaside.ts, src/core/saveagain.ts, src/core/config.ts DEFAULT_SAVE_AGAIN, parseSaveAgain · src/commands/tasks.ts park --down · cs.json browser.later*, browser.none.later, archive.silent.later · app:ee3dfac70, 5c16e678a, 79e621d18 strings.ts live.laterByHand, laterAt, laterNextRun -->
 
 <a id="R6.8"></a>
 ## R6.8 Bücher mit den meisten Aufgaben

@@ -268,7 +268,8 @@ nemění.
 - **Kraj stromu:** bublina „?“ u kraje s hypotézou má u verzí také **Vybrat**.
 - **Hranice:**
   - volby jsou jen s výzkumem na tomto počítači, který je umí; na telefonu, tabletu a v prohlížeči jinde karta jen
-    čte („Rozhoduje se na počítači s výzkumem.“), kopie jen ke čtení také;
+    čte („Rozhoduje se na počítači s výzkumem.“), kopie jen ke čtení také. Na spárovaném zařízení se rozhoduje od
+    aplikace 3.37.0 ([S5.12](S5-phone.md#S5.12));
   - verze, která slučuje osoby nebo dělá sourozence: „Sloučení osob se rozhoduje ve výzkumu.“;
   - se starším výzkumem karta zůstává jako dřív, s **Rozhodnout ve výzkumu** ([S3.5](#S3.5)).
 - **Ovládání:** **Co ví výzkum** → **Hypotézy**: **Vybrat**, **Přijmout návrh …**, **Žádná verze neplatí**, **Nechat

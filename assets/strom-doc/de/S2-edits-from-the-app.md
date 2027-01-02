@@ -402,14 +402,15 @@ wird endgültig gelöscht: der vorige Wortlaut bleibt im Verlauf und lässt sich
 | weiterer Name, den der Benutzer oder ein übernommener Stammbaum gegeben hat | zurückgezogen mit Verlauf | der neue geschrieben, der alte zurückgezogen, nie zwei Namen | `strom name restore` |
 | Erzählung einer Person oder Familie | zurückgestellt mit Grund | ersetzt die Erzählung der Forschung, die vorige zurückgestellt | `strom story restore` |
 | Notiz eines Materials | zurückgezogen mit Grund | Korrektur mit Verlauf | `strom note restore` |
+| Notiz einer Quelle (ab Forschung 1.49.0) | zurückgezogen, wenn die Forschung sie inzwischen nicht geändert hat; sonst nur gemeldet | Korrektur | `strom sync undo` |
 | Autor und Archiv einer Quelle | entfernt (Archiv nur das eigene Archiv der Quelle, nicht das Archiv des Buchs) | geschrieben, der vorige im Verlauf | `strom sync undo` |
 
 - **Prüft der Code:**
   - **auf beiden Seiten geändert:** was die Forschung seit der Übergabe geändert hat, wird weder zurückgezogen noch
-    überschrieben. Eine überschriebene Notiz, Erzählung, ein überschriebener Autor oder ein überschriebenes Archiv der
-    Quelle sind dann eine Wahl in der Forschung; zu Entferntem fragt die Forschung ([S2.6](#S2.6)); in der Forschung
-    entfernt es auch ein Befehl (`strom note retract …`, `strom name retract …`, `strom story retract …`,
-    `strom input edit I… --title ""`);
+    überschrieben. Eine überschriebene Notiz (auch die Notiz einer Quelle), Erzählung, ein überschriebener Autor oder
+    ein überschriebenes Archiv der Quelle sind dann eine Wahl in der Forschung; zu Entferntem fragt die Forschung
+    ([S2.6](#S2.6)); in der Forschung entfernt es auch ein Befehl (`strom note retract …`, `strom name retract …`,
+    `strom story retract …`, `strom input edit I… --title ""`);
   - **ohne den Stand, von dem die Sendung ausgeht** (ältere Forschung, erste Sendung): nichts wird zurückgezogen, nur
     gemeldet; eine überschriebene Erzählung, Autor und Archiv der Quelle sind eine Wahl in der Forschung;
   - zu einem Namen aus einem Eintrag, einer Transkription und einer Seite der Quelle, in der App entfernt, fragt die
@@ -435,8 +436,10 @@ wird endgültig gelöscht: der vorige Wortlaut bleibt im Verlauf und lässt sich
   `strom story show P… --history`, `strom person show P…` (Erzählung der Person), `strom sync undo I…`. App: nur das
   Senden.
 - **Gilt seit:** Forschung 1.44.0; die Frage zu Entferntem in einer Forschung neuer als 1.45.0 (bis dahin wurde es nur
-  gemeldet); was eine nicht geschriebene Änderung betrifft, ab App 3.39.0
+  gemeldet); was eine nicht geschriebene Änderung betrifft, ab App 3.39.0; die Notiz einer Quelle ab Forschung 1.49.0
+  mit App 3.44.0 (**Was gesendet wird** und die nicht geschriebenen Änderungen nennen sie **Notiz zur Quelle**)
 
+<!-- zdroj 1.49.0: research:7ec14315 (source.note; sync undo) · app:635b7cad strings.ts sourceNote · app:docs/ZADANI_VYZKUM_214-ged-citace.md §4 -->
 <!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
 
 <a id="S2.4"></a>
@@ -722,6 +725,8 @@ zeigt, was sich in der App ändert oder wegfällt.
   eingetragen hat (mit Forschung 1.37.0 kommt sie als Volkszählung, [R9.12.3](R9-archives.md#R9.12.3)), wird als
   Volkszählung gelesen, die der Stammbaum hat ([A10.7](A10-shared-events.md#A10.7)). Die Liste zeigt sie nicht mehr
   durchgestrichen, und dieselbe Version wird ohne Rückfrage geladen.
+- **Ab App 3.44.0:** eine nicht gesendete Änderung der Notiz einer Quelle bleibt beim Laden der Version der Forschung
+  erhalten. Haben beide Seiten dieselbe Zeile geändert, bleiben beide Fassungen.
 
 <!-- zdroj: app:src/ui/research-load-ui.ts askResearchLoad (ROWS_SHOWN 8, overwrite: sendMode off nebo nezapsané z posledního poslání → loadOverwrite + research.openCopy), src/ui/research-ui.ts:2377 · 03352a9c src/line-diff.ts diffLines (LCS po řádcích, mezery na konci a CRLF nejsou změna), research-load-ui.ts notes · strings.ts sync.loadTitle, loadColChange, loadMore, loadAdded, loadBackupNote, loadOverwrite, loadOverNotWritten · CHANGELOG.cs.md 3.29.0 „Načíst verzi výzkumu?“ · v3.9.0 (loadColChange) · 3.31.0: app:2e68d373 src/research-changes.ts placeNumberAdded, pageMoved, diffValues numbersAdded; src/ui/research-load-ui.ts (věta pod seznamem, nepočítá se); strings.ts sync.loadImageNumbers, loadFolioNumbers · CHANGELOG.cs.md 3.31.0 „Načtení verze výzkumu“ · 3.32.0: app:1319a508 src/ged-parser.ts (EVEN / TYPE Sčítání lidu → census), src/research-changes.ts pairEvents · dirigent:K052 -->
 - **Ab einer App neuer als 3.40.0:** der Dialog nennt auch, was nur hier gelöscht ist: „Hier gelöscht, in der

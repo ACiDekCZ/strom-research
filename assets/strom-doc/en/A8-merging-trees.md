@@ -331,7 +331,13 @@ stay.
 - **Controls:** the guide **Received changes**: the steps **From where to where**, **What applies** and **Summary**;
   the change packet's preview.
 - **Since:** app 3.38.0
+- **From app 3.44.0:** a change of a place that cannot be assigned to a place of the tree with certainty (two places
+  were written alike in the share) is not guessed, and the tree keeps its own. A change packet shows it in the part
+  “To decide: N”: a detail of a person can be chosen in **Review in detail**, a place stays. For a whole file it is in
+  the summary in the group **Not taken over** as “places written alike in the share” or “places and houses the tree
+  keeps”.
 
+<!-- zdroj 3.44.0: app:ad926be69, a79c8c270 · strings.ts (K rozhodnutí, Strom nepřevezme) -->
 <!-- zdroj 3.38.0: app:24a07080 src/merge/plan-rules.ts SHARE_ASKED, treeBacks (protectionOf, factStatusOf proven/probable, factSourceIds narození/úmrtí), resolveShareField (photo both, walk, isRefinement), changedSinceShare (zmenšená kopie není změna), shareDifferences · src/merge/plan.ts keepUnchangedSinceShare · src/merge/wizard-ui.ts freshChoices (scope s, pravidlo all precise při baseline) · src/merge/steps/step1-what.ts scopeHtml (dlaždice s, shareCounts, scopeLoses, scopeBFills, moreOptions) · index.html .merge-s1-scopes.has-share (Další možnosti jen na úzké obrazovce) · src/merge/steps/step5-plan.ts shareGroups (gFixes, gDecided, decidedSum, living jen název) · src/share-diff.ts keepBackedDetails · src/ui/share-ui.ts toDecide (sectionToDecide, toDecideNote, toDecideRow), appliedKept · strings.ts mergeWizard.scopeS, scopeSDesc, shareCounts, shareHeldWhat, scopeLoses, scopeBFills, shareRuleNote, gFixes, gDecided, decidedSum, moreOptions · dirigent:spec/179 K5.1, K5.2 · dirigent:prace/1210-app-179-poslat-rodine-2, 1210-app-179-opravy -->
 
 <a id="A8.6"></a>

@@ -53,7 +53,11 @@ to jedno zadanie. Przebieg uruchamia jedną lub więcej sesji po kolei; między 
   wcześniej. Aplikacja Strom przy takim końcu proponuje **Uruchom z domyślnym**
   ([S4.1.8](S4-research-from-the-app.md#S4.1.8)); czytanie skanów ([R8](R8-reading-scans.md)) kończy się jako
   odrzucony model. Grok nieznany model sam zastępuje swoim domyślnym i pracuje dalej; przebieg się nie kończy.
+- **Od badania 1.49.0:** gdy pozostałe zadania są odłożone do następnej próby (niezapisane skany, brak połączonej
+  przeglądarki, archiwum bez odpowiedzi; [R6.7.5](R6-awaiting-action.md#R6.7.5)), przebieg z `--loop` i `--until` czeka na
+  nią (**⏸ oczekiwanie do …**) i próbuje ich ponownie. Inny przebieg kończy się i mówi, do kiedy nie ma nic do zrobienia.
 
+<!-- zdroj 1.49.0: research:d45b142a src/commands/session.ts · cs.json ui.run.later.wait -->
 <!-- zdroj: research:006d84be src/runners/runner.ts looksLikeModelRejected (Claude Code „There's an issue with the selected model (…)“, OpenCode „Model not found“, ProviderModelNotFoundError; Codex 400 a starší vzory dřív), test/cli/run-model.test.ts, src/core/live.ts runsEnded why model · cs.json ui.run.stop.model · dirigent:prace/1211-vyzkum-181-model-why (Grok 1.0.62 „Requested model not found, falling back to current default model“) -->
 <!-- zdroj: research:src/commands/session.ts:853 Stop, :1220-1268, :1277-1285 · cs.json ui.run.summary, ui.run.stop.*, ui.run.asleep.wait · CHANGELOG.cs.md 1.22.0 · 1.32.0: session.ts Stop tasks|sessions, cs.json ui.run.stop.tasks, ui.run.stop.sessions -->
 
@@ -493,6 +497,9 @@ zadaniami.
   przebieg” (przy kilku liniach „ · N linie mają własny przebieg”). Pusta kolejka to tylko **Kolejka zadań**. Linie
   są krok dalej, w podmenu. Wcześniej pierwszym wyborem była **cała kolejka (linie z własnym przebiegiem na bok)**,
   a linie zaraz pod nią.
+- **Od badania 1.49.0** przebieg linii bierze też zadania o nikim (dom, księga, miejsce, historia), które służą jej
+  osobom ([R2.1.3](R2-lines-and-queue.md#R2.1.3)); wcześniej ich nie brał. Przebieg całej kolejki je pomija, dopóki
+  taka linia ma własny przebieg; pozostałe zostają jemu.
 
 <!-- zdroj: research:089875ec src/core/linerun.ts (lineHolds .strom/lines/<G>.json zámek s procesem, run.line.held, run.line.older pro strom před 1.25, lineRunFilter: obecný běh vynechá úkol s linií drženou jiným během; běh linie bere hlavní linii G nebo úkoly v G, jejichž hlavní linii nedrží jiný běh; linie úkolu = vlastní + hlavní (placer core/offline.ts) + linie jeho lidí; mimo linie, dějiny, místa žádnou; rememberLineAgent) · src/cli/menu.ts runMenu (ui.run.where, ui.run.whole, ui.run.line.item/busy/held, openInNewTerminal title Strom · strom · linie (G…), key linie, ui.run.window, ui.run.window.recent; dějiny jen celá fronta) · src/commands/session.ts:1107 enterRun (research, agent) · cs.json ui.run.line, ui.run.line.older, ui.run.beside, ui.run.others · help run (Runs of lines) · CHANGELOG.cs.md 1.36.0 · dirigent:spec/126 U11, prace/1121-research-126-linie-b1 · 1.38.0: research:6e4f24c6 src/cli/menu.ts runMenu (lines ≥ 2: choose ui.run.where [ui.run.whole | ui.run.whole.more | ui.run.whole.empty + ui.run.whole.held | ui.run.whole.held.more, ui.run.oneline] → ui.run.line.pick; úkol zkrácen na 70 znaků) · cs.json ui.run.* · CHANGELOG.cs.md 1.38.0 -->
 

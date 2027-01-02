@@ -271,7 +271,9 @@ Powiązania wybranej wersji są w drzewie od razu.
     swojej następnej pracy.”;
   - zmiana, przy której stare powiązanie zostaje, najpierw się zatrzymuje: „Stare powiązanie pozostanie w drzewie:
     nowe nie zostanie zapisane, zapisze się tylko decyzja.” z **Mimo to zdecydować**;
-  - **Przywróć jako otwartą** nadal potwierdza terminal badania, tylko na komputerze z badaniem;
+  - **Przywróć jako otwartą** nadal potwierdza terminal badania, tylko na komputerze z badaniem. Na urządzeniu od
+    aplikacji 3.44.0 (badanie 1.49.0) potwierdza je okno **Przywrócić hipotezę jako otwartą?** z nieobowiązkowym
+    powodem;
   - kilka hipotez naraz: [R5.6.4](R5-conflicts.md#R5.6.4); na urządzeniu tak samo ([S5.12](S5-phone.md#S5.12)).
 
 <!-- zdroj 1.42.0: research:5bff8324, 92cd689d src/core/decide.ts device/hypothesis/H (decide | abandon | keep-open; _STAYS → 409 hypothesis.stays, confirm: stays; odpověď wrote/notWritten: merge, siblings, parents, ancestor, other; reopen 403 device.computer-only) · /status features hypothesis.stays, hypothesis.wrote · app:3fdffb63, 59c1a428 src/ui/hypothesis-decide-ui.ts · src/research-hypothesis-card.ts (reopen dál odkazem) · strings.ts research.hypoAcceptRow, hypoLeaveLine, hypoStaysWarn, hypoDecideAnyway, hypoResultDecided, hypoResultChild, hypoResultNotWritten, hypoNotWrittenWhy · dirigent:spec/174 rozhodnutí 5 -->

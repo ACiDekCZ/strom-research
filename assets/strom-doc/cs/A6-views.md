@@ -47,7 +47,9 @@ Pohled Rodina ukazuje ústřední osobu v její rodině, ne celý strom.
   karty, řádek data vlastní karty v podobě roku, i obrázek stromu). Na úzký řádek jdou krátká slova („kol. 1855 – př.
   1919“), a když nestačí ani ta, řádek se zkrátí po celých datech („kol. 1855 – …“): slovo nezůstane bez roku
   a aspoň jeden rok zůstane. Seznamy osob a vějíř dál píšou značky („~1855“, „>1919“); rozmezí zůstává „1925–1928“.
+- **Od aplikace 3.44.0:** velký strom se kreslí jinak než menší: [A6.1.9](#A6.1.9).
 
+<!-- zdroj 3.44.0: app:2d8e3a3be src/card-drawing.ts -->
 <!-- zdroj 3.38.0: app:1013bcd3 src/card-fields.ts CardYearForm, cardQualifiedYear, cardYear, cardDate, cardYearsCuts, cardYears · src/renderer.ts (cardYearsCuts u řádku let) · src/export-image.ts · src/fan-labels.ts beze změny (shownYear) · src/ui/person-lists-ui.ts, person-list-*.ts (form 'signs') · strings.ts card.dateWords · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 <!-- zdroj 3.38.0: app:2e1924eb src/card-fields.ts cardLifeYears, shortenYearRanges · src/renderer.ts metaYears · dirigent:prace/1210-app-ux-opravy Z9 -->
 <!-- zdroj 3.36.0: app:c638b6a2 src/dates.ts shownYear, lifeYears · src/card-fields.ts, src/fan-labels.ts, src/person-page.ts (formatFlexDate) · app:0231a5b6 src/privacy.ts presumedDeceasedSet (livingPersonIds, 110 let místo 120), src/renderer.ts:5343 · dirigent:spec/166 C18, C10, K2.8 -->
@@ -355,6 +357,28 @@ jen zaměření na ni. Od aplikace 3.37.0 je ukáže záložka „▸ rodiče“
 - **Platí od:** aplikace 3.37.0
 
 <!-- zdroj: app:4d52c0eb src/layout/pipeline/4-measure.ts parentsWithoutBlock, src/layout/pipeline/index.ts extraDepthFor, types.ts LayoutResult.parentsNotBuilt · src/renderer.ts depthEdge (ancestorDepthEdge + parentsNotBuilt), parentsTab bublina (parentsOtherLine, nestedFocusHtml) · strings.ts focus.parentsOtherLine, nestedFocusRow, nestedFocusHint · e2e/parents-tab.spec.ts · test/implex-inlaws.json · CHANGELOG.cs.md 3.37.0 „Rodiče na místě a fotka na kartě“ · dirigent:spec/176 K1.1–K1.3, tiket K068 (a) -->
+
+<a id="A6.1.9"></a>
+### A6.1.9 Velký strom
+
+Strom s tisíci karet jde posouvat a přibližovat stejně jako malý, i na telefonu. Aplikace ho kvůli tomu kreslí úsporněji.
+
+| Karet v pohledu | Co je jinak |
+|---|---|
+| méně než 1 000 | nic |
+| od 1 000 | na stránce jsou jen karty a čáry na obrazovce a kolem ní, ostatní se dokreslují při posunu; z dálky se celý strom ukáže jako jeden obrázek |
+| nad 3 000 | navíc stojí rodiny blíž k sobě a děti blízko rodičů; přibudou štítky dětí a záložky místo dlouhých čar |
+
+- **Pohled z dálky:** karty mají stejné barvy, značky a zvýraznění jako zblízka. Místo textu mají čárky jen tam, kde by se
+  už přečíst nedal. Klik nebo klepnutí osobu otevře.
+- **Štítek dětí:** když na obrazovce není žádné dítě páru, stojí pod párem, kolik dětí je na které straně („◂ 3 děti“).
+  Klik nebo Enter vede k nejbližšímu. Z velké dálky se štítek neukazuje.
+- **Záložky místo dlouhé čáry:** čáru k příbuznému, který stojí mnoho obrazovek daleko, nahradí záložka u obou karet.
+  Bublina řekne „Rodiče stojí jinde ve stromu“ nebo „Děti stojí jinde ve stromu“ a klik vede ke druhé kartě.
+- **Ovládání:** nic: platí samo podle počtu karet v pohledu.
+- **Platí od:** aplikace 3.44.0
+
+<!-- zdroj: app:bf6263ff7 CARDS_FROM_LAYOUT 1000 · 5688a7255 LARGE_TREE_CARDS 3000, 0207e0ed4 štítek dětí · 53adeb500, ccf308578 obrázek z dálky · strings.ts linkParentsTooltip, linkChildrenTooltip · CHANGELOG.cs.md 3.44.0 „Stromy s desítkami tisíc osob“ -->
 
 <a id="A6.2"></a>
 ## A6.2 Pohled Potomci
@@ -1052,6 +1076,10 @@ Tlačítko otevře okno **Místa** s náhledem; do fronty výzkumu jdou místa a
   K míst na mapě**; pruh má tichý řádek. Stav po hledání zůstane i po novém otevření stromu, protože strom si
   pamatuje, co mapa nenašla. Na jiném počítači a na telefonu místo vysvětlujícího okna řekne totéž tichý řádek.
   Při sledování nabízí řádek místa bez polohy **Otevřít v Místech** místo **Dohledat polohu**.
+- **Od aplikace 3.44.0 (výzkum 1.49.0):** **Dohledat ve výzkumu** a **Prověřit ve výzkumu** jdou i ze spárovaného
+  zařízení ([S5.12](S5-phone.md#S5.12)).
+
+<!-- zdroj 3.44.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS places-queue, places-check, places-unqueue: true · dirigent:spec/157 K3.7 -->
 
 <!-- zdroj 3.37.0: app:9bf77959, 43f85293 (ověřeno na 9acab771) src/place-actions.ts mapBarState (after = missingTried >= missing) · src/ui/map-ui.ts renderMapStatus (look jen stepAccess ok, stavy none/missed/undet; confirm jen po hledání; barSub, mapBarAwayLine), map-follow-ui.ts (map.locate, mapFollowAwayHtml) · strings.ts map.lookUp, missing, barSub, barSubAway, places.onMap.notFound, lookResearch, lookResearchShort, confirm; places.dialog.mainClosed, steps.old; map.locate (v3.36.0 „Dohledat polohu“) -->
 <!-- zdroj: app:src/ui/map-ui.ts (stavový pruh, lookResearch, lookable), src/ui/place-actions.ts, src/ui/places-research-ui.ts (bulkLook, bulkLookHead, bulkLookGo, nic dvakrát), src/ui/map-follow-ui.ts (noCoords + places.research.look, Undo) · strings.ts map.onMap.notFound, lookResearch, lookResearchShort, lookResearchTitle, confirm; places.dialog.elsewhere, phoneLine, oldResearch · CHANGELOG.cs.md 3.25.0 · commit 2246ca28 · spec 058 -->
@@ -1310,7 +1338,7 @@ nebo jen obrysový.
 - **Bublina místa** na mapě má odznak stavu a zdroje a u každé polohy **Proč tady ›**: kdo polohu vybral a větu
   jistoty, u polohy od výzkumu jeho zdůvodnění. U podezřelé polohy je důvod („Podezřelá poloha: …“) a **Ponechat**,
   **Změnit polohu** a **Prověřit ve výzkumu**. Na telefonu a na jiném počítači, než kde výzkum běží, stojí místo
-  posledního tlačítka „Prověřit ve výzkumu jde na počítači s výzkumem.“
+  posledního tlačítka „Prověřit ve výzkumu jde na počítači s výzkumem.“ (na spárovaném zařízení jen do aplikace 3.43.0).
 - **Hranice:**
   - zdroj se zapíše do stromu s polohou: mapa zapíše **Mapa (OpenStreetMap)**, výběr z výsledků **Vybráno z mapy**,
     umístění pod křížem **Umístěno ručně**; zdroj polohy od výzkumu přijde s jejím záznamem;

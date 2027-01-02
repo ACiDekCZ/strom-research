@@ -317,7 +317,7 @@ człowieka, znaleziska i linie. Drzewo pobiera się do telefonu dopiero po jego 
   - **Czeka** pokazuje najwyżej 5 pozycji, reszta jest w **Przeglądzie badania** na komputerze; pozycja z odpowiedzią
     zostaje widoczna 10 minut; na zadanie, gałąź i hipotezę można odpowiedzieć także z telefonu, wartość sprzeczności
     wybiera się na komputerze („Rozstrzyga się na komputerze …”);
-  - linię można przesunąć, zakończyć i ponownie uruchomić; nową linię zakłada się na komputerze;
+  - linię można przesunąć, zakończyć i ponownie uruchomić; nową można założyć od aplikacji 3.44.0 ([S5.12](#S5.12));
   - ekran odświeża się sam według zmian w badaniu i nie pokazuje modelu agenta, ścieżek do plików ani wydatków;
   - drzewo (Rodzina, Tabela, **Pokaż w drzewie**) pobiera się po otwarciu („… · pobierze się po otwarciu”);
     **Wstecz** wraca na ekran Badanie;
@@ -329,13 +329,31 @@ człowieka, znaleziska i linie. Drzewo pobiera się do telefonu dopiero po jego 
 
 <!-- zdroj: research:1.38.0 src/core/glance.ts (GLANCE_WAITING) · app:3.33.0 src/ui/phone-research-ui.ts PHONE_WAITING_MAX, WAITING_ANSWERED_KEEP_MS, FINDS_OLDER_DAYS, PEOPLE_SEARCH_MAX, phoneComputerOnlyNote · src/device/device-research-data.ts watchDeviceResearch · strings.ts deviceResearch.* · dirigent:spec/094 K3.13 -->
 
+<a id="S5.11.1"></a>
+### S5.11.1 Kiedy telefon pobiera zmiany badania
+
+Telefon połączony z badaniem sam wczytuje zmiany tylko wtedy, gdy otwarty jest ekran **Badanie** albo przegląd
+badania. Gdzie indziej pokazuje tylko ich liczbę („3 nowe”), a drzewo nie zmienia się pod ręką.
+
+- **Granice:**
+  - po otwarciu ekranu **Badanie** wszystkie czekające zmiany wczytują się naraz. Gdy ekran zostanie opuszczony
+    wcześniej, drzewo pozostaje bez zmian, a zmiany czekają dalej;
+  - przesuwanie i powiększanie drzewa ma pierwszeństwo przed wczytywaniem; zdjęcia przychodzą po drzewie;
+  - zmiany z tego telefonu są odczytywane z powrotem na każdym ekranie. Gdy taka zmiana trafi na zmianę z badania,
+    aplikacja pyta i niczego nie nadpisuje;
+  - dotyczy telefonu (wąskie okno, [S5.8](#S5.8)). Tablet i komputer pobierają zmiany na bieżąco.
+- **Obsługa:** telefon: otworzyć **Badanie** na dolnym pasku.
+- **Obowiązuje od:** aplikacja 3.44.0
+
+<!-- zdroj: app:8677aa410, 27e261c8d, 96097fbb3, a5ebd1d2b, 657089de3 liveRests, liveOnPhone (body.device-phone) · dirigent:spec/160 U11 -->
+
 <a id="S5.12"></a>
 ## S5.12 Co można z urządzenia, a co tylko na komputerze
 
-Na urządzeniu można czytać wszystko, co badanie pokazuje w aplikacji, i robić zmiany człowieka. Zgody, ustawienia
-badania i rozpoczynanie nowej pracy zostają na komputerze. Agenta można uruchomić także z urządzenia; pracuje w terminalu
-na komputerze ([S5.13](#S5.13)). Czego urządzeniu nie wolno, badanie odrzuca, a aplikacja
-ukrywa działanie („Tylko na komputerze z badaniem.”).
+Na urządzeniu można czytać wszystko, co badanie pokazuje w aplikacji, i robić zmiany człowieka. Zgody i ustawienia
+badania zostają na komputerze. Agenta można uruchomić także z urządzenia; pracuje w terminalu na komputerze
+([S5.13](#S5.13)). Czego urządzeniu nie wolno, badanie odrzuca, a aplikacja ukrywa działanie („Tylko na komputerze
+z badaniem.”).
 
 - **Granice:**
   - z urządzenia można: **Wyślij do badania**, materiał (przypisać, ukryć, edytować, usunąć, posortować), czytanie
@@ -343,8 +361,8 @@ ukrywa działanie („Tylko na komputerze z badaniem.”).
     rozstrzygnięcie hipotezy, kolejność i stan linii, kolejka, zatrzymanie przebiegu, weryfikacja; w ustawieniach
     przebiegów tylko obniżenie, a pytanie przed sortowaniem tylko włączyć;
   - tylko na komputerze: zgody (pieczęć, zezwolenia archiwów i inne, [R14](R14-seal-and-integrity.md)), ustawienia
-    badania („Zgody i ustawienia badania są na komputerze …”), nowa linia, opowieści, księgi, nowe drzewo, import
-    i zarządzanie drzewami, samo połączenie z urządzeniami;
+    badania („Zgody i ustawienia badania są na komputerze …”), nowe drzewo, import i zarządzanie drzewami, samo
+    połączenie z urządzeniami; do badania 1.48.0 także nowa linia, opowieści i księgi;
   - sprzeczność rozstrzygnięta na urządzeniu bez uzasadnienia ma uzasadnienie „rozstrzygnięto na urządzeniu …”
     (w języku badania); co jest już rozstrzygnięte gdzie indziej, badanie odrzuca.
 - **Obsługa:** urządzenie: działania badania jak na komputerze; odrzucone działanie pokazuje „Tylko na komputerze
@@ -360,24 +378,24 @@ ukrywa działanie („Tylko na komputerze z badaniem.”).
   - zakończyć przebieg od razu (**Zakończ teraz**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 
   Ustawień badania i tego, o czym decyduje tylko komputer, urządzenie nadal nie ma, a aplikacja ich na nim nie
-  pokazuje. Na razie tylko na komputerze zostaje też: plik albo skany księgi jako odpowiedź w **Co czeka**, przejęcie
-  pliku badania albo zachowanie własnego, poprawka wyniku Kontroli drzewa z **Co czeka**, odłożony plik księgi, tryb
-  gałęzi poza liniami, historia miejsca, czytanie dokumentu przez agenta i plik drzewa wysłany do badania
-  bezpośrednio. Ze starszym badaniem nic z tego na urządzeniu się nie pokazuje.
+  pokazuje. Do badania 1.48.0 tylko na komputerze zostaje też: plik albo skany księgi jako odpowiedź w **Co czeka**,
+  przejęcie pliku badania albo zachowanie własnego, poprawka wyniku Kontroli drzewa z **Co czeka**, odłożony plik
+  księgi, tryb gałęzi poza liniami, historia miejsca i czytanie dokumentu przez agenta. Plik drzewa można wysłać do
+  badania bezpośrednio nadal tylko na komputerze. Ze starszym badaniem nic z tego na urządzeniu się nie pokazuje.
 - **Od badania 1.42.0 (aplikacja 3.37.0):** historia miejsc z urządzenia: ukryć, usunąć i przywrócić wydarzenia, także
   wiele naraz, oraz kolejność, odłożenie i anulowanie zadań historii w kolejce
-  ([S4.8](S4-research-from-the-app.md#S4.8)). Tylko na komputerze: **Zaplanuj**, **Wyszukiwanie** i **Historia miejsc
-  sama** („Planować można tylko na komputerze z badaniem.”, [S4.8.7](S4-research-from-the-app.md#S4.8.7)).
-  Zadania dla agenta tylko do odczytu: etykiety przy materiałach, **Kolejka**, **Zakończone zadania dla agenta** i **Co
-  zmieniło zadanie**; zlecić zadania ani cofnąć jego zmian z urządzenia nie można
-  ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). Znacznik **Badanie wyłączone** mówi na urządzeniu, że badanie na
-  komputerze nie działa albo komputer nie odpowiada, i niczego nie oferuje
-  ([S1.11.2](S1-connecting-app-and-research.md#S1.11.2)). Listy osób, widoki tabeli i kadry portretów idą z urządzenia
-  także na komputer, a oznaczenia **To nie błąd** są na urządzeniu tak jak na komputerze ([S5.18](#S5.18)).
-- **Od aplikacji 3.37.0 (badanie 1.42.0):** sprzeczność i hipotezę rozstrzyga się na urządzeniu tak jak na
-  komputerze: wybór, nieobowiązkowy **Powód** i **Wyślij**, także rodzice dziecka, osoba usunięta w jednej kopii
-  i kilka pozycji naraz ([R5.6.3](R5-conflicts.md#R5.6.3), [R5.6.4](R5-conflicts.md#R5.6.4)). Bez powodu zapisuje się
-  „rozstrzygnięto na urządzeniu …”. Przywrócić hipotezę jako otwartą można tylko na komputerze z badaniem. Ekran
+  ([S4.8](S4-research-from-the-app.md#S4.8)). Tylko na komputerze: **Wyszukiwanie** i **Historia miejsc sama**, do
+  badania 1.48.0 także **Zaplanuj** („Planować można tylko na komputerze z badaniem.”,
+  [S4.8.7](S4-research-from-the-app.md#S4.8.7)). Zadania dla agenta są do badania 1.48.0 tylko do odczytu: etykiety
+  przy materiałach, **Kolejka**, **Zakończone zadania dla agenta** i **Co zmieniło zadanie**; zlecić zadania ani
+  cofnąć jego zmian z urządzenia nie można ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). Znacznik **Badanie
+  wyłączone** mówi na urządzeniu, że badanie na komputerze nie działa albo komputer nie odpowiada, i niczego nie
+  oferuje ([S1.11.2](S1-connecting-app-and-research.md#S1.11.2)). Listy osób, widoki tabeli i kadry portretów idą
+  z urządzenia także na komputer, a oznaczenia **To nie błąd** są na urządzeniu tak jak na komputerze ([S5.18](#S5.18)).
+- **Od aplikacji 3.37.0 (badanie 1.42.0):** sprzeczność i hipotezę rozstrzyga się na urządzeniu tak jak na komputerze:
+  wybór, nieobowiązkowy **Powód** i **Wyślij**, także rodzice dziecka, osoba usunięta w jednej kopii i kilka pozycji
+  naraz ([R5.6.3](R5-conflicts.md#R5.6.3), [R5.6.4](R5-conflicts.md#R5.6.4)). Bez powodu zapisuje się „rozstrzygnięto
+  na urządzeniu …”. Przywrócić hipotezę jako otwartą można do badania 1.48.0 tylko na komputerze z badaniem. Ekran
   **Badanie** na telefonie nadal nie ma wyboru wartości sprzeczności ([S5.11](#S5.11)).
 - **Od aplikacji 3.37.0 (badanie 1.42.0):** sprzeczność między źródłami rozstrzyga się na urządzeniu tą samą kartą
   co na komputerze: twierdzenie albo **Inny wniosek**, obowiązkowy **Powód**, **Wyślij**
@@ -390,7 +408,36 @@ ukrywa działanie („Tylko na komputerze z badaniem.”).
   pozwala na to bramka badania; odpowiedź niesie nazwę urządzenia ([R6.2.2](R6-awaiting-action.md#R6.2.2)). Wiersza
   sparowania w panelu badania ([R5.6.2](R5-conflicts.md#R5.6.2)) urządzenie nie ma: urządzenie paruje się przez
   połączenie z urządzeniami.
+- **Od aplikacji 3.44.0 (badanie 1.49.0)** z urządzenia działa także:
+  - **pliki:** plik albo skany księgi jako odpowiedź w **Co czeka**, oryginały do osoby, pary i źródła, strony
+    dokumentu do przeczytania przez agenta i **Przeczytaj ponownie…** przy źródle ([R8.8](R8-reading-scans.md#R8.8)).
+    Gdy komputer śpi, czekają na urządzeniu ([S5.15](#S5.15));
+  - **pytania o wysłanie drzewa:** przejąć plik badania albo zachować własny; osoby i dane usunięte w aplikacji oraz
+    osoby, których w wysłanym brakuje. Najpierw pokazuje się podgląd;
+  - poprawka wyniku Kontroli drzewa przy czekającym zadaniu i jej cofnięcie, także z podglądem;
+  - **historie:** zatwierdzenie z całego tekstu (**Zatwierdzić historię?**, **Nowa wersja historii**). Gdy tekst
+    w międzyczasie się zmieni, wczyta się na nowo;
+  - **hipotezy:** **Przywrócić hipotezę jako otwartą?** z nieobowiązkowym powodem i **Dodaj argument lub wariant…**;
+  - **nowa praca:** nowa linia i propozycje linii, zadanie dla agenta i cofnięcie jego zmian
+    ([S4.9.5](S4-research-from-the-app.md#S4.9.5)), zadanie do listy osób, ustalanie miejsc, historia miejsca
+    z **Zaplanuj**, tryb jednej gałęzi poza liniami i odłożony plik księgi. Praca trafia tylko do kolejki; agenta nie
+    uruchamia;
+  - terminal na komputerze do dalszych kroków ([S5.13](#S5.13)).
 
+  Tylko na komputerze zostaje:
+  - pieczęć, podpis i zezwolenie na archiwum (z urządzenia tylko surowsza droga, [R9.2.1](R9-archives.md#R9.2.1));
+  - parowanie aplikacji i urządzeń, przejęcie badania i przekazanie zadania;
+  - badanie wielu domów naraz, listy źródeł regionów i historia domów sama;
+  - tryb całego drzewa bez sieci, **Wyszukiwanie** i **Historia miejsc sama**;
+  - **Oceń ponownie z agentem** i kontrole drzewa przez AI z rozstrzygnięciem ich wyników;
+  - instalacja, aktualizacje i ustawienia badania (domyślny agent, model, prywatne obrazy, poprawki ksiąg).
+    Z urządzenia ustawienia można tylko zaostrzyć: mniej biegów naraz, włączyć pytanie przed sortowaniem, wyłączyć
+    drugiego czytelnika i więcej pytań w jednym odczycie.
+
+  Urządzenie pokazuje tylko to, co badanie na komputerze zgłasza, że przyjmie. Żądanie wysłane ponownie po przerwie
+  nie zapisze się dwa razy.
+
+<!-- zdroj 1.49.0: research:5d3b09fe src/core/device-allow.ts (allowlist, 403 device.computer-only; odpověď držena 24 h) · app:c733ec9f src/research-link.ts DEVICE_ALLOWS (waiting-import, -deleted, -missing, -fix, book-aside, branch-mode, history-place, history-plan, story-approve, hypothesis-reopen, -argue, waiting-file, media-send, read-document, read-again, places-*, agent-task, agent-task-undo, list-task, direction-new, -suggest, review/research/finish; false: archives-sign, seal, archive, here-pair, handover, house-regions, house-sources, houses-auto, offline-tree, history-mode, history-places-self, review-run, health-run, audit-decide, setup, settings-pictures, books-fix) · dirigent:spec/157 U7 -->
 <!-- zdroj 3.37.0 (ověření webu): research:5d187c35 src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/checkapp.ts (device jmenované) · app:5d40004f src/research-link.ts DEVICE_ALLOWS waiting-check: waiting.check · src/ui/here-pair-ui.ts herePairRowShown (inDeviceMode → ne) · dirigent:spec/175 K1.1 -->
 <!-- zdroj 3.37.0: app:research-decide.ts decideMode device (brána dovolí), decide.bulk v device.actions (jinak po jedné) · src/ui/device-decide-ui.ts · src/ui/phone-research-ui.ts phoneComputerOnlyNote conflict (beze změny) · research:src/core/device-gateway.ts device/conflict, device/hypothesis, device/decide · src/core/phrases.ts device.decided · reopen 403 device.computer-only -->
 <!-- zdroj 1.42.0: app:9ae66a9a, 90781add src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, searchSetDevice · dirigent:spec/171 K7, O-B -->
@@ -419,7 +466,10 @@ działa wszystko jak tutaj; agent uruchomiony stamtąd pracuje w terminalu na ty
 - **Obsługa:** urządzenie: **Uruchom na komputerze …** / **Otwórz na komputerze …**, **Wstecz**; zatrzymać można
   w **Teraz** (⋯ → **Zatrzymaj przebieg**, **Niech działa dalej**) lub Ctrl-C w terminalu.
 - **Obowiązuje od:** badanie 1.38.0, aplikacja 3.33.0
+- **Od aplikacji 3.44.0 (badanie 1.49.0):** z urządzenia można otworzyć terminal na komputerze także dla rewizji,
+  poszukiwania przodków lub potomków osoby, poprawki i jej cofnięcia oraz zakończenia sesji.
 
+<!-- zdroj 1.49.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS review: link.review, research: link.research, finish: link.finish, fixes · strings.ts terminalRow · dirigent:spec/157 K3.2 -->
 <!-- zdroj 1129: app:00f4286a strings.ts phoneDevices.intro (agent ze zařízení v terminálu na počítači, souhlasy tady; spec 094 K3.15), device.codeBad, codeBadNote, codeBadHow, homeUnpaired, homeUnpairedHow, moved (Výzkum → Další → Připojit zařízení… / Zařízení) · src/ui/device-offline-ui.ts deviceDownKindOf otherAddress → moved · CHANGELOG.cs.md 3.33.0 -->
 
 <!-- zdroj: research:1.38.0 src/commands/links.ts deviceLink, deviceMay · src/core/deviceagent.ts YES_MS, markAsking · src/core/device-gateway.ts agent.start (jen at.research) · assets/lang/cs.json ui.link.device.* · app:3.33.0 src/device/device-agent.ts DEVICE_AGENT_PROOF_MS · src/ui/device-agent-ui.ts · strings.ts deviceAgent.*, deviceResearch.stopText, live.stopRun · dirigent:spec/094 K3.15 -->
@@ -473,8 +523,46 @@ urządzeniu i wyślą się, gdy komputer będzie dostępny; bez potwierdzenia ni
 - **Obsługa:** urządzenie: **Spróbuj ponownie**; **Czeka na wysłanie: … ›** → **Czeka na tym urządzeniu** →
   **Odrzuć…**; **Zapisz zdjęcia na urządzeniu**.
 - **Obowiązuje od:** badanie 1.38.0, aplikacja 3.33.0
+- **Od aplikacji 3.44.0 (badanie 1.49.0)** na urządzeniu czeka także to, co można nowo wysłać ([S5.12](#S5.12)), gdy
+  komputer śpi albo nie odpowiada:
+  - **odpowiedź z plikami:** „Odpowiedź czeka na tym urządzeniu i zostanie wysłana, gdy komputer ją przyjmie.” Gdy
+    zadanie dostało w międzyczasie inną odpowiedź albo już na nią nie czeka, nie wysyła się jej, a wiersz to mówi.
+    Odpowiedź, o której nie wiadomo, czy się zapisała, czeka na człowieka;
+  - **oryginały** wysyłają się same;
+  - **strony do przeczytania:** „Strony do odczytania czekają na tym urządzeniu.” Odczyt nigdy nie uruchamia się sam,
+    zawsze uruchamia go człowiek z jego okna (**Otwórz**).
 
+<!-- zdroj 1.49.0: app:c733ec9f strings.ts answerKept, readWaits, readState · dirigent:spec/157 U7 -->
 <!-- zdroj: research:1.38.0 src/core/device-uploads.ts, src/core/tidy.ts DEVICE_UPLOAD_KEEP_MS · src/core/device-gateway.ts ZIP_MAX, device.busy, CLOCK_MS · src/core/phone.ts (jen stejná podsíť) · src/core/devices.ts stale · app:3.33.0 src/device/device-connection.ts (GATEWAY_TIMEOUT_MS, backoff, device.disabled → unreachable, 401 → forgetPairing) · src/device/media-blocks.ts MEDIA_BLOCK · src/ui/device-offline-ui.ts refreshDeviceOffline, askDiscardDeviceWaiting, deviceForgetHeldTree · src/device/device-store.ts forgetPairing · strings.ts device.down, device.homeOnly, device.pending*, device.discardText, device.back, device.unpaired, phoneDevices.rowStale -->
+
+<a id="S5.15.1"></a>
+### S5.15.1 Zdjęcia dużego drzewa zostają w badaniu
+
+Drzewo z wieloma zdjęciami trzyma na urządzeniu tylko małe podglądy. Całe zdjęcie wczytuje się z badania dopiero
+wtedy, gdy jest potrzebne, na przykład po otwarciu.
+
+| Urządzenie | Zdjęcia zostają w badaniu od |
+|---|---|
+| telefon | 500 zdjęć lub 150 MB |
+| komputer, tablet | 5000 zdjęć lub 2 GB |
+
+- **Bez połączenia z badaniem** widać podglądy i całe zdjęcia, które już są na urządzeniu. Przy pozostałych stoi
+  „Zdjęcie jest w badaniu, pojawi się po połączeniu.”
+- **Zapisz wszystkie zdjęcia na tym urządzeniu** w Ustawieniach pobiera wszystkie brakujące zdjęcia. Po wyłączeniu
+  pobrane zdjęcia zostają na urządzeniu.
+- **Granice:**
+  - wyniki, eksporty, kopie i scalanie najpierw pobierają całe zdjęcia z badania. Gdy niektórych nie da się wczytać,
+    człowiek decyduje, czy kontynuować bez nich; podgląd nigdy nie trafia do pliku zamiast zdjęcia;
+  - zaszyfrowane drzewo ma zdjęcia zawsze w całości na urządzeniu; tak samo przy starszym badaniu, które nie daje
+    podglądów;
+  - przełącznik widać tylko przy drzewie, którego zdjęcia zostają w badaniu, albo gdy jest włączony.
+- **Obsługa:** aplikacja: **Ustawienia** › **Zapisz wszystkie zdjęcia na tym urządzeniu**.
+- **Obowiązuje od:** aplikacja 3.44.0, badanie 1.49.0
+- **Pierwsze wczytanie dużego drzewa:** gdy system telefonu zamknie w tym czasie stronę z braku pamięci, po powrocie drzewo
+  wczytuje się samo ponownie, najwyżej dwa razy.
+
+<!-- zdroj: app:5d45d45dc -->
+<!-- zdroj: app:d335a4cf7, 6bc51bbce, 37f419549, f3a60023d src/remote-photos.ts · strings.ts keepAll, keepAllHint, inResearch, continueWithout · research:bcd1843c GET /image/<sha>?thumb=, POST /images · dirigent:spec/160 U10 -->
 
 <a id="S5.16"></a>
 ## S5.16 Aplikacja na urządzeniu jest kopią z komputera z badaniem

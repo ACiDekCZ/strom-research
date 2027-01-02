@@ -349,8 +349,9 @@ Wycinek zapisu to obraz dokładnie tego zapisu, nie całej strony. Pokazuje się
 Załącznik to plik przy osobie: skan strony, dokument, zdjęcie aktu. Załącznik sam niczego nie dokumentuje; dowodem
 jest cytat źródła ([A3.2](#A3.2)). Z obrazowego załącznika można wyciąć wycinek zapisu ([A3.3](#A3.3)).
 
-- JPG i PNG zmniejsza się do JPEG z dłuższym bokiem najwyżej 1600 px. PDF zostaje bez zmian, do 2 MB. Inne typy
-  aplikacja odrzuca („Nieobsługiwany typ pliku. Obsługiwane są JPG, PNG i PDF.”).
+- JPG, PNG, WebP, GIF i BMP zmniejsza się do JPEG z dłuższym bokiem najwyżej 1600 px; z animowanego GIF-a zostaje
+  jeden obraz, a przezroczyste miejsce dostaje białe tło. PDF zostaje bez zmian, do 2 MB. Inne typy aplikacja odrzuca
+  („Nieobsługiwany typ pliku. Obsługiwane są JPG, PNG, WebP, GIF, BMP i PDF.”). WebP, GIF i BMP od aplikacji 3.44.0.
 - Przy załączniku można napisać **Notatka (opcjonalnie)**. PDF otwiera się w nowej karcie.
 - Pod załącznikami jest suma: „Przy tej osobie: zdjęcie …, n załączników …, n wycinków ze źródeł …”.
 - **Granice:** przy drzewie połączonym z badaniem, które przyjmuje oryginały, można dodać także TIFF, HEIC i PDF
@@ -387,9 +388,9 @@ ewentualnie przy źródle i miejscu wycinka.
   PNG, WebP lub PDF do 50 MB; w przeciwnym razie w badaniu.
 - Usunięcie załącznika z czekającym oryginałem: oryginał można odrzucić albo wysłać; badanie odłączy go wtedy
   z notatką „usunięto w aplikacji”.
-- **Granice:** tylko na komputerze i tylko przy badaniu, które przyjmuje oryginały. Zaszyfrowane drzewo nie zostawia
-  oryginału czekającego w przeglądarce: wysyła go od razu działającemu badaniu, w przeciwnym razie zostaje tylko
-  podgląd. Safari oryginałów nie wysyła.
+- **Granice:** tylko przy badaniu, które przyjmuje oryginały, i na komputerze; na urządzeniu od aplikacji 3.44.0
+  z badaniem 1.49.0 ([S5.15](S5-phone.md#S5.15)). Zaszyfrowane drzewo nie zostawia oryginału czekającego w przeglądarce:
+  wysyła go od razu działającemu badaniu, w przeciwnym razie zostaje tylko podgląd. Safari oryginałów nie wysyła.
 - **Obsługa:** **Badanie dla drzewa → Wysyłanie oryginałów plików** (po wyłączeniu tylko podglądy); **Ustawienia →
   Dane i prywatność → Oryginały oczekujące na badanie** (tylko gdy coś czeka; odrzucić pojedynczo i wszystkie).
   Wysyłanie szczegółowiej w [S2](S2-edits-from-the-app.md).
@@ -438,8 +439,9 @@ w archiwum**).
 - Gdy badanie nie działa, wysłane pliki czekają w przeglądarce. Gdy badanie jeszcze nie zna osoby, zostaną wysłane po
   kolejnym wysłaniu drzewa.
 - **Granice:**
-  - materiał można wysłać tylko na komputerze, przy drzewie połączonym z badaniem, które przyjmuje oryginały. Badanie
-    nigdy nie przyjmie programów, kluczy, archiwów ani plików drzewa genealogicznego (GEDCOM);
+  - materiał można wysłać na komputerze i ze sparowanego urządzenia ([S5.12](S5-phone.md#S5.12)), przy drzewie
+    połączonym z badaniem, które przyjmuje oryginały. Badanie nigdy nie przyjmie programów, kluczy, archiwów ani
+    plików drzewa genealogicznego (GEDCOM);
   - pliki badania spoza drzewa są widoczne tylko w aplikacji na komputerze („Materiały z badania są widoczne
     w aplikacji na komputerze.”); na telefonie okno pokazuje pliki drzewa;
   - przy drzewie tylko do odczytu pliki można oglądać i pobierać, nie zmieniać;

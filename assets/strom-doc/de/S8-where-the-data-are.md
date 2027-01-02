@@ -45,6 +45,43 @@ kann den Speicher löschen; die Sicherungen in der App liegen im selben Speicher
 
 <!-- zdroj: app:src/storage.ts strom-db · src/ui/file-copy-ui.ts · strings.ts fileCopy.title, intro, statePersistent, stateNotPersistent, statePrivate, backupsNote, save, quickHint, saveEncryptedBtn, details, settingLabel · materials.whereApp · S1.8 · 3.33.0: app:src/ui/encryption-ui.ts:1357 (exportQuick: záloha bez bloku ochrany) · dirigent:spec/151 K3.1 -->
 
+<a id="S8.1.1"></a>
+### S8.1.1 Der gespeicherte Stammbaum fehlt oder ist beschädigt
+
+Wenn ein Stammbaum aus der Liste im Browser fehlt oder sich nicht lesen lässt, sagt es die App und öffnet stattdessen
+keinen leeren Stammbaum. Was gespeichert ist, überschreibt nichts von selbst.
+
+| Fenster | Was geschehen ist |
+|---|---|
+| **Der gespeicherte Stammbaum fehlt** | der Stammbaum steht in der Liste, aber seine Daten sind nicht im Browser |
+| **Der gespeicherte Stammbaum ist beschädigt** | die Daten sind im Browser, lassen sich aber nicht als Stammbaum lesen; sie bleiben, wie sie sind |
+
+- **Was das Fenster anbietet:** hat der Browser eine Sicherung, **Sicherungen anzeigen**. Ohne Sicherung sagt es: „In
+  diesem Browser gibt es keine Sicherung des Stammbaums. Der Stammbaum lässt sich aus einer exportierten Datei erneut
+  importieren.“
+- **Das Wiederherstellen einer Sicherung** fragt zuerst nach. Die Sicherung ersetzt den fehlenden oder beschädigten
+  Stammbaum, entfernt, was davon übrig ist, und das lässt sich nicht rückgängig machen. Misslingt das Schreiben,
+  bleibt gespeichert, was da war.
+- **Grenzen:**
+  - ein Versuch zu speichern endet mit „Nichts wurde gespeichert: Der gespeicherte Stammbaum fehlt oder ist
+    beschädigt, und nichts überschreibt ihn.“;
+  - von einem solchen Stammbaum entsteht keine Sicherung, und nichts wird in ihn zusammengeführt;
+  - ein neuer Stammbaum, in den noch nichts geschrieben wurde, gilt nicht als fehlend.
+- **Die Kopie einer Datei** ([A9.9.5](A9-using-the-app.md#A9.9.5)): fehlt die Kopie des Stammbaums aus einer
+  geöffneten Datei oder ist sie beschädigt, bleibt der Stammbaum aus der Datei angezeigt. Das Fenster bietet **Neu aus
+  der Datei beginnen…** (bei einer beschädigten Kopie fragt es zuerst nach) und **Sicherungen anzeigen** an.
+- **Bedienung:** das Fenster von selbst nach dem Öffnen des Stammbaums; **Sicherungen anzeigen**.
+- **Gilt seit:** App 3.44.0
+- **Retten, was übrig ist:** bei einem großen Stammbaum, den der Browser in Teilen speichert, lässt sich oft wenigstens ein
+  Teil lesen. Das Fenster sagt dann „Noch lesbar: … von … Personen“ und bietet **Rest als neuen Stammbaum speichern** an. Der
+  neue Stammbaum heißt „<Name> – gerettet“ und öffnet sich; der beschädigte bleibt, wie er ist, auch wenn das Speichern
+  misslingt. An der Stelle eines verlorenen Elternteils oder Partners steht darin „?“. Ging die Grundlage des Stammbaums
+  verloren, bleiben nur Personen und Verbindungen ohne Quellenangaben. Ein verschlüsselter Stammbaum verlangt zuerst das
+  Passwort.
+
+<!-- zdroj: app:195686617, 4a270a045 src/tree-salvage.ts · strings.ts saveRemains, remainsName -->
+<!-- zdroj: app:0840ac65f (uložený strom chybí nebo je poškozený; okno, zálohy, obnovení bez kroku zpět, kopie souboru) -->
+
 <a id="S8.2"></a>
 ## S8.2 Was in der Forschung und im Strom-Archiv liegt
 
@@ -102,7 +139,8 @@ Inhalt, mit ihren Stellen im Stammbaum ([R11.5.1](R11-material-from-the-user.md#
     ([A12.3](A12-portrait-and-couple-photo.md#A12.3));
   - die Forschung bis 1.34 hält die Dateien des Stammbaums nicht: Porträts, Paarfotos und Anhänge sind nur in der App,
     und das Laden aus der Forschung lässt sie im Stammbaum ([A12.8](A12-portrait-and-couple-photo.md#A12.8));
-  - nur am Computer und nur mit der Brücke der Forschung.
+  - nur mit der Brücke der Forschung; Originale vom Gerät ab App 3.44.0 mit Forschung 1.49.0
+    ([S5.12](S5-phone.md#S5.12)).
 - **Bedienung:** App: Schreiben des Stammbaums (**Senden**, [S2](S2-edits-from-the-app.md)); **Forschung für diesen
   Stammbaum → Originaldateien senden**.
 - **Gilt seit:** App 3.30.0, Forschung 1.35.0
@@ -203,7 +241,13 @@ lassen sich aus dem Archiv wieder laden, Familienfotos und Originale nicht.
   - einen Stammbaum entfernt nur ein Mensch am Computer, nicht der Agent.
 - **Bedienung:** Terminal: `strom pack [--all-images]`, `strom unpack "<Datei>"`, `strom trees remove`.
 - **Gilt seit:** Forschung 1.35.0
+- **Ab Forschung 1.49.0:** ein Paket lässt sich auch auf einem Computer entpacken, auf dem die Forschung schon einmal war,
+  während inzwischen anderswo an ihr gearbeitet wurde. Vor der Frage sagt `strom unpack`, dass zuletzt ein anderer Computer
+  das Paket versiegelt hat, wann hier an der Forschung gearbeitet wurde und wie viele Einträge anderswo dazukamen. Übernommen
+  wird sie in der Form, in der sie kam; es entscheidet nur ein Mensch am Computer
+  ([R14.1](R14-seal-and-integrity.md#R14.1)).
 
+<!-- zdroj 1.49.0: research:36e684c9 · cs.json ui.unpack.elsewhere, ui.unpack.ask -->
 <!-- zdroj: research:31def74a src/commands/pack.ts (ui.pack.images, ui.pack.family, ui.pack.batches, pack.too-large), src/core/pack.ts (bez ZIP64), src/core/zip.ts ZIP_MAX_FILES=0xffff · src/commands/trees.ts:271-287 (záloha výchozí ano, skeny ano jen se zálohou, rodinné ne, název), ui.remove.images.folder · research:771d8af0 (zmenšené kopie v balíku) · assets/lang/cs.json ui.pack.*, ui.remove.*, ui.error.pack.too-large · ui.pack.batches, ui.unpack.batches (v1.35.0) · trees remove: strom pack --all-images · e6bbfb40 ui.pack.which, ui.remove.backup (1.36.0 jen texty) -->
 
 <a id="S8.7"></a>

@@ -269,7 +269,16 @@ dauert.
 - **Bedienung:** App: **Abbrechen**, **Im Hintergrund fortsetzen**, **Ermitteln**, **Erneut versuchen** in der
   Meldung.
 - **Gilt seit:** App 3.30.0
+- **Ab App 3.44.0 (Forschung 1.49.0), Übergabe eines großen Stammbaums:**
+  - einen großen Stammbaum schreibt die Forschung mehrere Minuten lang. Das Fenster sagt es und kann geschlossen werden; die
+    Arbeit geht weiter. Nach dem erneuten Laden der Seite fragt die App die Forschung von selbst, wie die Übergabe ausging;
+  - antwortet die Forschung während der Übernahme nicht mehr, sagt die App, dass noch nicht bekannt ist, ob sie den Stammbaum
+    hat, und dass die Übergabe von selbst weitergeht, sobald die Forschung läuft;
+  - nach einer misslungenen Übergabe ist der Stammbaum in der App unverändert und mit keiner Forschung verbunden.
+    **Forschung starten** übergibt ihn erneut an dieselbe Forschung, die leer geblieben ist. Eine leere Forschung ersetzt
+    nie einen Stammbaum mit Personen.
 
+<!-- zdroj 3.44.0: app:cefbec85b, 3d64b578d, 3a6569cb6 · strings.ts adoptLongNote, adoptBackground · research:5717a36b, b07ed641, e2cd4d24 -->
 <!-- zdroj: app:2d01dffd, 3f841191, 1473151c, d2bdabac src/ui/toast.ts showProgressToast (ELAPSED_FROM_MS 10 s, TAKING_LONG_MIN_MS 20 s a 2× usualMs, SUMMARY_MS 4000, cancel jen kde jde) · src/ui/busy.ts BUSY_LONG_TOAST_MS 3000 · src/ui/adopt-progress.ts, research-adopt-ui.ts (kroky adoptBackup, adoptGedcom, adoptTaking, loadingTree; adoptBackground) · src/ui/tree-edit-lock.ts (load, adopt, switch; editsWaitLoad, editsWaitAdopt, editsWaitSwitch) · src/ui/busy-leave.ts (beforeunload při send, adopt, load; strom.busy.pending → unknownAfterLeave + findOut) · strings.ts busy.* · app:docs/ZADANI_DEV_tlacitka-cekani.md §2 · fáze 2–4: app:79a05311 src/ui/tree-switch-busy.ts (TREE_SWITCH_SEND_MS 15 s, beforeSwitchSend, switchNotSent, retry) · src/ui/book-ui.ts (nové okno book-window.ts preparingBook, chapterK, showProgressToast) · src/ui/split-ui.ts, split-families-ui.ts creatingTreeK · src/ui/encryption-ui.ts encryptingK · db6f48cd src/ui/in-parts.ts, import-export.ts (GED po částech, počet osob) · de144a3e jeden pruh .bar + .prog „k z n“ (dávka, snímky k úkolu, čtení dokumentu, obrazy pramenů, dohledání míst) · ZADANI_DEV §2.3, §2.6, §2.8, §3.4, §8 -->
 
 <a id="A9.7.2"></a>
@@ -522,7 +531,8 @@ Die App im Geschenk ([A7.9](A7-book-pages-and-export.md#A7.9)) öffnet sich imme
 - **Bearbeiten** (in der Leiste, in der Blase und in der Meldung) hat bei einer Datei den Tipp **Änderungen bleiben
   nur in diesem Browser.** Es speichert den Stammbaum in diesem Browser als neuen Stammbaum ohne Ansichtsmodus und
   schaltet das Bearbeiten ein (**Bearbeiten an. Änderungen bleiben nur in diesem Browser.**). Ist ein Stammbaum aus
-  derselben Datei schon im Browser, fragt der Dialog **Stammbaum existiert bereits**.
+  derselben Datei schon im Browser, fragt das Fenster der gespeicherten Kopie
+  ([A9.9.5](#A9.9.5)).
 - Die Blase des Zustands (auf dem Telefon das Blatt) bietet bei einer Datei zusätzlich **In diesem Browser
   speichern**: der Stammbaum wird gespeichert, und der Ansichtsmodus bleibt ihm, bis die beschenkte Person ihn
   ausschaltet. Der gespeicherte Stammbaum öffnet sich das nächste Mal in seinem eigenen Zustand. **Zu stromapp.info
@@ -557,7 +567,7 @@ Die App im Geschenk ([A7.9](A7-book-pages-and-export.md#A7.9)) öffnet sich imme
     und seine Datei öffnet sich im Ansichtsmodus;
   - Option aus: die Datei öffnet sich direkt zum Bearbeiten. Der Stammbaum wird sofort im Browser gespeichert, und eine
     kurze Meldung sagt, dass Änderungen nur dort bleiben. Ist ein Stammbaum aus derselben Datei schon im Browser, fragt
-    der Dialog wie bisher;
+    das Fenster der gespeicherten Kopie ([A9.9.5](#A9.9.5));
   - der Weg zu stromapp.info steht in der Blase des Ansichtsmodus und in **Über die App**. Eine Leiste hat nur eine
     Datei aus einer neueren Version der App;
   - mit einer älteren App gespeicherte Dateien ändern sich nicht.
@@ -618,6 +628,48 @@ ersten Öffnen im Fenster der früheren Begrüßung einen Einstieg: was der Stam
 - **Gilt seit:** App 3.40.0
 
 <!-- zdroj: app:06caefdd src/browse-start.ts (model: seznamy, mapa jen s místy, časová osa s roky, domy s domem s číslem, vějíř, přehled; viděno podle exportId, jinak adresy, localStorage, jinak sessionStorage, odmítnuto obojí = pokaždé; tourHashScope), src/ui/browse-start-ui.ts (okno uvítání, Prohlížet hlavní, Doplnit, co vím jen s podpisem nebo vzkazem, Zavřít při znovuotevření, nápověda, coverHome jen na file:), src/ui/share-ui.ts (odpověď, novější verze, existující strom beze změny) · app:679f9aac (⋯ Úvod / Úvod a vzkaz jen v režimu prohlížení, v souboru první řádek, ve vlastní aplikaci pod přepínačem; Více, bublina oka, list stavu; Zavřít a ×, fokus zpět; telefon ≤ 640 celá obrazovka, vzkaz 4 řádky, Zpět zavře; na šířku dva sloupce; 44 px) · test browse-start.test.ts, browse-intro-menu.test.ts · strings.ts browseStart.* (secLook, secRead, secCan, show, personTitle, searchTitle, mediaTitle, familyTitle, help, fullMessage, menuIntro, menuIntroMsg, coverHome), share.welcomeBrowse, welcomeEdit · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_uvod-obdarovaneho.md) -->
+
+<a id="A9.9.5"></a>
+### A9.9.5 Eine Datei erneut geöffnet: die gespeicherte Kopie
+
+Änderungen in einem Geschenk und in einer HTML-Datei werden in einer Kopie des Stammbaums im Browser gespeichert, die
+Datei selbst ändert sich nicht. Wird dieselbe Datei erneut geöffnet, fragt das Fenster **Dieser Stammbaum ist im Browser
+schon gespeichert**, mit welchem Stammbaum es weitergeht.
+
+- **Wann das Fenster erscheint:** nach dem Öffnen einer Datei, aus der in diesem Browser schon ein Stammbaum gespeichert
+  ist, und nach **Bearbeiten** in ihr. Eine Datei mit der Antwort auf einen eigenen geteilten Stammbaum bietet
+  stattdessen das Zusammenführen an.
+
+| Auswahl | Was sie tut | Die gespeicherte Kopie |
+|---|---|---|
+| **Mit der gespeicherten Kopie fortfahren** (hervorgehoben) | öffnet den Stammbaum mit allen Änderungen | in ihr geht es weiter |
+| **Stammbaum aus der Datei ansehen** | zeigt den Stammbaum so, wie er gesendet wurde, nur zum Lesen | unverändert |
+| **Neu aus der Datei beginnen…** | ersetzt die Kopie durch den Stammbaum aus der Datei und öffnet ihn | vorher wird ihre Sicherung gespeichert |
+
+- **Grenzen:**
+  - der Satz „Die Kopie wurde bearbeitet: …“ mit dem Datum steht nur dann im Fenster, wenn die Kopie etwas hat, was beim
+    Ersetzen verloren ginge: eine andere Angabe, Quelle, ein anderes Foto, eine Datei, eine Liste oder eine gespeicherte
+    Ansicht. Ist die Zeit der Änderung nicht bekannt, sagt das Fenster „Die Kopie unterscheidet sich von der Datei.“;
+  - eine zurückgenommene Änderung, bloßes Ansehen, die Ergebnisse der Prüfung des Stammbaums und dieselben, nur anders
+    gespeicherten Fotos zählen nicht. Was sich nicht vergleichen lässt (eine gesperrte Kopie, die schon einmal
+    bearbeitet wurde), nimmt die App lieber als geändert;
+  - **Neu aus der Datei beginnen…** fragt bei einer geänderten Kopie zuerst nach (**Kopie ersetzen**), eine unveränderte
+    ersetzt es sofort. Die Sicherung **Vor dem Import** entsteht in beiden Fällen, auch bei ausgeschalteten
+    automatischen Sicherungen: **Stammbäume verwalten**, Menü des Stammbaums, **Sicherungen**
+    ([S6.5](S6-tree-from-another-program.md#S6.5));
+  - eine verschlüsselte Kopie wird vor dem Öffnen und vor dem Ersetzen zuerst entsperrt;
+  - bis die Kopie geladen ist, bleibt die Datei nur lesbar. Lässt sie sich nicht laden, bleibt die Datei angezeigt;
+  - Esc und × schließen das Fenster, die Datei bleibt zum Ansehen offen und die Kopie ändert sich nicht.
+- **Beispiel:** Marie Vlková bekam ein Geschenk mit einem Stammbaum und ergänzte darin ein Datum. Beim nächsten Öffnen
+  der Datei sagt das Fenster „Die Kopie wurde bearbeitet: …“; **Mit der gespeicherten Kopie fortfahren** öffnet den
+  Stammbaum mit dem ergänzten Datum.
+- **Bedienung:** nur in einer Datei: das Fenster von selbst nach dem Öffnen, oder **Bearbeiten**.
+- **Gilt seit:** App 3.44.0. Bis App 3.43.0 hieß das Fenster **Stammbaum existiert bereits**, die Auswahlen
+  **Gespeicherte Version ansehen**, **Eingebettete Version ansehen** und **Speicher aktualisieren**, und es konnte eine
+  Änderung melden, auch wenn nichts bearbeitet wurde. Eine mit einer älteren App gespeicherte Datei behält das frühere
+  Fenster.
+
+<!-- zdroj: app:4078d9b71 src/stored-copy.ts sameStoredCopy, KEPT_BY_THE_APP, comparable · src/data.ts storedCopyChanged, importFromViewMode update (createSnapshot pre-import vždy), getExistingTreeFromExport · src/ui/app-mode.ts showExistingExportDialog, viewStoredVersion, viewEmbeddedVersion, updateStoredVersion, stayWithFile, initViewMode (ne u odpovědi) · app:3cf058f88 src/data.ts switchToStoredVersion, isLeavingFile · index.html #existing-export-modal · strings.ts viewMode.existingTitle, existingMessage, viewStored, viewEmbedded, startAgain, copyEdited, copyDiffers, startAgainConfirm, startAgainOk · dirigent:prace/1230-app-darek-ulozena-kopie -->
 
 <a id="A9.10"></a>
 ## A9.10 Suche im Stammbaum
@@ -694,7 +746,11 @@ Namen ([A4.8](A4-surnames-and-families.md#A4.8)); die Personenauswahl in Dialoge
 - **Bedienung:** Feld **Im Stammbaum suchen…** in der Leiste; Tasten / und Strg+F ([A9.8](#A9.8)); Pfeile und Enter
   in der Liste. Auf dem Telefon schließt **Abbrechen** die Suche.
 - **Gilt seit:** App 3.36.0
+- **Ab App 3.44.0:** beim Tippen erscheinen sofort die Personen. Die übrigen Funde, auch Häuser und die Forschung, kommen nach
+  einer kurzen Tipppause darunter dazu; ein weiterer Buchstabe hält sie an. Zeilen, die schon in der Liste stehen,
+  verschieben sich nicht. Häuser werden auch mit einer kürzeren Anfrage als drei Zeichen gesucht („Nr. 9“).
 
+<!-- zdroj 3.44.0: app:4a35bce5c, 46be8629b -->
 <!-- zdroj: app:cc8fc500 src/fulltext/fulltext-index.ts (hlavička: pole osob, poznámek, svazků; FT_TYPES pořadí; kopie nese ochranu; dávky 1000/500 isPhoneBar) · src/fulltext/fulltext-query.ts parseQuery, ftQueryReady (FT_MIN_WORD 3, fráze, číslo) · src/fulltext/fulltext-fold.ts foldText (ß, ł, đ, ø, æ, œ) · src/fulltext/fulltext-search.ts matchFtDoc (byNumber), sortScored (číslo, titleScore, collator) · src/fulltext/fulltext-snippet.ts FT_SNIPPET_MAX 120 · src/fulltext/fulltext-choice.ts (paměť volby typů, kdy končí) · src/person-picker.ts renderFt (osoby filterAndSort + připojené z rejstříku, domy findHousesByQuery, FT_NARROWED), drawFt (5 osob, 3 ostatní, Zobrazit vše, Všechny výsledky, Hledá se dál, typesNone, min3, nothing, narrowElsewhere) · src/house-search.ts findHousesByQuery (≥ 3 znaky, nejvýš 5) · src/ui/search.ts (placeholderTree, filtersPersonsOnly :276, cancelSearch → setFtTypes(null)) · src/ui/misc.ts:1551, :1589 (Ctrl+F, /) · strings.ts search.placeholderTree, placeholderShort, shortcutAriaTree, fulltextHint, fulltextSyntax, filtersPersonsOnly, search.ft.* (group, groupHead, more, all, pending, edit, allTypes, typesNone, searchAllTypes, typesBadge, typesBadgeTitle, min3, nothing, narrowElsewhere, resultsSummary), searchScope.searchWhole · commity 236607e3, a17c8a01, d6cb45af, e9c93ef5, 8f94709f, 7cf0694d, 083bcddb, a4775428, ae50c9df, 575bc8d5, 62c535c6 · CHANGELOG.cs.md 3.36.0 „Hledání v celém stromu“ · dirigent:spec/165 §1–§6 -->
 
 <a id="A9.10.1"></a>
@@ -788,7 +844,8 @@ verknüpft eine Person, die schon im Stammbaum ist (**Vorhandene Person verknüp
   verstorben markiert), **Scheidung** (die Partnerschaft wird geschieden) und **Unbekannt** (nichts ändert sich);
   „freiwillig – ohne Wahl ändert sich nichts“. Weitere solche Ehen: „weitere Ehen ohne Ende unter Beziehungen
   verwalten“. Das ganze Hinzufügen ist ein Schritt **Rückgängig** („Partner {Name} hinzufügen“).
-- **Orte:** der Ort der Geburt und des Todes bietet die Orte des Stammbaums an.
+- **Orte:** der Ort der Geburt und des Todes bietet die Orte des Stammbaums an. Ab App 3.44.0 stehen sie in
+  alphabetischer Reihenfolge.
 - **Vorhandene Person verknüpfen** sucht nach dem schon geschriebenen Namen, und der Cursor steht in der Suche.
 - **Kind hinzufügen:** eine ähnliche Person, die schon ein Kind der Person ist, wird über dem Angebot ähnlicher
   Personen genannt: „{Name (*Jahr)} ist bereits ein Kind dieses Paares.“, wenn sie auch ein Kind des gewählten

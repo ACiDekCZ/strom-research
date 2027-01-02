@@ -237,7 +237,15 @@ Akce, která trvá déle, ukazuje svůj průběh v oznámení: co se právě dě
     se **Zjistit**.
 - **Ovládání:** aplikace: **Zrušit**, **Pokračovat na pozadí**, **Zjistit**, **Zkusit znovu** v oznámení.
 - **Platí od:** aplikace 3.30.0
+- **Od aplikace 3.44.0 (výzkum 1.49.0), předání velkého stromu:**
+  - velký strom zapisuje výzkum minuty. Okno to řekne a jde zavřít; práce pokračuje. Po novém načtení stránky se
+    aplikace na konec předání zeptá výzkumu sama;
+  - když výzkum při přebírání přestane odpovídat, aplikace řekne, že zatím neví, jestli strom má, a až výzkum poběží,
+    bude předání samo pokračovat;
+  - po nepovedeném předání je strom v aplikaci beze změny a není s výzkumem spojený. **Začít výzkum** ho předá znovu do
+    téhož výzkumu, který zůstal prázdný. Prázdný výzkum strom s lidmi nikdy nenahradí.
 
+<!-- zdroj 3.44.0: app:cefbec85b, 3d64b578d, 3a6569cb6 · strings.ts adoptLongNote, adoptBackground · research:5717a36b, b07ed641, e2cd4d24 -->
 <!-- zdroj: app:2d01dffd, 3f841191, 1473151c, d2bdabac src/ui/toast.ts showProgressToast (ELAPSED_FROM_MS 10 s, TAKING_LONG_MIN_MS 20 s a 2× usualMs, SUMMARY_MS 4000, cancel jen kde jde) · src/ui/busy.ts BUSY_LONG_TOAST_MS 3000 · src/ui/adopt-progress.ts, research-adopt-ui.ts (kroky adoptBackup, adoptGedcom, adoptTaking, loadingTree; adoptBackground) · src/ui/tree-edit-lock.ts (load, adopt, switch; editsWaitLoad, editsWaitAdopt, editsWaitSwitch) · src/ui/busy-leave.ts (beforeunload při send, adopt, load; strom.busy.pending → unknownAfterLeave + findOut) · strings.ts busy.* · app:docs/ZADANI_DEV_tlacitka-cekani.md §2 · fáze 2–4: app:79a05311 src/ui/tree-switch-busy.ts (TREE_SWITCH_SEND_MS 15 s, beforeSwitchSend, switchNotSent, retry) · src/ui/book-ui.ts (nové okno book-window.ts preparingBook, chapterK, showProgressToast) · src/ui/split-ui.ts, split-families-ui.ts creatingTreeK · src/ui/encryption-ui.ts encryptingK · db6f48cd src/ui/in-parts.ts, import-export.ts (GED po částech, počet osob) · de144a3e jeden pruh .bar + .prog „k z n“ (dávka, snímky k úkolu, čtení dokumentu, obrazy pramenů, dohledání míst) · ZADANI_DEV §2.3, §2.6, §2.8, §3.4, §8 -->
 
 <a id="A9.7.2"></a>
@@ -460,8 +468,8 @@ Aplikace v dárku ([A7.9](A7-book-pages-and-export.md#A7.9)) se otevře v režim
   (zůstane v režimu), pod nimi **Změny zůstanou jen v tomto prohlížeči.**
 - **Upravovat** (v liště, v bublině i v oznámení) má u souboru tip **Změny zůstanou jen v tomto prohlížeči.**
   Uloží strom do tohoto prohlížeče jako nový strom bez režimu prohlížení a zapne úpravy (**Úpravy zapnuty. Změny
-  zůstanou jen v tomto prohlížeči.**). Když strom z téhož souboru už v prohlížeči je, zeptá se dialog **Strom již
-  existuje**.
+  zůstanou jen v tomto prohlížeči.**). Když strom z téhož souboru už v prohlížeči je, zeptá se okno
+  uložené kopie ([A9.9.5](#A9.9.5)).
 - Bublina stavu (na telefonu list) nabízí u souboru navíc **Uložit do tohoto prohlížeče**: strom se uloží
   a režim prohlížení mu zůstane, dokud ho obdarovaný nevypne. Uložený strom se příště otevře ve svém stavu.
   **Přejít na stromapp.info ↗** otevře aplikaci na webu.
@@ -491,7 +499,8 @@ Aplikace v dárku ([A7.9](A7-book-pages-and-export.md#A7.9)) se otevře v režim
   - volba **Otevřít v režimu prohlížení** je při každém otevření dialogu zapnutá. Rychlé uložení ji nemá a jeho soubor
     se otevře v režimu prohlížení;
   - vypnutá volba: soubor se otevře rovnou k úpravám. Strom se hned uloží do prohlížeče a krátká zpráva řekne, že změny
-    zůstanou jen v něm. Když strom z téhož souboru v prohlížeči už je, zeptá se dialog jako dosud;
+    zůstanou jen v něm. Když strom z téhož souboru v prohlížeči už je, zeptá se okno uložené
+    kopie ([A9.9.5](#A9.9.5));
   - přechod na stromapp.info je v bublině režimu prohlížení a v **O aplikaci**. Pruh má jen soubor z novější verze
     aplikace;
   - soubory uložené starší aplikací se nemění.
@@ -543,6 +552,42 @@ ukáže v okně dřívějšího uvítání jako úvod: co strom nabízí a kde z
 - **Platí od:** aplikace 3.40.0
 
 <!-- zdroj: app:06caefdd src/browse-start.ts (model: seznamy, mapa jen s místy, časová osa s roky, domy s domem s číslem, vějíř, přehled; viděno podle exportId, jinak adresy, localStorage, jinak sessionStorage, odmítnuto obojí = pokaždé; tourHashScope), src/ui/browse-start-ui.ts (okno uvítání, Prohlížet hlavní, Doplnit, co vím jen s podpisem nebo vzkazem, Zavřít při znovuotevření, nápověda, coverHome jen na file:), src/ui/share-ui.ts (odpověď, novější verze, existující strom beze změny) · app:679f9aac (⋯ Úvod / Úvod a vzkaz jen v režimu prohlížení, v souboru první řádek, ve vlastní aplikaci pod přepínačem; Více, bublina oka, list stavu; Zavřít a ×, fokus zpět; telefon ≤ 640 celá obrazovka, vzkaz 4 řádky, Zpět zavře; na šířku dva sloupce; 44 px) · test browse-start.test.ts, browse-intro-menu.test.ts · strings.ts browseStart.* (secLook, secRead, secCan, show, personTitle, searchTitle, mediaTitle, familyTitle, help, fullMessage, menuIntro, menuIntroMsg, coverHome), share.welcomeBrowse, welcomeEdit · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_uvod-obdarovaneho.md) -->
+
+<a id="A9.9.5"></a>
+### A9.9.5 Soubor otevřený znovu: uložená kopie
+
+Úpravy v dárku a v souboru HTML se ukládají do kopie stromu v prohlížeči, soubor sám se nemění. Když se tentýž soubor
+otevře znovu, okno **Tento strom už je v prohlížeči uložený** se zeptá, se kterým stromem pokračovat.
+
+- **Kdy se okno ukáže:** po otevření souboru, ze kterého už je v tomto prohlížeči uložený strom, a po **Upravovat**
+  v něm. Soubor s odpovědí na vlastní sdílený strom nabídne místo toho sloučení.
+
+| Volba | Co udělá | Uložená kopie |
+|---|---|---|
+| **Pokračovat v uložené kopii** (hlavní) | otevře strom i s úpravami | pokračuje se v ní |
+| **Prohlédnout strom ze souboru** | ukáže strom tak, jak byl poslán, jen ke čtení | beze změny |
+| **Začít znovu ze souboru…** | nahradí kopii stromem ze souboru a otevře ho | předtím se uloží její záloha |
+
+- **Hranice:**
+  - věta „Kopie byla upravena …“ s datem je v okně, jen když kopie má něco, co by nahrazení ztratilo: jiný údaj,
+    pramen, fotku, soubor, seznam nebo uložený pohled. Když čas úpravy není známý, okno říká „Kopie se od souboru
+    liší.“;
+  - úprava vzatá zpět, pouhé prohlížení, výsledky kontroly stromu ani jiné uložení týchž fotek se nepočítají. Co nejde
+    porovnat (zamčená kopie, která už byla upravená), bere aplikace raději jako změněné;
+  - **Začít znovu ze souboru…** se u změněné kopie nejdřív zeptá (**Nahradit kopii**), u nezměněné ji nahradí hned.
+    Záloha **Před importem** vznikne v obou případech, i s vypnutými automatickými zálohami: **Správa stromů**, nabídka
+    stromu, **Zálohy** ([S6.5](S6-tree-from-another-program.md#S6.5));
+  - zašifrovaná kopie se před otevřením i nahrazením nejdřív odemkne;
+  - dokud se kopie nenačte, zůstává soubor jen ke čtení. Když načíst nejde, zůstane zobrazený soubor;
+  - Esc a × okno zavřou, soubor zůstane otevřený k prohlížení a kopie se nezmění.
+- **Příklad:** Marie Vlková dostala dárek s rodokmenem a doplnila v něm datum. Při dalším otevření souboru okno řekne
+  „Kopie byla upravena …“; **Pokračovat v uložené kopii** otevře strom i s doplněným datem.
+- **Ovládání:** jen v souboru: okno samo po otevření, nebo **Upravovat**.
+- **Platí od:** aplikace 3.44.0. Do aplikace 3.43.0 se okno jmenovalo **Strom již existuje**, volby **Zobrazit uloženou
+  verzi**, **Zobrazit vloženou verzi** a **Aktualizovat úložiště**, a změnu mohlo hlásit, i když se nic neupravilo.
+  Soubor uložený starší aplikací má dál dřívější okno.
+
+<!-- zdroj: app:4078d9b71 src/stored-copy.ts sameStoredCopy, KEPT_BY_THE_APP, comparable · src/data.ts storedCopyChanged, importFromViewMode update (createSnapshot pre-import vždy), getExistingTreeFromExport · src/ui/app-mode.ts showExistingExportDialog, viewStoredVersion, viewEmbeddedVersion, updateStoredVersion, stayWithFile, initViewMode (ne u odpovědi) · app:3cf058f88 src/data.ts switchToStoredVersion, isLeavingFile · index.html #existing-export-modal · strings.ts viewMode.existingTitle, existingMessage, viewStored, viewEmbedded, startAgain, copyEdited, copyDiffers, startAgainConfirm, startAgainOk · dirigent:prace/1230-app-darek-ulozena-kopie -->
 
 <a id="A9.10"></a>
 ## A9.10 Hledání ve stromu
@@ -611,7 +656,11 @@ osoby v dialozích zůstává **Hledat osobu…**.
 - **Ovládání:** pole **Hledat ve stromu…** v liště; klávesy / a Ctrl+F ([A9.8](#A9.8)); šipky a Enter v seznamu.
   Na telefonu hledání zavře **Zrušit**.
 - **Platí od:** aplikace 3.36.0
+- **Od aplikace 3.44.0:** při psaní se hned ukazují osoby. Ostatní nálezy včetně domů a výzkumu přibudou pod nimi po
+  krátké pauze v psaní; další písmeno je zastaví. Řádky, které už v seznamu stojí, se neposunou. Domy se hledají i podle
+  kratšího dotazu než tři znaky („čp. 9“).
 
+<!-- zdroj 3.44.0: app:4a35bce5c, 46be8629b -->
 <!-- zdroj: app:cc8fc500 src/fulltext/fulltext-index.ts (hlavička: pole osob, poznámek, svazků; FT_TYPES pořadí; kopie nese ochranu; dávky 1000/500 isPhoneBar) · src/fulltext/fulltext-query.ts parseQuery, ftQueryReady (FT_MIN_WORD 3, fráze, číslo) · src/fulltext/fulltext-fold.ts foldText (ß, ł, đ, ø, æ, œ) · src/fulltext/fulltext-search.ts matchFtDoc (byNumber), sortScored (číslo, titleScore, collator) · src/fulltext/fulltext-snippet.ts FT_SNIPPET_MAX 120 · src/fulltext/fulltext-choice.ts (paměť volby typů, kdy končí) · src/person-picker.ts renderFt (osoby filterAndSort + připojené z rejstříku, domy findHousesByQuery, FT_NARROWED), drawFt (5 osob, 3 ostatní, Zobrazit vše, Všechny výsledky, Hledá se dál, typesNone, min3, nothing, narrowElsewhere) · src/house-search.ts findHousesByQuery (≥ 3 znaky, nejvýš 5) · src/ui/search.ts (placeholderTree, filtersPersonsOnly :276, cancelSearch → setFtTypes(null)) · src/ui/misc.ts:1551, :1589 (Ctrl+F, /) · strings.ts search.placeholderTree, placeholderShort, shortcutAriaTree, fulltextHint, fulltextSyntax, filtersPersonsOnly, search.ft.* (group, groupHead, more, all, pending, edit, allTypes, typesNone, searchAllTypes, typesBadge, typesBadgeTitle, min3, nothing, narrowElsewhere, resultsSummary), searchScope.searchWhole · commity 236607e3, a17c8a01, d6cb45af, e9c93ef5, 8f94709f, 7cf0694d, 083bcddb, a4775428, ae50c9df, 575bc8d5, 62c535c6 · CHANGELOG.cs.md 3.36.0 „Hledání v celém stromu“ · dirigent:spec/165 §1–§6 -->
 
 <a id="A9.10.1"></a>
@@ -699,7 +748,7 @@ osobu**).
   (svazek bude rozvedený) a **Neznámo** (nic se nezmění); „nepovinné – bez volby se nic nezmění“. Další taková
   manželství: „a další manželství bez konce ve Spravovat vztahy“. Celé přidání je jeden krok **Zpět** („přidání
   partnera {jméno}“).
-- **Místa:** místo narození a úmrtí nabízí místa stromu.
+- **Místa:** místo narození a úmrtí nabízí místa stromu. Od aplikace 3.44.0 jsou v nabídce podle abecedy.
 - **Propojit existující osobu** vyhledá jméno, které už je napsané, a kurzor stojí v hledání.
 - **Přidat dítě:** podobná osoba, která už je dítětem osoby, se řekne nad nabídkou podobných osob:
   „{jméno (*rok)} už je dítětem této dvojice.“, když je dítětem i zvoleného druhého rodiče, jinak „{jméno (*rok)} už

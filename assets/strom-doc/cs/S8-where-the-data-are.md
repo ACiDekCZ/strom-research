@@ -40,6 +40,39 @@ smazat; zálohy v aplikaci leží ve stejném úložišti a zmizí s ním.
 
 <!-- zdroj: app:src/storage.ts strom-db · src/ui/file-copy-ui.ts · strings.ts fileCopy.title, intro, statePersistent, stateNotPersistent, statePrivate, backupsNote, save, quickHint, saveEncryptedBtn, details, settingLabel · materials.whereApp · S1.8 · 3.33.0: app:src/ui/encryption-ui.ts:1357 (exportQuick: záloha bez bloku ochrany) · dirigent:spec/151 K3.1 -->
 
+<a id="S8.1.1"></a>
+### S8.1.1 Uložený strom chybí nebo je poškozený
+
+Když strom ze seznamu v prohlížeči není nebo ho nejde přečíst, aplikace to řekne a neotevře místo něj prázdný strom.
+Co je uložené, nic samo nepřepíše.
+
+| Okno | Co se stalo |
+|---|---|
+| **Uložený strom chybí** | strom je v seznamu, ale jeho data v prohlížeči nejsou |
+| **Uložený strom je poškozený** | data v prohlížeči jsou, ale nejde je přečíst jako strom; zůstávají, jak jsou |
+
+- **Co okno nabízí:** když je v prohlížeči záloha, **Zobrazit zálohy**. Bez zálohy řekne: „V tomto prohlížeči žádná
+  záloha stromu není. Strom jde znovu importovat z exportovaného souboru.“
+- **Obnovení zálohy** se nejdřív zeptá. Nahradí chybějící nebo poškozený strom, odstraní, co z něj zbylo, a vrátit
+  zpět nejde. Když se zápis nepovede, zůstane uložené to, co tam bylo.
+- **Hranice:**
+  - pokus o uložení skončí hláškou „Nic se neuložilo: uložený strom chybí nebo je poškozený a nic ho nepřepíše.“;
+  - z takového stromu se nedělá záloha a nic se do něj neslučuje;
+  - nový strom, do kterého se ještě nic nezapsalo, chybějící není.
+- **Kopie souboru** ([A9.9.5](A9-using-the-app.md#A9.9.5)): když chybí nebo je poškozená kopie stromu z otevřeného
+  souboru, zůstane zobrazený strom ze souboru. Okno nabídne **Začít znovu ze souboru…** (nad poškozenou kopií se
+  nejdřív zeptá) a **Zobrazit zálohy**.
+- **Ovládání:** okno samo po otevření stromu; **Zobrazit zálohy**.
+- **Platí od:** aplikace 3.44.0
+- **Zachránit, co zbylo:** u velkého stromu, který prohlížeč ukládá po částech, jde často přečíst aspoň část. Okno pak řekne
+  „Přečíst jde ještě … z … osob“ a nabídne **Uložit, co zbylo, jako nový strom**. Nový strom se jmenuje „<název> –
+  zachráněno“ a otevře se; poškozený zůstane, jak je, i když se uložení nepovede. Místo ztraceného rodiče nebo partnera
+  je v něm „?“. Když se ztratil základ stromu, zůstanou jen osoby a svazky bez citací pramenů. Zašifrovaný strom chce
+  nejdřív heslo.
+
+<!-- zdroj: app:195686617, 4a270a045 src/tree-salvage.ts · strings.ts saveRemains, remainsName -->
+<!-- zdroj: app:0840ac65f (uložený strom chybí nebo je poškozený; okno, zálohy, obnovení bez kroku zpět, kopie souboru) -->
+
 <a id="S8.2"></a>
 ## S8.2 Co je ve výzkumu a v Archivu Stromu
 
@@ -89,7 +122,7 @@ je předá všechny; výzkum každý soubor uloží jednou, podle obsahu, s jeho
     ([A12.3](A12-portrait-and-couple-photo.md#A12.3));
   - výzkum do 1.34 soubory stromu nedrží: portréty, fotky svazků a přílohy jsou jen v aplikaci a načtení z výzkumu
     je ve stromu ponechá ([A12.8](A12-portrait-and-couple-photo.md#A12.8));
-  - jen na počítači a jen s mostem výzkumu.
+  - jen s mostem výzkumu; originály ze zařízení od aplikace 3.44.0 s výzkumem 1.49.0 ([S5.12](S5-phone.md#S5.12)).
 - **Ovládání:** aplikace: zápis stromu (**Poslat**, [S2](S2-edits-from-the-app.md)); **Výzkum u stromu →
   Posílat originály souborů**.
 - **Platí od:** aplikace 3.30.0, výzkum 1.35.0
@@ -177,7 +210,12 @@ z archivu stáhnout znovu, rodinné fotky a originály ne.
   - rodokmen odebírá jen člověk u počítače, ne agent.
 - **Ovládání:** terminál: `strom pack [--all-images]`, `strom unpack "<soubor>"`, `strom trees remove`.
 - **Platí od:** výzkum 1.35.0
+- **Od výzkumu 1.49.0:** balík jde rozbalit i na počítači, kde výzkum už kdysi byl a mezitím se na něm pracovalo jinde.
+  `strom unpack` před otázkou řekne, že balík naposledy zapečetil jiný počítač, kdy se na výzkumu pracovalo tady a kolik
+  zápisů přibylo jinde. Převezme ho v podobě, v jaké přišel; rozhoduje jen člověk u počítače
+  ([R14.1](R14-seal-and-integrity.md#R14.1)).
 
+<!-- zdroj 1.49.0: research:36e684c9 · cs.json ui.unpack.elsewhere, ui.unpack.ask -->
 <!-- zdroj: research:31def74a src/commands/pack.ts (ui.pack.images, ui.pack.family, ui.pack.batches, pack.too-large), src/core/pack.ts (bez ZIP64), src/core/zip.ts ZIP_MAX_FILES=0xffff · src/commands/trees.ts:271-287 (záloha výchozí ano, skeny ano jen se zálohou, rodinné ne, název), ui.remove.images.folder · research:771d8af0 (zmenšené kopie v balíku) · assets/lang/cs.json ui.pack.*, ui.remove.*, ui.error.pack.too-large · ui.pack.batches, ui.unpack.batches (v1.35.0) · trees remove: strom pack --all-images · e6bbfb40 ui.pack.which, ui.remove.backup (1.36.0 jen texty) -->
 
 <a id="S8.7"></a>

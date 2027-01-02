@@ -308,9 +308,10 @@ Die Karte einer Hypothese in **Was die Forschung weiß** lässt die Hypothese en
   wird eingetragen.“; lassen nur manche Versionen ihn unverändert, steht es bei jeder von ihnen.
 - **Rand des Stammbaums:** die Blase „?“ an einem Rand mit Hypothese hat bei den Versionen ebenfalls **Wählen**.
 - **Grenzen:**
-  - die Wahlmöglichkeiten gibt es nur mit einer Forschung auf diesem Computer, die sie kann; auf Telefon, Tablet und im
-    Browser anderswo liest die Karte nur („Entschieden wird auf dem Computer mit der Forschung.“), eine
-    schreibgeschützte Kopie ebenso;
+  - die Wahlmöglichkeiten gibt es nur mit einer Forschung auf diesem Computer, die sie kann; auf Telefon, Tablet und
+    im Browser anderswo liest die Karte nur („Entschieden wird auf dem Computer mit der Forschung.“), eine
+    schreibgeschützte Kopie ebenso. Auf einem gekoppelten Gerät wird ab App 3.37.0 entschieden
+    ([S5.12](S5-phone.md#S5.12));
   - eine Version, die Personen zusammenführt oder Geschwister macht: „Über das Zusammenführen von Personen wird in der
     Forschung entschieden.“;
   - mit einer älteren Forschung bleibt die Karte wie bisher, mit **In der Forschung entscheiden** ([S3.5](#S3.5)).

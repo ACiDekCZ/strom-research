@@ -320,7 +320,7 @@ for a person, the finds and the lines. The tree is downloaded to the phone when 
   - **Waiting** shows at most 5 items, the rest is in the **Research overview** on the computer; an answered item
     stays visible for 10 minutes; a task, a branch and a hypothesis can be answered from the phone too, the value of
     a conflict is chosen on the computer ("It is decided on …");
-  - a line can be moved, ended and resumed; a new line is created on the computer;
+  - a line can be moved, ended and resumed; a new one can be created from app 3.44.0 ([S5.12](#S5.12));
   - the screen refreshes by itself with the changes in the research and shows no agent's model, no paths to files
     and no spending;
   - the tree (Family, Table, **Show in tree**) is downloaded when it is opened ("… · downloaded when opened");
@@ -334,13 +334,31 @@ for a person, the finds and the lines. The tree is downloaded to the phone when 
 
 <!-- zdroj: research:1.38.0 src/core/glance.ts (GLANCE_WAITING) · app:3.33.0 src/ui/phone-research-ui.ts PHONE_WAITING_MAX, WAITING_ANSWERED_KEEP_MS, FINDS_OLDER_DAYS, PEOPLE_SEARCH_MAX, phoneComputerOnlyNote · src/device/device-research-data.ts watchDeviceResearch · strings.ts deviceResearch.* · dirigent:spec/094 K3.13 -->
 
+<a id="S5.11.1"></a>
+### S5.11.1 When a phone takes the changes of the research
+
+A phone connected to a research loads changes by itself only while the screen **Research** or the research overview is
+open. Elsewhere it shows only their number ("3 new"), and the tree does not change under the hand.
+
+- **Limits:**
+  - when the screen **Research** is opened, all waiting changes are loaded at once. When it is left before they are
+    loaded, the tree stays as it was and the changes go on waiting;
+  - moving and zooming the tree goes before loading; photos come after the tree;
+  - edits made on this phone are read back on any screen. When an edit meets a change from the research, the app asks
+    and overwrites nothing;
+  - this is for a phone (a narrow window, [S5.8](#S5.8)). A tablet and a computer take changes as they come.
+- **Controls:** phone: open **Research** in the bottom bar.
+- **Since:** app 3.44.0
+
+<!-- zdroj: app:8677aa410, 27e261c8d, 96097fbb3, a5ebd1d2b, 657089de3 liveRests, liveOnPhone (body.device-phone) · dirigent:spec/160 U11 -->
+
 <a id="S5.12"></a>
 ## S5.12 What works from a device and what only on the computer
 
-On a device everything the research shows in the app can be read and a person's edits can be made. Consents, the
-research's settings and starting new work stay on the computer. An agent can be started from a device too; it works in the terminal on
-the computer ([S5.13](#S5.13)). What a device may not do is refused by the research
-and the app hides the action ("Only on the computer with the research.").
+On a device everything the research shows in the app can be read and a person's edits can be made. Consents and the
+research's settings stay on the computer. An agent can be started from a device too; it works in the terminal on the
+computer ([S5.13](#S5.13)). What a device may not do is refused by the research and the app hides the action ("Only on
+the computer with the research.").
 
 - **Limits:**
   - from a device: **Send to research**, material (assign, hide, edit, delete, sort), reading records and sources,
@@ -348,8 +366,8 @@ and the app hides the action ("Only on the computer with the research.").
     order and the state of lines, the queue, stopping a run, verification; of the settings of runs only lowering
     them, and the question before sorting only turned on;
   - only on the computer: consents (the seal, allowing archives and others, [R14](R14-seal-and-integrity.md)), the
-    research's settings ("Approvals and research settings are on …"), a new line, stories, books, a new tree, an
-    import and managing trees, the connection of devices itself;
+    research's settings ("Approvals and research settings are on …"), a new tree, an import and managing trees, the
+    connection of devices itself; up to research 1.48.0 also a new line, stories and books;
   - a conflict decided on a device without a reason gets the reason "decided on the device …" (in the research's
     language); what is already decided elsewhere is refused by the research.
 - **Controls:** device: the research's actions as on the computer; a refused action shows "Only on the computer with
@@ -365,27 +383,27 @@ and the app hides the action ("Only on the computer with the research.").
   - end a run now (**End now**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 
   The research's settings and what only the computer decides a device still does not have, and the app does not show
-  them on it. Also still only on the computer: a file or the images of a book as an answer in **Awaiting action**,
-  taking over the research's file or keeping one's own, fixing a finding of the tree check from **Awaiting action**,
-  a book's file set aside, the mode of a branch outside the lines, the history of a place, the agent's reading of
-  a document and the tree's file sent to the research directly. With an older research none of this shows on
-  a device.
+  them on it. Up to research 1.48.0 also only on the computer: a file or the images of a book as an answer in
+  **Awaiting action**, taking over the research's file or keeping one's own, fixing a finding of the tree check from
+  **Awaiting action**, a book's file set aside, the mode of a branch outside the lines, the history of a place and the
+  agent's reading of a document. The tree's file can still be sent to the research directly only on the computer. With
+  an older research none of this shows on a device.
 - **From research 1.42.0 (app 3.37.0):** the history of places from a device: hiding, deleting and restoring events,
   also many at once, and the order, parking and cancelling of history tasks in the queue
-  ([S4.8](S4-research-from-the-app.md#S4.8)). Only on the computer: **Plan**, **Searching** and **Local history by
-  itself** ("Planning is possible only on the computer with the research.",
-  [S4.8.7](S4-research-from-the-app.md#S4.8.7)).
-  Tasks for the agent only to read: labels at materials, the **Queue**, **Finished tasks for the agent** and **What the
-  task changed**; giving a task or undoing its changes from a device is not possible
-  ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). The mark **Research off** says on a device that the research on the
-  computer is not running or the computer does not answer, and offers nothing
-  ([S1.11.2](S1-connecting-app-and-research.md#S1.11.2)). Lists of people, table views and portrait crops go from
-  a device to the computer too, and the **Not an error** marks are on a device as on the computer ([S5.18](#S5.18)).
+  ([S4.8](S4-research-from-the-app.md#S4.8)). Only on the computer: **Searching** and **Local history by itself**, up
+  to research 1.48.0 also **Plan** ("Planning is possible only on the computer with the research.",
+  [S4.8.7](S4-research-from-the-app.md#S4.8.7)). Tasks for the agent are up to research 1.48.0 only to read: labels at
+  materials, the **Queue**, **Finished tasks for the agent** and **What the task changed**; giving a task or undoing
+  its changes from a device is not possible ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). The mark **Research off**
+  says on a device that the research on the computer is not running or the computer does not answer, and offers
+  nothing ([S1.11.2](S1-connecting-app-and-research.md#S1.11.2)). Lists of people, table views and portrait crops go
+  from a device to the computer too, and the **Not an error** marks are on a device as on the computer
+  ([S5.18](#S5.18)).
 - **From app 3.37.0 (research 1.42.0):** a conflict and a hypothesis are decided on a device as on the computer: the
   choice, an optional **Reason** and **Send**, also a child's parents, a person deleted in one copy and several items
   at once ([R5.6.3](R5-conflicts.md#R5.6.3), [R5.6.4](R5-conflicts.md#R5.6.4)). Without a reason, “decided on the
-  device …” is written. Reopening a hypothesis is possible only on the computer with the research. The phone's
-  screen **Research** still has no choice of a conflict's value ([S5.11](#S5.11)).
+  device …” is written. Reopening a hypothesis is up to research 1.48.0 possible only on the computer with the
+  research. The phone's screen **Research** still has no choice of a conflict's value ([S5.11](#S5.11)).
 - **From app 3.37.0 (research 1.42.0):** a conflict between sources is decided on a device with the card as on the
   computer: a claim or **Another conclusion**, a required **Reason**, **Send** ([R5.6.6](R5-conflicts.md#R5.6.6)).
   Only when the research's gate allows it; the record carries the device's name. With an older gate the card says
@@ -397,7 +415,37 @@ and the app hides the action ("Only on the computer with the research.").
   gateway allows it; the answer carries the device's name ([R6.2.2](R6-awaiting-action.md#R6.2.2)). A device has no
   pairing row in the research panel ([R5.6.2](R5-conflicts.md#R5.6.2)): a device is paired by the connection of
   devices.
+- **From app 3.44.0 (research 1.49.0)** these work from a device too:
+  - **files:** a file or the images of a book as an answer in **Awaiting action**, originals to a person, a couple and
+    a source, pages of a document for the agent to read, and **Read again…** at a source
+    ([R8.8](R8-reading-scans.md#R8.8)). When the computer sleeps, they wait on the device ([S5.15](#S5.15));
+  - **questions about sending the tree:** taking over the research's file or keeping one's own; people and facts
+    deleted in the app, and people missing from what was sent. A preview is shown first;
+  - fixing a finding of the tree check at a waiting task and undoing the fix, also with a preview;
+  - **stories:** approving from the whole text (**Approve the story?**, **A new version of the story**). When the text
+    changes meanwhile, it is loaded again;
+  - **hypotheses:** **Reopen the hypothesis?** with an optional reason, and **Add an argument or a variant…**;
+  - **new work:** a new line and the suggested lines, a task for the agent and undoing its changes
+    ([S4.9.5](S4-research-from-the-app.md#S4.9.5)), a task for a list of people, looking up places, the history of a
+    place with **Plan**, the mode of one branch outside the lines and a book's file set aside. The work is only put in
+    the queue; it does not start the agent;
+  - the terminal on the computer for further steps ([S5.13](#S5.13)).
 
+  Only on the computer stays:
+  - the seal, the signature and allowing an archive (from a device only a stricter way,
+    [R9.2.1](R9-archives.md#R9.2.1));
+  - pairing the app and devices, taking over a research and handing over a task;
+  - the research of houses in bulk, the lists of sources of regions and the history of houses by itself;
+  - the mode of the whole tree offline, **Searching** and **Local history by itself**;
+  - **Reconsider with the agent** and the AI checks of the tree with the decisions on their findings;
+  - installation, updates and the research's settings (the default agent, the model, private pictures, fixes of
+    books). From a device the settings can only be made stricter: fewer runs at once, asking before sorting turned on,
+    the second reader and more questions in one reading turned off.
+
+  A device shows only what the research on the computer reports it accepts. A request sent again after an outage is
+  not written twice.
+
+<!-- zdroj 1.49.0: research:5d3b09fe src/core/device-allow.ts (allowlist, 403 device.computer-only; odpověď držena 24 h) · app:c733ec9f src/research-link.ts DEVICE_ALLOWS (waiting-import, -deleted, -missing, -fix, book-aside, branch-mode, history-place, history-plan, story-approve, hypothesis-reopen, -argue, waiting-file, media-send, read-document, read-again, places-*, agent-task, agent-task-undo, list-task, direction-new, -suggest, review/research/finish; false: archives-sign, seal, archive, here-pair, handover, house-regions, house-sources, houses-auto, offline-tree, history-mode, history-places-self, review-run, health-run, audit-decide, setup, settings-pictures, books-fix) · dirigent:spec/157 U7 -->
 <!-- zdroj 3.37.0 (ověření webu): research:5d187c35 src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/checkapp.ts (device jmenované) · app:5d40004f src/research-link.ts DEVICE_ALLOWS waiting-check: waiting.check · src/ui/here-pair-ui.ts herePairRowShown (inDeviceMode → ne) · dirigent:spec/175 K1.1 -->
 <!-- zdroj 3.37.0: app:research-decide.ts decideMode device (brána dovolí), decide.bulk v device.actions (jinak po jedné) · src/ui/device-decide-ui.ts · src/ui/phone-research-ui.ts phoneComputerOnlyNote conflict (beze změny) · research:src/core/device-gateway.ts device/conflict, device/hypothesis, device/decide · src/core/phrases.ts device.decided · reopen 403 device.computer-only -->
 <!-- zdroj 1.42.0: app:9ae66a9a, 90781add src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, searchSetDevice · dirigent:spec/171 K7, O-B -->
@@ -427,7 +475,10 @@ here."
 - **Controls:** device: **Start on …** / **Open on …**, **Back**; it can be stopped in **Now** (⋯ → **Stop run**,
   **Keep running**) or with Ctrl-C in the terminal.
 - **Since:** research 1.38.0, app 3.33.0
+- **From app 3.44.0 (research 1.49.0):** from a device the terminal on the computer can also be opened for a review, a
+  search for a person's ancestors or descendants, a fix and its undoing, and ending a session.
 
+<!-- zdroj 1.49.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS review: link.review, research: link.research, finish: link.finish, fixes · strings.ts terminalRow · dirigent:spec/157 K3.2 -->
 <!-- zdroj 1129: app:00f4286a strings.ts phoneDevices.intro (agent ze zařízení v terminálu na počítači, souhlasy tady; spec 094 K3.15), device.codeBad, codeBadNote, codeBadHow, homeUnpaired, homeUnpairedHow, moved (Výzkum → Další → Připojit zařízení… / Zařízení) · src/ui/device-offline-ui.ts deviceDownKindOf otherAddress → moved · CHANGELOG.cs.md 3.33.0 -->
 
 <!-- zdroj: research:1.38.0 src/commands/links.ts deviceLink, deviceMay · src/core/deviceagent.ts YES_MS, markAsking · src/core/device-gateway.ts agent.start (jen at.research) · assets/lang/cs.json ui.link.device.* · app:3.33.0 src/device/device-agent.ts DEVICE_AGENT_PROOF_MS · src/ui/device-agent-ui.ts · strings.ts deviceAgent.*, deviceResearch.stopText, live.stopRun · dirigent:spec/094 K3.15 -->
@@ -480,8 +531,46 @@ wait on the device and are sent when the computer is reachable; nothing is disca
 - **Controls:** device: **Try again**; **Waiting to be sent: … ›** → **Waiting on this device** → **Discard…**;
   **Save photos to the device**.
 - **Since:** research 1.38.0, app 3.33.0
+- **From app 3.44.0 (research 1.49.0)** what can newly be sent ([S5.12](#S5.12)) also waits on the device when the
+  computer sleeps or does not answer:
+  - **an answer with files:** "The answer waits on this device and is sent once the computer takes it." When the task
+    meanwhile got another answer or no longer waits for one, it is not sent and the row says so. An answer of which it
+    is not known whether it was saved waits for a person;
+  - **originals** are sent by themselves;
+  - **pages to read:** "Pages to read wait on this device." Reading never starts by itself, a person always starts it
+    from its dialog (**Open**).
 
+<!-- zdroj 1.49.0: app:c733ec9f strings.ts answerKept, readWaits, readState · dirigent:spec/157 U7 -->
 <!-- zdroj: research:1.38.0 src/core/device-uploads.ts, src/core/tidy.ts DEVICE_UPLOAD_KEEP_MS · src/core/device-gateway.ts ZIP_MAX, device.busy, CLOCK_MS · src/core/phone.ts (jen stejná podsíť) · src/core/devices.ts stale · app:3.33.0 src/device/device-connection.ts (GATEWAY_TIMEOUT_MS, backoff, device.disabled → unreachable, 401 → forgetPairing) · src/device/media-blocks.ts MEDIA_BLOCK · src/ui/device-offline-ui.ts refreshDeviceOffline, askDiscardDeviceWaiting, deviceForgetHeldTree · src/device/device-store.ts forgetPairing · strings.ts device.down, device.homeOnly, device.pending*, device.discardText, device.back, device.unpaired, phoneDevices.rowStale -->
+
+<a id="S5.15.1"></a>
+### S5.15.1 The photos of a large tree stay in the research
+
+A tree with many photos keeps only small previews on the device. The full photo is loaded from the research when it is
+needed, for example when it is opened.
+
+| Device | Photos stay in the research from |
+|---|---|
+| phone | 500 photos or 150 MB |
+| computer, tablet | 5,000 photos or 2 GB |
+
+- **Without a connection to the research** the previews and the full photos already on the device are shown. The
+  others say "The photo is in the research; it will appear once connected."
+- **Save all photos on this device** in Settings downloads all the missing photos. After it is turned off, the
+  downloaded photos stay on the device.
+- **Limits:**
+  - outputs, exports, copies and merges first ask the research for the full photos. When some cannot be loaded,
+    a person decides whether to go on without them; a preview never goes into a file in place of the photo;
+  - an encrypted tree always has its photos whole on the device; so does a tree with an older research that gives no
+    previews;
+  - the switch is shown only for a tree whose photos stay in the research, or when it is on.
+- **Controls:** app: **Settings** › **Save all photos on this device**.
+- **Since:** app 3.44.0, research 1.49.0
+- **The first load of a large tree:** when the phone's system closes the page during it for lack of memory, the tree is loaded
+  again by itself on return, at most twice.
+
+<!-- zdroj: app:5d45d45dc -->
+<!-- zdroj: app:d335a4cf7, 6bc51bbce, 37f419549, f3a60023d src/remote-photos.ts · strings.ts keepAll, keepAllHint, inResearch, continueWithout · research:bcd1843c GET /image/<sha>?thumb=, POST /images · dirigent:spec/160 U10 -->
 
 <a id="S5.16"></a>
 ## S5.16 The app on a device is a copy from the computer with the research

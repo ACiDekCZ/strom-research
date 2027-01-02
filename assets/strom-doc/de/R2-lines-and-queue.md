@@ -21,7 +21,8 @@ Aufgabe gehört zu einer Linie, und der Agent arbeitet an den Aufgaben der Linie
 
 - **Vorfahren einer Person**, höchstens eine angegebene Zahl von Generationen, oder nur Vorfahren, die vor einem
   angegebenen Jahr geboren sind.
-- **Nachkommen einer Person.**
+- **Nachkommen einer Person**, höchstens eine angegebene Zahl von Generationen. Was die Linie selbst sucht:
+  [R2.1.6](#R2.1.6).
 - **Eine Frage** (erfundenes Beispiel: „Wer war der Vater von Marie Vlková?“).
 - **Durchsicht einer Person** entsteht aus der Durchsicht einer Person, nicht aus dem Angebot einer neuen Linie.
 - **Bedienung:** Terminal: `strom research new --direction ancestors|descendants --generations <n> --before <rok>
@@ -49,11 +50,30 @@ Aufgabe gehört zu einer Linie, und der Agent arbeitet an den Aufgaben der Linie
 ### R2.1.3 Wer zu einer Linie gehört
 
 - Linie der Vorfahren: die Person, ihre Vorfahren in den Grenzen der Linie und Ehemann oder Ehefrau eines Vorfahren.
+- Linie der Nachkommen: die Person und ihre Nachkommen in den Grenzen der Linie.
 - Linie mit einer Frage: die Person, die die Frage betrifft.
 - Eine Aufgabe ohne bestimmte Linie gehört zur engsten Linie, in die ihre Personen fallen.
 - **Gilt seit:** Forschung 1.0.0. Ehepartner und die Person der Frage seit 1.26.0.
+- **Ab Forschung 1.49.0** nimmt eine Linie nur, was zu ihr gehört:
+  - eine Linie der Nachkommen und eine Linie mit einer Frage nehmen nur die Aufgaben ihrer eigenen Personen (früher
+    Aufgaben zu beliebigen Personen des Stammbaums). Nach den Personen der Linie richten sich auch die Prüfung des
+    Stammbaums und die gesammelte Überprüfung der Linie ([S7.5](S7-reliability-and-verification.md#S7.5));
+  - eine Aufgabe zu niemandem (Haus, Buch, Quelle, Ort, Geschichte) bekommt die Linie, deren Personen sie dient: ein
+    Haus, in dem sie lebten oder das sie besaßen, samt dem, was davor zu klären ist; eine Quelle oder ein Buch, die
+    ihre Angaben zitieren oder in denen eine offene Aufgabe der Linie suchen soll; der Ort ihrer Ereignisse und die
+    Geschichte seiner Region; eine Aufgabe, die eine Person oder ein Haus der Linie nennt. Sie kann mehreren Linien
+    dienen;
+  - eine Aufgabe zu niemandem, die keiner Linie dient, bleibt in der gemeinsamen Warteschlange. Der Lauf einer Linie,
+    der die Aufgaben ausgehen, sagt am Ende, wie viele dort sind: „keine offenen Aufgaben in G0002 – in der
+    gemeinsamen Warteschlange 12 Aufgaben“;
+  - ein Stammbaum mit nur einer nicht beendeten Linie (aktiv oder pausiert): die Linie nimmt wie bisher alle Aufgaben
+    zu niemandem;
+  - eine offene Aufgabe zu einem Ereignis nach dem Tod einer fremden Person, die eine ältere Version einer Linie der
+    Nachkommen oder einer Frage irrtümlich gab, wird von ihr gelöst und bleibt in der gemeinsamen Warteschlange.
+    Angefangene, wartende, zurückgestellte und erledigte Aufgaben ändern sich nicht, und nichts wird gelöscht.
 
 <!-- zdroj: research:src/core/frontier.ts:159-194 researchPeople/linePeople · src/core/directions.ts:75-82 directionOf · CHANGELOG.cs.md 1.26.0 -->
+<!-- zdroj 1.49.0: research:9d9ca9f3 src/core/frontier.ts linePeople, src/core/people.ts descendantGenerations · src/core/directions.ts ofResearch · src/core/linework.ts (hlavička, onlyLine, LineWork.serves: hasRecord, ofHouse, placeOfTask, historyRegionOf, saysName, saysHouse, isBefore) · src/core/health.ts scopePeople, src/core/verify.ts verifyBulk (linePeople) · src/commands/session.ts stopValues.common, cs.json ui.run.stop.empty.line · CHANGELOG.cs.md 1.49.0 · dirigent:prace/1230-research-linie-potomku -->
 
 <a id="R2.1.4"></a>
 ### R2.1.4 Die Reihenfolge der Linien ist die Reihenfolge der Arbeit
@@ -110,6 +130,58 @@ rückgängig machen.
 - **Gilt seit:** Forschung 1.36.0
 
 <!-- zdroj: research:src/core/gather.ts widerLines (bez pozastavených a vzatých zpět), gatherable (MOVABLE open, waiting; ne doing, držené sezením, odložené, hotové, bez lidí, s někým mimo), gatherPreview, gather, lastGather, ungather; operace research.gather / research.ungather · src/commands/research.ts research new --move-tasks|--keep-tasks (dotaz u terminálu, jinak movable {count, from}), research gather [--undo] · src/core/live.ts directions/preview, POST directions moveTasks, gather/undo (409 gather.none) · help research gather, research new · dirigent:spec/126 U11 -->
+
+<a id="R2.1.6"></a>
+### R2.1.6 Was eine Linie der Nachkommen selbst sucht
+
+Eine aktive Linie der Nachkommen schlägt selbst vor, was ihren Personen fehlt: Heirat, weitere Kinder und Tod. Die nähere
+Generation kommt zuerst.
+
+| Gesucht wird | Bei wem | In welchen Jahren |
+|---|---|---|
+| Heirat | Erwachsene ohne bekannten Partner; ein Paar ohne eingetragene Heirat | vom 18. bis zum 45. Lebensjahr, längstens bis zum Tod; bei einem Paar mit Kindern von 8 Jahren vor dem ersten bekannten Kind bis zu dessen Geburt |
+| weitere Kinder | ein bekanntes Paar, einmal je Familie | von der Heirat (sonst vom ersten Kind) bis zum 50. Lebensjahr der Mutter, ohne ihre bekannte Geburt 25 Jahre; längstens bis zum Tod der Mutter und ein Jahr nach dem Tod des Vaters oder einer Scheidung |
+| Tod | eine Person ohne eingetragenen Tod und ohne Begräbnis | von der letzten bekannten Angabe bis zum 100. Lebensjahr; ist nur die Taufe bekannt, zuerst bis zum 18. |
+
+- **Grenzen:**
+  - eine Linie hat höchstens 10 eigene Vorschläge gleichzeitig offen und je Person einen. Der nächste kommt, wenn einer
+    erledigt ist;
+  - nie bei jemandem, der noch leben kann (ohne eingetragenen Tod und vor weniger als 110 Jahren geboren, oder ohne
+    bekannte Jahre); kann einer der beiden eines Paares noch leben, wird für das Paar nichts gesucht;
+  - nie in Jahren, die die Archive gewöhnlich noch nicht freigeben: die letzten 80 Jahre bei Heiraten, 110 bei Taufen
+    und 80 bei Todesfällen. Das gilt für alle Länder gleich; die gesuchten Jahre werden darauf gekürzt;
+  - ohne Ort und Jahr wird nichts vorgeschlagen; auch nicht, was eine offene Aufgabe einer beliebigen Linie schon
+    abdeckt oder was im selben Buch schon gesucht wurde;
+  - es gelten die Grenzen der Linie ([R2.1.1](#R2.1.1)) und die Wahl **nie** bei einem Zweig ([R2.3.1](#R2.3.1)).
+- **Wo gesucht wird:** in einem Buch, das die Forschung für den Ort und die Jahre kennt. Kennt sie keines, klärt die
+  Aufgabe zuerst, wo die Einträge sind; für einen Ort und seine Jahre fragt sie einmal.
+- **Ende der Suche:** eine erledigte Suche nach weiteren Kindern in einem Buch schließt die Familie ab, ob etwas gefunden
+  wurde oder nicht. Findet sich kein Tod in der Kindheit, gilt die Person als erwachsen, und gesucht werden ihre Heirat
+  und ein späterer Tod.
+- **Beispiel:** Jan Horák (geb. 1789) hat eine eingetragene Heirat von 1814 und zwei Kinder. Die Linie schlägt vor, die
+  Taufen desselben Ortes durchzugehen, solange seine Frau Marie Kinder haben konnte, und danach Jans Tod zu suchen.
+- **Bedienung:** keine, der Lauf der Linie legt die Vorschläge selbst an. Terminal: `strom frontier --research G…` listet
+  sie auf, mit `--apply` legt der Befehl sie an.
+- **Gilt seit:** Forschung 1.49.0
+
+<!-- zdroj: research:9d9ca9f3 src/core/descend.ts (DESCEND_OPEN_MAX 10, CLOSED_YEARS marriage 80, children 110, death 80, ADULT_AGE 18, MARRIAGE_AGE_MAX 45, MOTHER_AGE_MAX 50, AGE_MAX 100, CHILDREN_YEARS 25; look: living, partner, covered, fresh → link, jinak locate jednou na místo a roky; grown po hledání úmrtí; never neverPeople; limits.before, limits.generations; descendProposals jen state active, busy) · src/core/taskcut.ts livingOfTree · src/commands/session.ts researchProposals, frontier · CHANGELOG.cs.md 1.49.0 · uzavření rodiny po hledání dětí: research:1ddcc518 src/core/descend.ts sought, dirigent:prace/1230-research-linie-nalezy N1 -->
+
+<a id="R2.1.7"></a>
+### R2.1.7 Eigene Notiz einer Linie
+
+Eine Linie kann eine Notiz nur für Menschen haben. Der Agent bekommt sie nicht, und sie bleibt in der Forschung.
+
+- **Grenzen:**
+  - sie steht weder in der Anweisung für den Agenten noch in den Ausgaben der Befehle, im GEDCOM-Export oder in einer
+    übergebenen Aufgabe, und die Suche der Forschung findet sie nicht;
+  - nur ein Mensch schreibt sie, einem Agenten verweigert strom das;
+  - höchstens 2.000 Zeichen; ein leerer Text löscht die Notiz.
+- **Bedienung:** App: das Feld **Eigene Notiz** im Fenster einer neuen oder bearbeiteten Richtung und in ihrem Detail
+  ([S4.3](S4-research-from-the-app.md#S4.3)); Terminal: `strom research new|edit <G…> --own-note "<Text>"`, im Menü
+  zum Bearbeiten einer Linie **Notiz für sich selbst, kein Agent liest sie**.
+- **Gilt seit:** Forschung 1.49.0, App 3.44.0
+
+<!-- zdroj: research:3820c7df src/core/ownnote.ts (--own-note, 2 000 znaků, jen člověk) · app:a1fc646c7 (Vlastní poznámka ve formuláři a detailu linie) -->
 
 <a id="R2.2"></a>
 ## R2.2 Die Warteschlange bestimmt, welche Aufgabe an die Reihe kommt
@@ -218,7 +290,11 @@ Unterlagen (eine Aufgabe der Art Unterlagen) und eine begonnene Aufgabe warten n
 - **Bedienung:** Terminal: `strom task list --off-tree` (Aufgaben außerhalb des Stammbaums).
 - **Gilt seit:** Forschung 1.9.0 (außerhalb des Stammbaums); die übrigen Gründe nach den Versionen in den
   verwiesenen Regeln.
+- **Ab Forschung 1.49.0:** außerhalb der Warteschlange steht auch eine Aufgabe, deren Bilder nicht gespeichert wurden, für
+  die kein Browser des Agenten verbunden war oder deren Archiv nicht geantwortet hat. strom stellt sie zurück und holt
+  sie zur bestimmten Zeit von selbst wieder ([R6.7.5](R6-awaiting-action.md#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:c1e80a1b, b3ee2b79, d45b142a src/core/putoff.ts, src/core/putaside.ts -->
 <!-- zdroj: research:src/core/queue.ts:205-210 waits · src/core/kin.ts:98 offTree · assets/method/core.md „The tree first, then above it“ -->
 
 <a id="R2.2.4"></a>

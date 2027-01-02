@@ -858,7 +858,13 @@ Die App zeigt den Anfang der Warteschlange der Forschung in der Reihenfolge, in 
   Aufgabe auch nach ihrem Platz in der Warteschlange ([S4.2.1](#S4.2.1)). Agent, Modell und Gründlichkeit für einen
   Lauf bietet das Fenster **An der Warteschlange arbeiten** an ([S4.2.3](#S4.2.3)); die Zeile des eigenen Laufs einer
   Richtung und der Satz des Filters einer Richtung nennen Agent und Modell.
+- **Ab App 3.44.0 (Forschung 1.49.0):** eine zurückgestellte Aufgabe, die strom von selbst erneut versucht, sagt warum und
+  wann (nicht gespeicherte Bilder, kein Browser verbunden, ein Archiv, das nicht antwortet;
+  [R6.7.5](R6-awaiting-action.md#R6.7.5)). Bei nicht gespeicherten Bildern gibt es die Schaltfläche **Manuell speichern**:
+  sie öffnet dasselbe Fenster wie eine Aufgabe, die auf Bilder wartet ([S4.4.7](#S4.4.7)), und nach dem Speichern steht die
+  Aufgabe wieder in der Warteschlange.
 
+<!-- zdroj 3.44.0: app:ee3dfac70, 5c16e678a, 79e621d18 src/research-holds.ts laterText · strings.ts live.laterByHand -->
 <!-- zdroj: app:a85c48b3 src/ui/research-offline-ui.ts changeTaskState, taskStateRefusedText (queue.doing, queue.state, queue.none, queue.permission), taskStateOffered · src/research-directions-write.ts QUEUE_STATE_FEATURE · strings.ts live.taskStateToast, taskStateDoing, taskStateWas, taskStatePermission, dirUndo · research:fd3172b6 src/core/live.ts queueWrite {do: park|drop|wake} · dirigent:spec/157 K1.4 -->
 <!-- zdroj: app:v3.21.2 src/ui/research-ui.ts:308 queueNoteText, :3373 appendQueueSection · research-overview-ui.ts:311 (20) · strings.ts research.queue, research.park/drop/wake, research.queueMore, research.queueOffLast, research.queueOffNever, research.queueHelps · HEAD src/research-queue-pages.ts:19 QUEUE_PAGE, :28 QUEUE_ROWS_CAP · src/ui/research-ui.ts:3884 taskDoNext/taskDoLast · strings.ts live.taskDoing, live.queueLoadMore, live.queueCapNote, live.branchQueueChip, live.branchQueueChipClear · 3.27.0: app 2ee3718d (queue[].kind ze /status i ze stránek fronty, jiná hodnota zahozena) strings.ts live.queueKind · research 5f48cdaf src/core/queue.ts RUN_TURNS, runOrder (most /status queue[], GET /queue, menu před strom run), kind story|history · 3.28.0: app 4ad34832 src/ui/research-ui.ts appendQueueSection (counted: queueTitleCount místo summary, když je pole nebo akce záhlaví) · spec 052 · 3.31.0 spec 127: app:f89b5166 src/research-holds.ts heldByText, archiveHeldText, queueHoldText (linie vynechána), src/ui/research-ui.ts queueHoldNote · strings.ts live.heldByTask, archiveHeld, archiveHolderOther, archiveHolderFetch, archiveHolderOwn, archiveHolderSession, archiveHeldWaiting · app:docs/ZADANI_VYZKUM_rezervace.md Odpověď aplikace -->
 
@@ -1183,7 +1189,15 @@ sie gekommen ist. In App 3.21.2 werden Linien nur gelesen; jede Änderung wird i
   die Zahl in der Zeile einer Richtung ein Link („2 wartet auf Antwort ›“, auch im schmalen Fenster und auf dem
   Telefon). Er öffnet **Wartet auf Bearbeitung**, eingegrenzt auf diese Richtung ([S4.4](#S4.4)). Ohne Einträge
   dieser Richtung oder mit einer älteren Forschung ist die Zahl wie bisher Text.
+- **Mit Forschung 1.49.0:** eine Richtung der Nachkommen oder einer Frage zählt weniger Aufgaben: sie nimmt nur die
+  Aufgaben ihrer eigenen Personen und von den Aufgaben zu Häusern, Büchern, Quellen und Orten die, die ihnen dienen
+  ([R2.1.3](R2-lines-and-queue.md#R2.1.3)). Bei einer Richtung der Nachkommen kommen Suchen hinzu, die die Forschung
+  selbst vorgeschlagen hat ([R2.1.6](R2-lines-and-queue.md#R2.1.6)).
+- **Ab App 3.44.0:** mit Forschung 1.49.0 hat eine Richtung das Feld **Eigene Notiz**: „Nur für Menschen: Der Agent
+  bekommt sie nicht, und sie bleibt in der Forschung.“ ([R2.1.7](R2-lines-and-queue.md#R2.1.7)). Rückgängig nimmt ihre
+  Änderung zurück.
 
+<!-- zdroj 3.44.0: app:a1fc646c7 · research:3820c7df -->
 <!-- zdroj: app:e4360924 src/ui/research-directions-ui.ts directionWaitingEl (scopedWaiting kind line → odkaz dirWaitingOpen, jinak dirWaiting), openWaitingScope · src/research-waiting.ts WaitingScope, scopedWaiting (w.research) · strings.ts live.dirWaitingOpen, dirWaiting · research:1bc0d87c src/core/waiting.ts (research u položky) -->
 <!-- zdroj: app:v3.21.2 src/ui/research-directions-ui.ts:156 linesMulti, :350-353 appendOverviewDirections, :385 canDo, :528 dirWork · strings.ts live.dirTitle, live.dirOutside, live.dirInactive, live.dirWork · research:v1.25.2 assets/lang/cs.json ui.link.what.direction.pause/done/resume · 3.22.0: research-directions-ui.ts:703 dirEnded, :852 dirNow, :878 dirFoundIn, :720 sheet; strings.ts live.dirLimitGen, dirLimitBefore, dirFound* -->
 
@@ -1848,7 +1862,8 @@ Die Einstellungen der Bücher der Forschung ([R6.8.3](R6-awaiting-action.md#R6.8
   - ab Forschung 1.42.0 zeigt die Gruppe nach der Wahl, der Korrektur und dem Zurücknehmen der Korrektur sofort den
     neuen Stand (die Wahl, die Zahl der Aufgaben mit der anderen Art des Herunterladens, **Korrektur zurücknehmen**),
     nie den Stand von vor dem Schreiben;
-  - nur am Computer mit der Forschung: das Gerät hat weder den Schalter noch die Korrektur.
+  - nur am Computer mit der Forschung: das Gerät hat weder den Schalter noch die Korrektur. Eine zurückgestellte Datei
+    eines Buchs lässt sich ab App 3.44.0 (Forschung 1.49.0) auch vom Gerät aus erledigen.
 - **Grenzen:** nur mit einer Forschung, die Bücher schickt; nicht im Strom-Archiv oder in einer Forschung, die auf
   einen Agenten wartet. Wird die Forschung inzwischen auf das Strom-Archiv umgestellt, verschwindet die Gruppe.
   **Ganzes Buch zum Herunterladen** nur mit einer Forschung, die den Schalter kennt; sonst erscheint nichts Neues.
@@ -2892,8 +2907,9 @@ Zuordnung zu einer Region**.
 
 - **Grenzen:**
   - auf einem Gerät lassen sich Ereignisse ausblenden, löschen, wiederherstellen und die Reihenfolge der Aufgaben
-    ändern; **Planen**, **Suche** und **Ortsgeschichte von selbst** nur am Computer („Planen geht nur auf dem Computer
-    mit der Forschung.“, [S5.12](S5-phone.md#S5.12));
+    ändern, ab App 3.44.0 (Forschung 1.49.0) auch die Geschichte eines Ortes suchen und **Planen**; **Suche** und
+    **Ortsgeschichte von selbst** nur am Computer (bis dahin auch **Planen**: „Planen geht nur auf dem Computer mit
+    der Forschung.“, [S5.12](S5-phone.md#S5.12));
   - die Forschung als Archiv: „Die Forschung ist ein Archiv: Geschichte wird darin weder gesucht noch geplant.
     Ausblenden und Löschen gehen.“;
   - eine Forschung ohne verbundenen Agenten: „Planen geht, sobald der Agent verbunden ist.“; ausblenden und löschen
@@ -3049,9 +3065,10 @@ auf einmal zurück. Zuerst zeigt es eine Vorschau.
   ihn der Stammbaum zeigt, nicht mit der Nummer der Forschung; eine Person, die der Stammbaum nicht kennt, bleibt
   eine Nummer.
 - **Grenzen:**
-  - nur eine beendete Aufgabe, die noch nicht zurückgenommen wurde, und nur am Computer mit der Forschung (auf
-    einem Gerät: „Zurücknehmen geht am Computer mit der Forschung.“); läuft die Forschung nicht, ist die
-    Schaltfläche grau („Änderungen der Aufgabe lassen sich zurücknehmen, wenn die Forschung läuft.“);
+  - nur eine beendete Aufgabe, die noch nicht zurückgenommen wurde, am Computer mit der Forschung, ab App 3.44.0
+    (Forschung 1.49.0) auch auf einem Gerät (vorher dort „Zurücknehmen geht am Computer mit der Forschung.“); läuft
+    die Forschung nicht, ist die Schaltfläche grau („Änderungen der Aufgabe lassen sich zurücknehmen, wenn die
+    Forschung läuft.“);
   - das Zurücknehmen des Zurücknehmens bietet die App nicht an; es geht im Terminal mit
     `strom history back <head>` ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
   - eine Aufgabe, die noch nicht begonnen hat, hat nichts geschrieben: es genügt, sie aus der Warteschlange zu nehmen.
@@ -3065,14 +3082,17 @@ auf einmal zurück. Zuerst zeigt es eine Vorschau.
 <a id="S4.9.5"></a>
 ### S4.9.5 Aufgabe für den Agenten auf einem Gerät
 
-Auf dem Telefon und einem weiteren gekoppelten Gerät werden Aufgaben für den Agenten nur gelesen: die Etiketten an
-Materialien, die Zeilen in der **Warteschlange**, **Erledigte Aufgaben für den Agenten** und die Übersicht **Was die
-Aufgabe geändert hat**. Eine Aufgabe stellen oder ihre Änderungen zurücknehmen geht dort nicht; die Brücke lehnt
-es vom Gerät ab.
+Auf dem Telefon und einem weiteren gekoppelten Gerät lassen sich Aufgaben für den Agenten lesen (die Etiketten an
+Materialien, die Zeilen in der **Warteschlange**, **Erledigte Aufgaben für den Agenten**, die Übersicht **Was die
+Aufgabe geändert hat**), stellen und ihre Änderungen zurücknehmen ([S4.9.4](#S4.9.4)). Eine gestellte Aufgabe kommt
+nur in die Warteschlange; den Agenten startet sie nicht.
 
-- **Bedienung:** Gerät: **Warteschlange**, **Materialien**, **Änderungen anzeigen**
-- **Gilt seit:** App 3.37.0, Forschung 1.42.0
+- **Grenzen:** bis App 3.43.0 und Forschung 1.48.0 werden die Aufgaben auf einem Gerät nur gelesen.
+- **Bedienung:** Gerät: **Warteschlange**, **Materialien**, **Änderungen anzeigen**, **Änderungen der Aufgabe
+  zurücknehmen…**
+- **Gilt seit:** App 3.37.0, Forschung 1.42.0; Stellen und Zurücknehmen seit App 3.44.0 mit Forschung 1.49.0
 
+<!-- zdroj 1.49.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS agent-task: tasks.add, agent-task-undo: tasks.undo · research:5d3b09fe src/core/device-allow.ts · dirigent:spec/157 U7 -->
 <!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskReadOn (i na zařízení, ne viewMode), agentTaskGate (researchDeviceAllows agent-task), undoPhone · research:7520279b, 5ab372d2 (GET /tasks… zařízení, POST /tasks a /undo jen počítač, device.computer-only) · dirigent:spec/173 K1.7, spec 157 -->
 
 <a id="S4.9.6"></a>

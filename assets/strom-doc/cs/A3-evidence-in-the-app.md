@@ -323,8 +323,9 @@ Výřez zápisu je obrázek přesně toho zápisu, ne celé strany. Ukáže se u
 Příloha je soubor u osoby: sken strany, dokument, fotografie listiny. Příloha sama nic nedokládá; doklad je
 citace pramene ([A3.2](#A3.2)). Z obrázkové přílohy jde vyříznout výřez zápisu ([A3.3](#A3.3)).
 
-- JPG a PNG se zmenší na JPEG s delší stranou nejvýš 1600 px. PDF zůstane, jak je, do 2 MB. Jiné typy aplikace
-  odmítne („Nepodporovaný typ souboru. Podporované jsou JPG, PNG a PDF.“).
+- JPG, PNG, WebP, GIF a BMP se zmenší na JPEG s delší stranou nejvýš 1600 px; z animovaného GIFu zůstane jeden snímek
+  a průhledné místo dostane bílý podklad. PDF zůstane, jak je, do 2 MB. Jiné typy aplikace odmítne („Nepodporovaný typ
+  souboru. Podporované jsou JPG, PNG, WebP, GIF, BMP a PDF.“). WebP, GIF a BMP od aplikace 3.44.0.
 - U přílohy jde napsat **Poznámka (nepovinné)**. PDF se otevře v nové kartě.
 - Pod přílohami je součet: „U této osoby: fotka …, n příloh …, n výřezů z pramenů …“.
 - **Hranice:** u stromu propojeného s výzkumem, který přijímá originály, jde přidat i TIFF, HEIC a PDF nad 2 MB.
@@ -358,7 +359,8 @@ k prameni a k místu výřezu.
   PDF do 50 MB; jinak ve výzkumu.
 - Smazání přílohy s čekajícím originálem: originál jde zahodit, nebo poslat; výzkum ho pak odpojí s poznámkou
   „odebráno v aplikaci“.
-- **Hranice:** jen na počítači a jen u výzkumu, který originály přijímá. Šifrovaný strom originál v prohlížeči
+- **Hranice:** jen u výzkumu, který originály přijímá, a na počítači; na zařízení od aplikace 3.44.0 s výzkumem 1.49.0
+  ([S5.15](S5-phone.md#S5.15)). Šifrovaný strom originál v prohlížeči
   nenechá čekat: pošle ho rovnou běžícímu výzkumu, jinak zůstane jen náhled. Safari originály neposílá.
 - **Ovládání:** **Výzkum u stromu → Posílat originály souborů** (vypnutím jen náhledy); **Nastavení → Data a
   soukromí → Originály čekající na výzkum** (jen když něco čeká; zahodit jednotlivě i vše). Odesílání podrobněji v
@@ -406,8 +408,8 @@ s výzkumem nebo Archivem Stromu ukazuje i soubory výzkumu, které ve stromu ni
 - Když výzkum neběží, poslané soubory čekají v prohlížeči. Když výzkum osobu ještě nezná, pošlou se po dalším
   poslání stromu.
 - **Hranice:**
-  - posílat materiál jde jen na počítači, u stromu propojeného s výzkumem, který přijímá originály. Výzkum nikdy
-    nepřijme programy, klíče, archivy ani soubory rodokmenu (GEDCOM);
+  - posílat materiál jde na počítači a ze spárovaného zařízení ([S5.12](S5-phone.md#S5.12)), u stromu propojeného
+    s výzkumem, který přijímá originály. Výzkum nikdy nepřijme programy, klíče, archivy ani soubory rodokmenu (GEDCOM);
   - soubory výzkumu mimo strom jsou vidět jen v aplikaci na počítači („Materiály z výzkumu jsou vidět v aplikaci na
     počítači.“); na telefonu okno ukazuje soubory stromu;
   - u stromu jen ke čtení jde soubory prohlížet a stáhnout, ne měnit;

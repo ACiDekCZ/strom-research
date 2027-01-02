@@ -57,7 +57,12 @@ kann er eine Bedingung fragen ([R7.4](#R7.4)).
   solchen Ende **Mit dem Standard starten** an ([S4.1.8](S4-research-from-the-app.md#S4.1.8)); das Lesen der Scans
   ([R8](R8-reading-scans.md)) endet als abgelehntes Modell. Grok ersetzt ein unbekanntes Modell selbst durch sein
   Standardmodell und arbeitet weiter; der Lauf endet nicht.
+- **Ab Forschung 1.49.0:** sind die übrigen Aufgaben bis zum nächsten Versuch zurückgestellt (nicht gespeicherte Bilder, kein
+  Browser verbunden, Archiv ohne Antwort; [R6.7.5](R6-awaiting-action.md#R6.7.5)), wartet ein Lauf mit `--loop` und
+  `--until` darauf (**⏸ Warten bis …**) und versucht sie erneut. Ein anderer Lauf endet und sagt, bis wann nichts zu tun
+  ist.
 
+<!-- zdroj 1.49.0: research:d45b142a src/commands/session.ts · cs.json ui.run.later.wait -->
 <!-- zdroj: research:006d84be src/runners/runner.ts looksLikeModelRejected (Claude Code „There's an issue with the selected model (…)“, OpenCode „Model not found“, ProviderModelNotFoundError; Codex 400 a starší vzory dřív), test/cli/run-model.test.ts, src/core/live.ts runsEnded why model · cs.json ui.run.stop.model · dirigent:prace/1211-vyzkum-181-model-why (Grok 1.0.62 „Requested model not found, falling back to current default model“) -->
 <!-- zdroj: research:src/commands/session.ts:853 Stop, :1220-1268, :1277-1285 · cs.json ui.run.summary, ui.run.stop.*, ui.run.asleep.wait · CHANGELOG.cs.md 1.22.0 · 1.32.0: session.ts Stop tasks|sessions, cs.json ui.run.stop.tasks, ui.run.stop.sessions -->
 
@@ -522,6 +527,9 @@ jeder an anderen Aufgaben.
   eigenen Lauf“). Eine leere Warteschlange ist nur **Die Aufgabenwarteschlange**. Die Linien sind einen Schritt
   weiter, in einem Untermenü. Früher war die erste Auswahl **die ganze Warteschlange (Linien mit eigenem Lauf
   ausgenommen)** und die Linien gleich darunter.
+- **Ab Forschung 1.49.0** nimmt der Lauf einer Linie auch die Aufgaben zu niemandem (Haus, Buch, Ort, Geschichte), die
+  ihren Personen dienen ([R2.1.3](R2-lines-and-queue.md#R2.1.3)); früher nahm er sie nicht. Der Lauf der ganzen
+  Warteschlange lässt sie aus, solange eine solche Linie einen eigenen Lauf hat; die übrigen bleiben ihm.
 
 <!-- zdroj: research:089875ec src/core/linerun.ts (lineHolds .strom/lines/<G>.json zámek s procesem, run.line.held, run.line.older pro strom před 1.25, lineRunFilter: obecný běh vynechá úkol s linií drženou jiným během; běh linie bere hlavní linii G nebo úkoly v G, jejichž hlavní linii nedrží jiný běh; linie úkolu = vlastní + hlavní (placer core/offline.ts) + linie jeho lidí; mimo linie, dějiny, místa žádnou; rememberLineAgent) · src/cli/menu.ts runMenu (ui.run.where, ui.run.whole, ui.run.line.item/busy/held, openInNewTerminal title Strom · strom · linie (G…), key linie, ui.run.window, ui.run.window.recent; dějiny jen celá fronta) · src/commands/session.ts:1107 enterRun (research, agent) · cs.json ui.run.line, ui.run.line.older, ui.run.beside, ui.run.others · help run (Runs of lines) · CHANGELOG.cs.md 1.36.0 · dirigent:spec/126 U11, prace/1121-research-126-linie-b1 · 1.38.0: research:6e4f24c6 src/cli/menu.ts runMenu (lines ≥ 2: choose ui.run.where [ui.run.whole | ui.run.whole.more | ui.run.whole.empty + ui.run.whole.held | ui.run.whole.held.more, ui.run.oneline] → ui.run.line.pick; úkol zkrácen na 70 znaků) · cs.json ui.run.* · CHANGELOG.cs.md 1.38.0 -->
 

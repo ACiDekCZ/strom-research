@@ -55,7 +55,9 @@ Die Ansicht Familie zeigt die zentrale Person in ihrer Familie, nicht den ganzen
   und reichen auch die nicht, wird die Zeile um ganze Daten gekürzt („um 1855 – …“): kein Wort bleibt ohne Jahr, und
   mindestens ein Jahr bleibt. Personenlisten und Fächer schreiben weiter Zeichen („~1855“, „>1919“); ein Zeitraum
   bleibt „1925–1928“.
+- **Ab App 3.44.0:** ein großer Stammbaum wird anders gezeichnet als ein kleinerer: [A6.1.9](#A6.1.9).
 
+<!-- zdroj 3.44.0: app:2d8e3a3be src/card-drawing.ts -->
 <!-- zdroj 3.38.0: app:1013bcd3 src/card-fields.ts CardYearForm, cardQualifiedYear, cardYear, cardDate, cardYearsCuts, cardYears · src/renderer.ts (cardYearsCuts u řádku let) · src/export-image.ts · src/fan-labels.ts beze změny (shownYear) · src/ui/person-lists-ui.ts, person-list-*.ts (form 'signs') · strings.ts card.dateWords · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-178-p2 -->
 <!-- zdroj 3.38.0: app:2e1924eb src/card-fields.ts cardLifeYears, shortenYearRanges · src/renderer.ts metaYears · dirigent:prace/1210-app-ux-opravy Z9 -->
 <!-- zdroj 3.36.0: app:c638b6a2 src/dates.ts shownYear, lifeYears · src/card-fields.ts, src/fan-labels.ts, src/person-page.ts (formatFlexDate) · app:0231a5b6 src/privacy.ts presumedDeceasedSet (livingPersonIds, 110 let místo 120), src/renderer.ts:5343 · dirigent:spec/166 C18, C10, K2.8 -->
@@ -416,6 +418,30 @@ App 3.37.0 zeigt sie der Reiter „▸ Eltern“ direkt an Ort und Stelle.
 - **Gilt seit:** App 3.37.0
 
 <!-- zdroj: app:4d52c0eb src/layout/pipeline/4-measure.ts parentsWithoutBlock, src/layout/pipeline/index.ts extraDepthFor, types.ts LayoutResult.parentsNotBuilt · src/renderer.ts depthEdge (ancestorDepthEdge + parentsNotBuilt), parentsTab bublina (parentsOtherLine, nestedFocusHtml) · strings.ts focus.parentsOtherLine, nestedFocusRow, nestedFocusHint · e2e/parents-tab.spec.ts · test/implex-inlaws.json · CHANGELOG.cs.md 3.37.0 „Rodiče na místě a fotka na kartě“ · dirigent:spec/176 K1.1–K1.3, tiket K068 (a) -->
+
+<a id="A6.1.9"></a>
+### A6.1.9 Ein großer Stammbaum
+
+Ein Stammbaum mit Tausenden Karten lässt sich verschieben und vergrößern wie ein kleiner, auch auf dem Telefon. Dafür zeichnet
+ihn die App sparsamer.
+
+| Karten in der Ansicht | Was anders ist |
+|---|---|
+| weniger als 1.000 | nichts |
+| ab 1.000 | auf der Seite sind nur die Karten und Linien auf dem Bildschirm und darum herum, die übrigen kommen beim Verschieben dazu; von weitem erscheint der ganze Stammbaum als ein Bild |
+| über 3.000 | außerdem stehen Familien näher beieinander und Kinder nahe bei den Eltern; dazu kommen Schilder der Kinder und Reiter statt langer Linien |
+
+- **Blick von weitem:** die Karten haben dieselben Farben, Zeichen und Hervorhebungen wie aus der Nähe. Striche statt Text
+  haben sie nur dort, wo er sich ohnehin nicht mehr lesen ließe. Ein Klick oder Antippen öffnet die Person.
+- **Schild der Kinder:** ist kein Kind eines Paares auf dem Bildschirm, steht unter dem Paar, wie viele Kinder auf welcher
+  Seite sind („◂ 3 Kinder“). Ein Klick oder Enter führt zum nächsten. Von sehr weitem erscheint das Schild nicht.
+- **Reiter statt langer Linie:** eine Linie zu einer verwandten Person, die viele Bildschirme entfernt steht, ersetzt ein
+  Reiter an beiden Karten. Die Blase sagt „Die Eltern stehen an anderer Stelle im Baum“ oder „Die Kinder stehen an anderer
+  Stelle im Baum“, und ein Klick führt zur anderen Karte.
+- **Bedienung:** keine: es gilt von selbst nach der Zahl der Karten in der Ansicht.
+- **Gilt seit:** App 3.44.0
+
+<!-- zdroj: app:bf6263ff7 CARDS_FROM_LAYOUT 1000 · 5688a7255 LARGE_TREE_CARDS 3000, 0207e0ed4 štítek dětí · 53adeb500, ccf308578 obrázek z dálky · strings.ts linkParentsTooltip, linkChildrenTooltip · CHANGELOG.cs.md 3.44.0 „Stromy s desítkami tisíc osob“ -->
 
 <a id="A6.2"></a>
 ## A6.2 Ansicht Nachkommen
@@ -1239,7 +1265,10 @@ Forschung kommen die Orte erst nach **Vormerken**.
   erneutem Öffnen des Stammbaums, weil sich der Stammbaum merkt, was die Karte nicht gefunden hat. Auf einem anderen
   Computer und auf dem Telefon sagt dasselbe statt des erklärenden Fensters die leise Zeile. Beim Verfolgen bietet die
   Zeile eines Ortes ohne Position **In Orte öffnen** statt **Position suchen**.
+- **Ab App 3.44.0 (Forschung 1.49.0):** **In der Forschung suchen** und **In der Forschung prüfen** gehen auch von
+  einem gekoppelten Gerät ([S5.12](S5-phone.md#S5.12)).
 
+<!-- zdroj 3.44.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS places-queue, places-check, places-unqueue: true · dirigent:spec/157 K3.7 -->
 <!-- zdroj 3.37.0: app:9bf77959, 43f85293 (ověřeno na 9acab771) src/place-actions.ts mapBarState (after = missingTried >= missing) · src/ui/map-ui.ts renderMapStatus (look jen stepAccess ok, stavy none/missed/undet; confirm jen po hledání; barSub, mapBarAwayLine), map-follow-ui.ts (map.locate, mapFollowAwayHtml) · strings.ts map.lookUp, missing, barSub, barSubAway, places.onMap.notFound, lookResearch, lookResearchShort, confirm; places.dialog.mainClosed, steps.old; map.locate (v3.36.0 „Dohledat polohu“) -->
 <!-- zdroj: app:src/ui/map-ui.ts (stavový pruh, lookResearch, lookable), src/ui/place-actions.ts, src/ui/places-research-ui.ts (bulkLook, bulkLookHead, bulkLookGo, nic dvakrát), src/ui/map-follow-ui.ts (noCoords + places.research.look, Undo) · strings.ts map.onMap.notFound, lookResearch, lookResearchShort, lookResearchTitle, confirm; places.dialog.elsewhere, phoneLine, oldResearch · CHANGELOG.cs.md 3.25.0 · commit 2246ca28 · spec 058 -->
 
@@ -1550,7 +1579,7 @@ und zeichnet den Punkt gefüllt oder nur umrissen.
   deren Begründung. Bei einer verdächtigen Position steht der Grund („Verdächtige Position: …“) und **Beibehalten**,
   **Position ändern** und **In der Forschung prüfen**. Auf dem Telefon und auf einem anderen Computer als dem, auf dem
   die Forschung läuft, steht statt der letzten Schaltfläche „In der Forschung prüfen geht am Computer mit der
-  Forschung.“
+  Forschung.“ (auf einem gekoppelten Gerät nur bis App 3.43.0).
 - **Grenzen:**
   - die Herkunft wird mit der Position in den Stammbaum geschrieben: die Karte schreibt **Karte (OpenStreetMap)**, die
     Wahl aus den Ergebnissen **Aus der Karte gewählt**, das Setzen unter dem Kreuz **Von Hand gesetzt**; die Herkunft

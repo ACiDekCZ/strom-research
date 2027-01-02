@@ -55,7 +55,16 @@ lost silently.
   - a date with a question mark (“1850?”) is still not read as a date by the GEDCOM import: the written text stays in
     the note “Date as written: 1850?” ([A2.4.1](A2-loading-a-family-tree.md#A2.4.1)). Only the app's date field reads
     “1850?” as “about 1850”.
+- **From app 3.44.0 (research 1.49.0):** notes and images at another program's citations are taken over too:
+  - in the app the note at a citation stands at the end of the source's note, and the image is offered for attaching
+    ([A2.1.1](A2-loading-a-family-tree.md#A2.1.1)). The same source cited with a different note, transcript or image
+    is a source of its own;
+  - transcripts at citations the app only counts and returns them in the export **Back to {program}**; they do not get
+    to the research from it;
+  - a research that takes a family tree over itself takes notes, transcripts and images
+    ([R11.3](R11-material-from-the-user.md#R11.3)).
 
+<!-- zdroj 3.44.0: app:fc9a1655 docs/GEDCOM-IMPORT.md, src/ged-parser.ts · research:3dcfabf6 · app:docs/ZADANI_VYZKUM_214-ged-citace.md · dirigent:spec/214 -->
 <!-- zdroj 3.38.0: app:b199ef10, 7acdf0a5 src/ged-parser.ts (KNOWN_INDI_TAGS NICK, 1 NICK a 2 NICK → indi.nicks, TYPE nickname|nick → variantNameKinds, NAME_KIND_TAG → nameKindFromGedcom, convertToStromSteps: setNameForms, přezdívka z NICK i NAME jeden tvar), src/gedcom-names.ts NAME_KIND_TAG, nameKindFromGedcom, src/name-forms.ts nicknamesOfNick · app:edc722e4 src/dates.ts questionMarkDate (jen normalizeDateInput), src/__tests__/dates-written-forms.test.ts (parseGedcomDate('1850?') '' , gedcomDatePhrase '1850?') · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1211-app-178-p3, 1211-app-178-p3-opravy, 1210-app-178-p2 -->
 <!-- zdroj: app:1c9b2392 src/ged-parser.ts (původní ID, OBJE přes odkazy, _XXX úrovně 1, výřezy MyHeritage evidenční), docs/GEDCOM-IMPORT.md (kódování) · strings.ts gedcom.keptTags, encodingLabel, encodingSample, attachMedia · dirigent:prace/1108-app-066-u8/karta.md Výsledek (f9735c6a, d2551dbc, 281e19e1; FAM se podle ID nepárují; fotka rodiny přes OBJE jen spočítaná) · prace/1108-app-066-u1u2 · research:v1.30.0 src/core/import.ts candidates, notTaken · 3.30.0: app:68c232ad ged-parser.ts první obrázek rodiny → Partnership.photo, ExternalMediaRef.partnershipId -->
 

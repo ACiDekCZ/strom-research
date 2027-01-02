@@ -246,7 +246,12 @@ Ansichten und die ganze Frage und schreibt nur seinen Bericht.
     `--for-tree`, `--clear-tree`. App: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
 - **Forschung neuer als 1.47.0:** eine Lesung kann auch die Fragen weiterer Aufgaben stellen ([R8.3.8](#R8.3.8));
   standardmäßig aus.
+- **Ab Forschung 1.49.0:** der Agent und die Leser lesen auch Bilder in WebP, TIFF, GIF und BMP (vorher nur JPEG, PNG,
+  HEIC und PDF); ein mehrseitiges TIFF Seite für Seite wie ein PDF. Es entscheidet der Inhalt der Datei, nicht die
+  Endung, und das Original ändert sich nicht. Ein abgeschnittenes oder beschädigtes Bild wird nicht gelesen, und strom
+  sagt, warum; die anderen werden gelesen.
 
+<!-- zdroj 1.49.0: research:e5d872a3 (B102) · CHANGELOG.cs.md 1.49.0 „Snímky ve WebP, TIFF, GIF a BMP“ -->
 <!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
@@ -656,6 +661,8 @@ das Ergebnis zeigt die Stellen, an denen sie abweichen. In den Stammbaum kommt v
   **Nein** vorausgewählt; **Verknüpfen** bleibt zur Wahl. Eine Übereinstimmung, die auch ein Datum, Eltern, ein
   Partner oder ein Kind tragen, und eine Person, die früher aus demselben Eintrag geschrieben wurde, bleiben auf
   **Verknüpfen**.
+- **Ab App 3.44.0 (Forschung 1.49.0):** Seiten zum Lesen lassen sich auch von einem Gerät senden
+  ([S5.12](S5-phone.md#S5.12)).
 
 <!-- zdroj: app:src/ui/read-document-ui.ts · strings.ts read.* (menu, menuPerson, r1/r1Sub, r2/r2Sub, agree, differ, oneReader, variantNote, scanHint, whyText, advice, cancelled, closeNote, limit, propose, historyRow) · research:src/core/document.ts DOC_PAGES=10, SMALL_PX=800 · src/core/live-read.ts READ_MAX_BYTES=50 MB, READ_QUEUE_MAX=3, read.app (20/h, 60/den) · src/commands/document.ts:463 · config model.vision · spec 059 K1.1 · 3.25.0/1.29.0: spec 059 K2.1, K3.1, K6, K7; app:6bd8609e strings.ts read.refine, read.sourceAgain · research:c2a690ea CHANGELOG.cs.md 1.29.0 · 3.27.0: app:2f3cc0c4 src/read-propose.ts matchRestsOnUncertain (reasons jen name, uncertain given/surname, ne fromEntry), initialPropose (skip) · strings.ts read.proposeTitle, choiceLink, choiceSkip · CHANGELOG.cs.md 3.27.0 · dirigent:prace/_drobnosti/app.md ř. 73 -->
 
@@ -705,8 +712,9 @@ dadurch nicht: Die neue Lesung bleibt neben ihr bei der Quelle gespeichert.
 - **Prüft der Code:**
   - nur bei einer Quelle, deren Original die Forschung auf diesem Computer hat und die eine Abschrift hat; sonst sagt
     die App, warum (**Die Forschung hat das Original der Quelle auf diesem Computer nicht.**, **Die Quelle hat keine
-    Abschrift, mit der ein neues Lesen verglichen werden könnte.**). Am Telefon nur ein Satz, dass erneut lesen in der
-    App am Computer mit der Forschung geht;
+    Abschrift, mit der ein neues Lesen verglichen werden könnte.**). Am Telefon bis App 3.43.0 nur ein Satz, dass
+    erneut lesen in der App am Computer mit der Forschung geht; ab App 3.44.0 (Forschung 1.49.0) geht es auch von
+    einem gekoppelten Gerät;
   - die Leser sehen weder die Abschrift noch die Namen. Sie bekommen, was die Forschung über den Eintrag weiß: Art,
     Sprache, Datum und wo der Eintrag steht;
   - mit der Abschrift wird nur der Eintrag der Quelle verglichen, nicht benachbarte Einträge vom Rand des Ausschnitts.

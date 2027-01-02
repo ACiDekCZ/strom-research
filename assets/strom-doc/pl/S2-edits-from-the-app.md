@@ -364,13 +364,14 @@ przywrócić.
 | kolejne imię i nazwisko, które podał użytkownik albo przejęte drzewo genealogiczne | wycofane z historią | nowe zapisane, stare wycofane, nigdy dwa imiona i nazwiska | `strom name restore` |
 | opowieść osoby albo rodziny | odłożona z powodem | zastępuje opowieść badania, poprzednia odłożona | `strom story restore` |
 | notatka materiału | wycofana z powodem | poprawka z historią | `strom note restore` |
+| notatka źródła (od badania 1.49.0) | wycofana, gdy badanie jej w międzyczasie nie zmieniło; inaczej tylko zgłoszona | poprawka | `strom sync undo` |
 | autor i archiwum źródła | usunięte (archiwum tylko własne archiwum źródła, nie archiwum księgi) | zapisane, poprzednie w historii | `strom sync undo` |
 
 - **Pilnuje kod:**
   - **zmienione po obu stronach:** to, co badanie zmieniło od przekazania, nie zostanie wycofane ani nadpisane.
-    Nadpisana notatka, opowieść, autor lub archiwum źródła są wtedy wyborem w badaniu; o usunięte badanie pyta
-    ([S2.6](#S2.6)); w badaniu można to usunąć także poleceniem (`strom note retract …`, `strom name retract …`,
-    `strom story retract …`, `strom input edit I… --title ""`);
+    Nadpisana notatka (także notatka źródła), opowieść, autor lub archiwum źródła są wtedy wyborem w badaniu;
+    o usunięte badanie pyta ([S2.6](#S2.6)); w badaniu można to usunąć także poleceniem (`strom note retract …`, `strom
+    name retract …`, `strom story retract …`, `strom input edit I… --title ""`);
   - **bez stanu, z którego wysłanie wychodzi** (starsze badanie, pierwsze wysłanie): nic nie zostanie wycofane, tylko
     zgłoszone; nadpisana opowieść, autor i archiwum źródła są wyborem w badaniu;
   - o imię i nazwisko z aktu, transkrypcję i stronę źródła usunięte w aplikacji badanie pyta: słów aktu wysłanie samo
@@ -393,8 +394,10 @@ przywrócić.
   `strom story show P… --history`, `strom person show P…` (opowieść osoby), `strom sync undo I…`. Aplikacja: tylko
   wysłanie.
 - **Obowiązuje od:** badanie 1.44.0; pytanie o usunięte w badaniu nowszym niż 1.45.0 (do tego czasu było tylko
-  zgłaszane); czego dotyczy niezapisana zmiana, od aplikacji 3.39.0
+  zgłaszane); czego dotyczy niezapisana zmiana, od aplikacji 3.39.0; notatka źródła od badania 1.49.0 z aplikacją
+  3.44.0 (**Co zostanie wysłane** i niezapisane zmiany nazywają ją **Notatka źródła**)
 
+<!-- zdroj 1.49.0: research:7ec14315 (source.note; sync undo) · app:635b7cad strings.ts sourceNote · app:docs/ZADANI_VYZKUM_214-ged-citace.md §4 -->
 <!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
 
 <a id="S2.4"></a>
@@ -654,6 +657,8 @@ w aplikacji zmieni albo zniknie.
   (z badaniem 1.37.0 przychodzi jako spis ludności, [R9.12.3](R9-archives.md#R9.12.3)), jest czytany jako spis
   ludności, który ma drzewo ([A10.7](A10-shared-events.md#A10.7)). Lista nie pokazuje go już przekreślonego, a ta sama
   wersja wczytuje się bez pytania.
+- **Od aplikacji 3.44.0:** niewysłana zmiana notatki źródła zostaje przy wczytaniu wersji badania. Gdy ten sam wiersz
+  zmieniły obie strony, zostają oba brzmienia.
 
 <!-- zdroj: app:src/ui/research-load-ui.ts askResearchLoad (ROWS_SHOWN 8, overwrite: sendMode off nebo nezapsané z posledního poslání → loadOverwrite + research.openCopy), src/ui/research-ui.ts:2377 · 03352a9c src/line-diff.ts diffLines (LCS po řádcích, mezery na konci a CRLF nejsou změna), research-load-ui.ts notes · strings.ts sync.loadTitle, loadColChange, loadMore, loadAdded, loadBackupNote, loadOverwrite, loadOverNotWritten · CHANGELOG.cs.md 3.29.0 „Načíst verzi výzkumu?“ · v3.9.0 (loadColChange) · 3.31.0: app:2e68d373 src/research-changes.ts placeNumberAdded, pageMoved, diffValues numbersAdded; src/ui/research-load-ui.ts (věta pod seznamem, nepočítá se); strings.ts sync.loadImageNumbers, loadFolioNumbers · CHANGELOG.cs.md 3.31.0 „Načtení verze výzkumu“ · 3.32.0: app:1319a508 src/ged-parser.ts (EVEN / TYPE Sčítání lidu → census), src/research-changes.ts pairEvents · dirigent:K052 -->
 - **Od aplikacji nowszej niż 3.40.0:** okno wymienia też to, co usunięto tylko tutaj: „Usunięte tutaj, pozostawione

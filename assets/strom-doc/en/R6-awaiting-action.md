@@ -105,7 +105,11 @@ archive's permission**, **letter**, **family**, **web**, **other**.
   browser: save or read the images, find the volume and its link. The wait is written when the browser was there and
   could not (a check whether a person is at the computer, a login, the archive stopped it), or when the browser is not
   ready. It does not concern a letter and the family, nor a wait for the browser (`--browser`, [R6.2.3](#R6.2.3)).
+- **From research 1.49.0:** images not saved, no browser of the agent connected and an archive that does not answer do not
+  wait for a person at once: strom parks the task and tries it again by itself. It asks only when the last try fails too
+  ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:c1e80a1b, b3ee2b79, d45b142a src/core/putoff.ts, src/core/putaside.ts -->
 <!-- zdroj: research:src/commands/tasks.ts:975-1050 task wait, :497-520 waitOptions, :392-417 stateChange · src/core/model.ts:540 WAIT_KINDS · src/core/waitkind.ts:150 waitKindOf (ASK_USER, firstClause) · assets/method/waiting.md · 1.39.0: research:165dd211 src/commands/tasks.ts refuseOwnBrowserWait (isAgent; ne letter/family; bookBrowserArchive permitted; browserState ready; currentSession; siteAskedSince, lastTabOn; task.wait-own-browser), src/core/metrics.ts siteAskedSince · CHANGELOG.cs.md 1.39.0 (agent už takové snímky či stránky nenechá na člověku dřív, než tam zkusí svůj prohlížeč) -->
 
 <a id="R6.2.1"></a>
@@ -151,7 +155,11 @@ archive's permission**, **letter**, **family**, **web**, **other**.
   agent whose browser strom does not watch), **What waits**, `strom status` and `strom doctor` say that step
   ([R9.4.3](R9-archives.md#R9.4.3)). At Codex only that the images are saved by hand.
 - **Since:** research 1.0.0. Waking after saving from 1.15.0.
+- **From research 1.49.0:** an image held back by the browser does not wait for a person at once either. The task is parked
+  and tried again; it comes to **What waits** only after the last try, with the choice of allowing downloads or saving
+  the images by hand ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:43ad920c, c1e80a1b src/core/saveagain.ts -->
 <!-- zdroj: research:src/core/manualtasks.ts manualTask, manualTasks (noFolder) · strom help task manual -->
 <!-- zdroj: research:fd3172b6 src/core/browserfix.ts browserFix, browserFixWords · src/commands/tasks.ts fixOf · src/cli/menu-waiting.ts browserFixHere · dirigent:spec/156 -->
 <!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
@@ -217,7 +225,12 @@ not for images saved by hand.
   `strom task wake T… --answer "<name>"`; `strom config set browser.name "<name>"` and `strom config unset
   browser.name` (the agent asks again), both a person's only. App: the answer at the item in Awaiting action.
 - **Since:** research 1.39.0
+- **From research 1.49.0:** a task with `--browser none` is parked and strom tries it again by itself, even when the browser
+  has opened no page meanwhile. Once it opens one in this research, all such tasks return at once. After the last try one
+  single question for the whole research comes to **What waits**: to connect the agent's browser
+  ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:b3ee2b79, d45b142a src/core/putaside.ts · cs.json browser.none.later -->
 <!-- zdroj: research:e8050986 src/commands/tasks.ts task wait --browser (awaitsBrowser, none|"A|B", ≥ 2 názvy, ≤ 200 znaků, ne s --images/--check, wait.kind other, browserWaitSaid), task wake --answer (chosenBrowser, task.browser-name, saveUserConfig browserName, ostatní waitsForBrowser(true) zpět), stateChange (awaitsBrowser smazáno) · src/core/browserwait.ts waitsForBrowser, chosenBrowser (foldText, jednoznačná část), wakeBrowserWaits · src/core/chromehook.ts answerChromeEvent (post, ne app ani codex → wakeBrowserWaits) · src/core/retry.ts retryOf (awaitsBrowser bez názvů → retry.browser; s názvy ne) · src/core/config.ts browser.name (kind text) · src/commands/setup.ts requireHuman browser.name · src/brief/brief.ts browserRules (chosen, --browser) · assets/lang/cs.json browser.none, browser.which, retry.browser · test/cli/browser-wait.test.ts -->
 
 <a id="R6.3"></a>
@@ -252,7 +265,17 @@ decide**, see [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decisions come 
 - **Since:** research 1.14.0; no question in advance and one question per archive in a research newer than 1.46.0. Up
   to research 1.46.0, and with the setting `archive.way ask` further on, a task waits for the decision as soon as a
   download comes to such an archive
+- **From research 1.49.0:** the question stands under the site the book is on, not under the book's archive. A site
+  that only lists the books and has no images is not opened: instead, **What waits** offers **Have the addresses of
+  the books at their archive found (a task for the agent)**. Nothing is allowed by it. Terminal: `strom recordset
+  catalog <site>` (one task, at most 20 books)
+- **From research 1.49.0:** when the agent lacks the browser extension, the question is shown only after the time in which
+  strom uses up its tries (more than a day unless set otherwise). With an agent whose browser strom does not watch it is
+  shown at once. Signing in, a check whether a person is at the computer and the archive's consent are not put off
+  ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:src/core/archivewait.ts quietUntil (trouble browser, saveAgainMinutes; agent-without-browser hned) -->
+<!-- zdroj 1.49.0: research:789b49d0 src/core/catalogs.ts ADDRESS_BOOKS 20 · assets/lang/cs.json ui.archive.floor.catalog.* · strom help recordset catalog -->
 <!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, src/core/archivetrouble.ts, browsernext.ts · cs.json ui.archive.trouble.* · dirigent:spec/205 -->
 <!-- zdroj: research:src/core/archivewait.ts:188-215 wakeForArchive (way "manual", check :205), waitingForDecision · src/core/waiting.ts:303-340 · assets/lang/cs.json wait.group.takeover -->
 
@@ -637,7 +660,10 @@ the task to the queue, and the agent deals with it in its next work.
     woken-waits`: the task waits as before, including the sending. A task worked on in the meantime stays. Only a
     person runs the fix in the terminal; it is not in a Strom archive. Until it has run, `strom check` points such
     tasks out.
+- **From research 1.49.0:** what does not work just now strom parks by itself and brings back by itself; no date is given
+  ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:d45b142a src/core/putoff.ts -->
 <!-- zdroj: research:src/commands/media.ts:135-170 wakeWaiting (1.26.0: awaits jen ta kniha, check nikdy, letter/family/web jen waitingOn; 1.27.0: web i singleBook) · src/commands/fixes.ts:835 woken-waits (commit 740e1893) · src/core/archivewait.ts:188 wakeForArchive · src/commands/tasks.ts:880-895 task park · src/core/queue.ts:112 effectiveState · app:src/ui/research-ui.ts:3473-3500 -->
 
 <a id="R6.7.3"></a>
@@ -710,7 +736,11 @@ written as the person's answer, and the task goes first in the queue.
   the agent (N tasks, M images)**. Command: `strom task wake T… [T…] --retry`. App: **Retry with the agent**
   ([S4.4.14](S4-research-from-the-app.md#S4.4.14)).
 - **Since:** research 1.37.0 (app 3.32.0)
+- **From research 1.49.0:** downloads held back and a browser not connected are first tried several times by strom itself
+  ([R6.7.5](#R6.7.5)); a person returns the task when they do not want to wait. When one of the tasks that wait for the
+  same thing (the browser or the same archive) is returned, all of them return and the tries are counted from the start.
 
+<!-- zdroj 1.49.0: research:26546d8e, e5c059de src/core/putaside.ts, src/commands/tasks.ts -->
 <!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 · 1.39.0: research:c696ed2e src/core/retry.ts retryOf (kind letter/family/permission → nic; web/check/other bez awaits u bookBrowserArchive permitted → retry.web, jinak stav prohlížeče; other jen ownUrlOf; aside → retry.aside), resumeStoppedSaves (stopped bez held, heldTasks, retryLimit; open, queueAt next, retried, retry.note.resumed; neuložené SaveRecord zahozeny) · src/commands/session.ts resumeStopped (session start, strom run) · src/core/browserhelp.ts bookBrowserArchive (cesta z knownDisallow) · src/commands/tasks.ts retryWake (task.retry-not: „a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to“), help task wake --retry · assets/lang/cs.json retry.web, retry.aside, retry.note.resumed · commits 165dd211, 9cdc7b7e · CHANGELOG.cs.md 1.39.0 (Zpět agentovi i víc z „Co čeká“) · dirigent:spec/089 K1.6–K1.9 -->
 
 <a id="R6.7.4"></a>
@@ -741,6 +771,41 @@ back.
 
 <!-- zdroj 1.45.0: research:1df9c09a GET tasks/<T…>/answer, feature waiting.answer.whole, c6ca1109 i brána zařízení · CHANGELOG.cs.md 1.45.0 „Celá odpověď“ -->
 <!-- zdroj: strom help task answer, strom help task wake (--first) · research 1.44.0 CHANGELOG.cs.md „Odpovědi z aplikace Strom“ (research:4bb83f65) · dirigent:spec/185 -->
+
+<a id="R6.7.5"></a>
+### R6.7.5 What does not work just now is tried again by itself
+
+When something that may mend by itself stands in the way of a task, strom parks the task and tries it again later by
+itself. It asks a person only when the last try has failed too.
+
+| What does not work just now | When the task is parked | What brings it back sooner | The question after the last try |
+|---|---|---|---|
+| images were not saved through the agent's browser | at once when the browser held the files back; when the saving did not start at all, the task first goes again at once and is parked only the second time | saving the images by hand | allow downloads, or save the images by hand |
+| no browser of the agent is connected | after `strom task wait T… --browser none` | the agent's browser opens a page in this research | connect the browser |
+| an archive or a catalogue does not answer | after two sessions that wrote nothing, or when the agent writes it at the task | the archive answers again | how to go on with the archive |
+
+- **Enforced by the code:**
+  - it is tried again after 1 hour, then after 6 and then after 24 hours; each time is counted from the try before. The
+    question therefore comes after the fourth try at the earliest, and after more than a day. The times are changed by the
+    setting `browser.again`, which holds for all three rows of the table;
+  - one task tries for all: a browser not connected has one clock for the whole research, an archive one for all its
+    tasks. When it works for one, all of them return at once;
+  - there is then only one question too. With the browser the other tasks stay parked and one of them goes on trying, once
+    a day unless set otherwise;
+  - a single image saved, or a session that wrote something, starts the count anew.
+- **What strom asks about at once:** signing in, a check whether a person is at the computer, paid access, a refusal, the
+  archive's consent, a letter, and the choice among several connected browsers. Waiting does not mend these.
+- **By hand meanwhile:** images not saved can be saved sooner. `strom task show` gives the page and the folder, the app has
+  **Save by hand** beside the time of the next try. Once they are saved, the task is back in the queue.
+- **Limits:** a parked task is neither in the queue nor in **What waits**. The reason and the time of the next try stand at
+  it in the terminal and in the app. When the time passes and the research is not running, it is tried with the next run.
+- **Controls:** terminal: `strom config set browser.again "1h 6h 24h"` (1 to 10 times, each from 5 minutes to 30 days),
+  `auto` brings back the default; `strom task show T…`; `strom task park T… --down <address> --reason "<why>"` (the archive
+  does not answer, written by the agent). App: **Save by hand** at a parked task in the queue, in a branch and at a
+  material ([S4.2](S4-research-from-the-app.md#S4.2)).
+- **Since:** research 1.49.0; **Save by hand** app 3.44.0
+
+<!-- zdroj: research:43ad920c, c1e80a1b, b3ee2b79, d45b142a, 26546d8e, e5c059de, 2c16c1b1 src/core/putoff.ts, src/core/putaside.ts, src/core/saveagain.ts, src/core/config.ts DEFAULT_SAVE_AGAIN, parseSaveAgain · src/commands/tasks.ts park --down · cs.json browser.later*, browser.none.later, archive.silent.later · app:ee3dfac70, 5c16e678a, 79e621d18 strings.ts live.laterByHand, laterAt, laterNextRun -->
 
 <a id="R6.8"></a>
 ## R6.8 Books with the most tasks

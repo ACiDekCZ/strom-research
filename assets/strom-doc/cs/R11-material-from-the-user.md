@@ -105,6 +105,19 @@ jako vodítka.
   nebo synchronizace („I1 BIRT“, „BIRT DATE PLAC“, „family“), ani citace bez řádku `PAGE` nedostanou. Řádek zůstává
   i v `DATA` › `TEXT`. Rodokmen vrácený z aplikace beze změny není úprava uživatele a nic se necituje dvakrát; řádek
   změněný v aplikaci je úprava uživatele jako u každého pramene.
+- **Od výzkumu 1.49.0:** z rodokmenu jiného programu se převezme i to, co stojí u citací:
+  - každá citace s poznámkou, přepisem nebo souborem je samostatný pramen u téhož údaje: poznámka doslova, přepis
+    označený „Z cizího rodokmenu, neověřeno“. Je to vodítko, ne přečtený záznam;
+  - snímky a dokumenty, které rodokmen jmenuje, se samy nečtou. Převezmou se, až když člověk odsouhlasí vypsané
+    složky; agent za něj odpovědět nemůže. Berou se jen obrázky a PDF podle obsahu, ne přes odkaz, ze sítě ani ze
+    složek stromu. V jedné otázce je nejvýš 12 složek, zbytek přijde na řadu příště;
+  - co se nenašlo a kde je souborů stejného názvu víc, výzkum vypíše a nehádá. Nové spuštění bere jen to, co chybí.
+
+  **Ovládání:** terminál: `strom input files I…` (co rodokmen jmenuje), `--notes` (jen poznámky a přepisy, i u rodokmenu
+  převzatého dřív), `--take` (snímky a dokumenty po souhlasu), `--folder "<složka>"` (hledat podle názvu i tady, když
+  cesty vedou na jiný počítač).
+
+<!-- zdroj 1.49.0: research:3dcfabf6 src/core/citedfiles.ts (planCited, foldersOf FOLDERS_ASKED 12, lookFor) · strom help input files · assets/lang/cs.json cited.text, ui.intake.cited* · dirigent:spec/214 -->
 
 <!-- zdroj: research:src/core/import.ts hlavička ("as LEADS", oursByRefn), source kind family-tree form authored :113-117, status lead :294 · research:src/commands/intake.ts --no-import · research:assets/method/intake.md krok 5 · research:94d75934 src/core/import.ts (soubor aplikace Strom → origin user + tree), src/core/model.ts ValueOrigin.tree · 1.32.0: research:ac489205 src/core/import.ts importStromJson (godparent/weddingWitness → EVEN v jazyce výzkumu s roleAt, participants, partnerships[].participants, shareId/shareRole), src/core/roles.ts, src/gedcom/export.ts (porodní bába RELA Present + poznámka), celá poznámka události · research:f8eb2032 Note.whole, makeNote 500, factDetails, partnersAges, childRelation · research:01125661 appNobody, appMarriedName, appUnionFacts, appLooseFamilies · research:CHANGELOG 1.32.0 „Events shared in the Strom app“ · src/core/live.ts BRIDGE_FEATURES event.share · dirigent:prace/1113-vyzkum-085-json, 1113-vyzkum-json-intake-uplny, 1113-vyzkum-json-intake-drobnosti Výsledek · 1.34.0: research:aa0d53d5 src/core/import.ts gedRoleEventLabel (B6) · 1.36.0: research:519951b3 src/gedcom/export.ts stromPage (family-tree: PAGE = locator citace, ne treePointer), citation where (DATA TEXT i vedle PAGE), src/core/sourcefields.ts treePointer · test/cli/origin-ids.test.ts · CHANGELOG.cs.md 1.36.0 -->
 

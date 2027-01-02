@@ -250,7 +250,15 @@ Działanie, które trwa dłużej, pokazuje swój postęp w powiadomieniu: co si�
 - **Obsługa:** aplikacja: **Anuluj**, **Kontynuować w tle**, **Sprawdzić**, **Spróbować ponownie**
   w powiadomieniu.
 - **Obowiązuje od:** aplikacja 3.30.0
+- **Od aplikacji 3.44.0 (badanie 1.49.0), przekazanie dużego drzewa:**
+  - duże drzewo badanie zapisuje kilka minut. Okno to mówi i można je zamknąć; praca trwa dalej. Po ponownym wczytaniu strony
+    aplikacja sama pyta badanie, jak skończyło się przekazanie;
+  - gdy badanie podczas przejmowania przestanie odpowiadać, aplikacja mówi, że nie wiadomo jeszcze, czy ma drzewo, i że
+    przekazywanie będzie kontynuowane samo, gdy badanie będzie działać;
+  - po nieudanym przekazaniu drzewo w aplikacji jest bez zmian i nie jest połączone z badaniem. **Rozpocznij badanie**
+    przekazuje je ponownie do tego samego badania, które zostało puste. Puste badanie nigdy nie zastąpi drzewa z osobami.
 
+<!-- zdroj 3.44.0: app:cefbec85b, 3d64b578d, 3a6569cb6 · strings.ts adoptLongNote, adoptBackground · research:5717a36b, b07ed641, e2cd4d24 -->
 <!-- zdroj: app:2d01dffd, 3f841191, 1473151c, d2bdabac src/ui/toast.ts showProgressToast (ELAPSED_FROM_MS 10 s, TAKING_LONG_MIN_MS 20 s a 2× usualMs, SUMMARY_MS 4000, cancel jen kde jde) · src/ui/busy.ts BUSY_LONG_TOAST_MS 3000 · src/ui/adopt-progress.ts, research-adopt-ui.ts (kroky adoptBackup, adoptGedcom, adoptTaking, loadingTree; adoptBackground) · src/ui/tree-edit-lock.ts (load, adopt, switch; editsWaitLoad, editsWaitAdopt, editsWaitSwitch) · src/ui/busy-leave.ts (beforeunload při send, adopt, load; strom.busy.pending → unknownAfterLeave + findOut) · strings.ts busy.* · app:docs/ZADANI_DEV_tlacitka-cekani.md §2 · fáze 2–4: app:79a05311 src/ui/tree-switch-busy.ts (TREE_SWITCH_SEND_MS 15 s, beforeSwitchSend, switchNotSent, retry) · src/ui/book-ui.ts (nové okno book-window.ts preparingBook, chapterK, showProgressToast) · src/ui/split-ui.ts, split-families-ui.ts creatingTreeK · src/ui/encryption-ui.ts encryptingK · db6f48cd src/ui/in-parts.ts, import-export.ts (GED po částech, počet osob) · de144a3e jeden pruh .bar + .prog „k z n“ (dávka, snímky k úkolu, čtení dokumentu, obrazy pramenů, dohledání míst) · ZADANI_DEV §2.3, §2.6, §2.8, §3.4, §8 -->
 
 <a id="A9.7.2"></a>
@@ -488,7 +496,7 @@ HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) tylko z włączonym przełączni
 - **Edytuj** (na pasku narzędzi, w dymku i w powiadomieniu) ma przy pliku podpowiedź **Zmiany zostaną tylko w tej
   przeglądarce.** Zapisuje drzewo w tej przeglądarce jako nowe drzewo bez trybu przeglądania i włącza edycję
   (**Edycja włączona. Zmiany zostaną tylko w tej przeglądarce.**). Gdy drzewo z tego samego pliku jest już
-  w przeglądarce, pyta okno **Drzewo już istnieje**.
+  w przeglądarce, pyta okno zapisanej kopii ([A9.9.5](#A9.9.5)).
 - Dymek stanu (na telefonie arkusz) oferuje przy pliku dodatkowo **Zapisz w tej przeglądarce**: drzewo się zapisuje,
   a tryb przeglądania mu zostaje, dopóki obdarowany go nie wyłączy. Zapisane drzewo otworzy się następnym razem
   w swoim stanie. **Przejdź na stromapp.info ↗** otwiera aplikację w internecie.
@@ -520,7 +528,8 @@ HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) tylko z włączonym przełączni
   - opcja **Otwórz w trybie przeglądania** jest włączona przy każdym otwarciu okna. Szybki zapis jej nie ma, a jego
     plik otwiera się w trybie przeglądania;
   - opcja wyłączona: plik otwiera się od razu do edycji. Drzewo zapisuje się od razu w przeglądarce, a krótki komunikat
-    mówi, że zmiany zostaną tylko w niej. Gdy drzewo z tego samego pliku jest już w przeglądarce, okno pyta jak dotąd;
+    mówi, że zmiany zostaną tylko w niej. Gdy drzewo z tego samego pliku jest już w przeglądarce, pyta okno
+    zapisanej kopii ([A9.9.5](#A9.9.5));
   - przejście na stromapp.info jest w dymku trybu przeglądania i w **O aplikacji**. Pasek ma tylko plik z nowszej
     wersji aplikacji;
   - pliki zapisane starszą aplikacją się nie zmieniają.
@@ -577,6 +586,43 @@ otwarciu pokazuje w oknie dawnego powitania wprowadzenie: co drzewo oferuje i od
 - **Obowiązuje od:** aplikacja 3.40.0
 
 <!-- zdroj: app:06caefdd src/browse-start.ts (model: seznamy, mapa jen s místy, časová osa s roky, domy s domem s číslem, vějíř, přehled; viděno podle exportId, jinak adresy, localStorage, jinak sessionStorage, odmítnuto obojí = pokaždé; tourHashScope), src/ui/browse-start-ui.ts (okno uvítání, Prohlížet hlavní, Doplnit, co vím jen s podpisem nebo vzkazem, Zavřít při znovuotevření, nápověda, coverHome jen na file:), src/ui/share-ui.ts (odpověď, novější verze, existující strom beze změny) · app:679f9aac (⋯ Úvod / Úvod a vzkaz jen v režimu prohlížení, v souboru první řádek, ve vlastní aplikaci pod přepínačem; Více, bublina oka, list stavu; Zavřít a ×, fokus zpět; telefon ≤ 640 celá obrazovka, vzkaz 4 řádky, Zpět zavře; na šířku dva sloupce; 44 px) · test browse-start.test.ts, browse-intro-menu.test.ts · strings.ts browseStart.* (secLook, secRead, secCan, show, personTitle, searchTitle, mediaTitle, familyTitle, help, fullMessage, menuIntro, menuIntroMsg, coverHome), share.welcomeBrowse, welcomeEdit · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_uvod-obdarovaneho.md) -->
+
+<a id="A9.9.5"></a>
+### A9.9.5 Plik otwarty ponownie: zapisana kopia
+
+Zmiany w prezencie i w pliku HTML zapisują się w kopii drzewa w przeglądarce, sam plik się nie zmienia. Gdy ten sam plik
+zostanie otwarty ponownie, okno **To drzewo jest już zapisane w przeglądarce** pyta, z którym drzewem kontynuować.
+
+- **Kiedy okno się pokazuje:** po otwarciu pliku, z którego w tej przeglądarce jest już zapisane drzewo, i po **Edytuj**
+  w nim. Plik z odpowiedzią na własne udostępnione drzewo proponuje zamiast tego scalenie.
+
+| Wybór | Co robi | Zapisana kopia |
+|---|---|---|
+| **Kontynuuj w zapisanej kopii** (główny) | otwiera drzewo ze wszystkimi zmianami | praca toczy się w niej dalej |
+| **Obejrzyj drzewo z pliku** | pokazuje drzewo tak, jak zostało wysłane, tylko do odczytu | bez zmian |
+| **Zacznij od nowa z pliku…** | zastępuje kopię drzewem z pliku i otwiera je | wcześniej zapisuje się jej kopia zapasowa |
+
+- **Granice:**
+  - zdanie „Kopia została zmieniona …” z datą jest w oknie tylko wtedy, gdy kopia ma coś, co zastąpienie by utraciło: inną
+    daną, źródło, zdjęcie, plik, listę albo zapisany widok. Gdy czas zmiany nie jest znany, okno mówi „Kopia różni się od
+    pliku.”;
+  - zmiana cofnięta, samo oglądanie, wyniki kontroli drzewa ani inny zapis tych samych zdjęć się nie liczą. To, czego nie
+    da się porównać (zablokowana kopia, która była już zmieniana), aplikacja uznaje raczej za zmienione;
+  - **Zacznij od nowa z pliku…** przy zmienionej kopii najpierw pyta (**Zastąp kopię**), niezmienioną zastępuje od razu.
+    Kopia zapasowa **Przed importem** powstaje w obu przypadkach, także przy wyłączonych automatycznych kopiach
+    zapasowych: **Zarządzanie drzewami**, menu drzewa, **Kopie zapasowe**
+    ([S6.5](S6-tree-from-another-program.md#S6.5));
+  - zaszyfrowaną kopię przed otwarciem i zastąpieniem najpierw się odblokowuje;
+  - dopóki kopia się nie wczyta, plik zostaje tylko do odczytu. Gdy nie da się jej wczytać, plik pozostaje wyświetlony;
+  - Esc i × zamykają okno, plik zostaje otwarty do oglądania, a kopia się nie zmienia.
+- **Przykład:** Marie Vlková dostała prezent z rodowodem i uzupełniła w nim datę. Przy następnym otwarciu pliku okno mówi
+  „Kopia została zmieniona …”; **Kontynuuj w zapisanej kopii** otwiera drzewo z uzupełnioną datą.
+- **Obsługa:** tylko w pliku: okno samo po otwarciu albo **Edytuj**.
+- **Obowiązuje od:** aplikacja 3.44.0. Do aplikacji 3.43.0 okno nazywało się **Drzewo już istnieje**, wybory **Pokaż
+  zapisaną wersję**, **Pokaż wersję z pliku** i **Zaktualizuj pamięć**, a zmianę mogło zgłaszać także wtedy, gdy nic nie
+  zmieniono. Plik zapisany starszą aplikacją zachowuje wcześniejsze okno.
+
+<!-- zdroj: app:4078d9b71 src/stored-copy.ts sameStoredCopy, KEPT_BY_THE_APP, comparable · src/data.ts storedCopyChanged, importFromViewMode update (createSnapshot pre-import vždy), getExistingTreeFromExport · src/ui/app-mode.ts showExistingExportDialog, viewStoredVersion, viewEmbeddedVersion, updateStoredVersion, stayWithFile, initViewMode (ne u odpovědi) · app:3cf058f88 src/data.ts switchToStoredVersion, isLeavingFile · index.html #existing-export-modal · strings.ts viewMode.existingTitle, existingMessage, viewStored, viewEmbedded, startAgain, copyEdited, copyDiffers, startAgainConfirm, startAgainOk · dirigent:prace/1230-app-darek-ulozena-kopie -->
 
 <a id="A9.10"></a>
 ## A9.10 Wyszukiwanie w drzewie
@@ -652,7 +698,11 @@ i znalezione pokazuje pod polem w grupach według typu. Osoby szuka jak dotąd w
 - **Obsługa:** pole **Szukaj w drzewie…** na pasku narzędzi; klawisze / i Ctrl+F ([A9.8](#A9.8)); strzałki i Enter
   na liście. Na telefonie wyszukiwanie zamyka **Anuluj**.
 - **Obowiązuje od:** aplikacja 3.36.0
+- **Od aplikacji 3.44.0:** podczas pisania od razu pokazują się osoby. Pozostałe wyniki, także domy i badanie, pojawiają się pod
+  nimi po krótkiej przerwie w pisaniu; kolejna litera je zatrzymuje. Wiersze, które już są na liście, się nie przesuwają.
+  Domy szuka się także według zapytania krótszego niż trzy znaki („nr 9”).
 
+<!-- zdroj 3.44.0: app:4a35bce5c, 46be8629b -->
 <!-- zdroj: app:cc8fc500 src/fulltext/fulltext-index.ts (hlavička: pole osob, poznámek, svazků; FT_TYPES pořadí; kopie nese ochranu; dávky 1000/500 isPhoneBar) · src/fulltext/fulltext-query.ts parseQuery, ftQueryReady (FT_MIN_WORD 3, fráze, číslo) · src/fulltext/fulltext-fold.ts foldText (ß, ł, đ, ø, æ, œ) · src/fulltext/fulltext-search.ts matchFtDoc (byNumber), sortScored (číslo, titleScore, collator) · src/fulltext/fulltext-snippet.ts FT_SNIPPET_MAX 120 · src/fulltext/fulltext-choice.ts (paměť volby typů, kdy končí) · src/person-picker.ts renderFt (osoby filterAndSort + připojené z rejstříku, domy findHousesByQuery, FT_NARROWED), drawFt (5 osob, 3 ostatní, Zobrazit vše, Všechny výsledky, Hledá se dál, typesNone, min3, nothing, narrowElsewhere) · src/house-search.ts findHousesByQuery (≥ 3 znaky, nejvýš 5) · src/ui/search.ts (placeholderTree, filtersPersonsOnly :276, cancelSearch → setFtTypes(null)) · src/ui/misc.ts:1551, :1589 (Ctrl+F, /) · strings.ts search.placeholderTree, placeholderShort, shortcutAriaTree, fulltextHint, fulltextSyntax, filtersPersonsOnly, search.ft.* (group, groupHead, more, all, pending, edit, allTypes, typesNone, searchAllTypes, typesBadge, typesBadgeTitle, min3, nothing, narrowElsewhere, resultsSummary), searchScope.searchWhole · commity 236607e3, a17c8a01, d6cb45af, e9c93ef5, 8f94709f, 7cf0694d, 083bcddb, a4775428, ae50c9df, 575bc8d5, 62c535c6 · CHANGELOG.cs.md 3.36.0 „Hledání v celém stromu“ · dirigent:spec/165 §1–§6 -->
 
 <a id="A9.10.1"></a>
@@ -741,7 +791,7 @@ z istniejącą osobą**).
   oznaczony jako zmarły), **Rozwód** (związek będzie rozwiedziony) i **Nieznane** (nic się nie zmienia);
   „nieobowiązkowe – bez wyboru nic się nie zmienia”. Kolejne takie małżeństwa: „kolejne małżeństwa bez końca
   w Zarządzaj relacjami”. Całe dodanie to jeden krok **Cofnij** („dodanie partnera {imię}”).
-- **Miejsca:** miejsce urodzenia i zgonu proponuje miejsca drzewa.
+- **Miejsca:** miejsce urodzenia i zgonu proponuje miejsca drzewa. Od aplikacji 3.44.0 są w kolejności alfabetycznej.
 - **Połącz z istniejącą osobą** wyszukuje imię, które jest już wpisane, a kursor stoi w wyszukiwaniu.
 - **Dodawanie dziecka:** podobna osoba, która jest już dzieckiem osoby, jest zgłaszana nad propozycją podobnych osób:
   „{imię (*rok)} jest już dzieckiem tej pary.”, gdy jest dzieckiem także wybranego drugiego rodzica, w przeciwnym

@@ -377,13 +377,14 @@ brought back.
 | a further name the user or an imported family tree gave | retracted with its history | the new one written, the old one retracted, never two names | `strom name restore` |
 | the story of a person or a family | set aside with the reason | replaces the research's story, the previous one set aside | `strom story restore` |
 | the note of a material | retracted with the reason | a correction with history | `strom note restore` |
+| the note of a source (from research 1.49.0) | retracted when the research has not changed it since; otherwise only reported | a correction | `strom sync undo` |
 | the author and the archive of a source | removed (the archive only the source's own archive, not the book's archive) | written, the previous one in the history | `strom sync undo` |
 
 - **Enforced by the code:**
   - **changed on both sides:** what the research changed since the handover is neither retracted nor rewritten. A
-    rewritten note, story, author or archive of a source is then a choice in the research; about what was removed the
-    research asks ([S2.6](#S2.6)); in the research a command removes it too (`strom note retract …`,
-    `strom name retract …`, `strom story retract …`, `strom input edit I… --title ""`);
+    rewritten note (the note of a source too), story, author or archive of a source is then a choice in the research;
+    about what was removed the research asks ([S2.6](#S2.6)); in the research a command removes it too (`strom note
+    retract …`, `strom name retract …`, `strom story retract …`, `strom input edit I… --title ""`);
   - **without the state the send starts from** (an older research, the first send): nothing is retracted, it is only
     reported; a rewritten story, author and archive of a source are a choice in the research;
   - about a name from a record, a transcription and a page of a source removed in the app the research asks: a send
@@ -407,8 +408,10 @@ brought back.
   `strom story show P… --history`, `strom person show P…` (the person's story), `strom sync undo I…`. App: only the
   send.
 - **Since:** research 1.44.0; the question about what was removed in a research newer than 1.45.0 (until then it was
-  only reported); what a change not written is about since app 3.39.0
+  only reported); what a change not written is about since app 3.39.0; the note of a source since research 1.49.0 with
+  app 3.44.0 (**What will be sent** and the changes not written name it **Source note**)
 
+<!-- zdroj 1.49.0: research:7ec14315 (source.note; sync undo) · app:635b7cad strings.ts sourceNote · app:docs/ZADANI_VYZKUM_214-ged-citace.md §4 -->
 <!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
 
 <a id="S2.4"></a>
@@ -671,6 +674,8 @@ what changes or goes in the app.
   1.37.0 it comes as a census, [R9.12.3](R9-archives.md#R9.12.3)) is read as a census the tree has
   ([A10.7](A10-shared-events.md#A10.7)). The list no longer shows it struck through, and the same version loads
   without the question.
+- **From app 3.44.0:** an unsent edit of a source's note stays when the research's version is loaded. When both sides
+  changed the same line, both wordings stay.
 
 <!-- zdroj: app:src/ui/research-load-ui.ts askResearchLoad (ROWS_SHOWN 8, overwrite: sendMode off nebo nezapsané z posledního poslání → loadOverwrite + research.openCopy), src/ui/research-ui.ts:2377 · 03352a9c src/line-diff.ts diffLines (LCS po řádcích, mezery na konci a CRLF nejsou změna), research-load-ui.ts notes · strings.ts sync.loadTitle, loadColChange, loadMore, loadAdded, loadBackupNote, loadOverwrite, loadOverNotWritten · CHANGELOG.cs.md 3.29.0 „Načíst verzi výzkumu?“ · v3.9.0 (loadColChange) · 3.31.0: app:2e68d373 src/research-changes.ts placeNumberAdded, pageMoved, diffValues numbersAdded; src/ui/research-load-ui.ts (věta pod seznamem, nepočítá se); strings.ts sync.loadImageNumbers, loadFolioNumbers · CHANGELOG.cs.md 3.31.0 „Načtení verze výzkumu“ · 3.32.0: app:1319a508 src/ged-parser.ts (EVEN / TYPE Sčítání lidu → census), src/research-changes.ts pairEvents · dirigent:K052 -->
 - **From an app newer than 3.40.0:** the dialog also lists what is deleted only here: "Deleted here, kept by the

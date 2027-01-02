@@ -19,7 +19,7 @@ výzkum 1.30.0. U pravidel je rozlišeno, co **hlídá kód** (příkaz `strom` 
 | aplikace Claude (záložka Code) a Claude Code v terminálu | aplikace Claude, záložka Code (`strom chat`) | Chrome s Claude in Chrome, nebo vestavěný prohlížeč aplikace ([R12.2](#R12.2)) | prohlížeč v Chromu i vestavěný prohlížeč aplikace, stažení webu, příkazy v příkazové řádce agenta i v terminálu aplikace ([R12.3](#R12.3)) | potvrdit složku (Trust workspace) a odeslat připravenou zprávu; svolení archivu | nic nechybí: samostatná práce a čtení skenů běží přes Claude Code v terminálu |
 | aplikace Claude bez Claude Code v terminálu | aplikace Claude, záložka Code (`strom chat`) | jako v řádku výš | jako v řádku výš | jako v řádku výš; instalace Claude Code, kterou strom nabídne a jde odmítnout ([R12.4](#R12.4)) | samostatná práce (`strom run`), čtení skenů čtenáři (`strom read`) a práce z aplikace Strom ([R12.4](#R12.4)) |
 | Codex v terminálu | terminál: Codex ve složce výzkumu (`strom chat --where terminal`) | prohlížeč, Chrome a ovládání počítače Codexu, pokud je má jeho nastavení ([R12.5](#R12.5)) | příkazy `strom` podle pravidel stromu pro Codex; prohlížeč Codexu podle adres v jeho kódu, až člověk potvrdí hook stromu; ovládání počítače a hledání na webu Codexu ne ([R12.5](#R12.5)) | důvěřovat složce výzkumu (až pak platí pravidla stromu) a potvrdit hook stromu (**Review hooks**, `/hooks`); svolení archivu | – (Codex v terminálu je) |
-| aplikace ChatGPT (Codex) | aplikace ChatGPT (`strom chat`) | prohlížeč aplikace ChatGPT: běží přes cloud ChatGPT ([R12.5.1](#R12.5.1)) | prohlížeč aplikace ChatGPT ne: o webech rozhoduje dialog ChatGPT ([R12.5.1](#R12.5.1)) | podle `strom chat` potvrdit složku a odeslat připravenou zprávu (není ověřeno, [R12.6](#R12.6)); u dialogu ChatGPT „cloudový prohlížeč“ k archivu s omezením zvolit **Zamítnout** ([R12.5.1](#R12.5.1)); svolení archivu | samostatná práce, čtení skenů čtenáři a práce z aplikace Strom ([R12.5](#R12.5)) |
+| aplikace ChatGPT (Codex) | aplikace ChatGPT (`strom chat`) | prohlížeč aplikace ChatGPT ([R12.5.1](#R12.5.1)) | prohlížeč podle adres v jeho kódu jako u Codexu v terminálu, když aplikace pracuje ve složce výzkumu na tomto počítači a hooky stromu jsou potvrzené; konverzaci v cloudu ChatGPT ne ([R12.5.1](#R12.5.1)) | podle `strom chat` potvrdit složku a odeslat připravenou zprávu (není ověřeno, [R12.6](#R12.6)); potvrdit hooky stromu; u dialogu ChatGPT „cloudový prohlížeč“ k archivu s omezením zvolit **Zamítnout** ([R12.5.1](#R12.5.1)); svolení archivu | samostatná práce, čtení skenů čtenáři a práce z aplikace Strom ([R12.5](#R12.5)) |
 | Antigravity v terminálu | terminál: Antigravity (`agy`) ve složce výzkumu (`strom chat`); aplikaci Antigravity strom neotevírá ([R12.7](#R12.7)) | prohlížeč Antigravity, pokud ho agent má; strom ho nehlídá ([R12.7](#R12.7)) | jen to, co odmítne `strom` sám: příkazy, které patří jen člověku; hook ani pravidla ve složce výzkumu Antigravity nemá ([R12.7](#R12.7)) | svolení archivu | – (Antigravity v terminálu je) |
 | Grok Build v terminálu | terminál: Grok (`grok`) ve složce výzkumu (`strom chat`); aplikaci Groku strom neotevírá ([R12.8](#R12.8)) | žádný, který by strom hlídal ([R12.8](#R12.8)) | stažení webu ([R9.3](R9-archives.md#R9.3)) a příkazy v příkazové řádce agenta: hooky a pravidla stromu v `.grok/` ([R12.8](#R12.8)) | nic navíc: `strom chat` spustí Grok se složkou výzkumu jako důvěryhodnou; svolení archivu | – (Grok v terminálu je) |
 | OpenCode v terminálu | terminál: OpenCode ve složce výzkumu (`strom chat --where terminal`) | žádný, který by strom hlídal ([R12.9](#R12.9)) | příkazy a soubory podle pravidel stromu v `opencode.json`; stažení webu ani prohlížeč ne ([R12.9](#R12.9)) | schválit příkazy mimo `strom`, na které se OpenCode zeptá (mimo úroveň `full`); svolení archivu | – (OpenCode v terminálu je) |
@@ -28,8 +28,9 @@ výzkum 1.30.0. U pravidel je rozlišeno, co **hlídá kód** (příkaz `strom` 
 
 - **Hlídá kód:**
   - hooky stromu v `.claude/settings.json` výzkumu spouští Claude Code v terminálu i aplikace Claude (záložka Code);
-    Codex v terminálu čte pravidla stromu v `.codex/rules/strom.rules` a hook stromu v `.codex/hooks.json`, Grok Build v `.grok/config.toml` (a hooky stromu
-    v `.grok/hooks/strom.json`), OpenCode v `opencode.json`; Antigravity čte jen pokyny `AGENTS.md`;
+    Codex v terminálu i v aplikaci ChatGPT čte pravidla stromu v `.codex/rules/strom.rules` a hooky stromu
+    v `.codex/hooks.json`, Grok Build v `.grok/config.toml` (a hooky stromu v `.grok/hooks/strom.json`), OpenCode
+    v `opencode.json`; Antigravity čte jen pokyny `AGENTS.md`;
   - příkazy, které patří jen člověku (přihlášení, pečeť, svolení archivu a další), odmítne `strom` sám každému
     agentovi, kterého pozná, u všech pěti agentů;
   - z aplikací agentů se nic nevypíná. Jediná výjimka je samostatný běh s Codexem bez osobních doplňků agenta
@@ -38,13 +39,13 @@ výzkum 1.30.0. U pravidel je rozlišeno, co **hlídá kód** (příkaz `strom` 
   člověk. Co ovládání počítače v aplikaci Strom a ve výzkumu umí a neumí, říká [R12.10](#R12.10).
 - **Jen metodika:** agent ve všech způsobech práce spouští `strom` ve své příkazové řádce a z vlastní vůle nepoužije
   prohlížeč, který strom nedoporučuje ([R9.4.2](R9-archives.md#R9.4.2)).
-- **Ovládání:** terminál: `strom chat` (kde, říká nastavení `agent.where`: `app` aplikace agenta, `terminal`
-  terminál; bez nastavení aplikace, když je nainstalovaná), `strom chat --where app|terminal` jednou jinak,
-  `strom agents use claude|codex|antigravity|grok|opencode`, `strom doctor` (řádky **kde se mluví s agentem**, **agent v terminálu**,
-  **prohlížeč (Claude in Chrome)**, **prohlížeč desktopových aplikací**, **aplikace ChatGPT**, **hooky Codexu (prohlížeč)**; při zvolené aplikaci ChatGPT se řádek hooků jmenuje
-  **hooky Codexu (Codex v terminálu)**).
+- **Ovládání:** terminál: `strom chat` (kde, říká nastavení `agent.where`: `app` aplikace agenta, `terminal` terminál;
+  bez nastavení aplikace, když je nainstalovaná), `strom chat --where app|terminal` jednou jinak, `strom agents use
+  claude|codex|antigravity|grok|opencode`, `strom doctor` (řádky **kde se mluví s agentem**, **agent v terminálu**,
+  **prohlížeč (Claude in Chrome)**, **prohlížeč desktopových aplikací**, **aplikace ChatGPT**, **hooky Codexu
+  (prohlížeč)**).
 - **Platí od:** výzkum 1.29.0
-- **Od výzkumu 1.30.0:** řádek aplikace ChatGPT: její prohlížeč strom nehlídá ([R12.5.1](#R12.5.1)).
+- **Od výzkumu 1.49.0:** řádek aplikace ChatGPT: její prohlížeč strom hlídá ([R12.5.1](#R12.5.1)).
 - **Od výzkumu 1.43.0:** na Windows spouští agent strom z Git Bash, kde je, a text předává souborem
   (`strom --args-file`). Hook stromu u Claude Code, Grok Build a v terminálu aplikace Claude odmítne strom přes
   cmd.exe se znaky, které cmd.exe čte jako své ([R12.12](#R12.12)).
@@ -130,24 +131,30 @@ Aplikace Claude stačí na rozhovor. Co strom spouští sám, spouští Claude C
 
 Codex se spouští v terminálu, nebo v aplikaci ChatGPT (starší samostatná aplikace Codex ji předchází). Prohlížeč,
 Chrome a ovládání počítače jsou jeho zásuvné moduly v jednom nastavení Codexu (`~/.codex/config.toml`), které
-sdílí terminál i aplikace. Prohlížeč Codex ovládá kódem v JavaScriptu (nástroj `js`), ne adresou stránky. Hook
-stromu před prohlížečem platí pro Codex v terminálu; prohlížeč aplikace ChatGPT běží přes cloud ChatGPT a žádný hook
-stromu nevolá ([R12.5.1](#R12.5.1)).
+sdílí terminál i aplikace. Prohlížeč Codex ovládá kódem v JavaScriptu (nástroj `js`), ne adresou stránky. Hooky
+stromu platí pro Codex v terminálu i pro aplikaci ChatGPT, která pracuje ve složce výzkumu na tomto počítači
+([R12.5.1](#R12.5.1)).
 
 - **Hlídá kód:**
   - příkazy `strom` podle pravidel stromu pro Codex (`.codex/rules/strom.rules`): `strom` je dovolený, přihlášení,
     pečeť, instalace a odebrání konektoru a git jsou zakázané. Codex tato pravidla čte, až člověk složce výzkumu
     důvěřuje;
-  - před každým voláním prohlížeče Codexu v terminálu běží hook stromu (`.codex/hooks.json`). Codex ho spustí, až člověk
-    složce výzkumu důvěřuje a hook **strom** v Codexu potvrdí (Trust). strom za člověka nic nepotvrzuje;
+  - před každým voláním prohlížeče Codexu a od výzkumu 1.49.0 i po něm běží hook stromu (`.codex/hooks.json`). Codex
+    ho spustí, až člověk složce výzkumu důvěřuje a hook **strom** v Codexu potvrdí (Trust). strom za člověka nic
+    nepotvrzuje;
   - adresa stránky napsaná v kódu: stejné rozhodnutí jako u prohlížeče v Chromu ([R9.4](R9-archives.md#R9.4)).
     Archiv, který pouští jen prohlížeč člověka, je bez svolení **přes prohlížeč** odmítnut se stejnou radou; povolený
     se zapíše a drží své tempo spolu se stažením webu téhož webu. Dvě stránky archivů v jednom volání jsou odmítnuty:
     stránky jdou po jedné. Most do aplikace Strom je odmítnut vždy; místní adresy (localhost) hook neposuzuje;
-  - kód, který pracuje se stránkou bez adresy (klik, zpět): platí pro něj web, který hook v sezení pustil
-    naposledy;
-  - kód bez adresy, kterou by strom viděl, a bez takového webu: nikdy se neodmítne. Zapíše se jako nehlídaný
-    (`strom net web` ho počítá) a agent jednou za sezení dostane radu psát adresu každé stránky přímo do volání;
+  - kód, který pracuje se stránkou bez adresy: platí pro něj web, který hook v sezení pustil naposledy;
+  - **po kliknutí** a jiném kroku (klávesa, vyplnění, zpět, adresa složená v kódu) je stránka neznámá. Další krok se
+    odmítne, dokud ji samostatné volání nepřečte nebo se stránka neotevře celou adresou. Kam krok vedl, řekne stromu
+    hook po volání (od výzkumu 1.49.0);
+  - na stránce archivu je v jednom volání jedna otevřená stránka, jeden krok nebo jeden požadavek, nikdy ve smyčce (od
+    výzkumu 1.49.0);
+  - kód bez adresy, kterou by strom viděl, když v sezení ještě žádný web puštěný nebyl: neodmítne se. Zapíše se jako
+    nehlídaný (`strom net web` ho počítá) a agent jednou za sezení dostane radu psát adresu každé stránky přímo do
+    volání;
   - otázku člověku Codex z hooku nepřijme: kde by se strom ptal (víc požadavků na jeden web, než sezení smí), je
     volání odmítnuto;
   - samostatný běh (`strom run`) s Codexem bez osobních doplňků agenta (`agent.addons off`, výchozí) vypne jeho
@@ -183,11 +190,12 @@ stromu nevolá ([R12.5.1](#R12.5.1)).
   do volání (`tab.goto("https://…")`), po jedné stránce, a řadu stránek archivu neproklikává. Snímky uloží člověk,
   jen když prohlížeč k archivu nedosáhne, nebo když s ním strom nepočítá (hook nepotvrzený, plugin prohlížeče
   bez skillu nebo vypnutý, aplikace ChatGPT, samostatný běh bez osobních doplňků; [R9.6](R9-archives.md#R9.6)).
-- **Proč:** prohlížeč Codexu se ovládá kódem, ne adresou stránky. strom posoudí jen adresu, kterou v kódu vidí; kód
-  bez adresy proto neodmítá, jen ho zapíše.
-- **Ovládání:** Codex v terminálu ve složce výzkumu: **Review hooks** (`/hooks`) → hook **strom** → **Trust**.
+- **Proč:** prohlížeč Codexu se ovládá kódem, ne adresou stránky. strom posoudí jen adresu, kterou v kódu vidí nebo
+  kterou mu Codex po volání řekne.
+- **Ovládání:** Codex v terminálu ve složce výzkumu: **Review hooks** (`/hooks`) → hook **strom** → **Trust**; aplikace
+  ChatGPT: Nastavení › Hooks (nebo **Review hooks** u pole pro zprávu) → hook **strom** → **Trust**.
   Terminál: `strom doctor` (řádky **prohlížeč desktopových aplikací**, **hooky Codexu (prohlížeč)** a **prohlížeč
-  Codexu (terminál)**; při zvolené aplikaci ChatGPT se řádek hooků jmenuje **hooky Codexu (Codex v terminálu)**),
+  Codexu (terminál)**),
   `strom agents sync` (zapíše chybějící
   soubor hooku), `strom net web` (počet nehlídaných volání), `strom config set agent.addons on|off`.
 - **Platí od:** výzkum 1.27.0 (vypnutí prohlížeče a ovládání počítače v samostatném běhu); `agent.addons` od 1.14.0;
@@ -209,26 +217,31 @@ stromu nevolá ([R12.5.1](#R12.5.1)).
   které otevřou `strom run` a `strom chat` v terminálu ([R8.3](R8-reading-scans.md#R8.3)). Mimo sandbox běží jen
   příkazy čtenářů nad tímtéž výzkumem; úroveň Codexu se nemění. V aplikaci ChatGPT relé není: `strom read` vypíše
   příkaz pro terminál člověka.
+- **Od výzkumu 1.49.0:** přibyl hook po volání prohlížeče a Codex ho chce potvrdit zvlášť: `strom agents sync`, pak
+  `/hooks` → **Trust**. Do té doby platí hook před voláním dál, stránku po kliknutí ale strom nezná a agent pokračuje
+  jen přes adresy. `strom doctor` to řekne v řádku **hooky Codexu (prohlížeč)**.
 
+<!-- zdroj 1.49.0: research:c5cf1664 src/core/codexhook.ts (hlavička: K1.2 stránka po kroku neznámá, K1.3 jeden krok na volání archivu), src/core/codexcode.ts, src/commands/setup.ts codexhooks.after · assets/lang/cs.json ui.doc.codexhooks.after, .how · dirigent:spec/213 -->
 <!-- zdroj: research:8e0271ca src/core/codexhook.ts codexBrowserSkill (CODEX_BROWSER_PLUGINS chrome, browser; [plugins."…"] enabled v config.toml; plugins/cache/<marketplace>/<plugin>/<verze>/skills/*/SKILL.md; skill|no-skill|off; Codex 0.167.0 z aplikace ChatGPT: prázdné skills/), src/core/browserhelp.ts browserKept (trusted && skill), src/commands/setup.ts codexbrowser (jen trusted, ne chatgptApp; codex.browser.no-skill warn s strom doc R12.5, codex.browser.off ok; ui.doc.codexbrowser.*), src/brief/brief.ts browserRules · research:src/core/browserhelp.ts browserKept (KEPT_WHEN_CONFIRMED codex, codexHookState trusted, od v1.29.0 53dba68d; codexInChatgptApp od v1.30.0; STROM_ADDONS off od bfe05b33), browserState, agentBrowserAdvice (Codex: nástroj js, skript media save v kartě = práce přes strom, e3a84892) · src/agents/global.ts bod 8 (e3a84892) · src/agents/files.ts AGENTS.md bod 10 · src/commands/archives.ts net web --check (browserAdviceFor, browserKept) · src/commands/media.ts saveGate browserKept · src/commands/setup.ts doctor browserState · src/commands/session.ts STROM_ADDONS · research:src/agents/files.ts codexRules (allow strom; forbidden login, seal, connector add/remove, git; „read once the folder is trusted“), CODEX_HOOKS v AGENT_FILES · src/core/codexhook.ts (CODEX_BROWSER_TOOL mcp__node_repl__js, CODEX_HOOK_MATCHER, answerCodexEvent: codeUrls → answerChromeEvent navigate, >1 archiv deny, ask → deny, reachesBridge, loopback, page tool = poslední puštěný host, UNWATCHED + UNWATCHED_HINT jednou za sezení, computerUseOnly sky.* → nic; codexHookState trusted|modified|untrusted|disabled|off|folder|missing jen z config.toml) · src/commands/web.ts (unwatched v strom net web) · src/runners/codex.ts CODEX_CLEAN, codexBrowserOff · src/core/browserhelp.ts GUARDED_BROWSER_AGENTS = claude, codex (codex jen s potvrzeným hookem) · src/core/agentcli.ts cliMissing · src/core/apps.ts codex (Codex.app, ChatGPT.app) · assets/lang/cs.json ui.doc.codexhooks.*, ui.doc.codexhooks.missing (bez varování od commitu 9bd14e84), ui.doc.desktop.codex · CHANGELOG.cs.md 1.27.0, 1.29.0 · dirigent:prace/1106-vyzkum-062-codex/karta.md Výsledek · research:v1.30.0 src/core/codexhook.ts CODEX_HOOK_MATCHER ^mcp__[a-z0-9_]+_repl__js$, createBrowserTab; src/core/browserhelp.ts KEPT_WHEN_CONFIRMED, codexInChatgptApp -->
 
 <a id="R12.5.1"></a>
 ### R12.5.1 Prohlížeč aplikace ChatGPT
 
-Prohlížeč aplikace ChatGPT (Codex) běží přes cloud ChatGPT a žádný hook stromu nevolá: strom ho nehlídá a o webech
-rozhoduje dialog ChatGPT. U dialogu ChatGPT „cloudový prohlížeč“ k archivu s omezením ([R9.2](R9-archives.md#R9.2))
+Prohlížeč aplikace ChatGPT (Codex) hlídá strom stejnými hooky jako u Codexu v terminálu ([R12.5](#R12.5)), i po
+kliknutí, když aplikace pracuje ve složce výzkumu na tomto počítači a hooky stromu jsou v Codexu potvrzené. Potvrzení je
+jedno pro aplikaci i terminál. U dialogu ChatGPT „cloudový prohlížeč“ k archivu s omezením ([R9.2](R9-archives.md#R9.2))
 se volí **Zamítnout**; **Povolit přístup ke všem relevantním webům** se nevolí.
 
 - **Hranice:**
-  - prohlížeč aplikace ChatGPT strom nehlídá ani nezapisuje, ať je hook stromu v Codexu potvrzený, nebo ne;
-  - Codex v terminálu zůstává hlídaný, jakmile je hook stromu v Codexu potvrzený ([R12.5](#R12.5)).
-- **Proč:** strom posoudí jen volání, které mu agent ukáže hookem; prohlížeč v cloudu ChatGPT žádný hook nevolá.
-  Na Macu 8. 11. 2026 (výzkum 1.29.0) se v aplikaci ChatGPT hook stromu při práci s prohlížečem nespustil ani
-  jednou.
-- **Ovládání:** terminál: `strom doctor` (řádek **aplikace ChatGPT** jako varování: „prohlížeč strom nehlídá (běží
-  přes cloud ChatGPT), o webech rozhoduje dialog ChatGPT“, s radou k dialogu), `strom setup` (řekne to jednou, když
-  se zvolí aplikace ChatGPT).
-- **Platí od:** výzkum 1.30.0
+  - konverzaci v cloudu ChatGPT nebo v jiné složce strom nehlídá ani nezapisuje;
+  - snímky archivu se v aplikaci ChatGPT ukládají ručně ([R9.6](R9-archives.md#R9.6)); strom je přes její prohlížeč
+    neukládá.
+- **Proč:** strom posoudí jen volání, které mu agent ukáže hookem. Konverzace v cloudu ChatGPT žádný hook nevolá.
+- **Ovládání:** potvrzení hooků: [R12.5](#R12.5). Terminál: `strom doctor` (řádek **aplikace ChatGPT**, varování, dokud
+  hooky nejsou potvrzené, s radou k dialogu), `strom setup` (řekne to, když se zvolí aplikace ChatGPT).
+- **Platí od:** výzkum 1.49.0; výzkum 1.30.0 až 1.48.0 uváděl prohlížeč aplikace ChatGPT jako nehlídaný
+
+<!-- zdroj 1.49.0: research:c5cf1664 src/core/codexhook.ts (živě 30. 12. 2026), src/core/browserhelp.ts notKept, codexInChatgptApp, src/commands/setup.ts chatgptapp (ok jen s oběma hooky trusted) · assets/lang/cs.json ui.doc.chatgptapp.browser · dirigent:spec/213 K1.5, P2 -->
 
 <!-- zdroj: research:v1.30.0 (33ac2e38) src/core/browserhelp.ts codexInChatgptApp, browserKept · assets/lang/cs.json ui.doc.chatgptapp, ui.doc.chatgptapp.browser, ui.doc.chatgptapp.advice, ui.setup.chatgpt, ui.doc.desktop.codex · test/cli/browser-advice.test.ts · CHANGELOG.cs.md 1.30.0 · dirigent:spec/062 P6 · dirigent:test/vysledek-062-u4-codex.md (ChatGPT.app 26.1021 a 26.1103: hook-calls.log prázdný) -->
 

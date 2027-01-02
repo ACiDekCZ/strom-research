@@ -43,6 +43,40 @@ storage; the backups in the app lie in the same storage and disappear with it.
 
 <!-- zdroj: app:src/storage.ts strom-db · src/ui/file-copy-ui.ts · strings.ts fileCopy.title, intro, statePersistent, stateNotPersistent, statePrivate, backupsNote, save, quickHint, saveEncryptedBtn, details, settingLabel · materials.whereApp · S1.8 · 3.33.0: app:src/ui/encryption-ui.ts:1357 (exportQuick: záloha bez bloku ochrany) · dirigent:spec/151 K3.1 -->
 
+<a id="S8.1.1"></a>
+### S8.1.1 The saved tree is missing or damaged
+
+When a tree from the list is not in the browser or cannot be read, the app says so and does not open an empty tree in
+its place. Nothing overwrites what is saved by itself.
+
+| Window | What happened |
+|---|---|
+| **The saved tree is missing** | the tree is in the list, but its data are not in the browser |
+| **The saved tree is damaged** | the data are in the browser, but cannot be read as a tree; they stay as they are |
+
+- **What the window offers:** when the browser has a backup, **Show backups**. Without one it says: "This browser has
+  no backup of the tree. The tree can be imported again from an exported file."
+- **Restoring a backup** asks first. It takes the place of the missing or damaged tree, removes what is left of it,
+  and cannot be undone. When the write fails, what was saved stays.
+- **Limits:**
+  - an attempt to save ends with "Nothing was saved: the saved tree is missing or damaged, and nothing is written over
+    it.";
+  - no backup is made of such a tree and nothing is merged into it;
+  - a new tree with nothing written in it yet is not a missing one.
+- **The copy of a file** ([A9.9.5](A9-using-the-app.md#A9.9.5)): when the copy of the tree from an opened file is
+  missing or damaged, the tree from the file stays shown. The window offers **Start again from the file…** (over
+  a damaged copy it asks first) and **Show backups**.
+- **Controls:** the window by itself after the tree is opened; **Show backups**.
+- **Since:** app 3.44.0
+- **Saving what is left:** of a large tree, which the browser stores in parts, at least a part can often be read. The window
+  then says "… of … people can still be read" and offers **Save what is left as a new tree**. The new tree is called
+  "<name> – recovered" and opens; the damaged one stays as it is, even when the saving fails. In place of a lost parent or
+  partner it has "?". When the base of the tree is lost, only people and unions without citations of sources stay. An
+  encrypted tree wants its password first.
+
+<!-- zdroj: app:195686617, 4a270a045 src/tree-salvage.ts · strings.ts saveRemains, remainsName -->
+<!-- zdroj: app:0840ac65f (uložený strom chybí nebo je poškozený; okno, zálohy, obnovení bez kroku zpět, kopie souboru) -->
+
 <a id="S8.2"></a>
 ## S8.2 What is in the research and in the Strom archive
 
@@ -99,7 +133,8 @@ places in the tree ([R11.5.1](R11-material-from-the-user.md#R11.5.1)).
     but **Edit crop** works only inside the portrait's square ([A12.3](A12-portrait-and-couple-photo.md#A12.3));
   - the research up to 1.34 does not hold the tree's files: portraits, couples' photos and attachments are only in the
     app and loading from the research keeps them in the tree ([A12.8](A12-portrait-and-couple-photo.md#A12.8));
-  - only on a computer and only with the research's bridge.
+  - only with the research's bridge; originals from a device from app 3.44.0 with research 1.49.0
+    ([S5.12](S5-phone.md#S5.12)).
 - **Controls:** app: writing the tree (**Send**, [S2](S2-edits-from-the-app.md)); **Research for this tree → Send
   original files**.
 - **Since:** app 3.30.0, research 1.35.0
@@ -194,7 +229,12 @@ downloaded from the archive again, the family's photos and originals cannot.
   - only a person at the computer removes a family tree, not the agent.
 - **Controls:** terminal: `strom pack [--all-images]`, `strom unpack "<file>"`, `strom trees remove`.
 - **Since:** research 1.35.0
+- **From research 1.49.0:** a pack can also be unpacked on a computer where the research once was, when it was worked on
+  elsewhere meanwhile. Before the question `strom unpack` says that another computer sealed the pack last, when the
+  research was last worked on here and how many writes were added elsewhere. It is taken over in the form in which it
+  came; only a person at the computer decides ([R14.1](R14-seal-and-integrity.md#R14.1)).
 
+<!-- zdroj 1.49.0: research:36e684c9 · cs.json ui.unpack.elsewhere, ui.unpack.ask -->
 <!-- zdroj: research:31def74a src/commands/pack.ts (ui.pack.images, ui.pack.family, ui.pack.batches, pack.too-large), src/core/pack.ts (bez ZIP64), src/core/zip.ts ZIP_MAX_FILES=0xffff · src/commands/trees.ts:271-287 (záloha výchozí ano, skeny ano jen se zálohou, rodinné ne, název), ui.remove.images.folder · research:771d8af0 (zmenšené kopie v balíku) · assets/lang/cs.json ui.pack.*, ui.remove.*, ui.error.pack.too-large · ui.pack.batches, ui.unpack.batches (v1.35.0) · trees remove: strom pack --all-images · e6bbfb40 ui.pack.which, ui.remove.backup (1.36.0 jen texty) -->
 
 <a id="S8.7"></a>

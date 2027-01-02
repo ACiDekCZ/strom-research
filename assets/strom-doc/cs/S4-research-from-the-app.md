@@ -717,7 +717,12 @@ fronta zůstává ve výzkumu.
   ([S4.2.5](#S4.2.5)); hledání najde úkol i podle místa ve frontě ([S4.2.1](#S4.2.1)). Agenta, model a důkladnost
   pro jeden běh nabízí okno **Pracovat na frontě** ([S4.2.3](#S4.2.3)); řádek vlastního běhu linie a věta filtru
   linie říkají agenta i model.
+- **Od aplikace 3.44.0 (výzkum 1.49.0):** odložený úkol, který strom zkusí znovu sám, říká proč a kdy (neuložené snímky,
+  nepřipojený prohlížeč, archiv, který neodpovídá; [R6.7.5](R6-awaiting-action.md#R6.7.5)). U neuložených snímků je
+  tlačítko **Uložit ručně**: otevře totéž okno jako úkol čekající na snímky ([S4.4.7](#S4.4.7)) a po uložení je úkol zase
+  ve frontě.
 
+<!-- zdroj 3.44.0: app:ee3dfac70, 5c16e678a, 79e621d18 src/research-holds.ts laterText · strings.ts live.laterByHand -->
 <!-- zdroj: app:a85c48b3 src/ui/research-offline-ui.ts changeTaskState, taskStateRefusedText (queue.doing, queue.state, queue.none, queue.permission), taskStateOffered · src/research-directions-write.ts QUEUE_STATE_FEATURE · strings.ts live.taskStateToast, taskStateDoing, taskStateWas, taskStatePermission, dirUndo · research:fd3172b6 src/core/live.ts queueWrite {do: park|drop|wake} · dirigent:spec/157 K1.4 -->
 <!-- zdroj: app:v3.21.2 src/ui/research-ui.ts:308 queueNoteText, :3373 appendQueueSection · research-overview-ui.ts:311 (20) · strings.ts research.queue, research.park/drop/wake, research.queueMore, research.queueOffLast, research.queueOffNever, research.queueHelps · HEAD src/research-queue-pages.ts:19 QUEUE_PAGE, :28 QUEUE_ROWS_CAP · src/ui/research-ui.ts:3884 taskDoNext/taskDoLast · strings.ts live.taskDoing, live.queueLoadMore, live.queueCapNote, live.branchQueueChip, live.branchQueueChipClear · 3.27.0: app 2ee3718d (queue[].kind ze /status i ze stránek fronty, jiná hodnota zahozena) strings.ts live.queueKind · research 5f48cdaf src/core/queue.ts RUN_TURNS, runOrder (most /status queue[], GET /queue, menu před strom run), kind story|history · 3.28.0: app 4ad34832 src/ui/research-ui.ts appendQueueSection (counted: queueTitleCount místo summary, když je pole nebo akce záhlaví) · spec 052 · 3.31.0 spec 127: app:f89b5166 src/research-holds.ts heldByText, archiveHeldText, queueHoldText (linie vynechána), src/ui/research-ui.ts queueHoldNote · strings.ts live.heldByTask, archiveHeld, archiveHolderOther, archiveHolderFetch, archiveHolderOwn, archiveHolderSession, archiveHeldWaiting · app:docs/ZADANI_VYZKUM_rezervace.md Odpověď aplikace -->
 
@@ -983,7 +988,13 @@ se linie jen čtou; každá změna se potvrzuje v terminálu výzkumu.
 - **Od aplikace 3.33.0 s výzkumem 1.38.0:** když výzkum u čekajících položek říká jejich linii, je počet v řádku
   linie odkaz („2 čeká na vyřízení ›“, i v úzkém okně a na telefonu). Otevře **Čeká na vyřízení** zúžené na tu linii
   ([S4.4](#S4.4)). Bez položek té linie, nebo se starším výzkumem, je počet text jako dřív.
+- **S výzkumem 1.49.0:** počet úkolů linie potomků a otázky je nižší: linie bere jen úkoly svých osob a z úkolů
+  o domech, knihách, pramenech a místech ty, které jim slouží ([R2.1.3](R2-lines-and-queue.md#R2.1.3)). U linie potomků
+  přibývají hledání, která výzkum navrhl sám ([R2.1.6](R2-lines-and-queue.md#R2.1.6)).
+- **Od aplikace 3.44.0:** s výzkumem 1.49.0 má linie pole **Vlastní poznámka**: „Jen pro člověka: agent ji nedostane
+  a zůstává ve výzkumu.“ ([R2.1.7](R2-lines-and-queue.md#R2.1.7)). **Zpět** její změnu vrátí.
 
+<!-- zdroj 3.44.0: app:a1fc646c7 · research:3820c7df -->
 <!-- zdroj: app:e4360924 src/ui/research-directions-ui.ts directionWaitingEl (scopedWaiting kind line → odkaz dirWaitingOpen, jinak dirWaiting), openWaitingScope · src/research-waiting.ts WaitingScope, scopedWaiting (w.research) · strings.ts live.dirWaitingOpen, dirWaiting · research:1bc0d87c src/core/waiting.ts (research u položky) -->
 <!-- zdroj: app:v3.21.2 src/ui/research-directions-ui.ts:156 linesMulti, :350-353 appendOverviewDirections, :385 canDo, :528 dirWork · strings.ts live.dirTitle, live.dirOutside, live.dirInactive, live.dirWork · research:v1.25.2 assets/lang/cs.json ui.link.what.direction.pause/done/resume · 3.22.0: research-directions-ui.ts:703 dirEnded, :852 dirNow, :878 dirFoundIn, :720 sheet; strings.ts live.dirLimitGen, dirLimitBefore, dirFound* -->
 
@@ -1545,7 +1556,8 @@ do výzkumu, takže platí stejně jako v terminálu.
   - Escape nebo **Zrušit** náhled zavře bez zápisu; během „Ukládá se do výzkumu…“ jsou tlačítka nedostupná;
   - od výzkumu 1.42.0 ukáže skupina po volbě, opravě i vrácení opravy hned nový stav (volbu, počet úkolů
     s opačným způsobem stažení, **Vrátit opravu**), nikdy stav z doby před zápisem;
-  - jen na počítači s výzkumem: zařízení přepínač ani opravu nemá.
+  - jen na počítači s výzkumem: zařízení přepínač ani opravu nemá. Odložený soubor knihy jde od aplikace 3.44.0
+    (výzkum 1.49.0) vyřídit i ze zařízení.
 - **Hranice:** jen s výzkumem, který knihy posílá; ne u Archivu Stromu ani u výzkumu, který čeká na agenta. Když se
   výzkum mezitím přepne na Archiv Stromu, skupina zmizí. **Celá kniha ke stažení** jen s výzkumem, který přepínač
   zná; jinak se nic nového neukáže.
@@ -2446,8 +2458,9 @@ Každé místo má stav vlastních dějin: **Dějiny místa:** **nehledané**, *
 ### S4.8.7 Zařízení, archiv, neběžící nebo starší výzkum
 
 - **Hranice:**
-  - na zařízení jde skrývat, mazat, obnovovat a měnit pořadí úkolů; **Naplánovat**, **Hledání** a **Dějiny míst
-    samy** jen na počítači („Naplánovat jde jen na počítači s výzkumem.“, [S5.12](S5-phone.md#S5.12));
+  - na zařízení jde skrývat, mazat, obnovovat a měnit pořadí úkolů, od aplikace 3.44.0 (výzkum 1.49.0) i vyhledat
+    dějiny místa a **Naplánovat**; **Hledání** a **Dějiny míst samy** jen na počítači (do té doby i **Naplánovat**:
+    „Naplánovat jde jen na počítači s výzkumem.“, [S5.12](S5-phone.md#S5.12));
   - výzkum jako archiv: „Výzkum je archiv: dějiny se v něm nehledají ani neplánují. Skrývat a mazat jde.“;
   - výzkum bez připojeného agenta: „Plánovat jde, až bude agent připojený.“; skrývat a mazat jde;
   - výzkum neběží: okno ukáže poslední známý stav („Stav z …“) se značkou **Výzkum vypnutý · Zapnout**
@@ -2579,8 +2592,9 @@ přiložené materiály a větu, kam úkol ve frontě přijde.
   v terminálu).“ **Vrátit změny** je pak vypnuté; napůl se nevrací nic. Osobu, kterou strom zná, jmenuje změna
   jménem, jak ho strom ukazuje, ne číslem výzkumu; osoba, kterou strom nezná, zůstane číslem.
 - **Hranice:**
-  - jen skončený úkol, který ještě vrácený nebyl, a jen na počítači s výzkumem (na zařízení: „Vrátit jde na počítači
-    s výzkumem.“); když výzkum neběží, je tlačítko šedé („Vrátit změny úkolu jde, když výzkum běží.“);
+  - jen skončený úkol, který ještě vrácený nebyl, na počítači s výzkumem, od aplikace 3.44.0 (výzkum 1.49.0)
+    i na zařízení (dřív tam „Vrátit jde na počítači s výzkumem.“); když výzkum neběží, je tlačítko šedé
+    („Vrátit změny úkolu jde, když výzkum běží.“);
   - vrácení vrácení aplikace nenabízí; jde v terminálu `strom history back <head>` ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
   - úkol, který ještě nezačal, nic nezapsal: stačí ho vyřadit z fronty.
 - **Ovládání:** aplikace: **Co úkol změnil** → **Vrátit změny úkolu…**. Terminál: `strom task undo T…`, `--yes`.
@@ -2592,12 +2606,15 @@ přiložené materiály a větu, kam úkol ve frontě přijde.
 <a id="S4.9.5"></a>
 ### S4.9.5 Úkol pro agenta na zařízení
 
-Na telefonu a dalším spárovaném zařízení se úkoly pro agenta jen čtou: štítky u materiálů, řádky ve **Frontě**,
-**Hotové úkoly pro agenta** a přehled **Co úkol změnil**. Zadat úkol ani vrátit jeho změny tam nejde; most to
-zařízení odmítne.
+Na telefonu a dalším spárovaném zařízení jde úkoly pro agenta číst (štítky u materiálů, řádky ve **Frontě**, **Hotové
+úkoly pro agenta**, přehled **Co úkol změnil**), zadat a vrátit jejich změny ([S4.9.4](#S4.9.4)). Zadaný úkol se jen
+zařadí do fronty; agenta nespustí.
 
-- **Ovládání:** zařízení: **Fronta**, **Materiály**, **Zobrazit změny**
-- **Platí od:** aplikace 3.37.0, výzkum 1.42.0
+- **Hranice:** do aplikace 3.43.0 a výzkumu 1.48.0 se úkoly na zařízení jen čtou.
+- **Ovládání:** zařízení: **Fronta**, **Materiály**, **Zobrazit změny**, **Vrátit změny úkolu…**
+- **Platí od:** aplikace 3.37.0, výzkum 1.42.0; zadání a vrácení od aplikace 3.44.0 s výzkumem 1.49.0
+
+<!-- zdroj 1.49.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS agent-task: tasks.add, agent-task-undo: tasks.undo · research:5d3b09fe src/core/device-allow.ts · dirigent:spec/157 U7 -->
 
 <!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskReadOn (i na zařízení, ne viewMode), agentTaskGate (researchDeviceAllows agent-task), undoPhone · research:7520279b, 5ab372d2 (GET /tasks… zařízení, POST /tasks a /undo jen počítač, device.computer-only) · dirigent:spec/173 K1.7, spec 157 -->
 

@@ -167,7 +167,11 @@ Każdy wynik na zewnątrz oferuje te same tryby w tej samej kolejności.
 - **Od aplikacji 3.40.0:** ramka na obrazie, która wskazuje chronioną żyjącą osobę, w wyniku z ochroną osób żyjących
   nie odsyła do tej osoby; przy **Pomiń żyjących** i przy osobie spoza wycinka wynik pomija ramkę i propozycję ramki
   w całości.
+- **Od aplikacji 3.44.0:** pełne imię i nazwisko chronionej osoby żyjącej skraca się także w miejscach, adresach
+  i nazwach domów oraz w notatkach, w wieku i w dacie zapisanej słowami. Prawdziwe daty zostają. Gdy udostępniony plik
+  wróci, niezmienione miejsce i tekst mają w drzewie znów pierwotną postać ([A8.5.3](A8-merging-trees.md#A8.5.3)).
 
+<!-- zdroj 3.44.0: app:2d3e948da, be8e97bfc · tester B078 -->
 <!-- zdroj 3.40.0: app:7e1a49d3 src/privacy.ts protectPhotoRegions (regions personId/suggestPersonId; omit a řez vynechá rámeček) · 9b0790db src/output-privacy.ts cutLivingIds, protectForOutput s whole, značka soukromí GEDCOMu · CHANGELOG.cs.md 3.40.0 „Drobné opravy“ -->
 <!-- zdroj 3.39.0: app:c4cc991c src/privacy.ts, src/output-privacy.ts (personNotes jako vlastní poznámky osoby ve všech výstupech; poznámka upozornění jmenuje žijící jako výstup; bez poznámek i poznámky seznamů) · src/gift-alerts.ts · dirigent:spec/189 K1.6 -->
 <!-- zdroj: app:61f9b492 src/privacy.ts PRIVACY_ORDER, privacyModeLabel, stripDetails, stripPartnershipDetails, applyLivingPrivacy (merges, house name, keepDeceasedSources) · fe52bfb2 applyOutputPrivacy (keepDeceasedSources: true všude) · src/ui/privacy-block.ts privacyBlockHtml, privacyDescText · strings.ts privacy.label, modeFull, modeInitials, modeMinimal, modeAnonymous, short, desc.*, deceasedStay, livingPerson · app:24f94c3e nápověda bloku a řádku Nastavení → S11 · dirigent:spec/151 K1.2, K1.4, Mimo rozsah (vyprávění) -->

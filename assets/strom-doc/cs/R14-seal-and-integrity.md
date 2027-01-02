@@ -42,7 +42,10 @@ Co `strom verify` najde, určuje, kterou cestou se jde dál. Každou z nich spou
   - git ve výzkumu nespustí žádný hook, hlídač souborů (fsmonitor) ani program pro podpis z `.git` výzkumu. Výzkum,
     jehož nastavení gitu by spustilo program nebo četlo jiný soubor, strom odmítne dřív, než git spustí, s cestou
     k souboru a příkazem, kterým se nastavení odebere (`.git` výzkumu může zapsat sandbox agenta).
+- **Od výzkumu 1.49.0:** výzkum jde stěhovat opakovaně. Po převzetí na druhém, třetím i dalším počítači projde úplnou
+  kontrolou a starší převzetí se nehlásí jako chyba; změna mimo strom se hlásí dál.
 
+<!-- zdroj 1.49.0: research:8d1fd88f, 76f51541 -->
 <!-- zdroj: research:efd3e123 src/core/git.ts (zámek indexu: 10 min, nikdo nepracuje; zápis znovu, zapečetěná práce commitnuta), src/commands/checks.ts repair (nejdřív jen zámek) · research:02097734 src/core/git.ts unsafeGitSettings, refuseUnsafeGit (git.unsafe-settings, hint git config --file … --unset-all), bez hooků, fsmonitor a podpisu -->
 
 <!-- zdroj: research:39c56a89 src/core/accept.ts ACCEPT_HINT, acceptWay (jen bez .git nebo s git.damaged; čitelná historie → nic, strom repair vrátí logy), GIT_DAMAGED, guardOrDamaged · src/commands/checks.ts check a verify (acceptWay nad verifyFull) · src/core/integrity.ts assertIntact, gitDamagedError (tree.git-damaged) · cs.json ui.check.accept.hint, ui.error.tree.git-damaged(.hint) · strom help repair, strom help seal adopt · CHANGELOG.cs.md 1.30.1 -->
@@ -199,3 +202,33 @@ Co `strom repair` odebral nebo přepsal, vrátí `strom repair undo` z jeho kopi
 - **Platí od:** výzkum 1.31.0; vrací i kopie z `strom repair` výzkumu 1.30
 
 <!-- zdroj: research:0c6f2205 src/commands/checks.ts repair undo (agentMay bez razítka; !interactive → ui.repair.undo.person, exit 4; liveRunning → repair.undo-bridge; liveWorkers/runsAtWork → repair.undo-busy; requireHuman; confirm(ui.repair.undo.ask, false); po applyUndo verifyFull), undoSaid · src/core/repair.ts quarantines (od nejnovější), puttable, planUndo (back: chybí, nebo přepsaný a beze změny podle repair.json; kept; same; left), applyUndo (repair.undo-changed, repair.undo-unsealed, op repair.undo, tree.commit) · cs.json ui.help.cmd.repair.undo, ui.repair.undo.*, ui.error.repair.undo-* · strom help repair undo · CHANGELOG.cs.md 1.31.0 („i po opravě z verze 1.30“) -->
+
+<a id="R14.4"></a>
+## R14.4 Přerušený zápis velkého rodokmenu
+
+Když zápis velkého rodokmenu do výzkumu skončí v půli (vypnutý počítač, ukončený program), nezůstane z něj ve výzkumu
+polovina. Další příkaz, který do výzkumu zapisuje, ho nejdřív celý vrátí.
+
+- **Kterých zápisů se týká:** `strom sync <soubor> --apply`, převzetí stromu z aplikace a data poslaná aplikací.
+- **Hlídá kód:**
+  - po vrácení strom řekne „Zápis, který skončil v půli (…), se vrátil: nic z něj nezůstalo, vše ostatní je beze změny.“
+    a u souboru přidá příkaz, kterým zápis zopakovat. Nikdo se tak nezaloží dvakrát;
+  - `strom status` a `strom doctor` ukážou, že se právě zapisuje, nebo že zápis skončil v půli a vrátí ho další příkaz;
+  - když na části zápisu už stojí pozdější práce, nevrátí se nic a strom to řekne. Před novým zápisem téhož souboru pak
+    poslouží `strom check` a `strom recent`.
+- **Když vrátit nejde:** příkaz skončí větou „předchozí velký zápis skončil v půli a nepodařilo se ho vrátit: nic se
+  nezapsalo“ a podle příčiny poradí:
+
+  | Příčina | Co pomůže |
+  |---|---|
+  | historii (git) výzkumu teď nejde přečíst | `strom doctor`; jakmile přečíst půjde, zápis vrátí další příkaz |
+  | historie nevydá předchozí obsah některých záznamů | vrátit složku `.git` ze zálohy; zápis pak vrátí další příkaz |
+  | poznámka o zápisu je poškozená | `strom repair`, potom `strom check` |
+  | poznámku zapsala novější verze stromu | `strom update` |
+
+  Kde první cesta nevede k cíli, nechá `strom repair` záznamy tak, jak jsou, a výzkum jde znovu zapisovat.
+- **Ovládání:** terminál: `strom status`, `strom doctor`, `strom repair`. Aplikace Strom u takového výzkumu řekne, že nový
+  zápis nezačal, a odkáže na `strom status`.
+- **Platí od:** výzkum 1.49.0
+
+<!-- zdroj: research:3dad273e, b5262537 src/core/unfinished.ts (takeBack, heldError sync.unfinished), src/cli/takenback.ts · cs.json ui.cut.*, ui.error.sync.unfinished* · app:c44d241ac -->
