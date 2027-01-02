@@ -22,7 +22,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import type { Env } from "./paths.ts";
 import { Settings } from "./config.ts";
-import { knownTreesIn, Tree, type KnownTree } from "./tree.ts";
+import { knownTreesIn, Tree, TREE_FILE, type KnownTree } from "./tree.ts";
 import { actsAsArchive, stateOf } from "./state.ts";
 import { errorSaid, pathless } from "./errorsaid.ts";
 import { diskFullSaid, errorText, forApp, langOf, refusal, stromBy } from "./receive.ts";
@@ -574,12 +574,37 @@ export function deviceTrees(env: Env): { known: KnownTree[]; said: TreeSaid[] } 
   return { known, said };
 }
 
+/** How long the list of the researches is told again without opening each: what none of their files says (an agent installed, one at work) is seen after it. */
+const TREES_KEEP_MS = 20_000;
+
+const treesKept = new WeakMap<Env, { mark: string; at: number; said: TreeSaid[] }>();
+
+/** deviceTrees(env).said for what is asked often (/status, the streams): made again once a research is new, gone or its strom.json another, or after TREES_KEEP_MS. Undefined: the folder of the researches cannot be read now. */
+function treesSaid(env: Env, now = Date.now()): TreeSaid[] | undefined {
+  try {
+    const mark = JSON.stringify(
+      treesHere(env).known.map((t) => {
+        const st = fs.statSync(path.join(t.root, TREE_FILE), { throwIfNoEntry: false });
+        return [t.root, t.id, t.name, t.mode, st?.mtimeMs, st?.size];
+      }),
+    );
+    const kept = treesKept.get(env);
+    if (kept?.mark === mark && now >= kept.at && now - kept.at < TREES_KEEP_MS) return kept.said;
+    const { said } = deviceTrees(env);
+    treesKept.set(env, { mark, at: now, said });
+    return said;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * /status as a device is told it: nothing of the computer — where its research and folders are, the agent's work and
  * runs, the settings of the books, the browser, the links strom-research:// —, and the device itself with what it may
  * do there (deviceActions; `host`: the Host it asks by, `local`: `<name>.local:<port>` or null) and how many other
  * devices are connected now (`others`: the rows seen within DEVICE_CONNECTED_MS, its own row — itself and the icons of
- * its home screen — aside; nothing else of them).
+ * its home screen — aside; nothing else of them), and the researches it may open now (`trees`, as the answer of its
+ * pairing: one founded since is there, one gone is not; absent: they cannot be told now).
  */
 export function statusForDevice(status: Record<string, unknown>, device: Pick<Device, "id" | "name" | "kind" | "of">, opts: { root: string; env: Env; host?: string; local?: string | null; now?: number }): Record<string, unknown> {
   const { work: _w, agents: _a, path: _p, treesRoot: _t, links: _l, linkScheme: _s, browser: _b, ...rest } = status;
@@ -599,7 +624,8 @@ export function statusForDevice(status: Record<string, unknown>, device: Pick<De
   } catch {
     // a research this strom cannot open: nothing of the agent
   }
-  return { ...scrubbed, device: { id: device.id, name: device.name, kind: device.kind, actions: deviceActions(device, { ...(opts.host ? { host: opts.host } : {}), local: opts.local ?? null, research, agentBridge: agentByBridge(opts.env) }), others } };
+  const trees = treesSaid(opts.env);
+  return { ...scrubbed, device: { id: device.id, name: device.name, kind: device.kind, actions: deviceActions(device, { ...(opts.host ? { host: opts.host } : {}), local: opts.local ?? null, research, agentBridge: agentByBridge(opts.env) }), others, ...(trees ? { trees } : {}) } };
 }
 
 /** An answer about the archives (spec 206 §9.1) without what the computer alone is told, once more after the bridge: which may be signed for, the request that waits, a file of its settings. */
@@ -759,6 +785,9 @@ const DEVICE_EVENTS: ReadonlySet<string> = new Set(["hello", "change", "read", "
 /** An event of the bridge longer than this ends the stream (the bridge's own on the loopback: never one of a device). */
 const EVENT_BLOCK_MAX = 64 * 1024 * 1024;
 
+/** How often the researches of the computer are looked at for the streams followed. */
+const TREES_LOOK_MS = 5000;
+
 /** How often a stream of events says `: ping` (STROM_DEVICE_PING_MS in a test: testHooks — never elsewhere). */
 function pingMs(env: Env): number {
   const asked = Number(env.STROM_DEVICE_PING_MS);
@@ -774,6 +803,10 @@ interface EventStream {
   open: boolean;
   pinged: number;
   res: http.ServerResponse;
+  /** The researches it was told last (device.trees of its hello). */
+  trees?: string;
+  /** The researches are others than it was told: /status asked of its bridge, told as its hello again. */
+  renew(): void;
   /** Told it is unpaired (sealed, as its last event) and closed. */
   unpaired(): void;
   end(why: string): void;
@@ -1894,6 +1927,13 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     let seq = 0;
     let ended = false;
     let upstream: http.ClientRequest | undefined;
+    let upstreamAt: { port: number; token: string } | undefined;
+    let renewing = false;
+    const hello = (status: Record<string, unknown>) => {
+      const said = statusForDevice(status, device, at);
+      stream.trees = JSON.stringify((said.device as { trees?: unknown }).trees) ?? "";
+      send("hello", said);
+    };
     const send = (event: string, data: unknown) => {
       if (ended || !stream.open) return;
       res.write(`data: ${JSON.stringify(sealEvent(key, device.id, n, seq++, { event, data }))}\n\n`);
@@ -1904,6 +1944,19 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       open: false,
       pinged: Date.now(),
       res,
+      renew() {
+        if (ended || renewing || !upstreamAt) return;
+        renewing = true;
+        // (?poll=1: asked by the gateway itself, never what keeps the bridge running)
+        carry(upstreamAt, { m: "GET", p: "status", tree: tree.id, q: { poll: "1" }, ...(app ? { h: { "X-Strom-App-Version": app } } : {}) }, undefined, device)
+          .then((got) => {
+            // (busy, ending: looked at again the next time; unpaired meanwhile: nothing more is told to it)
+            const status = got.status === 200 ? parseJson(got.body) : undefined;
+            if (status && typeof status === "object" && !Array.isArray(status) && deviceById(env, device.id)?.key === device.key) hello(status as Record<string, unknown>);
+          })
+          .catch((e: unknown) => note(`the researches not told to the device ${device.id}: ${(e as Error).message}`))
+          .finally(() => (renewing = false));
+      },
       unpaired() {
         if (!stream.open) return stream.end("unpaired");
         send("device", { type: "device", what: "unpaired", id: row, at: new Date().toISOString() });
@@ -1946,7 +1999,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
         const status = parsed as Record<string, unknown>;
         if (typeof status.linkScheme === "string") scheme = status.linkScheme;
-        return send(event, statusForDevice(status, device, at));
+        return hello(status);
       }
       send(event, scrub(parsed, prefixes, scheme));
     };
@@ -1954,6 +2007,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       const bridge = await bridgeOf(tree.root, device.id).catch(() => undefined);
       if (ended) return;
       if (!bridge) return stream.end("the research's bridge did not start");
+      upstreamAt = bridge;
       const headers: Record<string, string> = { Origin: appOrigin(env), "X-Strom-Device": device.id, Accept: "text/event-stream" };
       if (app) headers["X-Strom-App-Version"] = app;
       upstream = http.request({ host: "127.0.0.1", port: bridge.port, method: "GET", path: `/${bridge.token}/events`, headers, agent: false }, (got) => {
@@ -1988,7 +2042,12 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     })().catch((e: unknown) => stream.end(`failed: ${(e as Error).message}`));
   };
 
-  /** Each tick: the streams of a device unpaired (or moved: another key) told so and closed; off: all closed; a ping due. */
+  /**
+   * Each tick: the streams of a device unpaired (or moved: another key) told so and closed; off: all closed; a ping due.
+   * Every TREES_LOOK_MS the researches of the computer looked at: a stream told others gets its hello again — nothing of
+   * another research is an event of the bridge it follows.
+   */
+  let treesAt = 0;
   const tickStreams = (on: boolean) => {
     if (!streams.size) return;
     if (!on) {
@@ -1997,6 +2056,10 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     }
     const now = Date.now();
     const ping = pingMs(env);
+    const look = now - treesAt >= TREES_LOOK_MS || now < treesAt;
+    if (look) treesAt = now;
+    const list = look ? treesSaid(env, now) : undefined;
+    const trees = list ? JSON.stringify(list) : undefined;
     for (const s of [...streams]) {
       const still = deviceById(env, s.device.id);
       if (!still || still.key !== s.device.key) {
@@ -2009,6 +2072,8 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
         // (a device following its events is connected: seen, written at most once a minute)
         sawDevice(env, still);
       }
+      // (before its first hello: that one says them)
+      if (s.open && trees !== undefined && s.trees !== undefined && s.trees !== trees) s.renew();
     }
   };
 

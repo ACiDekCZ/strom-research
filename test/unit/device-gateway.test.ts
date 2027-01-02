@@ -159,7 +159,7 @@ test("/status as a device is told it: no folder of the computer, no agent's work
     for (const k of ["path", "treesRoot", "work", "agents", "links", "linkScheme", "browser"]) assert.ok(!(k in out), k);
     assert.ok(!text.includes(home), text);
     assert.doesNotMatch(text, /strom-research(-beta)?:/);
-    assert.deepEqual(out.device, { id: "dv_aaaaaaaaaaaaaaaa", name: "Telefon Lhotáků", kind: "phone", actions: ["device.rename", "device.unpair", "device.home", "conflict.decide", "conflict.claims", "conflict.apply", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "waiting.answer.whole", "sync.undo", "media.put", "agent.bridge", ...ANYWHERE], others: 0 });
+    assert.deepEqual(out.device, { id: "dv_aaaaaaaaaaaaaaaa", name: "Telefon Lhotáků", kind: "phone", actions: ["device.rename", "device.unpair", "device.home", "conflict.decide", "conflict.claims", "conflict.apply", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "waiting.answer.whole", "sync.undo", "media.put", "agent.bridge", ...ANYWHERE], others: 0, trees: [] });
     assert.deepEqual(out.books, { list: [{ title: "Matrika Lhota" }] });
     assert.deepEqual(out.said, ["čisté"]);
     assert.deepEqual((out.waiting as any[]).map((w) => [w.id, w.text, w.note]), [["T0001", "Napsat archivu v Lhotě", undefined], ["T0002", undefined, "Лхота — обычный текст"]]);

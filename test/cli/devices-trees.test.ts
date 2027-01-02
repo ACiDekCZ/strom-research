@@ -54,3 +54,65 @@ test("a strom.json that cannot be read: a device goes on with the other research
     assert.deepEqual([own.status, own.body.code], [500, "device.failed"], own.text);
   }
 });
+
+test("the researches a device may open come with its status: one founded since the pairing, none that is gone, never where they are", { skip, timeout: 180_000 }, async (t) => {
+  const w = new World();
+  const site = await devicesOn(w);
+  let close = () => {};
+  t.after(async () => {
+    close();
+    w.cleanup();
+    await site.close();
+  });
+  await w.withTree("Lhotákovi");
+  const first = deviceTrees(w.env).known[0]!;
+  const phone = await pairDevice((await w.ok(["live", "start", "--json", "--tree", "Lhotákovi"])).json.url as string, site.origin);
+  type Said = { id: string; name: string; archive: boolean }[];
+  const names = (said: Said | undefined) => said?.map((s) => s.name).sort();
+  const own = (await statusOf(phone)).body.device.trees as Said;
+  // as the answer of the pairing says them
+  assert.deepEqual(own, deviceTrees(w.env).said);
+  assert.deepEqual(own.map((s) => [s.id, s.name, typeof s.archive]), [[first.id, "Lhotákovi", "boolean"]]);
+
+  // it follows its research: another one founded is told by a hello of its own, with the whole status
+  const stream = await phone.follow();
+  close = stream.close;
+  const hellos = () => stream.events.filter((e) => e.event === "hello").map((e) => e.data as { tree?: { id: string }; head?: string; device: { trees: Said } });
+  await until("the hello", () => hellos().length === 1, { ms: 20_000 });
+  assert.deepEqual(hellos()[0]!.device.trees, own);
+  const SECOND = "Лготовы z Lhoty".normalize("NFD");
+  await w.ok(["init", SECOND], { cwd: w.home });
+  const second = deviceTrees(w.env).known.find((k) => k.id !== first.id)!;
+  await until("a hello with the new research", () => hellos().length === 2, { ms: 40_000 });
+  const told = hellos()[1]!;
+  assert.deepEqual([told.tree?.id, told.head], [first.id, hellos()[0]!.head]);
+  assert.deepEqual(told.device.trees, deviceTrees(w.env).said);
+  assert.deepEqual(told.device.trees.map((s) => s.id).sort(), [first.id, second.id].sort());
+  const asked = await statusOf(phone);
+  assert.deepEqual(asked.body.device.trees, told.device.trees);
+  for (const text of [asked.text, JSON.stringify(stream.events)]) for (const where of [first.root, second.root, path.dirname(first.root), w.home]) assert.ok(!text.includes(where), where);
+
+  // one this strom cannot open (a newer one's) is not offered, the others are; back as it was, it is there again
+  const config = path.join(second.root, "strom.json");
+  const good = fs.readFileSync(config, "utf8");
+  fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(good), schema: 999 }));
+  assert.deepEqual(names((await statusOf(phone)).body.device.trees), ["Lhotákovi"]);
+  fs.writeFileSync(config, "{");
+  assert.deepEqual(names((await statusOf(phone)).body.device.trees), ["Lhotákovi"]);
+  fs.writeFileSync(config, good);
+  assert.equal((await statusOf(phone)).body.device.trees.length, 2);
+
+  // gone from the computer: gone from the list
+  await until("the stream told of both", () => hellos().at(-1)!.device.trees.length === 2, { ms: 20_000 });
+  fs.rmSync(second.root, { recursive: true, force: true });
+  assert.deepEqual((await statusOf(phone)).body.device.trees, own);
+  await until("a hello without it", () => hellos().at(-1)!.device.trees.length === 1, { ms: 40_000 });
+
+  // unpaired: refused before anything is told, its stream told that alone and ended
+  const before = hellos().length;
+  await w.ok(["init", "Lhotovi"], { cwd: w.home });
+  assert.equal((await phone.x("POST", "device/unpair", {}, undefined, { "X-Strom-Ask": "0123456789abcdef0123456789abcdef" })).status, 200);
+  await assert.rejects(phone.x("GET", "status"), /401.*device\.unpaired/u);
+  await until("told it is unpaired", () => stream.events.at(-1)?.event === "device", { ms: 20_000 });
+  assert.ok(hellos().length <= before + 1, `${hellos().length}`);
+});
