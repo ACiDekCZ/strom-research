@@ -1199,6 +1199,12 @@ export function findCommit(dir: string, ok: (tree: string, message: string) => b
   return undefined;
 }
 
+/** The commits whose message has this line, newest first (git's own look over the messages: no tree is read). */
+export function commitsSaying(dir: string, line: string): string[] {
+  const r = runGit(dir, ["log", "--format=%H", "--fixed-strings", `--grep=${line}`]);
+  return r.status === 0 ? r.stdout.split("\n").filter(Boolean) : [];
+}
+
 export function log(dir: string, limit: number, pathspec: string[] = []): Commit[] {
   if (!hasHead(dir)) return [];
   const out = git(dir, ["log", `-n${limit}`, "--format=%H%x1f%aI%x1f%s", "--", ...pathspec]);

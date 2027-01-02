@@ -74,7 +74,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   abgelehnt. `strom doctor` ist bei einer großen Forschung schneller. Wird ein großer Stammbaum in eine Forschung
   übernommen, in der schon Personen sind (aus der App oder mit `strom sync --apply`), und dabei unterbrochen (Computer
   ausgeschaltet, Programm beendet), wird er beim nächsten Start ganz zurückgenommen, und erneut eingelesen legt er
-  niemanden doppelt an; bis dahin sagen es `strom status` und `strom doctor`.
+  niemanden doppelt an; bis dahin sagen es `strom status` und `strom doctor`. Eine Forschung, die mehr als einmal
+  von Computer zu Computer umgezogen ist, meldet nach der zweiten Übernahme bei der Prüfung nicht mehr dauerhaft einen
+  Fehler, und ihr Paket lässt sich auch auf einem Computer entpacken, auf dem die Forschung schon einmal war.
 ## 1.48.0
 
 *30.12.2026 · gehört zur Strom-App 3.43.0.*

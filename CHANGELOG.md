@@ -64,7 +64,8 @@ The changes of each version in short. The full notes and the install lines are o
   with an explanation. `strom doctor` is faster on a large research. A large tree sent to a research that has people
   already, or read by `strom sync --apply`, and ended on the way (the computer turned off, the program killed) is taken
   back whole at the next start, and sent again it makes nobody twice; until then `strom status` and `strom doctor` say
-  so.
+  so. A research moved from computer to computer more than once no longer fails its check for good after the second
+  taking over, and its package can also be unpacked again on a computer where the research once was.
 ## 1.48.0
 
 *2026-12-30 · goes with the Strom app 3.43.0.*

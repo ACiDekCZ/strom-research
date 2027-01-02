@@ -66,7 +66,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   `strom doctor` jest w dużym badaniu szybszy. Duże drzewo wczytywane do badania, w którym są już osoby (z aplikacji lub
   przez `strom sync --apply`), po przerwaniu w połowie (wyłączony komputer, zakończony program) zostaje przy następnym
   uruchomieniu w całości cofnięte, a wczytane ponownie nikogo nie zakłada dwa razy; do tego czasu mówią o tym `strom
-  status` i `strom doctor`.
+  status` i `strom doctor`. Badanie przenoszone z komputera na komputer więcej niż raz nie zgłasza już po drugim
+  przejęciu stałego błędu przy sprawdzaniu, a jego paczkę można rozpakować także na komputerze, na którym kiedyś było.
 ## 1.48.0
 
 *30.12.2026 · współpracuje z aplikacją Strom 3.43.0.*

@@ -3,7 +3,7 @@
 
 import type { Context } from "./context.ts";
 import { ui } from "./ui.ts";
-import { oneWay, verifyFull } from "../core/integrity.ts";
+import { ADOPTED_COMMIT, oneWay, verifyFull } from "../core/integrity.ts";
 import { settingsHidden } from "../core/oldsettings.ts";
 import { createKey, fingerprint, otherKeys } from "../core/seal.ts";
 import { sealedHere, type Tree } from "../core/tree.ts";
@@ -25,7 +25,7 @@ export async function adoptSeal(ctx: Context, tree: Tree, lang: string): Promise
     createKey(tree.env, tree.config.id);
     tree.reloadKey();
     tree.appendOp({ op: "seal.adopt", targets: [], files: [], summary: "Tree adopted on this computer" });
-    tree.commit("Seal: tree adopted on this computer");
+    tree.commit(ADOPTED_COMMIT);
   });
   return { adopted: true };
 }

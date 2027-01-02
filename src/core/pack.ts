@@ -24,7 +24,7 @@ import { diskFull, StromError, UsageError } from "./errors.ts";
 import { commitSeal, createKey, SEAL_TRAILER, verifyCommitSeal } from "./seal.ts";
 import { safeFolderName } from "./text.ts";
 import { Tree, VERSION } from "./tree.ts";
-import { verifyFull } from "./integrity.ts";
+import { ADOPTED_COMMIT, sealedElsewhere, verifyFull } from "./integrity.ts";
 import { BadZip, readEntry, readZip, safeEntryName, unzipTo, ZipOver, ZipTooLarge, ZipWriter, ZIP_MAX_BYTES, ZIP_MAX_FILES, type ZipLimits } from "./zip.ts";
 import { BATCH_ID, listBatches } from "./batches.ts";
 import type { Input, Media, Place, Source } from "./model.ts";
@@ -511,15 +511,17 @@ export function unpack(pack: { manifest: PackManifest; dir: string }, treesDir: 
     fs.cpSync(from, root, { recursive: true, errorOnExist: true });
     const batches = keepBatchesOnly(root, m.batches ?? []);
     const tree = Tree.open(root, env);
-    const bad = verifyFull(tree).findings.filter((f) => f.level === "error");
+    // taken over on another computer since this one had it (its key is still here): checked and taken over as any other
+    const elsewhere = sealedElsewhere(tree);
+    const bad = verifyFull(tree, { elsewhere }).findings.filter((f) => f.level === "error");
     if (bad.length) throw new StromError(`the tree in the package does not check out: ${bad[0]!.message}${bad.length > 1 ? ` (+${bad.length - 1})` : ""}`, { hint: "ask for the package again" });
     let adopted = false;
-    if (!tree.key) {
+    if (!tree.key || elsewhere) {
       tree.withTreeLock(() => {
-        createKey(env, tree.config.id);
+        if (!tree.key) createKey(env, tree.config.id);
         tree.reloadKey();
         tree.appendOp({ op: "seal.adopt", targets: [], files: [], summary: "Tree adopted on this computer (unpacked)" });
-        tree.commit("Seal: tree adopted on this computer");
+        tree.commit(ADOPTED_COMMIT);
       });
       adopted = true;
     }
