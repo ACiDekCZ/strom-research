@@ -91,7 +91,7 @@ async function begun(w: World): Promise<void> {
 const call = (w: World, use: string) => hook(w, "javascript_tool", { action: "javascript_exec", text: batchCall("T0001"), tabId: 7 }, use);
 
 
-type Rec = { n: number; at: number; answer?: { saved: boolean }; taken?: number };
+type Rec = { n: number; file: string; at: number; answer?: { saved: boolean }; taken?: number };
 const recs = (w: World): Rec[] => JSON.parse(fs.readFileSync(path.join(w.cwd, ".strom", "browser-saves.json"), "utf8")) as Rec[];
 const range = (a: number, z: number) => Array.from({ length: z - a + 1 }, (_, i) => a + i);
 const save = (w: World, list: string) => w.ok(["media", "save", "T1", "--image", list, "--recordset", "B1", "--at", PAGE("{n}")], { env: CLAUDE });
@@ -137,10 +137,39 @@ for (const [second, all] of [["2-40", 40], ["20-40", 40], ["41-50", 50]] as cons
     }
   });
 
-test("a batch not over is said with its numbers: by strom media add --inbox --waiting, and beside an image saved alone; another book opened in its tab — the batch planned anew, nothing lost", opts, async () => {
+const scan = (n: number) => path.join(import.meta.dirname, "..", "fixtures", "images", `s000${n}.jpg`);
+const taskOf = async (w: World): Promise<{ state: string; postponed?: { tries: number; why: string }; notes: { text: string }[] }> => {
+  const t = (await w.ok(["task", "show", "T1", "--json"])).json;
+  return t.task ?? t;
+};
+
+test("a batch's images named in its command are no try of theirs: given its first plan and nothing answered, the session over — tried again at once, and only after that put aside", opts, async () => {
   const { w } = await research();
   try {
+    await begun(w);
+    await call(w, "a0");
+    fs.writeFileSync(path.join(w.cwd, ".strom", "browser-saves.json"), JSON.stringify(recs(w).filter((x) => x.n > 1)));
+    await w.ok(["session", "close", "--summary", "karta zavřená", "--next", "zbytek B0001"], { env: CLAUDE });
+    let t = await taskOf(w);
+    assert.equal(t.state, "open", JSON.stringify(t));
+    assert.equal(t.postponed?.tries, 0);
+    await w.ok(["session", "start", "T1"]);
+    await save(w, "2-9");
+    await w.ok(["session", "close", "--summary", "karta zavřená", "--next", "zbytek B0001"], { env: CLAUDE });
+    t = await taskOf(w);
+    assert.equal(t.state, "parked", JSON.stringify(t));
+    assert.deepEqual([t.postponed?.tries, t.postponed?.why], [1, "stopped"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a batch not over is said with its numbers: by strom media add --inbox --waiting, and beside an image saved alone; another book opened in its tab — the batch planned anew, nothing lost", opts, async () => {
+  const { w, downloads } = await research();
+  try {
     await atWork(w);
+    // what the tab said it saved is there
+    for (const r of recs(w).filter((x) => x.answer?.saved)) fs.copyFileSync(scan(r.n), path.join(downloads, `${r.file}.jpg`));
     const waits = await w.ok(["media", "add", "--inbox", "--waiting"], { env: CLAUDE });
     assert.match(waits.out, /⚠ the batch of T0001 is not over: images 4–40 not saved yet — go on with it: the call /u);
     assert.ok(waits.out.includes(batchCall("T0001")));
@@ -154,10 +183,9 @@ test("a batch not over is said with its numbers: by strom media add --inbox --wa
     assert.equal(batchOf(w).plan!.items[0]!.n, 4, "from the first image not saved");
     // the session ends with the batch not over: the task back in the queue, its images named
     await w.ok(["session", "close", "--summary", "snímky 2–3", "--next", "zbytek B0001"], { env: CLAUDE });
-    const t = (await w.ok(["task", "show", "T1", "--json"])).json as { task?: { state: string; notes: { text: string }[] }; state?: string; notes?: { text: string }[] };
-    const task = t.task ?? t;
+    const task = await taskOf(w);
     assert.equal(task.state, "open");
-    assert.ok(task.notes!.some((n) => /image 1–40, 45 of B0001 still to be saved/u.test(n.text)), JSON.stringify(task.notes));
+    assert.ok(task.notes!.some((n) => /image 4–40, 45 of B0001 still to be saved/u.test(n.text)), JSON.stringify(task.notes));
   } finally {
     w.cleanup();
   }

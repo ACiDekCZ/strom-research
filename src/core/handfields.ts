@@ -126,13 +126,15 @@ export const FIELDS = {
     ...BASE, direction: "+", focus: "+", limits: { generations: "+", before: "+" }, question: "T",
     name: "R:id", state: "R:active", priority: "R:middle", stateSince: "R:cut", order: "R:cut", parent: "R:cut",
     review: "V", notes: "V",
+    // the person's own, for their eyes only
+    ownNote: "-",
   } satisfies Fields<Research>,
   source: {
     ...BASE, kind: "+", recordset: "+", repository: "+", input: "+", date: "T", language: "+", information: "+", form: "+", accessed: "+",
     media: "+", clips: { media: "+", region: REGION },
     title: "W", author: "W", locator: "W", folio: "W", image: "W", callNumber: "W", transcript: "W", translation: "W", notes: NOTE,
     url: "U",
-    app: "V", reading: "V", readingEntry: "V", readings: "V", readDecided: "V", read: "V", imported: "V",
+    app: "V", reading: "V", readingEntry: "V", readings: "V", readDecided: "V", read: "V", imported: "V", cited: "V",
     // the tasks as they were before a source was deleted, with all they waited for
     deleted: "-",
   } satisfies Fields<Source>,
@@ -140,7 +142,7 @@ export const FIELDS = {
   recordset: {
     ...BASE, title: "W", repository: "+", callNumber: "W", kinds: "+", places: "+", years: "T", access: "+", url: "U", images: "+",
     calibration: { image: "+", page: "W" }, layout: "T", duplicates: { of: "+", reason: "T" },
-    imagePages: { runs: { from: "+", to: "+", at: "U" }, images: "+", page: "U", at: "+", by: "R:by", connector: "+" },
+    imagePages: { runs: { from: "+", to: "+", at: "U" }, images: "+", page: "U", at: "+", by: "R:by", connector: "+" }, catalog: "U",
     notes: NOTE,
   } satisfies Fields<RecordSet>,
   place: {
@@ -162,7 +164,7 @@ export const FIELDS = {
     model: "V", listWork: "V",
     research: "R:cut", state: "R:open", origin: "R:origin",
     // what it waits for, its place in the queue, what was settled on it: the research's that hands it over
-    parkedUntil: "-", parkedReason: "-", parkedFor: "-", heldBy: "-", heldFrom: "-", waitingOn: "-", awaits: "-", awaitsCheck: "-",
+    parkedUntil: "-", parkedReason: "-", parkedFor: "-", postponed: "-", putOff: "-", tried: "-", heldBy: "-", heldFrom: "-", waitingOn: "-", awaits: "-", awaitsCheck: "-",
     awaitsPermission: "-", awaitsBrowser: "-", wait: "-", taken: "-", sent: "-", splitFrom: "-", auditFix: "-", auditKept: "-", wholeFix: "-", produced: "-",
     helps: "-", queueAt: "-", droppedBy: "-", asked: "-", retried: "-", proposal: "-", shorterNote: "-", handed: "-", handovers: "-", undone: "-",
     review: "-", reviewKept: "-", reviewDone: "-", reviewNoted: "-", reviewDropped: "-", listAdded: "-",
@@ -187,12 +189,12 @@ export const FIELDS = {
     file: "R:storedInput", state: "R:processed",
     // `from` is who gave it: a living relative, mostly
     from: "V", imported: "V", batch: "V", declined: "V", declinedHouses: "V", sorted: "V", read: "V", hidden: "V", origin: "V", working: "V",
-    titled: "V", list: "V", witness: "V", ownResearch: "V", noSort: "V", regions: "V", regionsProposed: "V",
+    titled: "V", list: "V", witness: "V", ownResearch: "V", noSort: "V", regions: "V", regionsProposed: "V", cited: "V",
     path: "-",
   } satisfies Fields<Input>,
   session: {
     ...BASE, task: "V", research: "V", state: "V", started: "V", ended: "V", summary: "V", next: "V",
-    runner: "-", worker: "-", agent: "-", model: "-", effort: "-", device: "-", strom: "-", from: "-", endedBy: "-", metrics: "-", notes: "-",
+    runner: "-", worker: "-", agent: "-", model: "-", effort: "-", device: "-", strom: "-", from: "-", endedBy: "-", unsaved: "-", metrics: "-", notes: "-",
   } satisfies Fields<Session>,
   media: {
     ...BASE, sha: "+", mime: "+", size: "+", width: "+", height: "+", recordset: "+", image: "+", part: REGION, page: "W", accessed: "+",

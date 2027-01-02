@@ -108,18 +108,21 @@ test("media add --inbox --waiting: this session's task first, the others in one 
     // T2's image given long ago and never come: held back by the browser — another task's, beside it
     await w.ok(["media", "save", "T2", "--image", "4", "--at", LHOTA.page(33, 4)], { env: CLAUDE });
     const aged = readJsonFile(records) as unknown as { at: number }[];
-    fs.writeFileSync(records, JSON.stringify(aged.map((r) => ({ ...r, at: r.at - 60_000 }))));
+    fs.writeFileSync(records, JSON.stringify(aged.map((r) => ({ ...r, at: r.at - 60_000, answer: { at: r.at - 60_000, saved: true } }))));
     // this session's task: one image of the other archive, its script given just now
     await w.ok(["session", "start", "T1"]);
+    // (T2's image tried again later by itself; its wait given to the person, in the agent's words, is beside this one)
+    assert.equal((await w.ok(["task", "show", "T2", "--json"])).json.task.postponed?.why, "held");
+    await w.ok(["task", "wait", "T2", "--images", "B3:4", "--on", "snímek 4 uložit ručně"]);
     await w.ok(["media", "save", "T1", "--image", "9", "--at", PODHRADI.page(22, 9)], { env: CLAUDE });
     // its folder gone meanwhile (taken by another look, removed by hand): nothing came, never an error of a path
     const folder = fs.readdirSync(path.join(shared, "inbox")).find((f) => f.startsWith("B0002"))!;
     fs.rmSync(path.join(shared, "inbox", folder), { recursive: true, force: true });
     const r = await w.ok(["media", "add", "--inbox", "--waiting"]);
     const said = r.out.split("\n").filter(Boolean);
-    assert.match(said[0]!, /^T0001 \(this session's task\) still waits for image 9 of B0002: nothing of it came yet — not in the downloads folder, not in its folder .*B0002[^\n]* \(the script of 9 given at \d\d:\d\d:\d\d: the browser saves it within seconds — this command once more in a moment says whether it came\)\. Never look into the downloads folder yourself\.$/, r.out);
-    assert.match(r.out, /\nother tasks wait as well \(not this session's\): T0002 images 4 of B0003 \(the browser held back 4\)$/m, r.out);
-    assert.doesNotMatch(r.out, /⚠ image 4/, "another task's held image: beside, never first");
+    assert.match(said[0]!, /^T0001 \(this session's task\) still waits for image 9 of B0002: nothing of it came yet — not in the downloads folder, not in its folder .*B0002[^\n]* \(the script of 9 given at \d\d:\d\d:\d\d: no answer of it came yet — its page first, then the script in that tab, then this command\)\. Never look into the downloads folder yourself\.$/, r.out);
+    assert.match(r.out, /\nother tasks wait as well \(not this session's\): T0002 images 4 of B0003$/m, r.out);
+    assert.doesNotMatch(r.out, /⚠ image 4/, "another task's image: beside, never first");
     assert.doesNotMatch(r.out, /no task waits/);
     const j = await w.ok(["media", "add", "--inbox", "--waiting", "--json"]);
     assert.deepEqual(j.json.waits, [{ task: "T0001", recordset: "B0002", missing: [9], current: true }, { task: "T0002", recordset: "B0003", missing: [4] }]);

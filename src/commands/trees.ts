@@ -13,6 +13,7 @@ import { isValidLang, langName } from "../core/lang.ts";
 import { NeedsConsentError, StromError, UsageError } from "../core/errors.ts";
 import { refusedCode } from "../core/writable.ts";
 import { verifyFast } from "../core/integrity.ts";
+import { underWay, underWayData } from "../cli/takenback.ts";
 import * as git from "../core/git.ts";
 import type { Person, Research } from "../core/model.ts";
 import { ensureShared, setTreeSetting } from "./setup.ts";
@@ -370,6 +371,7 @@ register({
       return text.length ? [[`  ${humanWhen(c.at, lang)}`, text.length > 1 ? `${text[0]} ${ui(lang, "ui.recent.morechanges", { n: text.length - 1 })}` : text[0]!]] : [];
     });
     const warnings = findings.length - errors.length;
+    const cut = underWay(tree.root, () => tree.key, lang);
     // what the research takes on the disk, and what strom keeps beside it (found 2026-10-04: 8.4 GB of it)
     const disk = tidyPlan(tree);
     const sharedDir = ctx.settings.shared()?.value;
@@ -392,7 +394,10 @@ register({
     const text = lines(
       `${tree.config.name} — ${langName(tree.config.lang, lang)} (${tree.config.lang}) — ${ctx.display(tree.root)}`,
       ui(lang, "ui.status.data", { persons: tree.countLive("person"), families: tree.countLive("family") }) + (archive ? "" : ui(lang, "ui.status.directions", { n: researches.length })),
-      (errors.length ? ui(lang, "ui.status.check.errors", { n: errors.length }) : ui(lang, "ui.status.check.ok")) + (warnings ? ui(lang, "ui.status.check.warnings", { n: warnings }) : ""),
+      cut?.text,
+      cut?.hint?.replace(/^/gmu, "  "),
+      // (never all right over a write half done)
+      (errors.length ? ui(lang, "ui.status.check.errors", { n: errors.length }) : cut ? "" : ui(lang, "ui.status.check.ok")) + (warnings ? ui(lang, "ui.status.check.warnings", { n: warnings }) : ""),
       researches.length && !archive ? ui(lang, "ui.status.dirs") + "\n" + table(researches.map((r, i) => [`  ${i + 1}.`, r.id, r.name, `[${ui(lang, `ui.dirs.${r.state === "done" || r.state === "paused" ? r.state : "active"}`)}]`])) : undefined,
       ...offLines,
       ui(lang, "ui.status.disk", { research: mb(disk.size.research, lang), strom: mb(disk.size.strom, lang) }) + (disk.frees >= TIDY_SAID ? ui(lang, "ui.status.disk.frees", { size: mb(disk.frees, lang) }) : ""),
@@ -408,6 +413,7 @@ register({
         counts: { persons: tree.count("person"), families: tree.count("family"), researches: researches.length },
         researches: researches.map((r, i) => ({ id: r.id, name: r.name, state: r.state, order: i + 1 })),
         findings,
+        ...(cut ? { unfinished: underWayData(cut) } : {}),
         recent,
         disk: { research: disk.size.research, strom: disk.size.strom, frees: disk.frees },
         ...(refused.length ? { refused } : {}),

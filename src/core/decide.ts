@@ -455,3 +455,11 @@ export function moveOne(open: () => Tree, run: DecideRun, id: string, body: Reco
     }),
   );
 }
+
+/** The next letter of a hypothesis's variants: after the last one used (A, B → C), never one before it. */
+export function nextLabel(labels: string[]): string {
+  const letters = labels.filter((l) => /^[A-Z]$/.test(l)).map((l) => l.charCodeAt(0));
+  const next = letters.length ? Math.max(...letters) + 1 : 65;
+  if (next <= 90) return String.fromCharCode(next);
+  for (let n = labels.length + 1; ; n++) if (!labels.includes(String(n))) return String(n);
+}

@@ -84,9 +84,11 @@ import { RUNNERS } from "../runners/index.ts";
 import { loadReadings, type Block } from "./readings.ts";
 import { pool } from "./read.ts";
 import { readerAgent } from "./readers.ts";
-import { findAgent } from "../core/which.ts";
+import { findAgent, isAgent } from "../core/which.ts";
+import { fromDevice, takeYes } from "../core/deviceagent.ts";
 import { agentCliMissing, cliMissing } from "../core/agentcli.ts";
 import { idOrder } from "../core/idorder.ts";
+import { addAll } from "../core/longlists.ts";
 
 /** Readings read first, to try it on. */
 export const FIX_TRY = 3;
@@ -778,7 +780,9 @@ async function runRewrite(ctx: Context, tree: Tree, t: T, s: FixState): Promise<
   const take: unknown[] = [];
   if (rewrites.length) {
     const choices = [{ label: t(`ui.fixes.${id}.all` as UIKey, { n: rewrites.length }) }, { label: t("ui.fixes.decline") }];
-    const pick = await ctx.choose(t(`ui.fixes.${id}.ask` as UIKey), choices, choices.length, { back: t("ui.fixes.later"), ...details });
+    // the person's yes on their device to this very question (the link's, cli/menu-links.ts fixesDo): taken once
+    const onDevice = ctx.interactive && !isAgent(ctx.env) && takeYes(tree.root, ctx.env.STROM_DEVICE_YES, `fixes run ${id}`, fromDevice(ctx.env)?.id);
+    const pick = onDevice ? 0 : await ctx.choose(t(`ui.fixes.${id}.ask` as UIKey), choices, choices.length, { back: t("ui.fixes.later"), ...details });
     if (pick === undefined) {
       out(saidLines(t("ui.fixes.later.said", { id }), ctx.style).join("\n"));
       return { changed: 0, records: 0 };
@@ -791,7 +795,7 @@ async function runRewrite(ctx: Context, tree: Tree, t: T, s: FixState): Promise<
       out(t("ui.fixes.declined", { id }));
       return { decided: "declined", changed: 0, records: 0 };
     }
-    take.push(...rewrites);
+    addAll(take, rewrites);
   }
   // numbers alone after a municipality ("Lhota 16"): the person's word for each municipality, its facts shown first
   // (Enter: later, nothing kept)
@@ -806,7 +810,7 @@ async function runRewrite(ctx: Context, tree: Tree, t: T, s: FixState): Promise<
     const a = await ctx.choose(t("ui.fixes.street-places.town.ask", { town: town.town }), choices, choices.length, { back: t("ui.fixes.later"), ...details });
     if (a === undefined) continue;
     answers[town.key] = { town: town.town, houses: a === 0 };
-    if (a === 0) take.push(...town.fixes);
+    if (a === 0) addAll(take, town.fixes);
     else kept.push(town.town);
   }
   // what only the person can tell (fact-numbers: a record that may mean either fact), one by one — Enter: later, what it

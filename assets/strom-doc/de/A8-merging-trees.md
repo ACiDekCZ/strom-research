@@ -379,7 +379,13 @@ Familienmitglied so gelassen hat, wie es ankam, zählt nicht; Änderungen des Ei
 - **Bedienung:** Assistent **Empfangene Änderungen**: die Schritte **Woher und wohin**, **Was gilt** und
   **Zusammenfassung**; Vorschau des Änderungspakets.
 - **Gilt seit:** App 3.38.0
+- **Ab App 3.44.0:** eine Ortsänderung, die sich keinem Ort des Stammbaums sicher zuordnen lässt (im Geteilten waren
+  zwei Orte gleich geschrieben), wird nicht erraten, und der Stammbaum behält seinen Ort. Ein Änderungspaket zeigt sie
+  im Teil „Zu entscheiden: N“: eine Angabe zu einer Person lässt sich unter **Im Detail prüfen** auswählen, ein Ort
+  bleibt. Bei einer ganzen Datei steht sie in der Zusammenfassung in der Gruppe **Wird nicht übernommen** als „im
+  Geteilten gleich geschriebene Orte“ oder „Orte und Häuser, die der Stammbaum behält“.
 
+<!-- zdroj 3.44.0: app:ad926be69, a79c8c270 · strings.ts (K rozhodnutí, Strom nepřevezme) -->
 <!-- zdroj 3.38.0: app:24a07080 src/merge/plan-rules.ts SHARE_ASKED, treeBacks (protectionOf, factStatusOf proven/probable, factSourceIds narození/úmrtí), resolveShareField (photo both, walk, isRefinement), changedSinceShare (zmenšená kopie není změna), shareDifferences · src/merge/plan.ts keepUnchangedSinceShare · src/merge/wizard-ui.ts freshChoices (scope s, pravidlo all precise při baseline) · src/merge/steps/step1-what.ts scopeHtml (dlaždice s, shareCounts, scopeLoses, scopeBFills, moreOptions) · index.html .merge-s1-scopes.has-share (Další možnosti jen na úzké obrazovce) · src/merge/steps/step5-plan.ts shareGroups (gFixes, gDecided, decidedSum, living jen název) · src/share-diff.ts keepBackedDetails · src/ui/share-ui.ts toDecide (sectionToDecide, toDecideNote, toDecideRow), appliedKept · strings.ts mergeWizard.scopeS, scopeSDesc, shareCounts, shareHeldWhat, scopeLoses, scopeBFills, shareRuleNote, gFixes, gDecided, decidedSum, moreOptions · dirigent:spec/179 K5.1, K5.2 · dirigent:prace/1210-app-179-poslat-rodine-2, 1210-app-179-opravy -->
 
 <a id="A8.6"></a>

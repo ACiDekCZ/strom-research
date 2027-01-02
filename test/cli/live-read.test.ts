@@ -10,8 +10,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { World, hasGit, until } from "../helpers.ts";
-import { halves, jpegWithOrientation } from "../image-samples.ts";
+import { World, endCut, hasGit, until } from "../helpers.ts";
+import { halves, jpegWithOrientation, makeBmp, makeTiff, tiffOfPages } from "../image-samples.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { Settings } from "../../src/core/config.ts";
 import { appReadLimits, expectSecs, limitReached, noteAsked, readAccepts } from "../../src/core/live-read.ts";
@@ -63,7 +63,8 @@ function request(method: string, url: string, body?: Uint8Array | string, header
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers }));
     });
     req.on("error", reject);
-    req.end(data);
+    if (typeof body === "string") endCut(req, data);
+    else req.end(data);
   });
 }
 const json = (r: { body: Buffer }) => JSON.parse(r.body.toString("utf8"));
@@ -127,7 +128,7 @@ test("a document read for the Strom app: sent with no intake task, asked, follow
     assert.equal(read.ready, true, JSON.stringify(read));
     assert.equal(read.why, null);
     assert.equal(read.readers, 2);
-    assert.deepEqual(read.types, ["image/jpeg", "image/png"], "nothing converted here (STROM_NO_CONVERT)");
+    assert.deepEqual(read.types, ["image/jpeg", "image/png", "image/tiff", "image/gif", "image/bmp"], "what strom reads itself: nothing converted here (STROM_NO_CONVERT)");
     assert.deepEqual([read.max, read.pages], [50 * 1024 * 1024, 10]);
     assert.deepEqual(read.langs, ["cs", "de", "en", "pl"]);
     assert.equal(read.expectSecs, 60, "no reader of this agent ended here yet: what an agent's readers take");
@@ -160,7 +161,7 @@ test("a document read for the Strom app: sent with no intake task, asked, follow
     assert.deepEqual(await refused({ files: [sha(photo), sha(photo)], region: [0, 0, 1, 1] }), [400, "read.region", undefined]);
     assert.deepEqual(await refused({ files: Array(11).fill(sha(photo)) }), [413, "read.pages", { pages: "10" }]);
 
-    const asked = await post(`${url}/read`, { files: [sha(photo)], lang: "cs", person: "p1", note: "rub fotky od tety" });
+    const asked = await post(`${url}/read`, { files: [sha(photo)], lang: "cs", person: "p1", note: "rub fotky od tety Žofie (Лгота)" });
     assert.equal(asked.status, 202, asked.body.toString());
     const id = json(asked).read;
     assert.match(id, /^D\d{14}-[0-9a-f]{4}$/);
@@ -173,7 +174,7 @@ test("a document read for the Strom app: sent with no intake task, asked, follow
     assert.deepEqual(result.entries[0].persons.map((p: { region?: number[] }) => p.region), [[0.06, 0.34, 0.2, 0.03], undefined]);
     assert.deepEqual(result.entries[0].events[0].region, [0.05, 0.3, 0.4, 0.03]);
     assert.deepEqual(result.persons, ["P0001"]);
-    assert.equal(result.note, "rub fotky od tety");
+    assert.equal(result.note, "rub fotky od tety Žofie (Лгота)", "a letter cut between two pieces of the body stays whole");
     assert.equal(result.pages[0].image, `read/${id}/page/1.jpg`);
     assert.deepEqual([result.pages[0].w, result.pages[0].h], [1200, 1600], "upright");
     const page = await request("GET", `${url}/${result.pages[0].image}`);
@@ -332,6 +333,46 @@ test("a file the research has already, sent to be read: its reading shown under 
     // a name of nothing but slashes, control characters or spaces: no name (it read before as invalid --name, nothing read)
     for (const odd of ["%2F", "%2F%2F", "%01", "%01%1F", "%20%20"]) assert.equal(await readName(photo, { "X-Strom-Name": odd }), "zápis křtu.jpg", odd);
     assert.equal(await readName(photo, { "X-Strom-Name": encodeURIComponent("../a\u0001b/Крещение.jpg") }), "Крещение.jpg");
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+test("a TIFF of several pages, a BMP under a JPEG's name, a WebP nothing here converts, a file cut short (B102)", opts, async () => {
+  const { w, dir, url } = await setUp();
+  try {
+    const send = async (bytes: Uint8Array, name: string) => {
+      const sent = await request("PUT", `${url}/media/${sha(bytes)}`, bytes, { ...app, "Content-Type": "application/octet-stream", "X-Strom-Read": "1", "X-Strom-Name": encodeURIComponent(name) });
+      return { sent, asked: await post(`${url}/read`, { files: [sha(bytes)] }) };
+    };
+    const done = async (id: string) => {
+      await until("read", async () => ["done", "failed", "unreadable"].includes(json(await request("GET", `${url}/read/${id}`)).state), { ms: 60_000 });
+      return json(await request("GET", `${url}/read/${id}`));
+    };
+    const tiff = tiffOfPages([makeTiff(halves(1600, 1200), { compression: 8 }), makeTiff(halves(1600, 1200), { compression: 8, orientation: 6 }), makeTiff(halves(1500, 1200), { compression: 8 })]);
+    const letter = await send(tiff, "Dopis.tif");
+    assert.deepEqual([letter.sent.status, letter.asked.status], [200, 202], letter.asked.body.toString());
+    const read = await done(json(letter.asked).read);
+    assert.equal(read.state, "done");
+    assert.deepEqual(read.pages.map((p: { w: number; h: number }) => [p.w, p.h]), [[1600, 1200], [1200, 1600], [1500, 1200]]);
+    for (const p of read.pages) {
+      const page = await request("GET", `${url}/${p.image}`);
+      assert.deepEqual([page.status, page.headers["content-type"], ...page.body.subarray(0, 2)], [200, "image/jpeg", 0xff, 0xd8]);
+    }
+    const bmp = await send(makeBmp(halves(1600, 1200), { bpp: 24 }), "zápis křtu.jpg");
+    assert.equal(bmp.asked.status, 202, bmp.asked.body.toString());
+    assert.equal((await done(json(bmp.asked).read)).state, "done");
+    assert.equal(marks(dir).filter((m) => m.startsWith("start")).length, 2);
+
+    // a WebP with nothing to convert it: refused at once, as a kind no reader here reads
+    const webp = new Uint8Array(fs.readFileSync(path.join(import.meta.dirname, "..", "fixtures", "images", "pic.webp")));
+    const none = await send(webp, "fotka.webp");
+    assert.deepEqual([none.asked.status, json(none.asked).code, json(none.asked).params?.mime], [415, "read.type", "image/webp"]);
+    // cut short: no reader is started for it, whichever step says so
+    const cut = await send(makeBmp(halves(1600, 1200), { bpp: 32 }).slice(0, 200_000), "uříznutý.bmp");
+    assert.deepEqual([cut.asked.status, json(cut.asked).code, json(cut.asked).params], [415, "read.convert", { file: "uříznutý.bmp" }], cut.asked.body.toString());
+    assert.equal(marks(dir).filter((m) => m.startsWith("start")).length, 2);
   } finally {
     await w.run(["live", "stop"]);
     w.cleanup();

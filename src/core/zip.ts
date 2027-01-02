@@ -7,6 +7,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { StromError } from "./errors.ts";
 import { retryingHeld } from "./json.ts";
+import { openInto, writeInto } from "./inside.ts";
 
 const LOCAL = 0x04034b50;
 const CENTRAL = 0x02014b50;
@@ -48,7 +49,7 @@ export class ZipWriter {
 
   constructor(file: string) {
     this.file = file;
-    this.fd = fs.openSync(file, "w");
+    this.fd = openInto(file, "w");
   }
 
   get bytes(): number {
@@ -346,7 +347,7 @@ export function unzipTo(file: string, dir: string, entries = readZip(file)): str
       continue;
     }
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, readEntry(file, e));
+    writeInto(to, readEntry(file, e));
     written.push(e.name);
   }
   return written;

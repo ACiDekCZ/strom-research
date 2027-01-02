@@ -27,7 +27,7 @@ test("the app's Permission… for a browser-only archive with no downloader: the
     assert.doesNotMatch(back.out, /není co rozhodnout/, back.out);
     assert.match(back.out, /[Jj]ak získávat snímky\?/);
     assert.equal(store(w).archives?.["genbaza.pl"]?.way, undefined);
-    assert.equal((await w.ok(["task", "show", "T1", "--json"])).json.task.state, "waiting");
+    assert.equal((await w.ok(["task", "show", "T1", "--json"])).json.task.state, "parked", "put aside under the question");
     // the app's host as the book's address names it (www. too): through the browser — the person's permission, the task back
     const yes = await w.run(["link", "open", `strom-research://archive?tree=${id}&host=www.genbaza.pl`], { tty: true, answers: ["1", "", ""] });
     assert.match(yes.out, /přes prohlížeč/, yes.out);

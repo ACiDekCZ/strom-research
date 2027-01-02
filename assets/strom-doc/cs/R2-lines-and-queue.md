@@ -20,7 +20,7 @@ a agent pracuje na úkolech linií.
 ### R2.1.1 Druhy linií a meze
 
 - **Předkové osoby**, nejvýš zadaný počet generací, nebo jen předkové narození před zadaným rokem.
-- **Potomci osoby.**
+- **Potomci osoby**, nejvýš zadaný počet generací. Co linie sama hledá: [R2.1.6](#R2.1.6).
 - **Jedna otázka** (smyšlený příklad: „Kdo byl otec Marie Vlkové?“).
 - **Revize osoby** vzniká z revize osoby, ne z nabídky nové linie.
 - **Ovládání:** terminál: `strom research new --direction ancestors|descendants --generations <n> --before <rok>
@@ -45,11 +45,25 @@ a agent pracuje na úkolech linií.
 ### R2.1.3 Kdo do linie patří
 
 - Linie předků: osoba, její předkové v mezích linie a manžel nebo manželka předka.
+- Linie potomků: osoba a její potomci v mezích linie.
 - Linie s otázkou: osoba, které se otázka týká.
 - Úkol bez určené linie patří nejužší linii, do které spadají jeho lidé.
 - **Platí od:** výzkum 1.0.0. Manželé a osoba otázky od 1.26.0.
+- **Od výzkumu 1.49.0** bere linie jen to, co k ní patří:
+  - linie potomků a linie s otázkou berou jen úkoly svých osob (dřív úkoly o komkoli ze stromu). Podle osob linie jde
+    i kontrola stromu a hromadné ověření linie ([S7.5](S7-reliability-and-verification.md#S7.5));
+  - úkol o nikom (dům, kniha, pramen, místo, dějiny) dostane linie, jejímž osobám slouží: dům, kde žily nebo který
+    držely, i s tím, co se před ním musí zjistit; pramen nebo kniha, které jejich údaje citují nebo ve kterých má
+    otevřený úkol linie hledat; místo jejich událostí a dějiny jeho kraje; úkol, který osobu nebo dům linie jmenuje.
+    Může sloužit více liniím;
+  - úkol o nikom, který žádné linii neslouží, zůstává ve společné frontě. Běh linie, které úkoly dojdou, na konci
+    řekne, kolik jich tam je: „žádné otevřené úkoly v G0002 – ve společné frontě je 12 úkolů“;
+  - strom s jedinou neukončenou linií (aktivní nebo pozastavenou): linie bere všechny úkoly o nikom jako dřív;
+  - otevřený úkol o události po smrti cizí osoby, který linie potomků nebo otázky dostala od starší verze omylem, se
+    od ní odpojí a zůstane ve společné frontě. Rozdělané, čekající, odložené a hotové úkoly se nemění, nic se nemaže.
 
 <!-- zdroj: research:src/core/frontier.ts:159-194 researchPeople/linePeople · src/core/directions.ts:75-82 directionOf · CHANGELOG.cs.md 1.26.0 -->
+<!-- zdroj 1.49.0: research:9d9ca9f3 src/core/frontier.ts linePeople, src/core/people.ts descendantGenerations · src/core/directions.ts ofResearch · src/core/linework.ts (hlavička, onlyLine, LineWork.serves: hasRecord, ofHouse, placeOfTask, historyRegionOf, saysName, saysHouse, isBefore) · src/core/health.ts scopePeople, src/core/verify.ts verifyBulk (linePeople) · src/commands/session.ts stopValues.common, cs.json ui.run.stop.empty.line · CHANGELOG.cs.md 1.49.0 · dirigent:prace/1230-research-linie-potomku -->
 
 <a id="R2.1.4"></a>
 ### R2.1.4 Pořadí linií je pořadí práce
@@ -97,6 +111,55 @@ Linie je uvnitř širší linie, když její osoba patří do té širší (pře
 - **Platí od:** výzkum 1.36.0
 
 <!-- zdroj: research:src/core/gather.ts widerLines (bez pozastavených a vzatých zpět), gatherable (MOVABLE open, waiting; ne doing, držené sezením, odložené, hotové, bez lidí, s někým mimo), gatherPreview, gather, lastGather, ungather; operace research.gather / research.ungather · src/commands/research.ts research new --move-tasks|--keep-tasks (dotaz u terminálu, jinak movable {count, from}), research gather [--undo] · src/core/live.ts directions/preview, POST directions moveTasks, gather/undo (409 gather.none) · help research gather, research new · dirigent:spec/126 U11 -->
+
+<a id="R2.1.6"></a>
+### R2.1.6 Co linie potomků sama hledá
+
+Aktivní linie potomků sama navrhuje, co jejím osobám chybí: sňatek, další děti a úmrtí. Bližší generace jde dřív.
+
+| Hledá se | U koho | V kterých letech |
+|---|---|---|
+| sňatek | dospělý bez známého partnera; dvojice bez zapsaného sňatku | od 18 do 45 let věku, nejdéle do úmrtí; u dvojice s dětmi 8 let před prvním známým dítětem až do jeho narození |
+| další děti | známá dvojice, jednou na rodinu | od sňatku (jinak od prvního dítěte) do 50 let matky, bez známého narození matky 25 let; nejdéle do úmrtí matky a rok po úmrtí otce nebo rozvodu |
+| úmrtí | osoba bez zapsaného úmrtí a pohřbu | od posledního známého údaje do 100 let věku; je-li známý jen křest, nejdřív do 18 let |
+
+- **Hranice:**
+  - linie má nejvýš 10 otevřených vlastních návrhů naráz a na osobu jeden. Další přijde, až se některý dokončí;
+  - nikdy u nikoho, kdo může žít (bez zapsaného úmrtí a narozený před méně než 110 lety, nebo bez známých let); může-li
+    žít jeden z dvojice, nehledá se pro ni nic;
+  - nikdy v letech, která archivy obvykle ještě nezveřejňují: posledních 80 let u sňatků, 110 u křtů a 80 u úmrtí.
+    Platí stejně pro všechny země; hledané roky se na ně zkrátí;
+  - bez místa a roku se nenavrhne nic; ani to, co už kryje otevřený úkol kterékoli linie nebo co se v téže knize už
+    hledalo;
+  - platí meze linie ([R2.1.1](#R2.1.1)) i volba **nikdy** u větve ([R2.3.1](#R2.3.1)).
+- **Kde se hledá:** v knize, kterou výzkum zná pro to místo a roky. Když žádnou nezná, úkol nejdřív zjistí, kde zápisy
+  jsou; pro jedno místo a roky se ptá jednou.
+- **Konec hledání:** dokončené hledání dalších dětí v knize rodinu uzavírá, ať se něco našlo, nebo ne. Když se úmrtí
+  v dětství nenajde, bere se osoba jako dospělá a hledá se její sňatek a pozdější úmrtí.
+- **Příklad:** Jan Horák (nar. 1789) má zapsaný sňatek z roku 1814 a dvě děti. Linie navrhne projít křty téhož místa,
+  dokud mohla mít jeho žena Marie děti, a pak hledat Janovo úmrtí.
+- **Ovládání:** nic, běh linie návrhy zakládá sám. Terminál: `strom frontier --research G…` je vypíše, s `--apply`
+  založí.
+- **Platí od:** výzkum 1.49.0
+
+<!-- zdroj: research:9d9ca9f3 src/core/descend.ts (DESCEND_OPEN_MAX 10, CLOSED_YEARS marriage 80, children 110, death 80, ADULT_AGE 18, MARRIAGE_AGE_MAX 45, MOTHER_AGE_MAX 50, AGE_MAX 100, CHILDREN_YEARS 25; look: living, partner, covered, fresh → link, jinak locate jednou na místo a roky; grown po hledání úmrtí; never neverPeople; limits.before, limits.generations; descendProposals jen state active, busy) · src/core/taskcut.ts livingOfTree · src/commands/session.ts researchProposals, frontier · CHANGELOG.cs.md 1.49.0 · uzavření rodiny po hledání dětí: research:1ddcc518 src/core/descend.ts sought, dirigent:prace/1230-research-linie-nalezy N1 -->
+
+<a id="R2.1.7"></a>
+### R2.1.7 Vlastní poznámka linie
+
+Linie může mít poznámku jen pro člověka. Agent ji nedostane a zůstává ve výzkumu.
+
+- **Hranice:**
+  - není v zadání pro agenta ani ve výpisech příkazů, v exportu GEDCOM ani v předaném úkolu, a hledání výzkumu ji
+    nenajde;
+  - píše ji jen člověk, agentovi strom zápis odmítne;
+  - nejvýš 2 000 znaků; prázdný text poznámku smaže.
+- **Ovládání:** aplikace: pole **Vlastní poznámka** v okně nové nebo upravované linie a v detailu linie
+  ([S4.3](S4-research-from-the-app.md#S4.3)); terminál: `strom research new|edit <G…> --own-note "<text>"`, v nabídce
+  úprav linie **Poznámka pro sebe, agent ji nečte**.
+- **Platí od:** výzkum 1.49.0, aplikace 3.44.0
+
+<!-- zdroj: research:3820c7df src/core/ownnote.ts (--own-note, 2 000 znaků, jen člověk) · app:a1fc646c7 (Vlastní poznámka ve formuláři a detailu linie) -->
 
 <a id="R2.2"></a>
 ## R2.2 Fronta určuje, který úkol přijde na řadu
@@ -190,7 +253,10 @@ Podklady (úkol typu podklady) a rozdělaný úkol nečekají nikdy.
 
 - **Ovládání:** terminál: `strom task list --off-tree` (úkoly mimo strom).
 - **Platí od:** výzkum 1.9.0 (mimo strom); ostatní důvody podle verzí v odkazovaných pravidlech.
+- **Od výzkumu 1.49.0:** mimo frontu stojí i úkol, u kterého se neuložily snímky, nebyl připojený prohlížeč agenta nebo
+  neodpověděl archiv. Strom ho odloží a v určený čas ho vrátí sám ([R6.7.5](R6-awaiting-action.md#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:c1e80a1b, b3ee2b79, d45b142a src/core/putoff.ts, src/core/putaside.ts -->
 <!-- zdroj: research:src/core/queue.ts:205-210 waits · src/core/kin.ts:98 offTree · assets/method/core.md „The tree first, then above it“ -->
 
 <a id="R2.2.4"></a>

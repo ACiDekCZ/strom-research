@@ -14,6 +14,7 @@ import { askTrouble, levelAt } from "../../src/core/archivetrouble.ts";
 import { loadSaves } from "../../src/core/browser.ts";
 import { treeBrowserArchives } from "../../src/core/browserhelp.ts";
 import { waitingFor } from "../../src/core/waiting.ts";
+import { hostState } from "../../src/core/net.ts";
 import { retryOf } from "../../src/core/retry.ts";
 
 let calls = 0;
@@ -139,15 +140,18 @@ test("signed: a person's pace between the pages and its pause after twenty in a 
     assert.ok(loadSaves(w.cwd).every((r) => r.consent && !r.batch));
     pace.pauses.length = 0;
     let opened = 0;
+    let last = 0;
     let held = "";
     for (let n = 10; n < 40 && !held; n++) {
       assert.equal((await save(w, n)).code, 0);
-      const at = Date.now() + pace.ahead;
       const r = await hook(w, "navigate", { url: page(n) });
       if (!r.ok) held = r.reason;
       else {
         opened++;
-        if (opened > 1) assert.ok(Date.now() + pace.ahead - at >= browserPace(w.env).minIntervalMs - 100, `image ${n}: ${Date.now() + pace.ahead - at} ms`);
+        // when strom let each page be opened, by its own record (what this computer took meanwhile is no matter)
+        const at = hostState(path.join(shared(w), "net"), new URL(page(n)).hostname).last!;
+        if (opened > 1) assert.ok(at - last >= browserPace(w.env).minIntervalMs, `image ${n}: ${at - last} ms`);
+        last = at;
         // (a navigate that ran)
         await hook(w, "navigate", { url: page(n) }, { event: "PostToolUse", response: "ok" });
       }
@@ -290,13 +294,14 @@ test("Codex's code that opens a page itself: strom's save alone with it, nothing
     const full = JSON.parse((await w.ok(["media", "save", "T1", "--image", "4", "--at", page(4), "--full", "--json"], { env: AGENT })).out);
     const script: string = (full.data ?? full).script;
     const go = `await tab.goto(${JSON.stringify(page(4))});`;
-    for (const more of [`await tab.getByText("Další").click();`, `await tab.keyboard.press("ArrowRight");`, `await tab.evaluate(() => fetch("/kniha/1/5.jpg"));`]) {
+    for (const more of [`await tab.getByText("Další").click();`, `await tab.keyboard.press("ArrowRight");`, `await tab.pressKey("Right");`, `await tab.typeText("5");`, `await tab.setValue(3, "5");`, `await tab.paste("5");`, `await tab.performSecondaryAction(3);`, `await tab.downloadMedia(3);`, `await tab.cdp.send("Page.reload");`, `await tab["click"](3);`, `await tab.teleport(3);`, `await tab.evaluate(() => fetch("/kniha/1/5.jpg"));`]) {
       const r = await js(`${go} ${more}`);
       assert.equal(r.ok, false, more);
-      assert.match(r.reason, /only opens the page of an image this task needs/);
+      assert.match(r.reason, more.includes("teleport") ? /teleport — not known to strom/ : /only opens the page of an image this task needs/);
     }
     assert.equal((await js(`await tab.goto(${JSON.stringify(page(5))});`)).ok, false);
     assert.ok((await js(go)).ok);
+    for (const alone of [`await tab.pressKey("Right");`, `await tab.downloadMedia(3);`]) assert.equal((await js(alone)).ok, false, alone);
     const r = await js(`await tab.evaluate(${script});`);
     assert.ok(r.ok, r.reason);
     assert.equal((await js(`await tab.evaluate(${script}); await tab.getByText("Další").click();`)).ok, false);

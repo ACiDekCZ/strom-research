@@ -140,6 +140,8 @@ export class Context {
   linkWindow = false;
   /** The device whose yes this terminal took instead of its question before the agent starts (spec 094 K3.15). */
   deviceYes: AppClient | undefined;
+  /** That yes has answered its question: the next one is asked here. */
+  deviceYesUsed = false;
   /**
    * What a writing command leaves for after its commit, once the tree's lock is let go (cli/main.ts): work that
    * writes nothing of data/ (the order kept beside the research) and would only keep the Strom app's writes waiting

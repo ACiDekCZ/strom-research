@@ -50,7 +50,7 @@ import { offTree } from "./kin.ts";
 import { forStory } from "./stories.ts";
 import { HYPOTHESIS_LINKS_TRIES, linksFirst } from "./hypolinks.ts";
 import { setsWithImages } from "./mediaindex.ts";
-import { heldOn, permissionQuestions } from "./archivewait.ts";
+import { heldOn, onHost, permissionQuestions, quietUntil } from "./archivewait.ts";
 import type { PendingQuestion } from "./terms.ts";
 import { asleepHosts, asleepOn, type Asleep } from "./leftalone.ts";
 import { forHistory, HISTORY_PLACES_ORIGIN, historyHeld, historyOrder, historyTurn, type HistoryTurn } from "./pastevents.ts";
@@ -63,6 +63,8 @@ import { isBulkTry, readsOriginals, VERIFY_EVERY, verifiesInTurn, verifyLacksIma
 import { booksOfTask } from "./books.ts";
 import { idOrder } from "./idorder.ts";
 import { inHandedWork, isSmall } from "./smalltree.ts";
+import { timeUp, triesSaid } from "./putoff.ts";
+import { browserOff, needsBrowser, silentNow, type Cause, type Silent } from "./putaside.ts";
 
 export const LEVEL_ORDER: Record<string, number> = { intake: 0, locate: 1, link: 2, verify: 3, enrich: 4, request: 5, narrate: 6 };
 
@@ -223,6 +225,64 @@ export function waitsForArchive(tree: Tree, asleep: Asleep[] = asleepHosts(tree)
   };
 }
 
+/**
+ * An open task out of the queue while no browser of the agent's is connected (core/putaside.ts): it found none, or the
+ * images it lacks go only through the browser — until when (ms), else undefined. One task looks when the time comes, never each of them in a session of its own.
+ */
+export function waitsForNoBrowser(tree: Tree, withImages?: Set<string | undefined>, tasks: Task[] = tree.list<Task>("task")): (t: Task) => { until: number; tries: number; since: string } | undefined {
+  const off = browserOff(tasks);
+  if (!off) return () => undefined;
+  let sets = withImages;
+  const needs = needsBrowser(tree, (t) => NEEDS_IMAGES.has(t.level) && lacksImages(tree, t, (sets ??= setsWithImages(tree))));
+  return (t) => (needs(t) ? off : undefined);
+}
+
+/**
+ * An open task out of the queue while its archive did not answer and its next look is still to come (core/putaside.ts
+ * silentNow): it met the silence itself, or it needs that archive and nothing else (as waitsForArchive) — which, until
+ * when, else undefined. One task looks for all of them when the time comes.
+ */
+export function waitsForSilent(tree: Tree, withImages?: Set<string | undefined>, tasks: Task[] = tree.list<Task>("task")): (t: Task) => Silent | undefined {
+  const silent = silentNow(tasks);
+  if (!silent.length) return () => undefined;
+  const needs = waitsForArchive(tree, silent, withImages);
+  return (t) => {
+    const own = t.putOff?.why === "archive" ? t.putOff.host : undefined;
+    const on = own ? silent.find((x) => onHost(own, x.host)) : undefined;
+    if (on) return on;
+    const a = needs(t);
+    return a && silent.find((x) => x.host === a.host);
+  };
+}
+
+/** What holds an open task out of the queue that one look for all would bring back (no browser, a silent archive), else undefined. */
+export function heldCauses(tree: Tree): (t: Task) => Cause | undefined {
+  const withImages = setsWithImages(tree);
+  const silent = waitsForSilent(tree, withImages);
+  const noBrowser = waitsForNoBrowser(tree, withImages);
+  return (t) => {
+    if (t.state !== "open") return undefined;
+    const s = silent(t);
+    return s ? { why: "archive", host: s.host } : noBrowser(t) ? { why: "browser" } : undefined;
+  };
+}
+
+/** A task out of the queue only because what it needs does not go just now, and comes back by itself (rankTasks `aside`). */
+export interface Aside {
+  /**
+   * browser: none of the agent's connected; asked: the same, its archive's question kept and not shown yet
+   * (core/archivewait.ts quietUntil); archive: it did not answer; asleep: the limiter leaves it alone (core/leftalone.ts).
+   */
+  why: "browser" | "asked" | "archive" | "asleep";
+  /** When it is tried again (ms). */
+  until: number;
+  tries: number;
+  since?: string;
+  host?: string;
+  /** asked: the archive's name. */
+  title?: string;
+}
+
 /** A task that needs images none of its record sets has yet. */
 export function lacksImages(tree: Tree, t: Task, withImages: Set<string | undefined> = setsWithImages(tree)): boolean {
   if (!NEEDS_IMAGES.has(t.level)) return false;
@@ -232,7 +292,7 @@ export function lacksImages(tree: Tree, t: Task, withImages: Set<string | undefi
 }
 
 export function effectiveState(t: Task, today: string): Task["state"] {
-  if (t.state === "parked" && t.parkedUntil && t.parkedUntil <= today) return "open";
+  if (t.state === "parked" && timeUp(t, today)) return "open";
   return t.state;
 }
 
@@ -308,7 +368,7 @@ function houseOrder<R extends { task: Task }>(rows: R[], ahead: (t: Task) => Tas
   }
 }
 
-export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balanced", opts: { storyTurn?: boolean; awake?: boolean; history?: boolean | "only"; turn?: HistoryTurn; offLine?: OffLine; sameBook?: boolean } = {}): Ranked[] {
+export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balanced", opts: { storyTurn?: boolean; awake?: boolean; history?: boolean | "only"; turn?: HistoryTurn; offLine?: OffLine; sameBook?: boolean; aside?: Map<string, Aside> } = {}): Ranked[] {
   const today = now().slice(0, 10);
   const researches = tree.list<Research>("research");
   // a direction the user paused or ended: its tasks wait (one at work goes on) — those of an ended line within an
@@ -326,6 +386,29 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   const decision = waitsForDecision(tree, permissionQuestions(tree.env), withImages);
   // work whose archive is left alone for a while (silent, slow down): a session on it would only be told so
   const asleep = opts.awake ? () => undefined : waitsForArchive(tree, asleepHosts(tree), withImages);
+  // work only the agent's browser does, none connected now: one task looks again when the time comes (core/putaside.ts)
+  const noBrowser = waitsForNoBrowser(tree, withImages);
+  // work of an archive that did not answer: one task looks for all of it the same way
+  const silent = waitsForSilent(tree, withImages);
+  // out of the queue only for one of these: told apart for those who ask (opts.aside) — so they come after all the rest
+  const quiet = new Map<string, number | undefined>();
+  const quietOf = (q: PendingQuestion) => {
+    const key = `${q.host} ${q.at}`;
+    if (!quiet.has(key)) quiet.set(key, quietUntil(tree.env, q));
+    return quiet.get(key);
+  };
+  const notNow = (t: Task): boolean => {
+    const s = silent(t);
+    const b = s ? undefined : noBrowser(t);
+    const q = s || b ? undefined : decision(t);
+    const z = s || b || q ? undefined : asleep(t);
+    const until = s?.until ?? b?.until ?? (q ? quietOf(q) : undefined) ?? z?.until;
+    if (until === undefined) return !!q;
+    // its own tries beside the cause's (core/putoff.ts)
+    const said = (x: { tries: number; since: string }) => triesSaid(x, t.tried);
+    opts.aside?.set(t.id, s ? { why: "archive", until, host: s.host, ...said(s) } : b ? { why: "browser", until, ...said(b) } : q ? { why: "asked", until, tries: 0, since: q.at, host: q.host, title: q.title ?? q.host } : { why: "asleep", until, tries: 0, host: z!.host });
+    return true;
+  };
   // work off the lines: as the person chose for the task, its branch, the tree (one at work goes on)
   const settings = new Settings(tree.env, {});
   const offLine = opts.offLine ?? settings.offLine(tree.config);
@@ -351,7 +434,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   let regionsDone: Set<string> | undefined;
   const waits = (t: Task) =>
     t.state !== "doing" &&
-    (awaitsReview(t) || censusHide(t) || houseHide(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? placing(t).research ?? "")) || off(t) || !!decision(t) || !!asleep(t) || (modeOf(t) === "never" && !own(t)));
+    (awaitsReview(t) || censusHide(t) || houseHide(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? placing(t).research ?? "")) || off(t) || (modeOf(t) === "never" && !own(t)) || notNow(t));
   // the tasks of history: only where asked for, and not while the experiment is off, in an archive, or held by another tree
   let held: ((t: Task) => string | undefined) | undefined;
   const history = (t: Task) => {
@@ -364,7 +447,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   // the small research of a task handed over (core/smalltree.ts): that task and what came of it here, whoever they are
   // about — the settings of this computer (houses, census, work off the lines) hold back none of them
   const small = isSmall(tree);
-  const waitsSmall = (t: Task) => !inHandedWork(tree, t) || (t.state !== "doing" && (awaitsReview(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? "")) || !!decision(t) || !!asleep(t)));
+  const waitsSmall = (t: Task) => !inHandedWork(tree, t) || (t.state !== "doing" && (awaitsReview(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? "")) || notNow(t)));
   const open = tasks.filter((t) => !t.proposal && ["open", "doing"].includes(effectiveState(t, today)) && (small ? opts.history !== "only" && !waitsSmall(t) : forHistory(t) ? history(t) : opts.history !== "only" && !waits(t)));
   const lines = new Map<string, Map<string, { gen: number; line: string }>>();
   const linesOf = (researchId: string | undefined) => {
@@ -626,8 +709,8 @@ const STORY_WHY = "\u0000story";
 export const RUN_TURNS = { storyTurn: true, history: true } as const;
 
 /** The queue in the order strom run takes it (RUN_TURNS): the tasks it would take, each with the reason. */
-export function runOrder(tree: Tree, tasks: Task[] = tree.list<Task>("task"), strategy: Strategy = new Settings(tree.env, {}).strategy(tree.config)): Ranked[] {
-  return rankTasks(tree, tasks, strategy, RUN_TURNS);
+export function runOrder(tree: Tree, tasks: Task[] = tree.list<Task>("task"), strategy: Strategy = new Settings(tree.env, {}).strategy(tree.config), aside?: Map<string, Aside>): Ranked[] {
+  return rankTasks(tree, tasks, strategy, { ...RUN_TURNS, ...(aside ? { aside } : {}) });
 }
 
 /** Why a task of history stands where it does: history's turn now, when it comes, the place that put it first. */

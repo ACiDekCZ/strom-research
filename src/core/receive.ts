@@ -14,6 +14,7 @@ import { Tree } from "./tree.ts";
 import { readTree } from "./readtree.ts";
 import { Settings } from "./config.ts";
 import { ui } from "../cli/ui.ts";
+import { errorSaid, pathless } from "./errorsaid.ts";
 import { DISK_FULL, EXIT, isDiskFull, StromError } from "./errors.ts";
 import { freeBytes, knownOriginal, originalMax, originalProblem, originalType, ORIGINAL_RESERVE } from "./originals.ts";
 import { batchPath, batchRoom, noteBatch, openBatch } from "./batches.ts";
@@ -23,6 +24,7 @@ import { foldText } from "./text.ts";
 import type { AppClient, Input, Source } from "./model.ts";
 import { viaEnv } from "./devicevia.ts";
 import { parseImageList } from "./media.ts";
+import { streamInto } from "./inside.ts";
 
 /**
  * The environment of a strom a server runs for the person (a send written, the app's tree taken in, an original, a
@@ -47,9 +49,10 @@ export function committed(data: Record<string, unknown>, now: () => string | und
   return { data: rest, head, ...(typeof c?.parent === "string" ? { parent: c.parent } : {}) };
 }
 
-/** A refusal: the English sentence (`error`, `text`) and its stable `code` with `params` (the codes: live.ts). */
+/** A refusal: the English sentence (`error`, `text`; no path of this computer in it) and its stable `code` with `params` (the codes: live.ts). */
 export function refusal(error: string, code: string, params: Record<string, string> = {}): { error: string; code: string; text: string; params?: Record<string, string> } {
-  return { error, code, text: error, ...(Object.keys(params).length ? { params } : {}) };
+  const text = pathless(error, params.name);
+  return { error: text, code, text, ...(Object.keys(params).length ? { params } : {}) };
 }
 /** What a strom of its own said as it failed (its --json: message, code, params): the code it gave, else `fallback`. */
 export function refusalOf(why: string, data: { code?: unknown; params?: unknown }, fallback: string): ReturnType<typeof refusal> {
@@ -258,7 +261,7 @@ export function receiveOriginal(r: Receiver, req: http.IncomingMessage, res: htt
   const dir = path.join(shared, "media", ".incoming");
   fs.mkdirSync(dir, { recursive: true });
   const part = path.join(dir, `${sha}-${crypto.randomBytes(4).toString("hex")}.part`);
-  const out = fs.createWriteStream(part);
+  const out = streamInto(part);
   const hash = crypto.createHash("sha256");
   let size = 0;
   let over = false;
@@ -293,7 +296,8 @@ export function receiveOriginal(r: Receiver, req: http.IncomingMessage, res: htt
   out.on("error", (e) => {
     over = true;
     drop();
-    reply(isDiskFull(e) ? 507 : 500, isDiskFull(e) ? said(tree.lang, "ui.media.full") : { error: errorText(e), code: "media.failed", text: errorText(e) });
+    r.note(`an original from the app was not kept: ${errorText(e)}`);
+    reply(isDiskFull(e) ? 507 : 500, isDiskFull(e) ? said(tree.lang, "ui.media.full") : refusal(errorSaid(e), "media.failed"));
     req.resume();
   });
   req.on("end", () => {
@@ -332,7 +336,7 @@ export function receiveOriginal(r: Receiver, req: http.IncomingMessage, res: htt
         } catch (e) {
           drop();
           r.note(`an original was not queued: ${errorText(e)}`);
-          return isDiskFull(e) ? reply(507, said(tree.lang, "ui.media.full")) : reply(500, refusal(errorText(e), "media.failed"));
+          return isDiskFull(e) ? reply(507, said(tree.lang, "ui.media.full")) : reply(500, refusal(errorSaid(e), "media.failed"));
         }
         r.queued(job);
         return replyJson(res, 202, { sha, bytes: size, queued: true, ...(batch ? { batch } : {}) }, { "Preference-Applied": "respond-async" });
@@ -359,7 +363,8 @@ export function receiveOriginal(r: Receiver, req: http.IncomingMessage, res: htt
         if (error) {
           // not started at all (an argument it cannot take): the part goes at once, never left for the tidying
           drop();
-          return reply(500, refusal(errorText(error), "media.failed"));
+          r.note(`an original was not taken: ${errorText(error)}`);
+          return reply(500, refusal(errorSaid(error), "media.failed"));
         }
         let data: Record<string, unknown> = {};
         try {
@@ -412,7 +417,10 @@ const closing = new Set<string>();
  */
 export function stromBy(r: Receiver, argv: string[], reply: (code: number, body: Record<string, unknown>) => void): void {
   runOf(r)([...argv, "--json"], ({ code, stdout, stderr, error }) => {
-    if (error) return reply(500, refusal(errorText(error), "phone.failed"));
+    if (error) {
+      r.note(`${argv.slice(0, 2).join(" ")} was not started: ${errorText(error)}`);
+      return reply(500, refusal(errorSaid(error), "phone.failed"));
+    }
     let data: Record<string, unknown> = {};
     try {
       data = JSON.parse(stdout) as Record<string, unknown>;
@@ -438,7 +446,10 @@ export function closeBatchBy(r: Receiver, id: string, extra: string[], reply: (c
   closing.add(key);
   runOf(r)(["input", "batch", "done", id, ...extra, "--json"], ({ code, stdout, stderr, error }) => {
     closing.delete(key);
-    if (error) return reply(500, { ...refusal(errorText(error), "media.failed"), batch: id });
+    if (error) {
+      r.note(`the batch ${id} was not closed: ${errorText(error)}`);
+      return reply(500, { ...refusal(errorSaid(error), "media.failed"), batch: id });
+    }
     let data: Record<string, unknown> = {};
     try {
       data = JSON.parse(stdout) as Record<string, unknown>;

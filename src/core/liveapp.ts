@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { BrowserKind } from "./chromium.ts";
+import { writeInto } from "./inside.ts";
 
 export const LIVE_APP_NOTE = "live-app.json";
 
@@ -176,7 +177,7 @@ export class AppListener {
       // the bridge that took over from this one has its own there already
       const there = begins ? undefined : appHeardNote(this.root);
       if (there && there.pid !== process.pid) return;
-      fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify(this.note, null, 2));
+      writeInto(`${file}.${process.pid}`, JSON.stringify(this.note, null, 2));
       fs.renameSync(`${file}.${process.pid}`, file);
     } catch {
       // its research gone, or not to be written: the bridge goes on without the note

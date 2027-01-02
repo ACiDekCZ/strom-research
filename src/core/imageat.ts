@@ -81,3 +81,21 @@ export function atArgs(pages: { n: number; url: string }[]): string {
   const tpl = pages.length > 1 ? markOf(pages) : undefined;
   return tpl ? `--at "${tpl}"` : pages.map((p) => `--at ${shellArg(p.url)}`).join(" ");
 }
+
+/**
+ * The pages of these images as kept beside their numbers: one address with a mark when it gives each of them, else each
+ * image's own in the order of `ns` ("" where it is not known). None known: undefined.
+ */
+export function keptPages(ns: readonly number[], pages: readonly { n: number; url: string }[]): string[] | undefined {
+  const own = ns.map((n) => pages.find((p) => p.n === n)?.url ?? "");
+  if (!own.some(Boolean)) return undefined;
+  const mark = ns.length > 1 && own.every(Boolean) ? markOf(ns.map((n, i) => ({ n, url: own[i]! }))) : undefined;
+  return mark && ns.every((n, i) => pageOf(mark, n) === own[i]) ? [mark] : own;
+}
+
+/** The page of image n among the pages kept for `ns` (keptPages); not known: undefined. */
+export function keptPage(at: readonly string[] | undefined, ns: readonly number[], n: number): string | undefined {
+  if (!at?.length) return undefined;
+  if (at.length === 1 && ns.length > 1 && hasMark(at[0]!)) return pageOf(at[0]!, n);
+  return at[ns.indexOf(n)] || undefined;
+}

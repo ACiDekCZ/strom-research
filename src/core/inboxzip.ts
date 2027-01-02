@@ -19,6 +19,7 @@ import { IMAGE_FILE_EXT } from "./media.ts";
 import { downloadsIn, unsettled } from "./inboxwait.ts";
 import { scannedNames, statOf } from "./inboxscan.ts";
 import { moveToTrash } from "./trash.ts";
+import { writeInto } from "./inside.ts";
 
 /** At most this many files in one ZIP of a book. */
 export const ZIP_IN_MAX_FILES = 20_000;
@@ -148,7 +149,7 @@ export function unpackZips(dir: string, env: Env, o: { now?: number; dryRun?: bo
       fs.mkdirSync(stage);
       for (const { e, name } of plan.take) {
         const to = path.join(stage, name);
-        fs.writeFileSync(to, readEntry(zip, e));
+        writeInto(to, readEntry(zip, e));
         fs.utimesSync(to, at, at);
       }
       for (const { name } of plan.take) fs.renameSync(path.join(stage, name), path.join(dir, name));

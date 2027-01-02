@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { RunOptions, RunResult } from "./runner.ts";
+import { copyInto } from "../core/inside.ts";
 
 /** How often the report in the room is mirrored to the real one while the reader works (--until-found looks at it). */
 export const ROOM_MIRROR_MS = 1000;
@@ -55,7 +56,7 @@ export function readerRoom(opts: RunOptions, what: { report?: boolean; views?: b
       names.add(name);
       const copy = path.join(dir, name);
       try {
-        fs.copyFileSync(v, copy);
+        copyInto(v, copy);
       } catch {
         return v;
       }
@@ -73,7 +74,7 @@ export function readerRoom(opts: RunOptions, what: { report?: boolean; views?: b
     made.push(dir);
     const staged = path.join(dir, path.basename(files.report));
     // what strom wrote into the report before the reader begins (its head) is the reader's to go on with
-    if (fs.existsSync(files.report)) fs.copyFileSync(files.report, staged);
+    if (fs.existsSync(files.report)) copyInto(files.report, staged);
     let seen = "";
     back = (last = false) => {
       try {
@@ -81,7 +82,7 @@ export function readerRoom(opts: RunOptions, what: { report?: boolean; views?: b
         const now = `${st.size} ${st.mtimeMs}`;
         if (now === seen && !last) return;
         seen = now;
-        fs.copyFileSync(staged, files.report);
+        copyInto(staged, files.report);
       } catch {
         // not there (yet), or being written: mirrored the next time
       }

@@ -11,6 +11,8 @@ import type { AgentWeb } from "../core/metrics.ts";
 import { findAgent } from "../core/which.ts";
 import { forClaude, isClaudeCommand } from "../core/claudedir.ts";
 import { startOf } from "../core/runsync.ts";
+import { keepInside } from "../core/inside.ts";
+import { sayable } from "../core/nul.ts";
 
 export interface RunOptions {
   cwd: string;
@@ -408,6 +410,7 @@ export function recoverDelays(env: Env): number[] {
 }
 
 export function appendLog(file: string, chunk: string): void {
+  keepInside(file); // nor through a link in place of its folder
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // never through a link at its name: the log is in the research, which an agent's sandbox writes, and the strom
   // writing it may run outside that sandbox (a reader's, by the relay: 1212) — a link there is taken away first
@@ -456,7 +459,8 @@ export function prependPath(env: Env, dir: string): Env {
 export function spawnAgent(command: string, args: string[], given: SpawnOptions & { env: Env }): ChildProcess {
   const opts = isClaudeCommand(command) ? { ...given, env: forClaude(given.env) } : given;
   const found = findAgent(command, opts.env) ?? command;
-  const start = startOf(found, args, opts.env);
+  // (words of the research may hold a NUL, no argument can: said with its picture)
+  const start = startOf(found, args.map(sayable), opts.env);
   return spawn(start.file, start.args, { ...opts, ...(start.verbatim ? { windowsVerbatimArguments: true } : {}), env: opts.env as NodeJS.ProcessEnv });
 }
 

@@ -55,6 +55,8 @@ import { effectiveState } from "./queue.ts";
 import { Settings } from "./config.ts";
 import { idOrder } from "./idorder.ts";
 import { isHanded } from "./handover.ts";
+import { manualLeft } from "./housemanual.ts";
+import { timeUp } from "./putoff.ts";
 
 /** What every task of a house begins its origin with. */
 export const HOUSE_TASK_PREFIX = "house:";
@@ -188,7 +190,7 @@ export const regionsTried = (tree: Pick<Tree, "list">): Set<string> => {
   return new Set(regions.size ? tree.list<Session>("session").filter((s) => s.task && regions.has(s.task) && s.state !== "open" && !s.from).map((s) => s.task!) : []);
 };
 
-const openNow = (t: Task, day: string): boolean => t.state === "open" || (t.state === "parked" && !!t.parkedUntil && t.parkedUntil <= day);
+const openNow = (t: Task, day: string): boolean => t.state === "open" || (t.state === "parked" && timeUp(t, day));
 
 /**
  * Held because the history of the houses is off (spec 030 part 2, as census records): a task of a house raised by
@@ -790,7 +792,7 @@ export function townView(tree: Tree, place: Place, rec: House | undefined = town
     place: { id: place.id, name: place.names[0]?.name ?? place.id },
     ...(rec?.text ? { text: rec.text } : {}),
     passed: rec?.passed ?? [],
-    manual: rec?.manual ?? [],
+    manual: manualLeft(tree, rec),
     archiveOnly: rec?.archiveOnly ?? [],
     maps: rec?.maps ?? [],
     unknown: rec?.unknown ?? [],
@@ -1141,7 +1143,7 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     ...(h?.lookCheck ? { lookCheck: h.lookCheck } : {}),
     ...(h?.maps.length ? { maps: h.maps } : {}),
     passed: h?.passed ?? [],
-    manual: h?.manual ?? [],
+    manual: manualLeft(tree, h),
     unknown: (h?.unknown ?? []).map(({ years: _years, reads: _reads, ...u }) => {
       const reread = rereadOut(tree, h!, u.id);
       return { ...u, question: u.question ?? null, ...(reread ? { reread } : {}) };
@@ -1181,7 +1183,7 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
       id: town.id,
       ...(town.text ? { text: town.text } : {}),
       passed: town.passed,
-      manual: town.manual,
+      manual: manualLeft(tree, town),
       archiveOnly: town.archiveOnly,
       maps: town.maps,
       ...(town.pictures?.length ? { pictures: town.pictures } : {}),

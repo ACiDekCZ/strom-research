@@ -209,6 +209,11 @@ se kterým pracuje výzkum) s čistým kontextem. Dostane dávku pohledů a celo
     `--for-tree`, `--clear-tree`. Aplikace: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
 - **Výzkum novější než 1.47.0:** jedno čtení se může zeptat i na otázky dalších úkolů ([R8.3.8](#R8.3.8)); výchozí je
   vypnuto.
+- **Od výzkumu 1.49.0:** agent a čtenáři čtou i snímky WebP, TIFF, GIF a BMP (dřív jen JPEG, PNG, HEIC a PDF);
+  vícestránkový TIFF po stránkách jako PDF. Rozhoduje obsah souboru, ne přípona, a originál se nemění. Uříznutý nebo
+  poškozený snímek se nečte a strom řekne proč; ostatní se přečtou.
+
+<!-- zdroj 1.49.0: research:e5d872a3 (B102) · CHANGELOG.cs.md 1.49.0 „Snímky ve WebP, TIFF, GIF a BMP“ -->
 
 <!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
@@ -567,6 +572,7 @@ nic nezapíše bez potvrzení.
 - **Od aplikace 3.27.0:** v okně **Navrhnout do stromu** je osoba, jejíž shoda s osobou stromu stojí jen na jménu
   nebo příjmení přečteném nejistě (označeném „?“), předvybraná na **Ne**; **Spojit** zůstává na výběr. Shoda, kterou
   nese i datum, rodiče, partner nebo dítě, a osoba zapsaná dřív z téhož zápisu zůstávají na **Spojit**.
+- **Od aplikace 3.44.0 (výzkum 1.49.0):** stránky k přečtení jde poslat i ze zařízení ([S5.12](S5-phone.md#S5.12)).
 
 <!-- zdroj: app:src/ui/read-document-ui.ts · strings.ts read.* (menu, menuPerson, r1/r1Sub, r2/r2Sub, agree, differ, oneReader, variantNote, scanHint, whyText, advice, cancelled, closeNote, limit, propose, historyRow) · research:src/core/document.ts DOC_PAGES=10, SMALL_PX=800 · src/core/live-read.ts READ_MAX_BYTES=50 MB, READ_QUEUE_MAX=3, read.app (20/h, 60/den) · src/commands/document.ts:463 · config model.vision · spec 059 K1.1 · 3.25.0/1.29.0: spec 059 K2.1, K3.1, K6, K7; app:6bd8609e strings.ts read.refine, read.sourceAgain · research:c2a690ea CHANGELOG.cs.md 1.29.0 · 3.27.0: app:2f3cc0c4 src/read-propose.ts matchRestsOnUncertain (reasons jen name, uncertain given/surname, ne fromEntry), initialPropose (skip) · strings.ts read.proposeTitle, choiceLink, choiceSkip · CHANGELOG.cs.md 3.27.0 · dirigent:prace/_drobnosti/app.md ř. 73 -->
 
@@ -611,7 +617,8 @@ se porovná s přepisem místo po místu. Přepis se tím nezmění: nové čten
 - **Hlídá kód:**
   - jen u pramene, jehož originál má výzkum na tomto počítači a který má přepis; jinak aplikace řekne proč
     (**Originál pramene výzkum na tomto počítači nemá.**, **Pramen nemá přepis, se kterým by se nové čtení
-    porovnalo.**). Na telefonu jen věta, že znovu přečíst jde v aplikaci na počítači s výzkumem;
+    porovnalo.**). Na telefonu do aplikace 3.43.0 jen věta, že znovu přečíst jde v aplikaci na počítači s výzkumem;
+    od aplikace 3.44.0 (výzkum 1.49.0) jde znovu přečíst i ze spárovaného zařízení;
   - čtenáři přepis ani jména nevidí. Dostanou, co výzkum o záznamu ví: druh, jazyk, datum a kde zápis stojí;
   - s přepisem se porovná jen zápis pramene, ne sousední zápisy z okraje výřezu. Za rozdíl se nepočítají popisky
     sloupců bez protějšku, záhlaví a poznámky výzkumu i čtenáře v závorkách, dlouhé ſ proti s, nečitelné místo proti

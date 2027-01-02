@@ -248,7 +248,8 @@ sama nic nezapisuje: volba otevře terminál výzkumu, ten se jednou větou zept
     „Do stromu nezapsáno: … (už má rodiče narozením v rodině …). Zapíše agent při své příští práci.“;
   - změna, při které stará vazba zůstane, se nejdřív zastaví: „Stará vazba zůstane ve stromu: nová se nezapíše,
     zapíše se jen rozhodnutí.“ s **Přesto rozhodnout**;
-  - **Vrátit na otevřenou** dál potvrzuje terminál výzkumu, jen na počítači s výzkumem;
+  - **Vrátit na otevřenou** dál potvrzuje terminál výzkumu, jen na počítači s výzkumem. Na zařízení ji od aplikace
+    3.44.0 (výzkum 1.49.0) potvrdí dialog **Vrátit hypotézu na otevřenou?** s nepovinným důvodem;
   - víc hypotéz najednou: [R5.6.4](R5-conflicts.md#R5.6.4); na zařízení stejně ([S5.12](S5-phone.md#S5.12)).
 
 <!-- zdroj 1.42.0: research:5bff8324, 92cd689d src/core/decide.ts device/hypothesis/H (decide | abandon | keep-open; _STAYS → 409 hypothesis.stays, confirm: stays; odpověď wrote/notWritten: merge, siblings, parents, ancestor, other; reopen 403 device.computer-only) · /status features hypothesis.stays, hypothesis.wrote · app:3fdffb63, 59c1a428 src/ui/hypothesis-decide-ui.ts · src/research-hypothesis-card.ts (reopen dál odkazem) · strings.ts research.hypoAcceptRow, hypoLeaveLine, hypoStaysWarn, hypoDecideAnyway, hypoResultDecided, hypoResultChild, hypoResultNotWritten, hypoNotWrittenWhy · dirigent:spec/174 rozhodnutí 5 -->

@@ -211,6 +211,15 @@ test("the menu: the directions numbered in the order of work; one moved up, one 
     assert.match(narrow.out, /1 úkol je teď za limitem linie/);
     const wide = await w.ok([], { tty: true, answers: ["4", "5", "2", "6", "3", "2", "0", "0"] });
     assert.match(wide.out, /1 úkol se vrátil do linie\./);
+    // 6 edit · 6 the note for oneself: written; shown whole with another one or none; taken off
+    const note = async () => (await w.ok(["research", "show", "G0001", "--json"])).json.research.ownNote;
+    await w.ok([], { tty: true, answers: ["4", "5", "2", "6", "6", "Kvůli Лготе".normalize("NFD"), "0", "0"] });
+    assert.equal(await note(), "Kvůli Лготе");
+    const other = await w.ok([], { tty: true, answers: ["4", "5", "2", "6", "6", "1", "Jinak", "0", "0"] });
+    assert.match(other.out, /Poznámka pro sebe, agent ji nečte \(Kvůli Лготе\)[^]*\nKvůli Лготе\n/u);
+    assert.equal(await note(), "Jinak");
+    await w.ok([], { tty: true, answers: ["4", "5", "2", "6", "6", "2", "0", "0"] });
+    assert.equal(await note(), undefined);
     assert.equal((await w.ok(["research", "show", "G0001", "--json"])).json.research.limits, undefined);
   } finally {
     w.cleanup();

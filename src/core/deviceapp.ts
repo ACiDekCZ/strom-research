@@ -21,6 +21,7 @@ import { APP_DEVICE_MODE, APP_DEVICE_MODE_BETA, appUrlSetting, defaultAppUrl, de
 import { compareVersions } from "./update.ts";
 import { devicesOn, type Clock } from "./devices.ts";
 import { notePhone } from "./phone.ts";
+import { VERSION } from "./tree.ts";
 
 /** A new version looked for at most once in this long. */
 export const DEVICE_APP_EVERY_MS = 24 * 3600_000;
@@ -159,7 +160,7 @@ export function deviceAppVersionKnown(env: Env, origin: string | undefined, appV
 /**
  * The base address the copy is downloaded from (ends with /): https of the app's site or its beta, http of the loopback
  * alone. An isolated installation (STROM_ISOLATED) asks the loopback alone — a development copy of the app on this
- * computer —, never the app's site: none, nothing downloaded.
+ * computer —, never the app's site: none, nothing downloaded. So does a test (STROM_TEST_HOSTS=1).
  */
 export function deviceAppSource(env: Env): string | undefined {
   const origin = readNote(env).source?.origin;
@@ -181,7 +182,7 @@ export function deviceAppSource(env: Env): string | undefined {
   if (!u || !isStromAppOrigin(u.origin) || u.search || u.hash) return undefined;
   const loopback = /^(localhost|127\.0\.0\.1)$/.test(u.hostname);
   if (u.protocol !== "https:" && !loopback) return undefined;
-  if (isolated(env) && !loopback) return undefined;
+  if ((isolated(env) || env.STROM_TEST_HOSTS === "1") && !loopback) return undefined;
   if (u.pathname.endsWith("/")) return u.href;
   // ".../run/index.html": its folder; ".../run": the folder itself
   return /\.[A-Za-z0-9]{1,8}$/.test(u.pathname) ? u.href.replace(/[^/]*$/, "") : `${u.href}/`;
@@ -292,7 +293,7 @@ async function readCapped(res: Response, max: number, what: string): Promise<Buf
 }
 
 async function get(url: string, headers: Record<string, string> = {}): Promise<Response> {
-  return fetch(url, { redirect: "error", headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return fetch(url, { redirect: "error", headers: { ...headers, "User-Agent": `strom-research/${VERSION}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
 
 const typeOf = (res: Response) => (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();

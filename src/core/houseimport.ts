@@ -23,6 +23,7 @@ import { decodeText, foldText, safeFolderName } from "./text.ts";
 import { readAsset } from "./assets.ts";
 import { now, type Tree } from "./tree.ts";
 import { addHouse, findHouse, houseImportOrigin, houseIndex, houseRows, recordOf, type HouseRow } from "./houses.ts";
+import { copyInto } from "./inside.ts";
 
 /** What is taken as a research: text files. */
 export const IMPORT_EXT = new Set([".md", ".markdown", ".txt"]);
@@ -375,7 +376,7 @@ export function writeImport(tree: Tree, plan: ImportPlan, from: (file: string) =
         const rel = `inputs/${id}-${safeFolderName(f.name)}`;
         if (!tree.dryRun) {
           tree.remember(path.join(tree.root, rel));
-          fs.copyFileSync(f.file, path.join(tree.root, rel));
+          copyInto(f.file, path.join(tree.root, rel));
         }
         const title = f.research.title?.slice(0, 300);
         input = create<Input>(

@@ -21,10 +21,10 @@ import { connectorsDir } from "./connector.ts";
 import { mergeCatalog, regionFile, regionIdOk, regionsOfTree, type Catalog } from "./pastevents.ts";
 import { mergePlaceCatalog, placeFile, placeKeyOf, placeKeyOk, type PlaceCatalog } from "./placehistory.ts";
 import { diskFull, StromError, UsageError } from "./errors.ts";
-import { commitSeal, createKey, SEAL_TRAILER, verifyCommitSeal } from "./seal.ts";
+import { commitSeal, verifyCommitSeal } from "./seal.ts";
 import { safeFolderName } from "./text.ts";
 import { Tree, VERSION } from "./tree.ts";
-import { verifyFull } from "./integrity.ts";
+import { fromElsewhere, provenAdoptions, sealedElsewhere, takeOver, verifyFull, type FromElsewhere } from "./integrity.ts";
 import { BadZip, readEntry, readZip, safeEntryName, unzipTo, ZipOver, ZipTooLarge, ZipWriter, ZIP_MAX_BYTES, ZIP_MAX_FILES, type ZipLimits } from "./zip.ts";
 import { BATCH_ID, listBatches } from "./batches.ts";
 import type { Input, Media, Place, Source } from "./model.ts";
@@ -32,8 +32,10 @@ import { readJsonIfExists } from "./json.ts";
 import { treeIdOk, type Env } from "./paths.ts";
 import { workingRel } from "./treemedia.ts";
 import { freeBytes } from "./originals.ts";
-import { dropReflogs, historyHas, rewriteWithout } from "./historyfilter.ts";
+import { dropReflogs, historyHas, rewriteWithout, treeWithout } from "./historyfilter.ts";
 import { MACHINE_AGENT_FILES } from "../agents/files.ts";
+import { copyInto, writeInto } from "./inside.ts";
+import { addAll } from "./longlists.ts";
 
 export const PACK_MANIFEST = "strom-pack.json";
 const MB = 1024 * 1024;
@@ -143,7 +145,7 @@ function walk(dir: string, rel = ""): string[] {
     const r = rel ? `${rel}/${e.name}` : e.name;
     if (e.isDirectory()) {
       if (e.name === "node_modules") continue;
-      out.push(...walk(dir, r));
+      addAll(out, walk(dir, r));
     } else if (e.isFile() && e.name !== ".DS_Store") out.push(r);
   }
   if (rel && !entries.length) out.push(`${rel}/`);
@@ -293,35 +295,25 @@ export function writePack(
 /**
  * The copy of the tree without anything that names this computer's folders: the agents' files (MACHINE_AGENT_FILES)
  * gone from it and from every commit of its history, into a new repository at `to` (the copy as it is when its history
- * never had one). The last commit sealed again where this computer's key sealed it (the tree's own hash changed): a
- * backup unpacked on this computer again is the tree as it was, never taken over (`strom trees remove`). The commits
- * before it keep their old seals — only the last one is checked.
+ * never had one). Sealed again with this computer's key where it was: the last commit (the tree's own hash changed), so
+ * that a backup unpacked on this computer again is the tree as it was, never taken over (`strom trees remove`), and the
+ * takings over the history proves (integrity.ts provenAdoptions), so that they stay proven — a commit that was sealed,
+ * never one that only holds the same logs. The other commits keep their old seals — nothing checks them.
  */
 function withoutThisComputer(tree: Tree, clone: string, to: string): string {
   if (!historyHas(clone, MACHINE_AGENT_FILES)) return clone;
-  const before = git.runGit(clone, ["log", "-1", "--format=%T%x00%B"]).stdout;
-  const [treeHash = "", ...rest] = before.split("\0");
-  const sealed = tree.key !== undefined && verifyCommitSeal(tree.key, treeHash.trim(), rest.join("\0"));
-  rewriteWithout(clone, to, MACHINE_AGENT_FILES);
-  if (sealed) reseal(to, tree.key!);
+  const key = tree.key;
+  const seals = new Map<string, string>();
+  const head = git.headInfo(clone);
+  const sealed = !!key && !!head && verifyCommitSeal(key, head.tree, head.message);
+  const adoptions = key ? [...provenAdoptions(clone, key)].map((a) => a.commit).filter((c) => verifyCommitSeal(key, c.tree, c.message)) : [];
+  if (key)
+    for (const treeHash of new Set([...(sealed ? [head.tree] : []), ...adoptions.map((c) => c.tree)]))
+      seals.set(commitSeal(key, treeHash), commitSeal(key, treeWithout(clone, treeHash, MACHINE_AGENT_FILES)));
+  rewriteWithout(clone, to, MACHINE_AGENT_FILES, seals);
+  const last = git.headInfo(to);
+  if (sealed && !(last && verifyCommitSeal(key, last.tree, last.message))) throw new StromError("could not seal the copy of the tree: its last commit is not as it was written");
   return to;
-}
-
-/** The last commit of a repository with its seal made again for its tree as it is now (its branch moved to it). */
-function reseal(dir: string, key: Buffer): void {
-  const failed = (what: string, said: string) => new StromError(`could not seal the copy of the tree (${what}): ${said.trim()}`);
-  const branch = git.runGit(dir, ["symbolic-ref", "-q", "HEAD"]).stdout.trim();
-  const old = git.runGit(dir, ["rev-parse", "HEAD"]).stdout.trim();
-  const treeHash = git.runGit(dir, ["rev-parse", "HEAD^{tree}"]).stdout.trim();
-  const raw = git.runGit(dir, ["cat-file", "commit", "HEAD"]);
-  if (!branch || !old || !treeHash || raw.status !== 0) throw failed("its last commit", raw.stderr);
-  const trailer = new RegExp(`^${SEAL_TRAILER}: [0-9a-f]{32}[ \\t]*$`, "mu");
-  if (!trailer.test(raw.stdout)) throw failed("its last commit", "no seal");
-  const made = git.runGit(dir, ["hash-object", "-t", "commit", "-w", "--stdin"], raw.stdout.replace(trailer, commitSeal(key, treeHash)));
-  const next = made.stdout.trim();
-  if (made.status !== 0 || !next) throw failed("git hash-object", made.stderr);
-  const moved = git.runGit(dir, ["update-ref", branch, next, old]);
-  if (moved.status !== 0) throw failed("git update-ref", moved.stderr);
 }
 
 /** Cut short, empty, or of another program: what it is and what to ask for, as strom task accept says it. */
@@ -481,15 +473,24 @@ export function freeRoot(treesDir: string, name: string): string {
   return root;
 }
 
+/** The tree of a package: its folder, its id the one the package says (a name only: it names the file of its seal key). */
+function packTree(pack: { manifest: PackManifest; dir: string }): string {
+  const folder = treeIn(pack.dir, pack.manifest);
+  noLinks(pack.dir, pack.dir, folder, "shared");
+  const id = readJsonIfExists<{ id?: unknown }>(path.join(pack.dir, folder, "strom.json"))?.id;
+  if (!treeIdOk(id) || id !== pack.manifest.tree.id) throw badPack(pack.dir, "the id in strom.json is not as strom writes it");
+  return path.join(pack.dir, folder);
+}
+
+/** What the person is told before their yes of a package another computer sealed last although this one has the research's key. Only read. */
+export function packFromElsewhere(pack: { manifest: PackManifest; dir: string }, env: Env): FromElsewhere | undefined {
+  return fromElsewhere(packTree(pack), env, pack.manifest.tree.id);
+}
+
 export function unpack(pack: { manifest: PackManifest; dir: string }, treesDir: string, shared: string, env: Env): Unpacked {
   const src = pack.dir;
   const m = pack.manifest;
-  const folder = treeIn(src, m);
-  const from = path.join(src, folder);
-  noLinks(src, src, folder, "shared");
-  // the id names the file of its seal key on this computer: a name, and the one the person was asked about
-  const id = readJsonIfExists<{ id?: unknown }>(path.join(from, "strom.json"))?.id;
-  if (!treeIdOk(id) || id !== m.tree.id) throw badPack(src, "the id in strom.json is not as strom writes it");
+  const from = packTree(pack);
   const root = freeRoot(treesDir, m.tree.name);
   fs.mkdirSync(treesDir, { recursive: true });
   const media: { from: string; to: string }[] = [];
@@ -509,15 +510,14 @@ export function unpack(pack: { manifest: PackManifest; dir: string }, treesDir: 
     fs.cpSync(from, root, { recursive: true, errorOnExist: true });
     const batches = keepBatchesOnly(root, m.batches ?? []);
     const tree = Tree.open(root, env);
-    const bad = verifyFull(tree).findings.filter((f) => f.level === "error");
+    // taken over on another computer since this one had it (its key is still here): checked and taken over as any other
+    const elsewhere = sealedElsewhere(tree);
+    const bad = verifyFull(tree, { elsewhere }).findings.filter((f) => f.level === "error");
     if (bad.length) throw new StromError(`the tree in the package does not check out: ${bad[0]!.message}${bad.length > 1 ? ` (+${bad.length - 1})` : ""}`, { hint: "ask for the package again" });
     let adopted = false;
-    if (!tree.key) {
+    if (!tree.key || elsewhere) {
       tree.withTreeLock(() => {
-        createKey(env, tree.config.id);
-        tree.reloadKey();
-        tree.appendOp({ op: "seal.adopt", targets: [], files: [], summary: "Tree adopted on this computer (unpacked)" });
-        tree.commit("Seal: tree adopted on this computer");
+        takeOver(tree, "Tree adopted on this computer (unpacked)");
       });
       adopted = true;
     }
@@ -528,7 +528,7 @@ export function unpack(pack: { manifest: PackManifest; dir: string }, treesDir: 
         continue;
       }
       fs.mkdirSync(path.dirname(x.to), { recursive: true });
-      fs.copyFileSync(x.from, x.to);
+      copyInto(x.from, x.to);
     }
     const connectors: string[] = [];
     const kept: string[] = [];
@@ -593,7 +593,7 @@ function keepBatchesOnly(root: string, named: string[]): number {
   fs.rmSync(work, { recursive: true, force: true });
   if (!kept.length) return 0;
   fs.mkdirSync(path.join(work, "batches"), { recursive: true });
-  for (const b of kept) fs.writeFileSync(path.join(work, "batches", `${b.id}.json`), b.text);
+  for (const b of kept) writeInto(path.join(work, "batches", `${b.id}.json`), b.text);
   return kept.length;
 }
 

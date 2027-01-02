@@ -452,6 +452,7 @@ export function decodeJpeg(bytes: Uint8Array, o: JpegDecodeOptions = {}): RawIma
   const quant: Int32Array[] = [];
   const dcTables: Huffman[] = [];
   const acTables: Huffman[] = [];
+  let scanned = false;
   let frame: Frame | undefined;
   let restartInterval = 0;
   let adobe: number | undefined;
@@ -566,6 +567,7 @@ export function decodeJpeg(bytes: Uint8Array, o: JpegDecodeOptions = {}): RawIma
           c.acTable = acTables[tables & 15];
           comps.push(c);
         }
+        scanned = true;
         const p = seg + 1 + n * 2;
         const scan: Scan = { components: comps, ss: bytes[p]!, se: bytes[p + 1]!, ah: bytes[p + 2]! >> 4, al: bytes[p + 2]! & 15 };
         pos = decodeScan(bytes, end, frame, scan, restartInterval, dcOnly);
@@ -577,6 +579,8 @@ export function decodeJpeg(bytes: Uint8Array, o: JpegDecodeOptions = {}): RawIma
     pos = end;
   }
   if (!frame) throw new JpegError("no image in the JPEG file");
+  // cut off before its picture begins: an error, never a grey one
+  if (!scanned) throw new JpegError("a JPEG file cut off before its picture");
 
   // Samples per component, then upsampling and colour conversion.
   const { hmax, vmax, components } = frame;

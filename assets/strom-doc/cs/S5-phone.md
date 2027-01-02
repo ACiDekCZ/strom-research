@@ -300,7 +300,7 @@ nálezy a linie. Strom se do telefonu stáhne, až se otevře.
   - **Čeká** ukáže nejvýš 5 položek, zbytek je v **Přehledu výzkumu** na počítači; zodpovězená položka zůstane
     vidět 10 minut; na úlohu, větev a hypotézu jde odpovědět i z telefonu, hodnota konfliktu se volí na počítači
     („Rozhoduje se na počítači …“);
-  - linii jde posunout, ukončit a znovu spustit; nová linie se zakládá na počítači;
+  - linii jde posunout, ukončit a znovu spustit; novou jde založit od aplikace 3.44.0 ([S5.12](#S5.12));
   - obrazovka se obnovuje sama podle změn ve výzkumu a neukazuje model agenta, cesty k souborům ani útratu;
   - strom (Rodina, Tabulka, **Ukázat ve stromu**) se stáhne, až se otevře („… · stáhne se po otevření“); **Zpět**
     vrací na obrazovku Výzkum;
@@ -312,11 +312,29 @@ nálezy a linie. Strom se do telefonu stáhne, až se otevře.
 
 <!-- zdroj: research:1.38.0 src/core/glance.ts (GLANCE_WAITING) · app:3.33.0 src/ui/phone-research-ui.ts PHONE_WAITING_MAX, WAITING_ANSWERED_KEEP_MS, FINDS_OLDER_DAYS, PEOPLE_SEARCH_MAX, phoneComputerOnlyNote · src/device/device-research-data.ts watchDeviceResearch · strings.ts deviceResearch.* · dirigent:spec/094 K3.13 -->
 
+<a id="S5.11.1"></a>
+### S5.11.1 Kdy telefon bere změny výzkumu
+
+Telefon propojený s výzkumem načítá změny sám, jen když je otevřená obrazovka **Výzkum** nebo přehled výzkumu. Jinde
+ukáže jen jejich počet („3 nové“) a strom se pod rukama nemění.
+
+- **Hranice:**
+  - po otevření obrazovky **Výzkum** se všechny čekající změny načtou najednou. Kdo odejde dřív, než je načteno, má
+    strom beze změny a změny čekají dál;
+  - posouvání a zvětšování stromu má přednost před načítáním; fotky přijdou až po stromu;
+  - úpravy z tohoto telefonu se načtou zpět na kterékoli obrazovce. Když úprava narazí na změnu z výzkumu, aplikace se
+    zeptá a nic nepřepíše;
+  - platí pro telefon (úzké okno, [S5.8](#S5.8)). Tablet a počítač berou změny průběžně.
+- **Ovládání:** telefon: otevřít **Výzkum** ve spodní liště.
+- **Platí od:** aplikace 3.44.0
+
+<!-- zdroj: app:8677aa410, 27e261c8d, 96097fbb3, a5ebd1d2b, 657089de3 liveRests, liveOnPhone (body.device-phone) · dirigent:spec/160 U11 -->
+
 <a id="S5.12"></a>
 ## S5.12 Co jde ze zařízení a co jen na počítači
 
-Na zařízení jde číst vše, co výzkum v aplikaci ukazuje, a dělat úpravy člověka. Souhlasy, nastavení výzkumu
-a zakládání nové práce zůstávají na počítači. Agenta jde spustit i ze zařízení; pracuje v terminálu na počítači
+Na zařízení jde číst vše, co výzkum v aplikaci ukazuje, a dělat úpravy člověka. Souhlasy a nastavení výzkumu
+zůstávají na počítači. Agenta jde spustit i ze zařízení; pracuje v terminálu na počítači
 ([S5.13](#S5.13)). Co zařízení nesmí, výzkum odmítne a aplikace akci skryje („Jen na
 počítači s výzkumem.“).
 
@@ -326,8 +344,8 @@ počítači s výzkumem.“).
     pořadí a stav linií, fronta, zastavení běhu, ověření; u nastavení běhů jen snížení a dotaz před tříděním jen
     zapnout;
   - jen na počítači: souhlasy (pečeť, povolení archivů a další, [R14](R14-seal-and-integrity.md)), nastavení
-    výzkumu („Souhlasy a nastavení výzkumu jsou na počítači …“), nová linie, příběhy, knihy, nový strom, import
-    a správa stromů, propojení se zařízeními samo;
+    výzkumu („Souhlasy a nastavení výzkumu jsou na počítači …“), nový strom, import a správa stromů, propojení se
+    zařízeními samo; do výzkumu 1.48.0 i nová linie, příběhy a knihy;
   - konflikt rozhodnutý na zařízení bez odůvodnění má odůvodnění „rozhodnuto na zařízení …“ (v jazyce výzkumu);
     co už je rozhodnuté jinde, výzkum odmítne.
 - **Ovládání:** zařízení: akce výzkumu jako na počítači; odmítnutá akce ukáže „Jen na počítači s výzkumem.“
@@ -340,25 +358,25 @@ počítači s výzkumem.“).
     o archivu vrátí jen to rozhodnutí na počítači;
   - běh ukončit hned (**Ukončit hned**, [S4.1.8](S4-research-from-the-app.md#S4.1.8)).
 
-  Nastavení výzkumu a co rozhoduje jen počítač zařízení dál nemá a aplikace je na něm neukáže. Zatím jen na počítači
-  zůstává i: soubor nebo snímky knihy jako odpověď v **Co čeká**, převzetí souboru výzkumu nebo ponechání vlastního,
-  oprava nálezu kontroly stromu z **Co čeká**, odložený soubor knihy, režim větve mimo linie, historie místa, čtení
-  dokumentu agentem a soubor stromu poslaný do výzkumu přímo. Se starším výzkumem se nic z toho na zařízení
-  neukáže.
+  Nastavení výzkumu a co rozhoduje jen počítač zařízení dál nemá a aplikace je na něm neukáže. Do výzkumu 1.48.0
+  zůstává jen na počítači i: soubor nebo snímky knihy jako odpověď v **Co čeká**, převzetí souboru výzkumu nebo
+  ponechání vlastního, oprava nálezu kontroly stromu z **Co čeká**, odložený soubor knihy, režim větve mimo linie,
+  historie místa a čtení dokumentu agentem. Soubor stromu jde poslat do výzkumu přímo dál jen na počítači. Se starším
+  výzkumem se nic z toho na zařízení neukáže.
 - **Od výzkumu 1.42.0 (aplikace 3.37.0):** dějiny míst ze zařízení: skrýt, smazat a obnovit události, i víc najednou,
   a pořadí, odklad a zrušení úkolů dějin ve frontě ([S4.8](S4-research-from-the-app.md#S4.8)). Jen na počítači:
-  **Naplánovat**, **Hledání** a **Dějiny míst samy** („Naplánovat jde jen na počítači s výzkumem.“,
-  [S4.8.7](S4-research-from-the-app.md#S4.8.7)).
-  Úkoly pro agenta jen ke čtení: štítky u materiálů, **Fronta**, **Hotové úkoly pro agenta** a **Co úkol změnil**;
-  zadat úkol ani vrátit jeho změny ze zařízení nejde ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). Značka **Výzkum
-  vypnutý** řekne na zařízení, že výzkum na počítači neběží nebo počítač neodpovídá, a nic nenabízí
+  **Hledání** a **Dějiny míst samy**, do výzkumu 1.48.0 i **Naplánovat** („Naplánovat jde jen na počítači
+  s výzkumem.“, [S4.8.7](S4-research-from-the-app.md#S4.8.7)). Úkoly pro agenta jsou do výzkumu 1.48.0 jen ke čtení:
+  štítky u materiálů, **Fronta**, **Hotové úkoly pro agenta** a **Co úkol změnil**; zadat úkol ani vrátit jeho změny
+  ze zařízení nejde ([S4.9.5](S4-research-from-the-app.md#S4.9.5)). Značka **Výzkum vypnutý** řekne na zařízení, že
+  výzkum na počítači neběží nebo počítač neodpovídá, a nic nenabízí
   ([S1.11.2](S1-connecting-app-and-research.md#S1.11.2)). Seznamy osob, pohledy tabulky a výřezy portrétů jdou ze
   zařízení i na počítač a značky **Není chyba** jsou na zařízení jako na počítači ([S5.18](#S5.18)).
 - **Od aplikace 3.37.0 (výzkum 1.42.0):** rozpor a hypotéza se na zařízení rozhodují jako na počítači: volba,
   nepovinný **Důvod** a **Odeslat**, i rodiče dítěte, osoba smazaná v jedné kopii a víc položek najednou
   ([R5.6.3](R5-conflicts.md#R5.6.3), [R5.6.4](R5-conflicts.md#R5.6.4)). Bez důvodu se zapíše „rozhodnuto na zařízení
-  …“. Vrátit hypotézu na otevřenou jde jen na počítači s výzkumem. Obrazovka **Výzkum** na telefonu volbu hodnoty
-  rozporu dál nemá ([S5.11](#S5.11)).
+  …“. Vrátit hypotézu na otevřenou jde do výzkumu 1.48.0 jen na počítači s výzkumem. Obrazovka **Výzkum** na telefonu
+  volbu hodnoty rozporu dál nemá ([S5.11](#S5.11)).
 - **Od aplikace 3.37.0 (výzkum 1.42.0):** rozpor mezi prameny se na zařízení rozhoduje kartou jako na počítači:
   tvrzení nebo **Jiný závěr**, povinný **Důvod**, **Odeslat** ([R5.6.6](R5-conflicts.md#R5.6.6)). Jen když to brána
   výzkumu dovolí; záznam nese jméno zařízení. Se starší bránou karta řekne „Rozhoduje se na počítači s výzkumem nebo
@@ -369,7 +387,36 @@ počítači s výzkumem.“).
 - **Od aplikace 3.37.0 (výzkum 1.42.0):** na ověření webu jde odpovědět i ze zařízení, když to brána výzkumu dovolí;
   odpověď nese jméno zařízení ([R6.2.2](R6-awaiting-action.md#R6.2.2)). Řádek spárování v panelu výzkumu
   ([R5.6.2](R5-conflicts.md#R5.6.2)) zařízení nemá: zařízení páruje propojení se zařízeními.
+- **Od aplikace 3.44.0 (výzkum 1.49.0)** jde ze zařízení i:
+  - **soubory:** soubor nebo snímky knihy jako odpověď v **Co čeká**, originály k osobě, páru a prameni, stránky
+    dokumentu ke čtení agentem a **Přečíst znovu…** u pramene ([R8.8](R8-reading-scans.md#R8.8)). Když počítač spí,
+    čekají v zařízení ([S5.15](#S5.15));
+  - **otázky k odeslání stromu:** převzít soubor výzkumu, nebo nechat vlastní; osoby a údaje smazané v aplikaci
+    a osoby, které v odeslání chybějí. Nejdřív se ukáže náhled;
+  - oprava nálezu kontroly stromu u čekajícího úkolu a její vrácení, také s náhledem;
+  - **příběhy:** schválení z celého textu (**Schválit příběh?**, **Nová verze příběhu**). Když se text mezitím změní,
+    načte se znovu;
+  - **hypotézy:** **Vrátit hypotézu na otevřenou?** s nepovinným důvodem a **Přidat argument nebo variantu…**;
+  - **nová práce:** nová linie a návrhy linií, úkol pro agenta a vrácení jeho změn
+    ([S4.9.5](S4-research-from-the-app.md#S4.9.5)), úkol k seznamu osob, dohledání míst, dějiny místa
+    s **Naplánovat**, režim jedné větve mimo linie a odložený soubor knihy. Práce se jen zařadí do fronty, agenta
+    nespustí;
+  - terminál na počítači pro další kroky ([S5.13](#S5.13)).
 
+  Jen na počítači zůstává:
+  - pečeť, podpis a povolení archivu (ze zařízení jen přísnější cesta, [R9.2.1](R9-archives.md#R9.2.1));
+  - párování aplikace a zařízení, převzetí výzkumu a předání úkolu;
+  - hromadný průzkum domů, seznamy pramenů oblastí a historie domů sama;
+  - režim celého stromu mimo síť, **Hledání** a **Dějiny míst samy**;
+  - **Přehodnotit agentem** a AI kontroly stromu s rozhodnutím jejich nálezů;
+  - instalace, aktualizace a nastavení výzkumu (výchozí agent, model, soukromé obrázky, opravy knih). Ze zařízení
+    jde nastavení jen zpřísnit: méně běhů naráz, zapnout dotaz před tříděním, vypnout druhého čtenáře a víc otázek
+    jedním čtením.
+
+  Zařízení ukáže jen to, co výzkum na počítači ohlásí, že přijme. Požadavek poslaný po výpadku znovu se nezapíše
+  dvakrát.
+
+<!-- zdroj 1.49.0: research:5d3b09fe src/core/device-allow.ts (allowlist, 403 device.computer-only; odpověď držena 24 h) · app:c733ec9f src/research-link.ts DEVICE_ALLOWS (waiting-import, -deleted, -missing, -fix, book-aside, branch-mode, history-place, history-plan, story-approve, hypothesis-reopen, -argue, waiting-file, media-send, read-document, read-again, places-*, agent-task, agent-task-undo, list-task, direction-new, -suggest, review/research/finish; false: archives-sign, seal, archive, here-pair, handover, house-regions, house-sources, houses-auto, offline-tree, history-mode, history-places-self, review-run, health-run, audit-decide, setup, settings-pictures, books-fix) · dirigent:spec/157 U7 -->
 <!-- zdroj 3.37.0 (ověření webu): research:5d187c35 src/core/device-gateway.ts (akce check, device.actions waiting.check), src/core/checkapp.ts (device jmenované) · app:5d40004f src/research-link.ts DEVICE_ALLOWS waiting-check: waiting.check · src/ui/here-pair-ui.ts herePairRowShown (inDeviceMode → ne) · dirigent:spec/175 K1.1 -->
 <!-- zdroj 3.37.0: app:research-decide.ts decideMode device (brána dovolí), decide.bulk v device.actions (jinak po jedné) · src/ui/device-decide-ui.ts · src/ui/phone-research-ui.ts phoneComputerOnlyNote conflict (beze změny) · research:src/core/device-gateway.ts device/conflict, device/hypothesis, device/decide · src/core/phrases.ts device.decided · reopen 403 device.computer-only -->
 <!-- zdroj 1.42.0: app:9ae66a9a, 90781add src/research-link.ts:324, :381 (history-plan, history-mode, history-places-self na zařízení false), :590 hide · strings.ts history.planOnComputer, searchSetDevice · dirigent:spec/171 K7, O-B -->
@@ -398,6 +445,10 @@ jako tady; agent spuštěný odtamtud pracuje v terminálu na tomto počítači 
 - **Ovládání:** zařízení: **Spustit na počítači …** / **Otevřít na počítači …**, **Zpět**; zastavit jde v **Teď**
   (⋯ → **Zastavit běh**, **Nechat běžet**) nebo Ctrl-C v terminálu.
 - **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+- **Od aplikace 3.44.0 (výzkum 1.49.0):** ze zařízení jde otevřít terminál na počítači i pro revizi, výzkum předků nebo
+  potomků osoby, opravu a její vrácení a ukončení sezení.
+
+<!-- zdroj 1.49.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS review: link.review, research: link.research, finish: link.finish, fixes · strings.ts terminalRow · dirigent:spec/157 K3.2 -->
 
 <!-- zdroj 1129: app:00f4286a strings.ts phoneDevices.intro (agent ze zařízení v terminálu na počítači, souhlasy tady; spec 094 K3.15), device.codeBad, codeBadNote, codeBadHow, homeUnpaired, homeUnpairedHow, moved (Výzkum → Další → Připojit zařízení… / Zařízení) · src/ui/device-offline-ui.ts deviceDownKindOf otherAddress → moved · CHANGELOG.cs.md 3.33.0 -->
 
@@ -450,8 +501,46 @@ a odešlou se, až bude počítač dostupný; bez potvrzení se nic nezahodí.
 - **Ovládání:** zařízení: **Zkusit znovu**; **Čeká na odeslání: … ›** → **Čeká v zařízení** → **Zahodit…**;
   **Uložit fotky do zařízení**.
 - **Platí od:** výzkum 1.38.0, aplikace 3.33.0
+- **Od aplikace 3.44.0 (výzkum 1.49.0)** čeká v zařízení i to, co jde nově poslat ([S5.12](#S5.12)), když počítač
+  spí nebo neodpovídá:
+  - **odpověď se soubory:** „Odpověď čeká v zařízení a odešle se, až ji počítač přijme.“ Když úkol mezitím dostal
+    jinou odpověď nebo už na ni nečeká, neodešle se a řádek to řekne. Odpověď, u které se neví, jestli se uložila,
+    čeká na člověka;
+  - **originály** se odešlou samy;
+  - **stránky ke čtení:** „Stránky ke čtení čekají v zařízení.“ Čtení se samo nikdy nespustí, spouští ho vždy člověk
+    z jeho okna (**Otevřít**).
+
+<!-- zdroj 1.49.0: app:c733ec9f strings.ts answerKept, readWaits, readState · dirigent:spec/157 U7 -->
 
 <!-- zdroj: research:1.38.0 src/core/device-uploads.ts, src/core/tidy.ts DEVICE_UPLOAD_KEEP_MS · src/core/device-gateway.ts ZIP_MAX, device.busy, CLOCK_MS · src/core/phone.ts (jen stejná podsíť) · src/core/devices.ts stale · app:3.33.0 src/device/device-connection.ts (GATEWAY_TIMEOUT_MS, backoff, device.disabled → unreachable, 401 → forgetPairing) · src/device/media-blocks.ts MEDIA_BLOCK · src/ui/device-offline-ui.ts refreshDeviceOffline, askDiscardDeviceWaiting, deviceForgetHeldTree · src/device/device-store.ts forgetPairing · strings.ts device.down, device.homeOnly, device.pending*, device.discardText, device.back, device.unpaired, phoneDevices.rowStale -->
+
+<a id="S5.15.1"></a>
+### S5.15.1 Fotky velkého stromu zůstávají ve výzkumu
+
+Strom s mnoha fotkami drží v zařízení jen malé náhledy. Celá fotka se z výzkumu načte, až když je potřeba, třeba po
+otevření.
+
+| Zařízení | Fotky zůstávají ve výzkumu od |
+|---|---|
+| telefon | 500 fotek nebo 150 MB |
+| počítač, tablet | 5 000 fotek nebo 2 GB |
+
+- **Bez spojení s výzkumem** jsou vidět náhledy a celé fotky, které už v zařízení jsou. U ostatních stojí „Fotka je ve
+  výzkumu, zobrazí se po připojení.“
+- **Uložit všechny fotky do tohoto zařízení** v Nastavení stáhne všechny chybějící fotky. Po vypnutí stažené fotky
+  v zařízení zůstanou.
+- **Hranice:**
+  - výstupy, exporty, kopie a sloučení si nejdřív vyžádají celé fotky z výzkumu. Když některé nejdou načíst, rozhodne
+    člověk, jestli pokračovat bez nich; náhled místo fotky do souboru nikdy nejde;
+  - zašifrovaný strom má fotky vždy celé v zařízení; se starším výzkumem, který náhledy nedává, také;
+  - přepínač je vidět jen u stromu, jehož fotky zůstávají ve výzkumu, nebo když je zapnutý.
+- **Ovládání:** aplikace: **Nastavení** › **Uložit všechny fotky do tohoto zařízení**.
+- **Platí od:** aplikace 3.44.0, výzkum 1.49.0
+- **První načtení velkého stromu:** když systém telefonu během něj stránku zavře kvůli paměti, načte se strom po návratu
+  znovu sám, nejvýš dvakrát.
+
+<!-- zdroj: app:5d45d45dc -->
+<!-- zdroj: app:d335a4cf7, 6bc51bbce, 37f419549, f3a60023d src/remote-photos.ts · strings.ts keepAll, keepAllHint, inResearch, continueWithout · research:bcd1843c GET /image/<sha>?thumb=, POST /images · dirigent:spec/160 U10 -->
 
 <a id="S5.16"></a>
 ## S5.16 Aplikace na zařízení je kopie z počítače s výzkumem

@@ -771,7 +771,12 @@ Aplikacja pokazuje początek kolejki badania w kolejności, w jakiej bierze ją 
   **Cofnij** ([S4.2.5](#S4.2.5)); wyszukiwanie znajduje zadanie także po miejscu w kolejce ([S4.2.1](#S4.2.1)).
   Agenta, model i dokładność dla jednego przebiegu oferuje okno **Praca nad kolejką** ([S4.2.3](#S4.2.3)); wiersz
   własnego przebiegu linii i zdanie filtra linii podają agenta i model.
+- **Od aplikacji 3.44.0 (badanie 1.49.0):** odłożone zadanie, które strom sam próbuje ponownie, mówi dlaczego i kiedy
+  (niezapisane skany, brak połączonej przeglądarki, archiwum, które nie odpowiada;
+  [R6.7.5](R6-awaiting-action.md#R6.7.5)). Przy niezapisanych skanach jest przycisk **Zapisz ręcznie**: otwiera to samo okno
+  co zadanie czekające na skany ([S4.4.7](#S4.4.7)), a po zapisaniu zadanie jest znów w kolejce.
 
+<!-- zdroj 3.44.0: app:ee3dfac70, 5c16e678a, 79e621d18 src/research-holds.ts laterText · strings.ts live.laterByHand -->
 <!-- zdroj: app:a85c48b3 src/ui/research-offline-ui.ts changeTaskState, taskStateRefusedText (queue.doing, queue.state, queue.none, queue.permission), taskStateOffered · src/research-directions-write.ts QUEUE_STATE_FEATURE · strings.ts live.taskStateToast, taskStateDoing, taskStateWas, taskStatePermission, dirUndo · research:fd3172b6 src/core/live.ts queueWrite {do: park|drop|wake} · dirigent:spec/157 K1.4 -->
 <!-- zdroj: app:v3.21.2 src/ui/research-ui.ts:308 queueNoteText, :3373 appendQueueSection · research-overview-ui.ts:311 (20) · strings.ts research.queue, research.park/drop/wake, research.queueMore, research.queueOffLast, research.queueOffNever, research.queueHelps · HEAD src/research-queue-pages.ts:19 QUEUE_PAGE, :28 QUEUE_ROWS_CAP · src/ui/research-ui.ts:3884 taskDoNext/taskDoLast · strings.ts live.taskDoing, live.queueLoadMore, live.queueCapNote, live.branchQueueChip, live.branchQueueChipClear · 3.27.0: app 2ee3718d (queue[].kind ze /status i ze stránek fronty, jiná hodnota zahozena) strings.ts live.queueKind · research 5f48cdaf src/core/queue.ts RUN_TURNS, runOrder (most /status queue[], GET /queue, menu před strom run), kind story|history · 3.28.0: app 4ad34832 src/ui/research-ui.ts appendQueueSection (counted: queueTitleCount místo summary, když je pole nebo akce záhlaví) · spec 052 · 3.31.0 spec 127: app:f89b5166 src/research-holds.ts heldByText, archiveHeldText, queueHoldText (linie vynechána), src/ui/research-ui.ts queueHoldNote · strings.ts live.heldByTask, archiveHeld, archiveHolderOther, archiveHolderFetch, archiveHolderOwn, archiveHolderSession, archiveHeldWaiting · app:docs/ZADANI_VYZKUM_rezervace.md Odpověď aplikace -->
 
@@ -1064,7 +1069,13 @@ Przegląd pokazuje linie badania ([R2.1](R2-lines-and-queue.md#R2.1)): co na kt�
   w wierszu linii jest odnośnikiem („2 czekają na załatwienie ›”, także w wąskim oknie i na telefonie). Otwiera
   **Czeka na załatwienie** zawężone do tej linii ([S4.4](#S4.4)). Bez pozycji tej linii albo ze starszym badaniem
   liczba jest tekstem jak dotąd.
+- **Z badaniem 1.49.0:** liczba zadań linii potomków i pytania jest niższa: linia bierze tylko zadania swoich osób,
+  a z zadań o domach, księgach, źródłach i miejscach te, które im służą ([R2.1.3](R2-lines-and-queue.md#R2.1.3)).
+  W linii potomków przybywają szukania, które badanie zaproponowało samo ([R2.1.6](R2-lines-and-queue.md#R2.1.6)).
+- **Od aplikacji 3.44.0:** z badaniem 1.49.0 linia ma pole **Własna notatka**: „Tylko dla człowieka: agent jej nie
+  dostaje i zostaje w badaniu.” ([R2.1.7](R2-lines-and-queue.md#R2.1.7)). Cofnięcie przywraca jej poprzednią treść.
 
+<!-- zdroj 3.44.0: app:a1fc646c7 · research:3820c7df -->
 <!-- zdroj: app:e4360924 src/ui/research-directions-ui.ts directionWaitingEl (scopedWaiting kind line → odkaz dirWaitingOpen, jinak dirWaiting), openWaitingScope · src/research-waiting.ts WaitingScope, scopedWaiting (w.research) · strings.ts live.dirWaitingOpen, dirWaiting · research:1bc0d87c src/core/waiting.ts (research u položky) -->
 <!-- zdroj: app:v3.21.2 src/ui/research-directions-ui.ts:156 linesMulti, :350-353 appendOverviewDirections, :385 canDo, :528 dirWork · strings.ts live.dirTitle, live.dirOutside, live.dirInactive, live.dirWork · research:v1.25.2 assets/lang/cs.json ui.link.what.direction.pause/done/resume · 3.22.0: research-directions-ui.ts:703 dirEnded, :852 dirNow, :878 dirFoundIn, :720 sheet; strings.ts live.dirLimitGen, dirLimitBefore, dirFound* -->
 
@@ -1678,7 +1689,8 @@ przez most do badania, więc obowiązują tak samo jak w terminalu.
   - Escape albo **Anuluj** zamyka podgląd bez zapisu; podczas „Zapisywanie w badaniu…” przyciski są niedostępne;
   - od badania 1.42.0 grupa po wyborze, poprawce i cofnięciu poprawki od razu pokazuje nowy stan (wybór, liczbę zadań
     z odwrotnym sposobem pobierania, **Cofnąć poprawkę**), nigdy stanu sprzed zapisu;
-  - tylko na komputerze z badaniem: urządzenie nie ma ani przełącznika, ani poprawki.
+  - tylko na komputerze z badaniem: urządzenie nie ma ani przełącznika, ani poprawki. Odłożony plik księgi można od
+    aplikacji 3.44.0 (badanie 1.49.0) załatwić także z urządzenia.
 - **Granice:** tylko z badaniem, które wysyła księgi; nie w Archiwum Strom ani w badaniu, które czeka na agenta. Gdy
   badanie w międzyczasie przełączy się na Archiwum Strom, grupa znika. **Cała księga do pobrania** tylko z badaniem,
   które zna przełącznik; w przeciwnym razie nic nowego się nie pokazuje.
@@ -2653,9 +2665,9 @@ do regionu**.
 ### S4.8.7 Urządzenie, archiwum, badanie niedziałające lub starsze
 
 - **Granice:**
-  - na urządzeniu można ukrywać, usuwać, przywracać i zmieniać kolejność zadań; **Zaplanuj**, **Wyszukiwanie**
-    i **Historia miejsc sama** tylko na komputerze („Planować można tylko na komputerze z badaniem.”,
-    [S5.12](S5-phone.md#S5.12));
+  - na urządzeniu można ukrywać, usuwać, przywracać i zmieniać kolejność zadań, od aplikacji 3.44.0 (badanie 1.49.0)
+    także wyszukać historię miejsca i **Zaplanuj**; **Wyszukiwanie** i **Historia miejsc sama** tylko na komputerze
+    (do tego czasu także **Zaplanuj**: „Planować można tylko na komputerze z badaniem.”, [S5.12](S5-phone.md#S5.12));
   - badanie jako archiwum: „Badanie jest archiwum: historii się w nim nie szuka ani nie planuje. Ukrywać i usuwać
     można.”;
   - badanie bez podłączonego agenta: „Planować będzie można, gdy agent zostanie podłączony.”; ukrywać i usuwać można;
@@ -2795,9 +2807,9 @@ w grupach.
   połowicznie nie wraca nic. Osobę, którą drzewo zna, zmiana wymienia z imienia i nazwiska tak, jak pokazuje je
   drzewo, nie numerem badania; osoba, której drzewo nie zna, zostaje numerem.
 - **Granice:**
-  - tylko zakończone zadanie, które jeszcze nie zostało cofnięte, i tylko na komputerze z badaniem (na urządzeniu:
-    „Cofnięcie jest możliwe na komputerze z badaniem.”); gdy badanie nie działa, przycisk jest wyszarzony („Zmiany
-    zadania można cofnąć, gdy badanie działa.”);
+  - tylko zakończone zadanie, które jeszcze nie zostało cofnięte, na komputerze z badaniem, od aplikacji 3.44.0
+    (badanie 1.49.0) także na urządzeniu (wcześniej tam „Cofnięcie jest możliwe na komputerze z badaniem.”); gdy
+    badanie nie działa, przycisk jest wyszarzony („Zmiany zadania można cofnąć, gdy badanie działa.”);
   - cofnięcia cofnięcia aplikacja nie oferuje; jest możliwe w terminalu `strom history back <head>`
     ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
   - zadanie, które jeszcze się nie zaczęło, niczego nie zapisało: wystarczy usunąć je z kolejki.
@@ -2811,13 +2823,15 @@ w grupach.
 <a id="S4.9.5"></a>
 ### S4.9.5 Zadanie dla agenta na urządzeniu
 
-Na telefonie i innym sparowanym urządzeniu zadania dla agenta można tylko czytać: etykiety przy materiałach, wiersze
-w **Kolejce**, **Zakończone zadania dla agenta** i przegląd **Co zmieniło zadanie**. Zlecić zadania ani cofnąć jego
-zmian tam nie można; most urządzeniu odmawia.
+Na telefonie i innym sparowanym urządzeniu zadania dla agenta można czytać (etykiety przy materiałach, wiersze
+w **Kolejce**, **Zakończone zadania dla agenta**, przegląd **Co zmieniło zadanie**), zlecać i cofać ich zmiany
+([S4.9.4](#S4.9.4)). Zlecone zadanie trafia tylko do kolejki; agenta nie uruchamia.
 
-- **Obsługa:** urządzenie: **Kolejka**, **Materiały**, **Zmiany zadania**
-- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
+- **Granice:** do aplikacji 3.43.0 i badania 1.48.0 zadania na urządzeniu można tylko czytać.
+- **Obsługa:** urządzenie: **Kolejka**, **Materiały**, **Zmiany zadania**, **Cofnięcie zmian zadania…**
+- **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0; zlecanie i cofanie od aplikacji 3.44.0 z badaniem 1.49.0
 
+<!-- zdroj 1.49.0: app:c733ec9f src/research-link.ts DEVICE_ALLOWS agent-task: tasks.add, agent-task-undo: tasks.undo · research:5d3b09fe src/core/device-allow.ts · dirigent:spec/157 U7 -->
 <!-- zdroj: app:src/ui/agent-task-ui.ts agentTaskReadOn (i na zařízení, ne viewMode), agentTaskGate (researchDeviceAllows agent-task), undoPhone · research:7520279b, 5ab372d2 (GET /tasks… zařízení, POST /tasks a /undo jen počítač, device.computer-only) · dirigent:spec/173 K1.7, spec 157 -->
 
 <a id="S4.9.6"></a>

@@ -125,7 +125,8 @@ export interface Island {
   held: number;
 }
 
-const BIRTH_KINDS = RECORD_KINDS.BIRT!;
+// read when asked, not as the module loads: core/frontier.ts comes here again through what a line serves (core/linework.ts)
+const birthKinds = (): string[] => RECORD_KINDS.BIRT!;
 const LIVE = new Set<Task["state"]>(["open", "doing", "waiting", "parked"]);
 const FINISHED = new Set<Task["state"]>(["done", "dropped"]);
 const EDGE_FACTS = new Set(["BIRT", "CHR", "BAPM", "FAMC"]);
@@ -331,7 +332,7 @@ export function treeEdges(tree: Tree, opts: { named?: boolean } = {}): { edges: 
     const { missing, proven, est, window, through, scope } = reached;
 
     // ── the books of the birth, and the work on the parents ──
-    const placeBooks = est.place ? recordsetsCovering(tree, est.place, undefined, BIRTH_KINDS).filter((b) => !b.retracted) : [];
+    const placeBooks = est.place ? recordsetsCovering(tree, est.place, undefined, birthKinds()).filter((b) => !b.retracted) : [];
     const books = placeBooks.filter((b) => !window || !b.years || (() => {
       const y = yearsOf(b.years);
       return !y || (y.from <= window.to && y.to >= window.from);

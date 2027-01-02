@@ -26,6 +26,29 @@ import { removeLogin, saveLogin } from "../../src/core/logins.ts";
 import { opts, scans, pauses, TILE, archive, world, program, runInTab } from "./connectors.helpers.ts";
 import type { Archive } from "./connectors.helpers.ts";
 
+test("reading the connectors writes nothing: strom's own files there stay as they are, a folder not there is not made; a new connector brings them up to date", opts, async () => {
+  const w = new World();
+  try {
+    await w.ok(["setup", "--yes"]);
+    const plugins = path.join(w.home, "shared", "plugins");
+    const own = [path.join(plugins, "README.md"), path.join(plugins, "connectors", "README.md"), path.join(plugins, "connectors", "sdk.ts")];
+    const shipped = own.map((f) => fs.readFileSync(f, "utf8"));
+    await w.ok(["connector", "list"]); // the first run of this strom here
+    for (const f of own) fs.writeFileSync(f, "of another version");
+    await w.ok(["connector", "list"]);
+    await w.run(["connector", "show", "nikde"]);
+    await w.ok(["doctor"]);
+    for (const f of own) assert.equal(fs.readFileSync(f, "utf8"), "of another version", f);
+    await w.ok(["connector", "new", "archiv-lhota", "--url", "https://digi.example.org"]);
+    assert.deepEqual(own.map((f) => fs.readFileSync(f, "utf8")), shipped);
+    fs.rmSync(plugins, { recursive: true });
+    assert.deepEqual((await w.ok(["connector", "list", "--json"])).json.connectors, []);
+    assert.equal(fs.existsSync(plugins), false);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("connector new: in the plugins folder, next to the contract, kept out of every repository", opts, async () => {
   const w = new World();
   await w.ok(["setup", "--yes"]); // no tree needed: a connector serves them all

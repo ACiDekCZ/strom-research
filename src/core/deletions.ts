@@ -69,6 +69,7 @@ import { foldText } from "./text.ts";
 import { ui } from "../cli/ui.ts";
 import { humanDay } from "../cli/human.ts";
 import { ofFolder } from "./remembered.ts";
+import { addAll, keepOnly } from "./longlists.ts";
 
 /** Where the person's answers are kept, with what each took away (for --undo). */
 export const DELETIONS_FILE = "quality/deletions.json";
@@ -538,7 +539,7 @@ export function lookForLeft(tree: Tree, all: readonly Received[] = receivedAll(t
   const found: LeftFile["found"] = [];
   for (const r of [...fresh].reverse())
     try {
-      found.push(...leftBy(tree, r, byIntake));
+      addAll(found, leftBy(tree, r, byIntake));
     } catch {
       // unreadable: nothing sure of it
     }
@@ -609,7 +610,7 @@ function leftBy(tree: Tree, r: Received, all: Map<string, Received>): LeftFile["
     const later = sentCopy(tree, x);
     if (!later || later.head !== head) continue;
     const lacks = new Set(goneBetween(tree, x, was, later).gone.map(keyOf));
-    out.splice(0, out.length, ...out.filter((s) => lacks.has(keyOf(s.gone))));
+    keepOnly(out, (s) => lacks.has(keyOf(s.gone)));
   }
   return out;
 }

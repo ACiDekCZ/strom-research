@@ -108,7 +108,11 @@ Rodzaj oczekiwania wyznacza sekcję, grupę i możliwe akcje: **skany**, **witry
   zapisuje, gdy przeglądarka tam była i się nie udało (sprawdzenie, czy przy komputerze jest człowiek, logowanie,
   archiwum ją zatrzymało), albo gdy przeglądarka nie jest gotowa. Nie dotyczy to listu i rodziny ani oczekiwania na
   przeglądarkę (`--browser`, [R6.2.3](#R6.2.3)).
+- **Od badania 1.49.0:** niezapisane skany, niepołączona przeglądarka agenta i archiwum, które nie odpowiada, nie czekają od
+  razu na człowieka: strom odkłada zadanie i sam próbuje ponownie. Pyta dopiero, gdy nie uda się także ostatnia próba
+  ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:c1e80a1b, b3ee2b79, d45b142a src/core/putoff.ts, src/core/putaside.ts -->
 <!-- zdroj: research:src/commands/tasks.ts:975-1050 task wait, :497-520 waitOptions, :392-417 stateChange · src/core/model.ts:540 WAIT_KINDS · src/core/waitkind.ts:150 waitKindOf (ASK_USER, firstClause) · assets/method/waiting.md · 1.39.0: research:165dd211 src/commands/tasks.ts refuseOwnBrowserWait (isAgent; ne letter/family; bookBrowserArchive permitted; browserState ready; currentSession; siteAskedSince, lastTabOn; task.wait-own-browser), src/core/metrics.ts siteAskedSince · CHANGELOG.cs.md 1.39.0 (agent už takové snímky či stránky nenechá na člověku dřív, než tam zkusí svůj prohlížeč) -->
 
 <a id="R6.2.1"></a>
@@ -152,7 +156,11 @@ Rodzaj oczekiwania wyznacza sekcję, grupę i możliwe akcje: **skany**, **witry
   strom nie pilnuje), ten krok podaje **Co czeka**, `strom status` i `strom doctor` ([R9.4.3](R9-archives.md#R9.4.3)).
   Przy Codexie tylko to, że skany zapisuje się ręcznie.
 - **Obowiązuje od:** badanie 1.0.0. Budzenie po zapisaniu od 1.15.0.
+- **Od badania 1.49.0:** także skan zatrzymany przez przeglądarkę nie czeka od razu na człowieka. Zadanie zostaje odłożone
+  i jest próbowane ponownie; do **Co czeka** trafia dopiero po ostatniej próbie, z wyborem: zezwolić na pobieranie albo
+  zapisać skany ręcznie ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:43ad920c, c1e80a1b src/core/saveagain.ts -->
 <!-- zdroj: research:src/core/manualtasks.ts manualTask, manualTasks (noFolder) · strom help task manual -->
 <!-- zdroj: research:fd3172b6 src/core/browserfix.ts browserFix, browserFixWords · src/commands/tasks.ts fixOf · src/cli/menu-waiting.ts browserFixHere · dirigent:spec/156 -->
 <!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
@@ -220,7 +228,12 @@ na tym komputerze. Zadanie czeka wtedy na przeglądarkę, nie na ręcznie zapisa
   `strom task wake T… --answer "<nazwa>"`; `strom config set browser.name "<nazwa>"` i `strom config unset
   browser.name` (agent zapyta znowu), oba tylko człowiek. Aplikacja: odpowiedź przy pozycji w Czeka na załatwienie.
 - **Obowiązuje od:** badanie 1.39.0
+- **Od badania 1.49.0:** zadanie z `--browser none` zostaje odłożone i strom sam próbuje je ponownie, nawet gdy przeglądarka
+  nie otworzyła w tym czasie żadnej strony. Gdy tylko otworzy ją w tym badaniu, wszystkie takie zadania wracają od razu. Po
+  ostatniej próbie do **Co czeka** trafia jedno pytanie dla całego badania: połączyć przeglądarkę agenta
+  ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:b3ee2b79, d45b142a src/core/putaside.ts · cs.json browser.none.later -->
 <!-- zdroj: research:e8050986 src/commands/tasks.ts task wait --browser (awaitsBrowser, none|"A|B", ≥ 2 názvy, ≤ 200 znaků, ne s --images/--check, wait.kind other, browserWaitSaid), task wake --answer (chosenBrowser, task.browser-name, saveUserConfig browserName, ostatní waitsForBrowser(true) zpět), stateChange (awaitsBrowser smazáno) · src/core/browserwait.ts waitsForBrowser, chosenBrowser (foldText, jednoznačná část), wakeBrowserWaits · src/core/chromehook.ts answerChromeEvent (post, ne app ani codex → wakeBrowserWaits) · src/core/retry.ts retryOf (awaitsBrowser bez názvů → retry.browser; s názvy ne) · src/core/config.ts browser.name (kind text) · src/commands/setup.ts requireHuman browser.name · src/brief/brief.ts browserRules (chosen, --browser) · assets/lang/cs.json browser.none, browser.which, retry.browser · test/cli/browser-wait.test.ts -->
 
 <a id="R6.3"></a>
@@ -255,7 +268,17 @@ transkrypcje**, zob. [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decyzje 
 - **Obowiązuje od:** badanie 1.14.0; bez pytania z góry i jedno pytanie na archiwum w badaniu nowszym niż 1.46.0. Do
   badania 1.46.0, a przy ustawieniu `archive.way ask` nadal, zadanie czeka na decyzję, gdy tylko pobieranie natrafi na
   takie archiwum
+- **Od badania 1.49.0:** pytanie stoi pod stroną, na której księga jest, nie pod archiwum księgi. Strony, która księgi
+  tylko wykazuje i nie ma skanów, się nie otwiera: **Co czeka** proponuje zamiast tego **Zlecić znalezienie adresów
+  ksiąg w ich archiwum (zadanie dla agenta)**. Na nic się tym nie zezwala. Terminal: `strom recordset catalog
+  <strona>` (jedno zadanie, najwyżej 20 ksiąg)
+- **Od badania 1.49.0:** gdy agentowi brakuje rozszerzenia przeglądarki, pytanie pokazuje się dopiero po czasie, w którym
+  strom wyczerpie swoje próby (bez innego ustawienia po ponad dobie). Przy agencie, którego przeglądarki strom nie pilnuje,
+  pokazuje się od razu. Logowanie, sprawdzenie, czy przy komputerze jest człowiek, i zgoda archiwum nie są odkładane
+  ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:src/core/archivewait.ts quietUntil (trouble browser, saveAgainMinutes; agent-without-browser hned) -->
+<!-- zdroj 1.49.0: research:789b49d0 src/core/catalogs.ts ADDRESS_BOOKS 20 · assets/lang/cs.json ui.archive.floor.catalog.* · strom help recordset catalog -->
 <!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, src/core/archivetrouble.ts, browsernext.ts · cs.json ui.archive.trouble.* · dirigent:spec/205 -->
 <!-- zdroj: research:src/core/archivewait.ts:188-215 wakeForArchive (way "manual", check :205), waitingForDecision · src/core/waiting.ts:303-340 · assets/lang/cs.json wait.group.takeover -->
 
@@ -630,7 +653,10 @@ zadanie do kolejki, a agent przetwarza ją przy następnej pracy.
     woken-waits`: zadanie czeka jak przedtem, także z wysłaniem. Zadanie, nad którym w międzyczasie pracowano,
     zostaje. Poprawkę uruchamia tylko człowiek w terminalu, w Archiwum Strom jej nie ma. Dopóki nie zostanie
     wykonana, `strom check` zwraca uwagę na takie zadania.
+- **Od badania 1.49.0:** to, co akurat się nie udaje, strom odkłada sam i sam też przywraca; daty się nie podaje
+  ([R6.7.5](#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:d45b142a src/core/putoff.ts -->
 <!-- zdroj: research:src/commands/media.ts:135-170 wakeWaiting (1.26.0: awaits jen ta kniha, check nikdy, letter/family/web jen waitingOn; 1.27.0: web i singleBook) · src/commands/fixes.ts:835 woken-waits (commit 740e1893) · src/core/archivewait.ts:188 wakeForArchive · src/commands/tasks.ts:880-895 task park · src/core/queue.ts:112 effectiveState · app:src/ui/research-ui.ts:3473-3500 -->
 
 <a id="R6.7.3"></a>
@@ -703,7 +729,11 @@ odpowiedź człowieka, a zadanie trafia od razu na początek kolejki.
   M skanów)**. Polecenie: `strom task wake T… [T…] --retry`. Aplikacja: **Spróbuj ponownie przez agenta**
   ([S4.4.14](S4-research-from-the-app.md#S4.4.14)).
 - **Obowiązuje od:** badanie 1.37.0 (aplikacja 3.32.0)
+- **Od badania 1.49.0:** zatrzymane pobieranie i niepołączoną przeglądarkę strom najpierw kilka razy próbuje sam
+  ([R6.7.5](#R6.7.5)); człowiek zwraca zadanie, gdy nie chce czekać. Jeśli zwróci jedno z zadań, które czekają na to samo
+  (przeglądarkę albo to samo archiwum), wracają wszystkie, a próby liczą się od początku.
 
+<!-- zdroj 1.49.0: research:26546d8e, e5c059de src/core/putaside.ts, src/commands/tasks.ts -->
 <!-- zdroj: research:9d626062 src/core/retry.ts retryOf (held, stopped, screen jen se svolením permitted, ruční awaits jen bookBrowserArchive permitted nebo viaConnector; ne letter/family/check/permission, proposal, awaitsCheck, waitPhaseOf ≠ todo, actsAsArchive), RETRY_MAX 3, RETRY_WINDOW_MS 24 h, when (HH:MM dnes, jinak humanWhen) · src/commands/tasks.ts retryWake (task.retry-answer, task.retry-person: isAgent nebo STROM_SESSION bez STROM_FOR_APP, task.not-waiting, task.changed --expect, task.retry-not, task.retry-limit; vše nebo nic pod zámkem; stateChange open, queueAt {do: next, at} stejný čas, retried {at, by, givenIn app, times}, poznámka retry.note/retry.note.app, saves bez taken zahozené) · src/core/queue.ts rankTasks (tried jen sezení po retried.at; returned → ne lacksImages/blocked) · src/cli/menu-waiting.ts (ui.wait.d.retry, ui.wait.a.retry, ui.wait.retry.until, ui.wait.retry.done, skupina back.length ≥ 2 ui.wait.group.retry) · assets/lang/cs.json retry.* · assets/archives.json mza.cz screenOnly /aron/ · src/core/live.ts POST /waiting/<T…> a /group/<key> {"do":"retry"}, feature waiting.retry · strom help task wake · CHANGELOG.cs.md 1.37.0 · dirigent:spec/089 K1.1–K1.5, K1.2b, K2.1, K3.1 · 1.39.0: research:c696ed2e src/core/retry.ts retryOf (kind letter/family/permission → nic; web/check/other bez awaits u bookBrowserArchive permitted → retry.web, jinak stav prohlížeče; other jen ownUrlOf; aside → retry.aside), resumeStoppedSaves (stopped bez held, heldTasks, retryLimit; open, queueAt next, retried, retry.note.resumed; neuložené SaveRecord zahozeny) · src/commands/session.ts resumeStopped (session start, strom run) · src/core/browserhelp.ts bookBrowserArchive (cesta z knownDisallow) · src/commands/tasks.ts retryWake (task.retry-not: „a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to“), help task wake --retry · assets/lang/cs.json retry.web, retry.aside, retry.note.resumed · commits 165dd211, 9cdc7b7e · CHANGELOG.cs.md 1.39.0 (Zpět agentovi i víc z „Co čeká“) · dirigent:spec/089 K1.6–K1.9 -->
 
 <a id="R6.7.4"></a>
@@ -733,6 +763,41 @@ Odpowiedź człowieka czeka przy zadaniu na następną sesję agenta. Do tego cz
 
 <!-- zdroj 1.45.0: research:1df9c09a GET tasks/<T…>/answer, feature waiting.answer.whole, c6ca1109 i brána zařízení · CHANGELOG.cs.md 1.45.0 „Celá odpověď“ -->
 <!-- zdroj: strom help task answer, strom help task wake (--first) · research 1.44.0 CHANGELOG.cs.md „Odpovědi z aplikace Strom“ (research:4bb83f65) · dirigent:spec/185 -->
+
+<a id="R6.7.5"></a>
+### R6.7.5 Co akurat się nie udaje, jest próbowane ponownie samo
+
+Gdy zadaniu przeszkadza coś, co może naprawić się samo, strom odkłada je i później sam próbuje ponownie. Człowieka pyta
+dopiero, gdy nie udała się także ostatnia próba.
+
+| Co akurat się nie udaje | Kiedy zadanie zostaje odłożone | Co przywraca je wcześniej | Pytanie po ostatniej próbie |
+|---|---|---|---|
+| skany nie zapisały się przez przeglądarkę agenta | od razu, gdy przeglądarka zatrzymała pliki; gdy zapisywanie w ogóle się nie zaczęło, zadanie za pierwszym razem od razu wraca na swoją kolej, a odłożone zostaje dopiero za drugim | ręczne zapisanie skanów | zezwolić na pobieranie albo zapisać skany ręcznie |
+| żadna przeglądarka agenta nie jest połączona | po `strom task wait T… --browser none` | przeglądarka agenta otworzy stronę w tym badaniu | połączyć przeglądarkę |
+| archiwum albo katalog nie odpowiada | po dwóch sesjach, które nic nie zapisały, albo gdy agent odnotuje to przy zadaniu | archiwum znów odpowie | co dalej z archiwum |
+
+- **Pilnuje kod:**
+  - ponowna próba następuje po 1 godzinie, potem po 6 i po 24 godzinach; każdy czas liczy się od poprzedniej próby. Pytanie
+    pojawia się więc najwcześniej po czwartej próbie i po ponad dobie. Czasy zmienia ustawienie `browser.again`, które
+    obowiązuje dla wszystkich trzech wierszy tabeli;
+  - jedno zadanie próbuje za wszystkie: niepołączona przeglądarka ma jeden zegar dla całego badania, archiwum jeden dla
+    wszystkich swoich zadań. Gdy uda się jednemu, od razu wracają wszystkie;
+  - pytanie też jest wtedy tylko jedno. Przy przeglądarce pozostałe zadania zostają odłożone, a jedno z nich próbuje dalej,
+    bez innego ustawienia raz na dobę;
+  - już jeden zapisany skan albo sesja, która coś zapisała, zaczyna liczenie od nowa.
+- **O co strom pyta od razu:** logowanie, sprawdzenie, czy przy komputerze jest człowiek, płatny dostęp, odmowa, zgoda
+  archiwum, list i wybór spośród kilku połączonych przeglądarek. Tego czekanie nie naprawi.
+- **Tymczasem ręcznie:** niezapisane skany można zapisać także wcześniej. `strom task show` podaje stronę i folder,
+  a aplikacja ma obok czasu następnej próby **Zapisz ręcznie**. Po zapisaniu zadanie jest znów w kolejce.
+- **Granice:** odłożonego zadania nie ma w kolejce ani w **Co czeka**. Powód i czas następnej próby są przy nim w terminalu
+  i w aplikacji. Gdy czas minie, a badanie nie działa, próba nastąpi przy następnym uruchomieniu.
+- **Obsługa:** terminal: `strom config set browser.again "1h 6h 24h"` (od 1 do 10 czasów, każdy od 5 minut do 30 dni), `auto`
+  przywraca wartość domyślną; `strom task show T…`; `strom task park T… --down <adres> --reason "<dlaczego>"` (archiwum nie
+  odpowiada, zapisuje agent). Aplikacja: **Zapisz ręcznie** przy odłożonym zadaniu w kolejce, w gałęzi i przy materiale
+  ([S4.2](S4-research-from-the-app.md#S4.2)).
+- **Obowiązuje od:** badanie 1.49.0; **Zapisz ręcznie** aplikacja 3.44.0
+
+<!-- zdroj: research:43ad920c, c1e80a1b, b3ee2b79, d45b142a, 26546d8e, e5c059de, 2c16c1b1 src/core/putoff.ts, src/core/putaside.ts, src/core/saveagain.ts, src/core/config.ts DEFAULT_SAVE_AGAIN, parseSaveAgain · src/commands/tasks.ts park --down · cs.json browser.later*, browser.none.later, archive.silent.later · app:ee3dfac70, 5c16e678a, 79e621d18 strings.ts live.laterByHand, laterAt, laterNextRun -->
 
 <a id="R6.8"></a>
 ## R6.8 Księgi z największą liczbą zadań

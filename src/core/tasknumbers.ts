@@ -7,7 +7,7 @@
 
 import { FIELDS, ruleIn, type Audience, type Rule, type Table } from "./handfields.ts";
 import type { AnyRecord, Event, RecordType } from "./model.ts";
-import { within } from "./taskcut.ts";
+import { within, writtenElsewhere } from "./taskcut.ts";
 import type { Path, PlanWork } from "./taskplan.ts";
 import { isTheirs } from "./taskresultin.ts";
 import { factIds, prefixOf, typeOfId } from "./tree.ts";
@@ -85,18 +85,18 @@ function told(v: unknown, rule: Rules, key: string, t: Taking): unknown {
     // what only a person says, said on a computer of somebody else
     if (t.audience === "other" && ((k === "main" && isObj(x)) || ((k === "sexOrigin" || k === "origin") && isObj(x) && x.by === "user"))) continue;
     if (t.audience === "other" && k === "origin" && x === "user") out[k] = "research";
-    else if (FOREIGN.has(k)) out[k] = x;
+    else if (FOREIGN.has(k) || writtenElsewhere(key, k)) out[k] = x;
     else out[isId(k) ? (t.ids.get(k) ?? (isTheirs(k) ? k : t.now(k))) : k] = told(x, ruleIn(rule, k, x), k, t);
   }
   return out;
 }
 
 /** A fact that does not come: named by nothing. */
-function noLostFacts(v: unknown, rule: Rules): unknown {
+function noLostFacts(v: unknown, rule: Rules, key = ""): unknown {
   const lost = (x: unknown): boolean => typeof x === "string" && !text(rule) && x.startsWith("E") && isId(x) && isTheirs(x);
-  if (Array.isArray(v)) return v.filter((x) => !lost(x)).map((x) => noLostFacts(x, rule));
+  if (Array.isArray(v)) return v.filter((x) => !lost(x)).map((x) => noLostFacts(x, rule, key));
   if (!isObj(v)) return v;
-  return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (typeof x === "string" && !text(ruleIn(rule, k, x)) && x.startsWith("E") && isId(x) && isTheirs(x) ? [] : [[k, noLostFacts(x, ruleIn(rule, k, x))]])));
+  return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (typeof x === "string" && !writtenElsewhere(key, k) && !text(ruleIn(rule, k, x)) && x.startsWith("E") && isId(x) && isTheirs(x) ? [] : [[k, noLostFacts(x, ruleIn(rule, k, x), k)]])));
 }
 
 /** A record as it is written here; undefined: nothing of it is left without what does not come. */
@@ -125,15 +125,15 @@ export const factHere = (type: RecordType, e: Event, t: Taking): Event => valueH
 /** Every number of there something still names, but for the words of a record: none may be written. */
 export function theirsIn(r: AnyRecord): string[] {
   const out = new Set<string>();
-  const walk = (v: unknown, rule: Rules): void => {
+  const walk = (v: unknown, rule: Rules, key = ""): void => {
     if (typeof v === "string") {
       if (isId(v) && isTheirs(v) && (!text(rule) || rule === "T")) out.add(v);
       else if (rule === "T") for (const [id] of v.matchAll(MENTION)) if (ours(id) && isTheirs(id)) out.add(id);
-    } else if (Array.isArray(v)) v.forEach((x) => walk(x, rule));
+    } else if (Array.isArray(v)) v.forEach((x) => walk(x, rule, key));
     else if (isObj(v))
       for (const [k, x] of Object.entries(v)) {
         if (isId(k) && isTheirs(k)) out.add(k);
-        if (!FOREIGN.has(k)) walk(x, ruleIn(rule, k, x));
+        if (!FOREIGN.has(k) && !writtenElsewhere(key, k)) walk(x, ruleIn(rule, k, x), k);
       }
   };
   walk(r, FIELDS[r.type]);

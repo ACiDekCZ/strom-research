@@ -2,16 +2,19 @@
 // by reference (GET /tree.ged?images=ref, feature ged.imagesByHash) names each excerpt by the SHA-256 of its JPEG's bytes
 // (2 FILE strom-image:<sha256>), and the app loads only those it does not have yet (GET /image/<sha256>, POST /images).
 //
-// An image is kept here only as a file is made with it (core/liveged.ts buildGed): the bridge never makes an image
-// because it is asked for one — an image it does not have is 404, and the app takes the whole file instead. Each file
+// An image is kept here only as a file is made with it (core/liveged.ts buildGed). One asked for that is not here though
+// a file names it (this folder removed, an app with a file of long ago) comes back as the bridge makes the tree's file
+// again, once for all who ask (core/live.ts imagesAgain); one the file does not name is 404. Each file
 // is written whole (beside it, then put in its place) under its own hash, and read back only when its bytes still give
 // that hash (one that does not is removed and counts as not here): a file changed or cut short is never given as
 // another's. What is kept is bounded: the images the files kept on disk name (core/liveged.ts storeGed), and those made
-// within the last hour (a file being made, or given a moment ago); everything else goes as a file is kept.
+// within the last hour (a file being made, or given a moment ago); everything else goes as a file is kept — after an
+// update only once the new strom has a file of its own (the images of the last file of the one before stay till then).
 
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { writeInto } from "./inside.ts";
 
 /** The reference to an image in the tree's file for the app (2 FILE strom-image:<sha256>). */
 export const IMAGE_REF = "strom-image:";
@@ -56,7 +59,7 @@ export function putImage(root: string, bytes: Uint8Array): string {
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const part = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.part`;
-  fs.writeFileSync(part, bytes);
+  writeInto(part, bytes);
   fs.renameSync(part, file);
   return sha;
 }

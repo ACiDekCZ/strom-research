@@ -63,9 +63,9 @@ import { answerWebEvent, type WebAnswer, type WebEvent } from "./web.ts";
 import { archiveHeldText, takeSiteFor } from "./archiveholds.ts";
 import { browserGate, type WebGate } from "./webgate.ts";
 import { wakeBrowserWaits } from "./browserwait.ts";
-import { loadSaves, markedSaveScript, noteSaveAnswer, parseSaveCall, savedCallScript } from "./browser.ts";
+import { loadSaves, markedSaveScript, noteNoAnswers, noteSaveAnswer, parseSaveCall, savedCallScript } from "./browser.ts";
 import { phrase } from "./phrases.ts";
-import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, batchStarting, parseBatchCall, type BatchHookContext } from "./browserbatch.ts";
+import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, batchStarting, hostStopped, parseBatchCall, stopOf, type BatchHookContext } from "./browserbatch.ts";
 import { browserPace, loadArchives } from "./terms.ts";
 import { netDirOf } from "./webgate.ts";
 import { registeredImages } from "./inboxwait.ts";
@@ -252,7 +252,7 @@ function loopbackHost(host: string): boolean {
 }
 
 /** The browser's tabs as the hook last let them go: the agent's session and tab → the address and its host. */
-interface TabNote {
+export interface TabNote {
   url: string;
   host: string;
   at: number;
@@ -449,13 +449,15 @@ function lastAgentSession(root: string, now: number): string | undefined {
 /** Keep the tab's address (written whole, atomically; old tabs forgotten). */
 function keepTab(root: string, ev: ChromeEvent, url: string, host: string, now: number, work: boolean): void {
   keepTabs(root, ev, [{ url, host, ...(work ? { work } : {}) }], now);
+  // no answer of a script is kept there: what came of an image is told by its file alone
+  if (ev.app || ev.codex) noteNoAnswers(root, (page) => samePage(page, url));
 }
 
 /**
  * Keep the addresses of tabs (each its own tab, else the event's): one of no host strom keeps (this computer's, a page of
  * the browser itself) forgets what the tab showed before — its page tools go by nothing known against them.
  */
-function keepTabs(root: string, ev: ChromeEvent, notes: { tab?: string; url: string; host?: string; work?: boolean; landed?: boolean }[], now: number): void {
+export function keepTabs(root: string, ev: ChromeEvent, notes: { tab?: string; url: string; host?: string; work?: boolean; landed?: boolean }[], now: number): void {
   if (!fs.existsSync(path.join(root, ".strom"))) return;
   const tabs = readTabs(root);
   for (const n of notes) {
@@ -476,7 +478,7 @@ export function navigateUrl(given: string): string {
 }
 
 /** The host a tab's address keeps (core/net.ts: no port), else nothing: a page of the browser itself, a file, this computer. */
-function keptHost(url: string): string | undefined {
+export function keptHost(url: string): string | undefined {
   try {
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol) || !u.hostname || loopbackHost(u.hostname)) return undefined;
@@ -501,7 +503,7 @@ function noteAppTabs(root: string, ev: ChromeEvent, now: number): void {
 }
 
 /** The hosts of the archives where the person's consent covers their whole work there (core/signed.ts): most often none. */
-function workHosts(env: Env): ((host: string) => boolean) | undefined {
+export function workHosts(env: Env): ((host: string) => boolean) | undefined {
   try {
     const hosts = Object.entries(loadArchives(env).archives).filter(([, r]) => coversWork(signedOf(r))).map(([h]) => h);
     return hosts.length ? (host) => hosts.some((h) => host === h || host.endsWith(`.${h}`)) : undefined;
@@ -536,10 +538,10 @@ function noteWorkTabs(root: string, ev: ChromeEvent, env: Env, now: number): voi
   if (notes.length) keepTabs(root, ev, notes, now);
 }
 
-const bareHost = (host: string): string => host.replace(/^www\./u, "");
+export const bareHost = (host: string): string => host.replace(/^www\./u, "");
 
 /** Whether the agent's browser goes nowhere on this page: refused, forbidden, by hand only. */
-const shut = (g: WebGate): boolean => !g.allow && (g.why === "refused" || g.why === "forbidden" || g.why === "browser");
+export const shut = (g: WebGate): boolean => !g.allow && (g.why === "refused" || g.why === "forbidden" || g.why === "browser");
 
 /**
  * After a navigate of Claude in Chrome its answer lists the tabs: where the page asked for sent this tab on to another
@@ -562,7 +564,7 @@ function noteLanded(root: string, ev: ChromeEvent, env: Env, now: number): void 
 }
 
 /** What strom lets the agent's browser do at a page now, for the session's task. */
-function gateAt(root: string, env: Env, url: string, ev: ChromeEvent, now: number) {
+export function gateAt(root: string, env: Env, url: string, ev: ChromeEvent, now: number) {
   const tree = Tree.open(root, env);
   const settings = new Settings(env, {});
   const session = currentSession(tree, env);
@@ -724,10 +726,17 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     }
     try {
       const rec = noteSaveAnswer(root, { script: ev.text, answer: ev.answer, tabUrl: tabOf(root, ev)?.url, at: now(), same: samePage });
-      // at an archive by hand whose images the person's consent opens: refused there, it stops at once
-      const no = rec?.consent ? /strom-result\s+\d{1,6}:(401|403)(?!\d)/u.exec(ev.answer)?.[1] : undefined;
-      if (rec && no && stoppedThere(root, o.env, rec.task, rec.host, Number(no)))
+      // the archive's own answer instead of the image: what stops a batch stops here too (core/browserbatch.ts stopOf)
+      const status = rec ? /strom-result\s+\d{1,6}:(\d{3})(?!\d)/u.exec(ev.answer)?.[1] : undefined;
+      const no = rec && status ? stopOf({ n: rec.n, status: Number(status) }) : undefined;
+      if (rec && no !== undefined) {
+        let byHand = false;
+        const netDir = netDirOf(new Settings(o.env, {}).shared()?.value, Tree.open(root, o.env));
+        const said = hostStopped({ netDir, now: now(), stopped: (host, what) => void (byHand = stoppedThere(root, o.env, rec.task, host, what)) }, rec.host, rec.n, no, `the archive answered HTTP ${no}`);
+        if (!byHand) return { context: `strom: ${said}`, event: "PostToolUse" };
+        // at an archive by hand whose images the person's consent opens: refused there, it stops at once
         return { context: `strom: ${rec.host} refused (${no}) — stop there, never another way and never its page again: ${rec.task} waits for its images saved by the person now. Go on with other work.`, event: "PostToolUse" };
+      }
     } catch {
       // not kept: the image is said as before (held back once its page was shown)
     }
@@ -873,11 +882,11 @@ function notUnderConsent(root: string, env: Env, url: string, ev: ChromeEvent, n
  * refusal that stopped the person's consent to its images (core/signedsave.ts) — nothing asked, by hand from now on.
  */
 function stoppedThere(root: string, env: Env, task: string, host: string, what: number | "check" | "login"): boolean {
-  const kind = what === "check" || what === "login" ? what : what === 401 || what === 403 ? "refused" : undefined;
+  const kind = what === "check" || what === "login" ? what : what === 401 || what === 403 || what === 451 ? "refused" : undefined;
   if (!kind) return false;
   try {
     const tree = Tree.open(root, env);
-    if (kind === "refused" && refusedUnderConsent(tree, env, host, what === 401 ? "401 Unauthorized" : "403 Forbidden")) return true;
+    if (kind === "refused" && refusedUnderConsent(tree, env, host, what === 401 ? "401 Unauthorized" : what === 451 ? "451 Unavailable For Legal Reasons" : "403 Forbidden")) return true;
     const shared = new Settings(env, {}).shared()?.value;
     const a = levelAt(tree, `https://${host}/`, shared);
     const netDir = netDirOf(shared, tree);

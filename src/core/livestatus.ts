@@ -41,6 +41,7 @@ import { execFile } from "node:child_process";
 import { Worker } from "node:worker_threads";
 import type { Env } from "./paths.ts";
 import { gitEnv, unsafeGitSettings } from "./git.ts";
+import { ready } from "./inside.ts";
 
 /** The parts of /status that weigh, each with the fields of /status it carries (GET /status/<part>, feature status.parts). */
 export const STATUS_PARTS = {
@@ -483,6 +484,7 @@ export class StatusKeeper {
     const part = `${k.file}.${process.pid}.part`;
     void fs.promises
       .mkdir(path.dirname(k.file), { recursive: true })
+      .then(() => ready(part))
       .then(() => fs.promises.writeFile(part, JSON.stringify({ stamp: k.stamp, made, ...(k.more ? { more: k.more.give() ?? null } : {}) })))
       .then(() => fs.promises.rename(part, k.file))
       .catch(() => fs.promises.rm(part, { force: true }).catch(() => undefined))

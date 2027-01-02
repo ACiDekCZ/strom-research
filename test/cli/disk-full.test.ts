@@ -123,3 +123,30 @@ for (const name of ["mkdirSync", "writeFileSync", "openSync", "appendFileSync"])
     w.cleanup();
   }
 });
+
+test("the bridge says a folder of the research that leads out of it in the research's language, writes nothing there and goes on", { skip: !hasGit || process.platform === "win32" }, async () => {
+  const w = new World();
+  w.env.STROM_LANG = "cs";
+  await w.withTree("Zkušební");
+  await w.ok(["person", "add", "Jan /Šťastný/", "--sex", "M"]);
+  const outside = path.join(w.dir, "jinde");
+  fs.mkdirSync(outside);
+  const info = (await w.ok(["live", "start", "--json"])).json;
+  try {
+    fs.rmSync(path.join(w.cwd, ".strom", "sync"), { recursive: true, force: true });
+    fs.symlinkSync(outside, path.join(w.cwd, ".strom", "sync"));
+    const headers = { Origin: "https://beta.stromapp.info", "Content-Type": "text/plain; charset=utf-8" };
+    const res = await fetch(`${info.url}/sync`, { method: "POST", body: "0 HEAD\n1 SOUR Strom\n0 @I1@ INDI\n1 NAME Jan /Šťastný/\n0 TRLR\n", headers });
+    const got = (await res.json()) as { code: string; error: string; text: string; params: Record<string, string> };
+    assert.equal(res.status, 400, JSON.stringify(got));
+    assert.equal(got.code, "research.link", JSON.stringify(got));
+    assert.match(got.error, /odkaz/u);
+    assert.match(got.text, /is a link leading out of the research/);
+    assert.equal(fs.realpathSync(got.params.to!), fs.realpathSync(outside));
+    assert.deepEqual(fs.readdirSync(outside), []);
+    assert.equal((await fetch(`${info.url}/status`)).status, 200);
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});

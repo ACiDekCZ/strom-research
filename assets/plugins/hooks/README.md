@@ -17,7 +17,17 @@ window of the system). A folder alone does nothing: an agent may build a hook
 for you, but it runs only once you turn it on. `strom hook off <name>`,
 `strom hook list`. **Try it**: `strom hook test <name>` runs it now on the last
 operations saved in the research you are in, waits and shows what it printed
-(`--op person.add --target P0001`: one operation you name).
+(`--op person.add --target P0001`: one operation you name) — one not turned on
+only you can try.
+
+**A changed hook does not run.** Turning a hook on lets it run as it is then:
+strom keeps a fingerprint of its folder. When its program, `hook.json` or its
+settings change, strom no longer starts it and says so under the output of the
+next save, in `strom hook list` and `strom doctor`; look at what changed and
+turn it on again (`strom hook on <name>`). What a hook writes as it works does
+not count: files of data (`state.json`, `.jsonl`, `.log`, `.txt`, `.csv`,
+`.db`…) except those named as settings (`config…`, `settings…`, `package.json`),
+and whatever `state` in `hook.json` names.
 
 ## hook.json
 
@@ -33,6 +43,8 @@ operations saved in the research you are in, waits and shows what it printed
 - `events`: the operations it wants — one (`person.add`), a kind
   (`person.*`) or all (`*`, the default). Saves with none of them do not start
   it.
+- `state`: files or folders of its own it writes as it works, when their names
+  do not say so, e.g. `["seen.dat", "cache"]`.
 - `timeout`: seconds `strom hook test` waits for it (default 60).
 
 ## What it gets
@@ -87,5 +99,6 @@ strom tells no hook again.
       });
     }
 
-Keep secrets such as a token in the hook's own folder: the `.gitignore` of the
+Such a hook reads its `config.json` and never writes it; what it remembers
+goes to another file, such as `state.json`. Keep secrets such as a token in the hook's own folder: the `.gitignore` of the
 plugins folder keeps every plugin out of any repository.

@@ -100,9 +100,9 @@ test("one image through the agent's browser: the script for the one page, the do
     assert.equal(r.json.file, named(w, "T0001", 9));
     assert.match(r.json.file, /^strom-[0-9a-f]{8}-T0001-0009$/u);
     assert.equal(r.json.then, "strom media add --inbox --waiting");
-    // Chrome saves one file of a page by itself: the second waits for the user's yes in Chrome — said, never the agent's
+    // Chrome saves one file of a page by itself: the second may be held back — said, strom tries it again by itself, never the agent's to change
     const told = await w.ok(["media", "save", "T1", "--image", "9", "--at", PAGE], { env: CLAUDE });
-    assert.match(told.out, /one more from the same page waits until the user allows genbaza\.pl to download several files .* never change Chrome's settings yourself/);
+    assert.match(told.out, /the next of genbaza\.pl may be held back for a while\. .*strom puts the task aside and tries it again by itself; nothing to ask of the user, never change Chrome's settings yourself/);
     assert.doesNotMatch(told.out + r.json.script, /strom-wait/);
     // browser.tileWait set: the script waits while the viewer's tiles come, answering strom-wait — said how to go on
     await w.ok(["config", "set", "browser.tileWait", "180"]);
@@ -224,9 +224,9 @@ test("an archive whose viewer shows its images from a server closed to every rob
 });
 
 // Chrome saves one file of a site by itself and holds the next back until the person allows the site to download several
-// files: the script answers saved, nothing comes. strom media add --inbox --waiting says so — to the agent (what to tell
-// the user, never to change the browser's settings itself) and to the person in the task's wait — instead of nothing.
-test("the second image held back by the browser: said to the agent and in the task's wait, the wait as before once saved again", opts, async () => {
+// files: the script answers saved, nothing comes. strom media add --inbox --waiting says so — to the agent (once more,
+// then on with other work, never to change the browser's settings itself) —, the person is asked nothing: strom tries the image again later.
+test("the second image held back by the browser: said to the agent, nothing asked of the person; taken once saved again", opts, async () => {
   const w = new World();
   const root = await w.withTree("Lhotákovi");
   try {
@@ -241,7 +241,7 @@ test("the second image held back by the browser: said to the agent and in the ta
     const records = path.join(root, ".strom", "browser-saves.json");
     const aged = () => {
       const all = JSON.parse(fs.readFileSync(records, "utf8")) as { at: number }[];
-      fs.writeFileSync(records, JSON.stringify(all.map((r) => ({ ...r, at: r.at - 60_000 }))));
+      fs.writeFileSync(records, JSON.stringify(all.map((r) => ({ ...r, at: r.at - 60_000, answer: { at: r.at - 60_000, saved: true } }))));
     };
 
     // the first image comes: taken, nothing said of it afterwards
@@ -265,20 +265,20 @@ test("the second image held back by the browser: said to the agent and in the ta
     const held = await w.ok(["media", "add", "--inbox", "--waiting"]);
     assert.doesNotMatch(held.out, /no task waits for images/);
     assert.match(held.out, /⚠ image 10 of B0001 \(T0001\): nothing came into .*Stažené soubory since strom media save gave its script/);
-    assert.match(held.out, /the next only once the person allows genbaza\.pl to download several files .*never change the browser's settings yourself/);
-    assert.match(held.out, /Once allowed: strom media save T0001 --image 10 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=10"/);
-    // the person reads it in the task's wait, impersonal, in the research language
+    assert.match(held.out, /the next of genbaza\.pl only once its profile lets it\) — often only for a while\..*strom puts the task aside, tries it again by itself \(1 h, 6 h, 24 h after each try\).*never change the browser's settings/);
+    assert.match(held.out, /Once more now: strom media save T0001 --image 10 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=10"/);
+    // its wait is the agent's own, strom's words: nothing for the person to allow
     const t = (await w.ok(["task", "show", "T1", "--json"])).json.task;
     assert.equal(t.state, "waiting");
-    assert.equal(t.waitingOn, `v prohlížeči povolit stahování více souborů z webu genbaza.pl – v profilu, ve kterém agent pracuje, jednou (ikona vpravo v adresním řádku): prohlížeč zadržel snímek 10 knihy B0001 Lhota N 1850–1870, který agent ukládá z ${page10} (snímky 10)`);
-    // one question for the archive (spec 205 K2.2): where to allow it, or by hand — kept while a file is held
-    const asks = () => (JSON.parse(fs.readFileSync(path.join(w.env.STROM_CONFIG_DIR!, "archives.json"), "utf8")) as { pending: { trouble?: { kind: string; host: string } }[] }).pending.filter((p) => p.trouble).map((p) => [p.trouble!.kind, p.trouble!.host]);
-    assert.deepEqual(asks(), [["downloads", "genbaza.pl"]]);
+    assert.equal(t.waitingOn, `snímky 10 knihy B0001 Lhota N 1850–1870, ukládá je prohlížeč agenta z ${page10}`);
+    // no question of the archive (only after the last try: save-postponed.test.ts)
+    const asks = () => ((JSON.parse(fs.readFileSync(path.join(w.env.STROM_CONFIG_DIR!, "archives.json"), "utf8")) as { pending?: { trouble?: { kind: string; host: string } }[] }).pending ?? []).filter((p) => p.trouble?.kind === "downloads").map((p) => [p.trouble!.kind, p.trouble!.host]);
+    assert.deepEqual(asks(), []);
     // said again to the agent on the next look
     const again = await w.ok(["media", "add", "--inbox", "--waiting", "--json"]);
     assert.deepEqual(again.json.held.map((h: { image: number; host: string }) => [h.image, h.host]), [[10, "genbaza.pl"]]);
 
-    // the person allowed it: the script given again, the wait as before; the file comes and is taken
+    // once more: the script given again, the wait as before; the file comes and is taken
     await w.ok(["media", "save", "T1", "--image", "10", "--at", page10], { env: CLAUDE });
     assert.equal((await w.ok(["task", "show", "T1", "--json"])).json.task.waitingOn, `snímky 10 knihy B0001 Lhota N 1850–1870, ukládá je prohlížeč agenta z ${page10}`);
     settled(path.join(downloads, `${named(w, "T0001", 10)}.jpg`), "base444.jpg");
@@ -286,7 +286,7 @@ test("the second image held back by the browser: said to the agent and in the ta
     assert.deepEqual(last.json.held, []);
     assert.equal((await w.ok(["task", "show", "T1", "--json"])).json.task.state, "open");
     assert.ok((JSON.parse(fs.readFileSync(records, "utf8")) as { taken?: number }[]).every((r) => typeof r.taken === "number"), "only as taken");
-    assert.deepEqual(asks(), [], "the file came: the question is over");
+    assert.deepEqual(asks(), []);
   } finally {
     w.cleanup();
   }

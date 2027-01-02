@@ -16,7 +16,10 @@ import http from "node:http";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import { SETTLE_MS } from "../../src/core/inboxwait.ts";
 import { waitFileBase } from "../../src/core/browser.ts";
-import { grantWay } from "../../src/core/terms.ts";
+import { CHROME_TABS } from "../../src/core/chromehook.ts";
+import { archiveLevel, grantWay, loadArchives } from "../../src/core/terms.ts";
+import { askTrouble } from "../../src/core/archivetrouble.ts";
+import { archiveQuestions } from "../../src/core/archiveasks.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { savedByAgentNow, waitingFor } from "../../src/core/waiting.ts";
 import { savingView } from "../../src/core/ownsave.ts";
@@ -117,7 +120,7 @@ for (const a of [
   { name: "Lhota", archive: LHOTA, book: "B0001", page: (n: number) => LHOTA.page(11, n) },
   { name: "Podhradí", archive: PODHRADI, book: "B0002", page: (n: number) => PODHRADI.page(22, n) },
 ]) {
-  test(`the agent's browser saving images (${a.name}): held by a live session — not in What waits, work going on (k of n); held back by the browser — waits for the person to allow the downloads; the session gone — saving stopped at its image`, opts, async () => {
+  test(`the agent's browser saving images (${a.name}): held by a live session — not in What waits, work going on (k of n); held back by the browser, or the session gone — the agent's all the same, nothing for the person`, opts, async () => {
     const w = new World();
     try {
       const { downloads, records } = await setup(w);
@@ -154,21 +157,16 @@ for (const a of [
       assert.equal(l.item, undefined);
       assert.deepEqual(l.saving, { recordset: a.book, saved: 1, of: 2 });
 
-      // the browser held image 6 back: the person's — to allow downloading several files from its site, said first
+      // the browser held image 6 back: the agent's still — tried once more, then later by strom (save-postponed.test.ts)
       const saves = readJsonFile(records) as unknown as { n: number; held?: boolean }[];
-      fs.writeFileSync(records, JSON.stringify(saves.map((r) => (r.n === 6 ? { ...r, held: true } : r))));
+      fs.writeFileSync(records, JSON.stringify(saves.map((r) => (r.n === 6 ? { ...r, answer: { saved: true, at: Date.now() }, held: true } : r))));
       l = look();
-      assert.ok(l.item, "waits for the person");
-      assert.equal(l.user?.on, l.item.on, "the terminal says the same");
-      assert.equal(l.now, false);
-      assert.equal(l.saving, undefined, "no work going on: it waits for the person");
-      // (the research's language: Czech)
-      // how scans go into the inbox: not under the person's word in the browser (1201)
-      assert.doesNotMatch(l.said, /snímky patří do schránky/u, l.said);
-      assert.match(String(l.item.on), new RegExp(`^v prohlížeči povolit stahování více souborů z webu ${a.archive.host.replace(/\./g, "\\.")} – .*: prohlížeč zadržel snímek 6 knihy ${a.book} `), String(l.item.on));
+      assert.equal(l.item, undefined, "nothing for the person");
+      assert.equal(l.user, undefined);
+      assert.ok(l.now);
+      assert.deepEqual(l.saving, { recordset: a.book, saved: 1, of: 2 });
 
-      // not held back after all, but the session gone (its agent's conversation ended mid-way, no sign of life since):
-      // only now for the person — saving stopped at image 6, how it goes on
+      // the session gone (its agent's conversation ended mid-way, no sign of life since): the same
       fs.writeFileSync(records, JSON.stringify(saves));
       const hold = holdFile(w.cwd, session);
       const old = new Date(Date.now() - 3 * 24 * 3600_000);
@@ -176,10 +174,9 @@ for (const a of [
       fs.writeFileSync(hold, JSON.stringify({ ...h, since: old.toISOString(), beat: old.toISOString() }));
       fs.utimesSync(hold, old, old);
       l = look();
-      assert.ok(l.item, "nobody holds it: waits for the person");
-      assert.equal(l.now, false);
-      assert.match(l.said, /snímky patří do schránky/u, "saved by hand now: how, said again");
-      assert.match(String(l.item.on), new RegExp(`^ukládání přes prohlížeč agenta zastaveno na snímku 6 knihy ${a.book} .*: sezení agenta skončilo – pokračuje v něm příští sezení; nebo snímky 6 uložit ručně z `), String(l.item.on));
+      assert.equal(l.item, undefined, "nobody holds it: the next session's work, nothing for the person");
+      assert.equal(l.user, undefined);
+      assert.ok(l.now);
       assert.deepEqual(out, [], "nothing left this computer");
     } finally {
       w.cleanup();
@@ -257,6 +254,115 @@ test("the agent's own wait for an image its browser was to save (strom task wait
     assert.equal(savingView(tree, s, tree.get<Task>("T0001")), undefined, "no saving going on for the Strom app");
     const left = fs.existsSync(records) ? (readJsonFile(records) as unknown as { taken?: number }[]) : [];
     assert.deepEqual(left.filter((r) => r.taken === undefined), [], "the save given up, nothing waited for from the browser");
+  } finally {
+    w.cleanup();
+  }
+});
+
+type Save = { n: number; at: number; answer?: { saved: boolean; said?: string; at: number }; held?: boolean; later?: boolean; keeps?: boolean; taken?: number };
+const savesOf = (records: string) => readJsonFile(records) as unknown as Save[];
+const changeSaves = (records: string, f: (r: Save) => Save) => fs.writeFileSync(records, JSON.stringify(savesOf(records).map(f)));
+/** The agent's tab on a page, let there by the hook at `at`. */
+function shown(w: World, url: string, at: number): void {
+  const dir = path.join(w.cwd, ".strom", "metrics");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, CHROME_TABS), JSON.stringify({ "agent-1#7": { url, host: new URL(url).host, at } }));
+}
+const QUICK = { ...AGENT, STROM_DOWNLOAD_WAIT_MS: "0" };
+
+test("the page of an image opened, its tab gone before the script ran (1.1.2027): never held back by the browser, nothing asked of the person — the agent's to save once more; asked so by an older strom, the question goes by itself; what the browser did hold back is said", opts, async () => {
+  const w = new World();
+  try {
+    const { records } = await setup(w);
+    await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B0001", "--why", "a", "--done-when", "b"]); // T1
+    await w.ok(["session", "start", "T1"], { env: AGENT });
+    await w.ok(["media", "save", "T1", "--image", "5-7", "--at", LHOTA.page(11, 5).replace("=5", "={n}")], { env: AGENT });
+    // a minute ago: the hook let the tab to image 5's page, no script ran there
+    changeSaves(records, (r) => ({ ...r, at: r.at - 120_000 }));
+    shown(w, LHOTA.page(11, 5), Date.now() - 60_000);
+    const r = await w.ok(["media", "add", "--inbox", "--waiting", "--json"], { env: QUICK });
+    assert.deepEqual(r.json.held, []);
+    assert.deepEqual(r.json.unsaved.map((x: { image: number }) => x.image), [5]);
+    const said = (await w.ok(["media", "add", "--inbox", "--waiting"], { env: QUICK })).out;
+    assert.match(said, /image 5 \(T0001\): its script never ran/u);
+    assert.doesNotMatch(said, /held back/u);
+    assert.deepEqual(loadArchives(w.env).pending, []);
+    let tree = Tree.open(w.cwd, w.env);
+    assert.deepEqual(waitingFor(tree), [], "nothing for the person");
+    assert.ok(savedByAgentNow(tree).has("T0001"), "the agent's work");
+
+    // the same said held back by the strom before, the person asked: shown nowhere at once, the question over by itself
+    const old = savesOf(records);
+    changeSaves(records, ({ keeps: _, ...x }) => (x.n === 5 ? { ...x, held: true } : x.n === 6 ? { ...x, answer: { saved: true, at: Date.now() } } : x));
+    const a = archiveLevel(w.env, { url: LHOTA.page(11, 5), tree, readOnly: true });
+    assert.equal(askTrouble(w.env, tree, a, { kind: "downloads", host: LHOTA.host }, { task: "T0001" }), true);
+    assert.equal(loadArchives(w.env).pending.length, 1);
+    tree = Tree.open(w.cwd, w.env);
+    assert.deepEqual(archiveQuestions(tree), []);
+    assert.deepEqual(waitingFor(tree), []);
+    // (no image came and none was given since: the question goes all the same)
+    fs.writeFileSync(records, JSON.stringify(savesOf(records).filter((x) => x.n !== 6).concat(old.filter((x) => x.n === 6)).map((x) => (x.n === 5 ? { ...x, keeps: true } : x))));
+    await w.ok(["media", "add", "--inbox", "--waiting"], { env: QUICK });
+    assert.deepEqual(loadArchives(w.env).pending, []);
+
+    // its script ran and said it saved the image, no file came: the browser did hold it back
+    changeSaves(records, ({ held: _, ...x }) => (x.n === 5 ? { ...x, answer: { saved: true, at: Date.now() - 60_000 } } : x));
+    const held = await w.ok(["media", "add", "--inbox", "--waiting", "--json"], { env: QUICK });
+    assert.deepEqual(held.json.held.map((x: { image: number }) => x.image), [5]);
+    // (tried again later by strom: nothing asked before the last try, save-postponed.test.ts)
+    assert.deepEqual(loadArchives(w.env).pending, []);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a range saved part by part (66 images): between two parts it is the agent's work, k of 66 — nothing for the person; the session over in the middle puts the task back in the queue; the agent's own wait for the rest is the person's", opts, async () => {
+  const w = new World();
+  try {
+    const { downloads, records } = await setup(w);
+    await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B0001", "--why", "a", "--done-when", "b"]); // T1
+    const session = ((await w.ok(["session", "start", "T1", "--json"], { env: AGENT })).json.session as { id: string }).id;
+    const look = () => {
+      const tree = Tree.open(w.cwd, w.env);
+      const s = openSessions(tree).find((x) => x.id === session);
+      const t = tree.get<Task>("T0001");
+      return { state: t!.state, item: waitingFor(tree).find((x) => x.task?.id === "T0001")?.item, now: savedByAgentNow(tree).has("T0001"), saving: s ? savingView(tree, s, t) : undefined, said: waitingLines(tree) ?? "" };
+    };
+    const page = LHOTA.page(11, 5).replace("=5", "={n}");
+    await w.ok(["media", "save", "T1", "--image", "1-66", "--at", page], { env: AGENT });
+    const given = () => savesOf(records).filter((r) => !r.later && r.taken === undefined).map((r) => r.n);
+    const first = given();
+    assert.ok(first.length && first.length < 66, String(first));
+    for (const part of ["given", "came"]) {
+      if (part === "came") {
+        for (const n of first) settled(path.join(downloads, `${named(w, "T0001", n)}.jpg`), scanOf(n));
+        await w.ok(["media", "add", "--inbox", "--waiting"], { env: QUICK });
+        assert.deepEqual(given(), [], "the next part not given yet");
+      }
+      const l = look();
+      assert.equal(l.state, "waiting", part);
+      assert.equal(l.item, undefined, `${part}: nothing for the person`);
+      assert.ok(l.now, `${part}: the agent's work`);
+      assert.ok(!l.said.includes("T0001"), l.said);
+      assert.deepEqual(l.saving, { recordset: "B0001", saved: part === "came" ? first.length : 0, of: 66 }, part);
+    }
+    // the next part, then the session ends in the middle: back in the queue, the images left said in its note
+    await w.ok(["media", "save", "T1", "--image", `${first.at(-1)! + 1}-66`, "--at", page], { env: AGENT });
+    assert.ok(given().length);
+    await w.ok(["session", "close", "--summary", "část snímků", "--next", "zbytek"], { env: AGENT });
+    const l = look();
+    assert.equal(l.state, "open", "the agent's again");
+    assert.equal(l.item, undefined);
+
+    // another session: the agent asks the person for the rest in its own words — theirs, its saves given up
+    await w.ok(["session", "start", "T1"], { env: AGENT });
+    await w.ok(["media", "save", "T1", "--image", `${first.at(-1)! + 1}-66`, "--at", page], { env: AGENT });
+    await w.ok(["task", "wait", "T1", "--images", `B1:${first.at(-1)! + 1}-66`, "--on", "stránky se neotevřou: uložit ručně"], { env: AGENT });
+    await w.ok(["session", "close", "--summary", "nejde to", "--next", "ručně"], { env: AGENT });
+    const p = look();
+    assert.equal(p.state, "waiting");
+    assert.ok(p.item, "the person's");
+    assert.deepEqual(out, []);
   } finally {
     w.cleanup();
   }

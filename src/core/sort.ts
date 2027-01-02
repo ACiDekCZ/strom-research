@@ -23,6 +23,7 @@ import { signRecord, verifyRecord } from "./seal.ts";
 import { cameAlong, theirsView } from "./theirs.ts";
 import type { Tree } from "./tree.ts";
 import { idOrder } from "./idorder.ts";
+import { writeInto } from "./inside.ts";
 
 export const SORT_ID = /^sort-\d{14}-[0-9a-f]{4}$/u;
 /** The most files one sort takes, the longest text of the person's (V13). */
@@ -228,7 +229,7 @@ export function saveSort(root: string, sIn: SortState): void {
   if (s.state !== "queued") delete s.start;
   fs.mkdirSync(sortsDir(root), { recursive: true });
   const tmp = `${sortPath(root, s.id)}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n");
+  writeInto(tmp, JSON.stringify(s, null, 2) + "\n");
   fs.renameSync(tmp, sortPath(root, s.id));
 }
 
@@ -408,7 +409,7 @@ export function cancelSort(root: string, s: SortState): SortState {
   const shown = shownSort(s);
   if (SORT_FINAL.includes(shown.state)) return shown;
   fs.mkdirSync(sortsDir(root), { recursive: true });
-  fs.writeFileSync(sortCancelPath(root, s.id), new Date().toISOString() + "\n");
+  writeInto(sortCancelPath(root, s.id), new Date().toISOString() + "\n");
   if (s.state !== "queued") return s;
   const out: SortState = { ...s, state: "cancelled", since: new Date().toISOString() };
   saveSort(root, out);

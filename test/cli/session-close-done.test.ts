@@ -110,12 +110,14 @@ test("session close --done: a task that waits for the person stays waiting, of a
     if (how[0] === "--check") await w.ok(["search", "add", "kniha", "--method", "web", "--result", "inconclusive", "--task", id, "--note", "example.org refused automated access; tried instead: the parish"], AGENT);
     await w.ok(["task", "wait", id, ...how], AGENT);
     const was = file(id);
-    assert.equal(was.state, "waiting", how.join(" "));
+    // (no browser connected: put aside, tried again by itself — not done by --done either)
+    const state = how[0] === "--browser" ? "parked" : "waiting";
+    assert.equal(was.state, state, how.join(" "));
     const r = await w.ok(["session", "close", "--done", "prohledáno, zbývá čekat", "--next", "až přijde odpověď", "--json"], AGENT);
     assert.equal(r.json.waiting?.id, id, how.join(" "));
     assert.equal(r.json.task, undefined);
     const now = file(id);
-    assert.deepEqual([now.state, now.waitingOn, now.awaits, now.awaitsCheck, now.wait, now.result], ["waiting", was.waitingOn, was.awaits, was.awaitsCheck, was.wait, undefined], how.join(" "));
+    assert.deepEqual([now.state, now.waitingOn, now.awaits, now.awaitsCheck, now.wait, now.result], [state, was.waitingOn, was.awaits, was.awaitsCheck, was.wait, undefined], how.join(" "));
     const s = readJsonFile(path.join(w.cwd, "data", "sessions", `${n}.json`));
     assert.deepEqual([s.state, s.summary], ["closed", "prohledáno, zbývá čekat"]);
   }

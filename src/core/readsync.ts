@@ -11,7 +11,7 @@ import { normalizeDate } from "./gdate.ts";
 import { Settings } from "./config.ts";
 import { exifOrientation, imageSizeOfFile } from "../image/index.ts";
 import { shownToFile } from "../image/image.ts";
-import { inputPath, mediaMime, mimeOf, storeShared } from "./media.ts";
+import { inputPath, mediaMime, mimeOfFile, SCAN_MIME, storeShared } from "./media.ts";
 import { create, update } from "./records.ts";
 import { foldText } from "./text.ts";
 import type { Clip, Input, Media, Place, Source } from "./model.ts";
@@ -278,8 +278,6 @@ export interface ReadingImages {
   input?: { id: string; before: Pick<Input, "state" | "sorted"> };
 }
 
-const CLIPPED = new Set(["image/jpeg", "image/png"]);
-
 /**
  * The reading's page the entry is on as the source's image (a picture: registered by its content, the one there
  * already when it is), the entry's region of it as the source's excerpt, and the input sorted as the source.
@@ -295,7 +293,7 @@ export function takeReadingImages(tree: Tree, source: Source, check: ReadingChec
     const sha = input.sha;
     media = sha ? recordsBySha<Media>(tree, "media", sha).find((m) => !m.retracted) : undefined;
     const file = inputPath(tree, input);
-    const mime = input.mime ?? mimeOf(input.name);
+    const mime = input.mime && input.mime !== "application/octet-stream" ? input.mime : mimeOfFile(file ?? input.name, input.name);
     const shared = new Settings(tree.env, {}).shared()?.value;
     // a picture of one page (a PDF's pages are no image of their own): registered as the record's image
     if (!media && sha && shared && file && fs.existsSync(file) && mime.startsWith("image/") && page.page <= 1) {
@@ -323,9 +321,10 @@ export function takeReadingImages(tree: Tree, source: Source, check: ReadingChec
     out.media = media.id;
     const shared = new Settings(tree.env, {}).shared()?.value;
     const file = shared ? path.join(shared, media.file) : undefined;
-    // the entry where it lies in the file: the reading's region is of the page upright
+    // the entry where it lies in the file: the reading's region is of the page upright (a clip marks an image's first
+    // page alone: an entry on a later page of a TIFF has the image, no clip)
     const r = entry.region;
-    const clip = r && CLIPPED.has(mediaMime(media, shared)) && !source.clips?.length ? { media: media.id, region: shownToFile({ x: r[0], y: r[1], w: r[2], h: r[3] }, file && fs.existsSync(file) ? exifOrientation(file) : undefined) } : undefined;
+    const clip = r && page.page <= 1 && SCAN_MIME.test(mediaMime(media, shared)) && !source.clips?.length ? { media: media.id, region: shownToFile({ x: r[0], y: r[1], w: r[2], h: r[3] }, file && fs.existsSync(file) ? exifOrientation(file) : undefined) } : undefined;
     if (clip) out.clip = clip;
     update<Source>(tree, source.id, "source", (x) => ({ ...x, media: [...new Set([...(x.media ?? []), media.id])], ...(clip ? { clips: [clip] } : {}) }), {
       op: "source.media",

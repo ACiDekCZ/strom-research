@@ -23,6 +23,7 @@ import { factWritten } from "../gedcom/export.ts";
 import { lineValue } from "../gedcom/lines.ts";
 import type { Name, Person, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { greatestOf, leastOf } from "./longlists.ts";
 
 export const SURNAMES_FILE = "quality/surnames.json";
 
@@ -616,7 +617,7 @@ export function suggestSurnames(tree: Tree, lang: string = tree.lang, max = SUGG
       keys: keyList,
       persons: who.size,
       places,
-      ...(years.length ? { from: Math.min(...years), to: Math.max(...years) } : {}),
+      ...(years.length ? { from: leastOf(years), to: greatestOf(years) } : {}),
       ...(isDocumented ? { evidence: examples.slice(0, EVIDENCE_MAX) } : {}),
       ...(examples.length > EVIDENCE_MAX ? { evidenceMore: examples.length - EVIDENCE_MAX } : {}),
       text: suggestionText(lang, rule, forms, keyList),

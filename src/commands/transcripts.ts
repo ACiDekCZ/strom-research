@@ -14,10 +14,10 @@ import { UsageError } from "../core/errors.ts";
 import { EXCERPT_SCOPES, type ExcerptScope, type Input, type Media, type Source } from "../core/model.ts";
 import { normId, requireRecord, update } from "../core/records.ts";
 import { makeView } from "../core/views.ts";
-import { readableFile } from "../core/readable.ts";
+import { kindOfPicture, readableFile } from "../core/readable.ts";
 import { fileToShown } from "../image/image.ts";
 import { exifOrientation } from "../image/index.ts";
-import { inputPath, mediaMime, regionText, sharperPart } from "../core/media.ts";
+import { inputPath, mediaMime, regionText, SCAN_MIME, sharperPart } from "../core/media.ts";
 import { SCOPE_MAX, sourceNearness, withMargin } from "../core/excerpt.ts";
 import { batches, READER_MINUTES_HELP } from "../core/reader.ts";
 import { theirsView } from "../core/theirs.ts";
@@ -84,16 +84,18 @@ register({
           const src = sharper?.part ?? m;
           const file = path.join(shared, src.file);
           // a clip is kept as the file lies; the reader's view is upright
-          return /^image\/(jpeg|png)$/.test(mediaMime(src, shared)) && fs.existsSync(file) ? [{ media: m.id, file, crop: regionText(fileToShown(sharper?.crop ?? wanted, exifOrientation(file))) }] : [];
+          return SCAN_MIME.test(mediaMime(src, shared)) && fs.existsSync(file) && readable(file) ? [{ media: m.id, file, crop: regionText(fileToShown(sharper?.crop ?? wanted, exifOrientation(file))) }] : [];
         });
       const input = s.input ? tree.get<Input>(s.input) : undefined;
       const file = input ? inputPath(tree, input) : undefined;
       return input && file && fs.existsSync(file) && readable(file) ? [{ media: input.id, file }] : [];
     };
-    /** A JPEG or PNG, or a HEIC photo or a PDF this computer converts for reading (its first page). */
+    /** A JPEG or PNG, or another picture or a PDF this computer converts for reading (its first page). */
     const readable = (file: string): boolean => {
-      if (/\.(jpe?g|png)$/i.test(file)) return true;
-      if (!/\.(heic|heif|pdf)$/i.test(file)) return false;
+      const kind = kindOfPicture(file);
+      if (kind === "jpeg" || kind === "png") return true;
+      // what is no picture by its content stays as it was: a damaged JPEG or PNG is said by its view
+      if (kind === "unknown") return /\.(jpe?g|png)$/i.test(file);
       try {
         readableFile(tree.root, file, { env: ctx.env });
         return true;
@@ -104,7 +106,8 @@ register({
     let todo = tree
       .list<Source>("source")
       .filter((s) => !s.retracted && !s.transcript?.trim() && (s.clips?.length || s.input))
-      .filter((s) => (only.size ? only.has(s.id) : rank(s) <= SCOPE_MAX[scope]))
+      // the images another person's family tree cites (spec 214): thousands at once, read only where they are named
+      .filter((s) => (only.size ? only.has(s.id) : !s.cited && rank(s) <= SCOPE_MAX[scope]))
       .sort((a, b) => rank(a) - rank(b) || idOrder(a.id, b.id));
     const away = todo.filter((s) => !cutsOf(s).length);
     todo = todo.filter((s) => cutsOf(s).length);

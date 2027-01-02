@@ -106,6 +106,24 @@ function folioNumber(folio: string): string | undefined {
   return part(FOLIO, t)?.number ?? BARE_FOLIO.exec(t)?.[1];
 }
 
+/** Whether two sources say the same folio or page: the same number (with its side), whatever word it has; given, else as their locators name it. */
+export function sameFolio(a: Pick<Source, "folio" | "locator">, b: Pick<Source, "folio" | "locator">): boolean {
+  const of = (s: Pick<Source, "folio" | "locator">) => {
+    const said = s.folio?.trim() || recognizeLocation(s.locator).folio;
+    return said ? (folioNumber(said) ?? said) : undefined;
+  };
+  const [x, y] = [of(a), of(b)];
+  return x !== undefined && y !== undefined && sameNumber(x, y);
+}
+
+/** Whether two sources are on the same image: one registered image of both, else the same number (given, of their images, else as the locator names it). */
+export function sameImage(a: Pick<Source, "image" | "media" | "clips" | "locator">, b: Pick<Source, "image" | "media" | "clips" | "locator">, media: (id: string) => Media | undefined): boolean {
+  if ((a.media ?? []).some((m) => b.media?.includes(m))) return true;
+  const of = (s: Pick<Source, "image" | "media" | "clips" | "locator">) => sourceImage(s, media)?.value ?? recognizeLocation(s.locator).image;
+  const [x, y] = [of(a), of(b)];
+  return x !== undefined && y !== undefined && sameNumber(x, y);
+}
+
 /**
  * The text with its part cut out, the separators around it tidied ("č. 5, snímek 3, ř. 2" → "č. 5, ř. 2"; "sn. 19 =
  * fol. 7" → "sn. 19"; "018 = fol. 5 — read in ink" → "018, read in ink").

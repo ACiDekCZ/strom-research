@@ -195,6 +195,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     accessed: S(),
     media: { t: "refs", to: "media" },
     clips: { t: "array", of: { media: R("media", true), region: { t: "object", req: true, of: { x: F, y: F, w: F, h: F } } } },
+    cited: { t: "object", of: { source: R("source", true), key: S({ req: true, max: 64 }), files: { t: "array", of: { file: S({ req: true, max: 2000 }), media: R("media") } } } },
     read: { t: "object", of: { user: { t: "object", of: { how: S({ req: true, enum: ["hand", "confirm", "earlier"] }), at: S({ req: true }), txt: S({ max: 64 }) } }, declined: { t: "strings" } } },
   },
   repository: {
@@ -229,6 +230,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         connector: S({ max: 80 }),
       },
     },
+    catalog: S({ max: 2000 }),
   },
   place: {
     names: { t: "array", req: true, min: 1, of: { name: S({ req: true }), lang: S(), from: { t: "number", int: true }, to: { t: "number", int: true } } },
@@ -289,6 +291,9 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     state: S({ req: true, enum: TASK_STATES }),
     parkedUntil: S(),
     parkedFor: S({ max: 40 }),
+    postponed: { t: "object", of: { until: S(), since: S({ req: true }), tries: { t: "number", req: true, min: 0, int: true }, recordset: R("recordset", true), images: S({ req: true, max: 400 }), why: S({ req: true, enum: ["held", "stopped"] }), at: { t: "strings" } } },
+    putOff: { t: "object", of: { why: S({ req: true, enum: ["browser", "archive"] }), until: S({ req: true }), since: S({ req: true }), tries: { t: "number", req: true, min: 0, int: true }, host: S({ max: 300 }), url: S({ max: 2000 }), on: S(), at: S() } },
+    tried: { t: "object", of: { since: S({ req: true }), tries: { t: "number", req: true, min: 1, int: true } } },
     heldFrom: S({ enum: ["waiting"] }),
     waitingOn: S(),
     awaits: { t: "object", of: { recordset: R("recordset", true), images: S({ req: true, max: 200 }), folder: S({ req: true, max: 200 }), again: S({ max: 200 }) } },
@@ -475,6 +480,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     strom: S(),
     from: { t: "any" },
     endedBy: S({ enum: ["user", "run", "chat", "agent"] }),
+    unsaved: S({ enum: ["tried", "unopened"] }),
     started: S({ req: true }),
     ended: S(),
     summary: S({ max: 2000 }),
@@ -509,6 +515,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     regions: { t: "any" },
     // the agent's proposals that left the list, as it made them (spec 188: the app's Undo)
     regionsProposed: { t: "any" },
+    cited: { t: "array", of: { source: R("source", true), file: S({ req: true, max: 2000 }) } },
   },
   media: {
     sha: S({ req: true }),

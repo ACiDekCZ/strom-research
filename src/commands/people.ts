@@ -345,6 +345,7 @@ register(
   {
     path: ["person", "list"],
     summary: "List people (filter by name, research, generation)",
+    elsewhere: { place: 'strom query --place "<name>"' },
     group: "people",
     tree: true, quotes: true,
     args: [{ name: "filter", description: "part of a name (diacritics optional)" }],
@@ -482,6 +483,7 @@ register(
   {
     path: ["person", "edit"],
     summary: "Correct a person: sex, the spelling of the name they are shown by, its titles",
+    elsewhere: { note: 'strom note add <P…> "<text>"' },
     group: "people",
     tree: true,
     writes: true,

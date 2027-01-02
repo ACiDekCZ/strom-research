@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { writeInto } from "./inside.ts";
 
 /** Images a fetch registers at once (one commit each): readers begin on the first batch, the history grows little. */
 export const FETCH_BATCH = 10;
@@ -117,7 +118,7 @@ export function processAlive(pid: number): boolean {
 /** Written whole (a temporary file renamed into place): a reader never sees half a mark. */
 function writeMark(file: string, mark: ActiveFetch): void {
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(mark));
+  writeInto(tmp, JSON.stringify(mark));
   fs.renameSync(tmp, file);
 }
 
@@ -275,7 +276,7 @@ function stopFile(root: string, pid: number): string {
 /** Ask a fetch in the background to stop: it registers what came and ends within seconds. */
 export function askStop(root: string, pid: number, why: string): void {
   fs.mkdirSync(dir(root), { recursive: true });
-  fs.writeFileSync(stopFile(root, pid), JSON.stringify({ at: new Date().toISOString(), why }) + "\n");
+  writeInto(stopFile(root, pid), JSON.stringify({ at: new Date().toISOString(), why }) + "\n");
 }
 
 function stopAsked(root: string, pid: number): boolean {

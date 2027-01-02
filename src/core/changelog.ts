@@ -143,6 +143,8 @@ const SAID: Record<string, PhraseKey> = {
   "input.note": "log.input.edit",
   "input.amend": "log.input.edit",
   "input.imported": "log.input.done",
+  "input.cited": "log.input.cited",
+  "input.files": "log.input.files",
   "place.retract": "log.place.retract",
   "repo.retract": "log.repository.retract",
   "name.cite": "log.person.cite",
@@ -337,10 +339,17 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
   let cites: string[] = [];
   // lines said first, whatever their operation's place: what the change was (a conflict decided), its effects after it
   let leads = 0;
+  // each line said, by its text: a send of a large tree says a hundred thousand, never looked through for each
+  const saidAs = new Map<string, (typeof out)[number]>();
   const say = (line: string, lead = false) => {
     if (!line) return;
-    const had = out.find((l) => l.text === line);
-    if (!had) out.splice(lead ? leads++ : out.length, 0, { text: line, kind, ...(cites.length ? { sources: cites } : {}) });
+    const had = saidAs.get(line);
+    if (!had) {
+      const said = { text: line, kind, ...(cites.length ? { sources: cites } : {}) };
+      saidAs.set(line, said);
+      if (lead) out.splice(leads++, 0, said);
+      else out.push(said);
+    }
     // the same line of another operation: its sources too
     else for (const id of cites) if (!had.sources?.includes(id) && (had.sources?.length ?? 0) < LINE_SOURCES_MAX) had.sources = [...(had.sources ?? []), id];
   };

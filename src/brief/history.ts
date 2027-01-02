@@ -41,6 +41,7 @@ import {
 import type { Section } from "./brief.ts";
 import { adoptionPlan, regionArg, SAME_KM, type SuggestedPlace } from "../core/placeadopt.ts";
 import { AREA_KM, defaultArea, factsByRecord, placeKeyOf, placeLabel, placeOfTask, placeRecord, readPlaceCatalog, regionEventsAt, yearsAt } from "../core/placehistory.ts";
+import { greatestOf, leastOf } from "../core/longlists.ts";
 
 /** About so many events a region at most: rather fewer. */
 export const REGION_DENSITY = 60;
@@ -181,7 +182,7 @@ function regionSections(tree: Tree, region: string, shared: string | undefined, 
           ? `- period: ${period.from}–${period.to} — no fact at this tree's places in the region has a year: the years those places belonged to it (never before 1600), to the region's end (this year when it lasts)`
           : `- period: ${period.spans.map(gapText).join(", ")} — the years this tree's people lived at its places: their facts there, ${LIVED_MARGIN} years before and after, to this year only when the facts reach the last ${PRESENT_YEARS} years; look for events of these years alone; another tree sharing the region adds its own years later`,
       period.places.length
-        ? `- this tree's places in it: ${period.places.map((p) => `${p.place}${p.from !== undefined || p.to !== undefined ? ` (${p.from ?? "…"}–${p.to ?? "…"})` : ""}${p.years.length ? ` facts ${years(Math.min(...p.years), Math.max(...p.years))}` : ""}`).join(" · ")}`
+        ? `- this tree's places in it: ${period.places.map((p) => `${p.place}${p.from !== undefined || p.to !== undefined ? ` (${p.from ?? "…"}–${p.to ?? "…"})` : ""}${p.years.length ? ` facts ${years(leastOf(p.years), greatestOf(p.years))}` : ""}`).join(" · ")}`
         : "",
       gaps && only
         ? `- how many: only what a page documents of these kinds — ${SHAPED}; none documented: nothing`
@@ -335,7 +336,7 @@ function placesSections(tree: Tree, shared: string | undefined, alone: boolean):
     const p = byName(key);
     const parent = p?.parent ? tree.get<Place>(p.parent) : undefined;
     const bits = [
-      ys.length ? `facts ${years(Math.min(...ys), Math.max(...ys))}` : "facts undated",
+      ys.length ? `facts ${years(leastOf(ys), greatestOf(ys))}` : "facts undated",
       p ? `${p.id}${p.kind ? ` ${p.kind}` : ""}: ${p.names.map((n) => `${n.name}${n.lang ? ` (${n.lang})` : ""}${n.from || n.to ? ` ${n.from ?? "…"}–${n.to ?? "…"}` : ""}`).join(", ")}` : "",
       parent ? `in ${parent.id} ${parent.names[0]?.name ?? ""}` : "",
       p?.jurisdictions.length ? p.jurisdictions.map((j) => `${j.kind} ${j.name}`).join(", ") : "",

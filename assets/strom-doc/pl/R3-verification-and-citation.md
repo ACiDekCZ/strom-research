@@ -99,7 +99,11 @@ Stopień nie może twierdzić więcej, niż dają cytaty danej. Kod sprawdza to 
   jako `QUAY` tego cytatu ([A2.6.1](A2-loading-a-family-tree.md#A2.6.1)). Badanie bierze z niej tylko formę
   i informację nowego źródła (domyślną wiarygodność źródła, w przeciwnym razie `QUAY` jego pierwszego cytatu); `QUAY`
   cytatu, który badanie zapisało samo, nie zmienia się po drodze przez aplikację.
+- **Od badania 1.49.0:** `strom source add` przypomina o źródle, które badanie już ma: ta sama księga, rodzaj i data
+  oraz to samo folio lub skan (najwyżej 3). Tylko zwraca uwagę i zapisuje nowe źródło, bo na jednej stronie mogą być
+  dwa chrzty z jednego dnia. Jeśli to ten sam wpis, cytat należy do źródła, które już tam jest.
 
+<!-- zdroj 1.49.0: research:42af7f07, 564f1bd2 src/commands/sources.ts alikeSources, src/core/sourcefields.ts -->
 <!-- zdroj: research:src/commands/sources.ts:197-198, :221, :837 · src/core/evidence.ts:40 quay · src/core/sync.ts:4660 QUAY_EVIDENCE · assets/method/recording.md:38-46 · app:strings.ts sources.quality1-3, src/ui/sources.ts:76 · 3.27.0: research:ff760309 src/core/sync.ts:1095 (zdroj aplikace a.quality), :963 citedDetails (s.quay z první citace), :4361 QUAY_EVIDENCE · app:5721b016 export QUAY citace · dirigent:test/vysledek-1111-app-spolehlivost-citace.md (round trip QUAY 2/3, sync --dry-run nic nového) -->
 
 <a id="R3.2.2"></a>

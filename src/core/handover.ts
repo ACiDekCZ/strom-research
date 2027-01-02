@@ -17,7 +17,7 @@ import * as git from "./git.ts";
 import { phrase } from "./phrases.ts";
 
 /** The state of a task and all it waits for or was put aside with: kept in `handed.before`, put back by takeBack. */
-export const BEFORE_FIELDS = ["state", "waitingOn", "awaits", "awaitsCheck", "awaitsPermission", "awaitsBrowser", "wait", "sent", "parkedUntil", "parkedReason", "parkedFor", "heldBy", "heldFrom"] as const satisfies readonly (keyof Task)[];
+export const BEFORE_FIELDS = ["state", "waitingOn", "awaits", "awaitsCheck", "awaitsPermission", "awaitsBrowser", "wait", "sent", "parkedUntil", "parkedReason", "parkedFor", "postponed", "putOff", "tried", "heldBy", "heldFrom"] as const satisfies readonly (keyof Task)[];
 
 /** What nobody changes on a task handed over: what it was handed over with, and its end. */
 const HELD_FIELDS = [...BEFORE_FIELDS, "handed", "droppedBy", "result", "retracted"] as const satisfies readonly (keyof Task)[];

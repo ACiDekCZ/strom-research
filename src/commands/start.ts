@@ -62,7 +62,7 @@ import { enterWorker, liveWorkers } from "../core/workers.ts";
 import { phrase } from "../core/phrases.ts";
 import { ASK_FROM, codeFolder, ERROR_CODE, HELP_ENV, type AskFrom } from "../core/helpmode.ts";
 
-import { imageSettings, qualityIn, writeGedcoms, writeTreeGed } from "./output.ts";
+import { imageSettings, qualityIn, unreadableLines, writeGedcoms, writeTreeGed } from "./output.ts";
 import { shortcutName } from "../cli/wizard.ts";
 import { refuseInArchive, settleWaiting } from "../core/state.ts";
 import { claudeStateFile, saysDefaultClaudeDir } from "../core/claudedir.ts";
@@ -341,7 +341,7 @@ async function converse(ctx: Context, opts: Record<string, string | boolean | st
     const level = help ? "ask" : ctx.settings.agentPermissions();
     // Codex runs strom's rules before its browser only once the person confirms them in Codex (/hooks): said until then,
     // never confirmed by strom (spec 062 K3.3)
-    // — Codex in the terminal only: the ChatGPT app's browser calls no hook of the tree (spec 062 K6.3)
+    // — said in the terminal's conversation; for the ChatGPT app strom doctor and the setup say it (spec 213 K1.5)
     const hooksSay = agent === "codex" && where === "terminal" && ["untrusted", "modified"].includes(codexHookState(tree.root, ctx.env)) ? ui(lang, "ui.setup.codex.hooks", { how: ui(lang, "ui.doc.codexhooks.how.terminal") }) : undefined;
 
     // In the agent's desktop app: a link opens a conversation in the tree folder with the first
@@ -526,6 +526,7 @@ register(
                 r.outOfScope ? ui(lang, "ui.app.images.scope", { n: String(r.outOfScope), for: set.for }) : undefined,
                 set.for !== "all" && r.uncited ? ui(lang, "ui.app.images.uncitedOut", { n: String(r.uncited) }) : undefined,
                 r.unclipped.length ? ui(lang, "ui.app.images.unclipped", { n: String(r.unclipped.length) }) : undefined,
+                unreadableLines(r.unreadable, lang),
               )
             : undefined;
         // B, D: the app reaches strom on this computer — the app installed from a browser first (that of the browser

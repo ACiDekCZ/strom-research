@@ -537,6 +537,8 @@ export interface Research extends BaseRecord {
   review?: { scope: (typeof REVIEW_SCOPES)[number]; reread?: string; people?: string[]; unproven?: boolean };
   question?: string;
   parent?: string;
+  /** What the person wrote of the line for themselves: never told to an agent, never out of this research (core/ownnote.ts). */
+  ownNote?: string;
   notes: Note[];
 }
 
@@ -617,6 +619,13 @@ export interface Source extends BaseRecord {
    * the program and its version, the file's date (HEAD DATE), when it was imported, the file and its hash.
    */
   imported?: { key: string; program?: string; version?: string; date?: string; at?: string; file?: string; sha?: string };
+  /**
+   * What the author of an imported family tree of another program cited for a fact there (spec 214,
+   * core/citedfiles.ts): the source of the import, the mark of the citation's content (the same one is never made
+   * twice) and its files as the file wrote their paths — with the image once the person let strom take it.
+   * Unverified words of somebody's tree: never a reading of the record.
+   */
+  cited?: { source: string; key: string; files?: { file: string; media?: string }[] };
   /**
    * The person deleted the source (spec 117, strom source retract; `retracted.reason` "deleted"): the citations taken
    * off the facts, names and families with it, the tasks and conflicts it changed — what strom source restore puts
@@ -717,6 +726,12 @@ export interface RecordSet extends BaseRecord {
    * where every image is (`connector`). Optional: an older strom keeps and ignores it.
    */
   imagePages?: ImagePages;
+  /**
+   * Its address is only a catalogue's entry on another site than its archive's, never the page with its images: the
+   * address it was said of (strom recordset add|edit --catalog) — another address given since, it says nothing of it
+   * (core/catalogs.ts). Optional: an older strom keeps and ignores it.
+   */
+  catalog?: string;
   notes: Note[];
 }
 
@@ -969,6 +984,30 @@ export interface Task extends BaseRecord {
    * — one such task at a time, until a session records something (K031). Optional: an older strom keeps it.
    */
   parkedFor?: string;
+  /**
+   * Images its agent's browser was to save and did not (core/saveagain.ts): the tries so far with none of them saved
+   * (0: one that is no try yet), since when, and — put aside over them (`parkedUntil` its day) — when the next one is
+   * due. Kept while the task is at work; gone once one of them is saved, or with the person's word on the task.
+   * `at`: their pages (core/imageat.ts keptPages) — where a person saves them by hand meanwhile.
+   * Optional: an older strom keeps it and goes by the day.
+   */
+  postponed?: { until?: string; since: string; tries: number; recordset: string; images: string; why: "held" | "stopped"; at?: string[] };
+  /**
+   * What did not go just now and mostly goes later by itself (core/putaside.ts): no browser of the agent's connected,
+   * or an archive or a catalogue that did not answer — the tries so far, since when, and when the next one is due
+   * (`parkedUntil` its day while the task lies put aside). `url`: the catalogue's page; `on`: the
+   * agent's words of the images it waits for (`awaits`), the person's once their time comes. Kept while the task is at work
+   * and while it waits for the person once every try is gone; gone with any other word on the task. The tries are the
+   * cause's — of all its tasks, one of them looks for all; `at`: when the last look was. Optional: an older
+   * strom keeps it and goes by the day.
+   */
+  putOff?: { why: "browser" | "archive"; until: string; since: string; tries: number; host?: string; url?: string; on?: string; at?: string };
+  /**
+   * The task's own tries that gave nothing, one after another whatever stopped them (no browser, one archive, another,
+   * images not saved) and since when: a cause that changes begins no count anew. Gone once a session of it recorded
+   * something, it is done or given up, or the person returns it. Optional: an older strom keeps it and counts by the cause.
+   */
+  tried?: { since: string; tries: number };
   /**
    * A task of history for these kinds of events alone (strom history align: a kind turned on, looked for where the
    * history was looked for without it). Optional: an older strom keeps it and looks for every kind.
@@ -1791,6 +1830,8 @@ export interface Input extends BaseRecord {
    * sorted as any.
    */
   noSort?: { at: string };
+  /** The files of imported family trees it is (their OBJE at a person, a couple or a fact; spec 214): the import's source, the path as the tree wrote it. */
+  cited?: { source: string; file: string }[];
   /** The frames of people and houses on the photo (spec 188, core/regions.ts): none, no field. */
   regions?: PhotoRegion[];
   /**
@@ -2466,6 +2507,11 @@ export interface Session extends BaseRecord {
   from?: { name: string; handover: string; seq: number; written?: ResultWritten; by?: "agent"; review?: { agent: number; human: number }; tasks?: string[] };
   /** Closed by strom, not by its agent: stopped by the user, its run or conversation gone, the agent quit. */
   endedBy?: "user" | "run" | "chat" | "agent";
+  /**
+   * It ended with images its agent's browser was to save and did not (core/saveagain.ts) — no idle session of its task:
+   * "tried", or "unopened" when none of their pages opened. Optional: an older strom keeps it and counts the session.
+   */
+  unsaved?: "tried" | "unopened";
   started: string;
   ended?: string;
   summary?: string;

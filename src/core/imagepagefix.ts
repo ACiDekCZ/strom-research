@@ -11,7 +11,7 @@ import path from "node:path";
 import type { Source, TreeConfig } from "./model.ts";
 import { now, type Tree } from "./tree.ts";
 import { bookLinks, type NoPageWhy, type PageWay } from "./imagepages.ts";
-import { bulkWrites, userReading } from "./readers.ts";
+import { personSourceWrites, userReading } from "./readers.ts";
 
 /** The strom that sets them right. */
 export const IMAGE_PAGES_SINCE = "1.45.0";
@@ -52,11 +52,7 @@ interface ImagePagesFile {
 export function personSources(tree: Tree): Set<string> {
   const out = new Set<string>();
   for (const s of tree.list<Source>("source")) if (s.app || userReading(s)) out.add(s.id);
-  const bulk = bulkWrites(tree);
-  for (const o of tree.readOps()) {
-    if (o.by !== "user" || (o.op !== "source.add" && o.op !== "source.edit") || bulk.has(o.sig)) continue;
-    for (const id of o.targets) out.add(id);
-  }
+  for (const o of personSourceWrites(tree)) for (const id of o.targets) out.add(id);
   return out;
 }
 

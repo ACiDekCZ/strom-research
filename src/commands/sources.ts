@@ -2,6 +2,9 @@
 
 import { bookLinkOf, imagePageFor, type BookLink } from "../core/imagepages.ts";
 import { stricterThanList } from "../core/floor.ts";
+import { ADDRESS_BOOKS, askAddresses, ownSiteElsewhere, saidCatalog } from "../core/catalogs.ts";
+import { bare } from "../core/knownterms.ts";
+import { termsKnown } from "../core/terms.ts";
 import { opLine } from "../core/proposals.ts";
 import { browserOnlyAccess, browserOnlyArchive } from "../core/byhand.ts";
 import { OFF_MAP_HOW, offMapLine, placesOffMap } from "../core/places.ts";
@@ -29,12 +32,13 @@ import {
   type RecordSet,
   type Repository,
   type Source,
+  noteWhole,
 } from "../core/model.ts";
 import { create, csvOpt, listOpt, normId, requireRecord, textOpt, update } from "../core/records.ts";
 import { makeNote, makeNotes, parseDate } from "../core/actions.ts";
 import { calibrationLine, fitCalibration } from "../core/calibration.ts";
 import { foldText } from "../core/text.ts";
-import { locatorOverlap, recognizeLocation, sourceCallNumber, sourceImage } from "../core/sourcefields.ts";
+import { locatorOverlap, recognizeLocation, sameFolio, sameImage, sourceCallNumber, sourceImage } from "../core/sourcefields.ts";
 import { clipNote, clipText, imageOfRef, MAX_CLIPS, transcriptNote } from "../core/media.ts";
 import { mediaOrient, partRegion } from "../core/views.ts";
 import { fileToShown } from "../image/image.ts";
@@ -157,6 +161,27 @@ function editFields<T extends Source | Repository | RecordSet | Place>(
 /** The options of an add command, for its edit: all optional, no defaults. */
 function editOptions(options: CommandDef["options"], extra: NonNullable<CommandDef["options"]> = []): NonNullable<CommandDef["options"]> {
   return [...extra, ...(options ?? []).map((o) => ({ ...o, description: o.description.replace(/\s*\(default[^)]*\)/, "") }))];
+}
+
+/** --catalog: said of the address the book has now or gets with it. */
+function catalogSaid(given: unknown, url: string | undefined): boolean {
+  if (given !== true) return false;
+  if (!url) throw new UsageError("--catalog says of the book's --url that it is only a catalogue's entry: give the address", { code: "catalog.no-url" });
+  return true;
+}
+
+/**
+ * A book written with an address on another site than its archive's own, its terms not known: the agent told to give the
+ * address at the archive, or to say that this one is only a catalogue's entry (B100). Never refused — another site may
+ * have the images.
+ */
+function foreignAddress(tree: Tree, b: RecordSet): string[] {
+  const host = b.url && URL.canParse(b.url) ? bare(new URL(b.url).hostname.toLowerCase()) : undefined;
+  const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
+  if (!host || !repo || saidCatalog(b) || !ownSiteElsewhere(repo, host) || termsKnown(tree.env, host)) return [];
+  return [
+    `⚠ ${b.id}: its address is on ${host}, not on the site of its archive ${repo.id} (${repo.url}). Are its images on ${host}? Then it is right. Is it only a catalogue's entry? Give the book's page at the archive (strom recordset edit ${b.id} --url …), or while it is not found: strom recordset edit ${b.id} --catalog`,
+  ];
 }
 
 /**
@@ -315,7 +340,8 @@ register(
         media,
       );
       const link = src.url && !filled ? bookLinkOf(tree, src) : undefined;
-      return { text: lines(written(tree), overlapLine(src), joinedNote(merged.joined), clipNote(tree, src), transcriptNote(tree, src), bookLinkLine(link), filledLine(src.id, filled), "", `cite it: strom cite <event> ${src.id} --locator "…"`), data: { source: src, ...(locatorOverlap(src) ? { locatorOverlap: locatorOverlap(src) } : {}), ...bookLinkData(link) } };
+      const alike = alikeSources(tree, src);
+      return { text: lines(written(tree), alikeLine(alike), overlapLine(src), joinedNote(merged.joined), clipNote(tree, src), transcriptNote(tree, src), bookLinkLine(link), filledLine(src.id, filled), "", `cite it: strom cite <event> ${src.id} --locator "…"`), data: { source: src, ...(alike.length ? { alike: alike.map((x) => ({ id: x.id, title: x.title })) } : {}), ...(locatorOverlap(src) ? { locatorOverlap: locatorOverlap(src) } : {}), ...bookLinkData(link) } };
     },
   },
   {
@@ -323,7 +349,7 @@ register(
     summary: "List sources (filter by text, kind, recordset)",
     group: "sources",
     tree: true, quotes: true,
-    args: [{ name: "filter", description: "text in title, locator, folio, image or transcript", mistaken: ["find", "search", "text"] }],
+    args: [{ name: "filter", description: "text in title, locator, folio, image or transcript", mistaken: ["find", "search", "text", "match"] }],
     options: [
       { name: "kind", type: "string", value: "<kind>", description: "only this kind" },
       { name: "recordset", type: "string", value: "<B…>", description: "only from this recordset" },
@@ -395,7 +421,7 @@ register(
         s.translation ? `\ntranslation\n${s.translation}` : undefined,
         againLine(again, s.id, again?.state === "unchecked" ? (unverifiedReading(tree, s)?.places ?? 0) : 0),
         citing.length ? `\ncited by\n${citing.map((c) => `  ${c}`).join("\n")}` : deletedSource(s) ? `\ncited by nothing now — ${s.deleted!.cites.length === 1 ? "the citation" : `the ${s.deleted!.cites.length} citations`} kept in it come${s.deleted!.cites.length === 1 ? "s" : ""} back with strom source restore ${s.id}` : s.retracted ? "\ncited by nothing" : "\ncited by nothing yet",
-        ...s.notes.map((n) => `note   ${n.text}`),
+        ...s.notes.map((n) => `note   ${noteWhole(n)}`),
       );
       return {
         text,
@@ -425,6 +451,25 @@ function restWithout(s: Source, taken: { folio?: string; image?: string }): stri
 
 /** The locator option a proposal gives: its rest, or emptied when nothing is left of it (N1-a). */
 const locatorArg = (rest: string) => `--locator ${rest ? shellArg(rest) : '""'} --reason "${FIELDS_REASON}"`;
+
+/**
+ * The sources the research has already that may be of the same entry as a new one: of the same book, kind and date, on the
+ * same folio or image. Only said, never refused: two children baptized on one day stand on one page.
+ */
+function alikeSources(tree: Tree, src: Source): Source[] {
+  if (!src.recordset || !src.date) return [];
+  const date = foldText(src.date);
+  return tree
+    .list<Source>("source")
+    .filter((x) => x.id !== src.id && !x.retracted && !x.mergedInto && x.recordset === src.recordset && x.kind === src.kind && !!x.date && foldText(x.date) === date && (sameFolio(x, src) || sameImage(x, src, (id) => tree.get<Media>(id))));
+}
+
+function alikeLine(alike: Source[]): string | undefined {
+  if (!alike.length) return undefined;
+  const named = alike.slice(0, 3).map((x) => `${x.id} "${truncate(x.title, 60)}"`).join(", ");
+  const more = alike.length > 3 ? ` and ${alike.length - 3} more` : "";
+  return `here already, of the same book, kind, date and page: ${named}${more} — when it is the same entry, cite that one (look: strom source show ${alike[0]!.id}); another entry of the page is a source of its own`;
+}
 
 /**
  * When a source's locator names the folio or the image its fields give too (spec 075 N1): what the PAGE says of it
@@ -639,7 +684,8 @@ register(
       { name: "places", type: "string", value: "<list>", description: "places covered, comma separated", aliases: ["place"] },
       { name: "years", type: "string", value: "<from-to>", description: "e.g. 1784-1820" },
       { name: "access", type: "string", value: "<a>", description: `${ACCESS.join(", ")} (default unknown)` },
-      { name: "url", type: "string", value: "<url>", description: "link to the images or catalog" },
+      { name: "url", type: "string", value: "<url>", description: "the book's page at its archive, where its images are" },
+      { name: "catalog", type: "boolean", description: "its --url is only a catalogue's entry on another site, no images there (the archive's own page is not found yet)" },
       { name: "images", type: "string", value: "<n>", description: "number of images" },
       { name: "layout", type: "string", value: "<text>", description: "how pages are laid out (columns, two years per page, …)" },
       { name: "note", type: "string", value: "<text>", description: "short note" },
@@ -666,6 +712,7 @@ register(
           years,
           access: oneOf(opts.access, ACCESS, "access", "unknown"),
           url: str(opts.url),
+          ...(catalogSaid(opts.catalog, str(opts.url)) ? { catalog: str(opts.url) } : {}),
           images,
           calibration: [],
           layout: str(opts.layout),
@@ -680,6 +727,7 @@ register(
         said.push(
           `${b.id}: ${only.title ?? only.host} lets automated tools in only through a person's browser (strom's list of archives) — no connector, no web fetch; its images by the person's hand: strom task wait T… --images ${b.id}:<numbers> --on "…"${b.access === "online-free" ? " (access online-free: free to view, by a person)" : ""}`,
         );
+      else said.push(...foreignAddress(tree, b));
       return { text: lines(written(tree), ...said), data: { recordset: b, ...(only ? { browserOnly: only } : {}) } };
     },
   },
@@ -688,7 +736,7 @@ register(
     summary: "Books and collections known in this tree",
     group: "sources",
     tree: true, quotes: true,
-    args: [{ name: "filter", description: "text in title, place or call number", mistaken: ["find", "search", "text"] }],
+    args: [{ name: "filter", description: "text in title, place or call number", mistaken: ["find", "search", "text", "match"] }],
     options: [
       { name: "place", type: "string", value: "<name>", description: "only the books of this place (diacritics optional)", readAs: ["parish"] },
       { name: "kind", type: "string", value: "<kind>", description: "only the books holding this kind of record (baptism, marriage, burial…)" },
@@ -750,6 +798,7 @@ register(
         `${b.id} ${b.title}`,
         repo ? `in          ${repo.id} ${repo.name}${b.callNumber ? ` · ${b.callNumber}` : ""} · automation ${repo.automation}` : b.callNumber ? `call number ${b.callNumber}` : undefined,
         `covers      ${[b.kinds.join(", "), b.places.join(", "), b.years].filter(Boolean).join(" · ") || "(not described)"}`,
+        saidCatalog(b) ? `address     only a catalogue's entry, no images there — its page at the archive: strom recordset edit ${b.id} --url …` : undefined,
         `access      ${only ? browserOnlyAccess(b.access, only).replace("B…", b.id) : b.access}${b.url ? ` · ${b.url}` : ""}${b.images ? ` · ${b.images} images` : ""}`,
         ...imagesLines(here, b, opts.images === true),
         b.imagePages ? `image pages ${b.imagePages.images} images in ${b.imagePages.runs.length} run${b.imagePages.runs.length === 1 ? "" : "s"}, noted from its page ${b.imagePages.at.slice(0, 10)} (strom recordset pages)` : undefined,
@@ -923,7 +972,7 @@ register(
           ? "jurisdictions\n" +
               table(p.jurisdictions.map((j) => [`  ${j.kind}`, j.name + span(j.from, j.to), j.repository ?? "", (j.recordsets ?? []).join(" ")]))
           : "jurisdictions (none yet) → strom place jurisdiction " + p.id + " --kind parish --name …",
-        ...p.notes.map((n) => `note   ${n.text}`),
+        ...p.notes.map((n) => `note   ${noteWhole(n)}`),
       );
       return { text, data: { place: p } };
     },
@@ -1194,6 +1243,7 @@ register(
           years,
           access: optOneOf(opts.access, ACCESS, "access"),
           url: str(opts.url),
+          ...(catalogSaid(opts.catalog, url ?? cur.url) ? { catalog: url ?? cur.url } : {}),
           images,
           layout: str(opts.layout),
         },
@@ -1201,7 +1251,34 @@ register(
         opts,
         (cur) => (duplicates ? { duplicates: { of: [...new Set([...(cur.duplicates?.of ?? []), ...duplicates.of])], reason: duplicates.reason } } : {}),
       );
+      if (changed) said.push(...foreignAddress(tree, b));
       return { text: lines(written(tree), ...said), data: { recordset: b } };
+    },
+  },
+  {
+    path: ["recordset", "catalog"],
+    summary: "Books whose address is only a catalogue's entry on another site: a task to find each one's address at its archive",
+    group: "sources",
+    tree: true,
+    writes: true,
+    description:
+      `For a site whose entries have no images (they are with the books' archives). Adds one task for the agent (at most ${ADDRESS_BOOKS} books, those of archives by hand first); a task that already looks for them is given back. ` +
+      "Nothing is allowed by it and the site's level stays; one book: strom recordset edit B… --url … or --catalog.",
+    args: [{ name: "site", description: "the catalogue's host or an address on it", required: true }],
+    examples: ["strom recordset catalog catalogue.example.org"],
+    run(ctx, { args }) {
+      const tree = ctx.tree();
+      const given = args[0]!.trim();
+      const url = /^https?:\/\//iu.test(given) ? given : `https://${given}/`;
+      if (!URL.canParse(url)) throw new UsageError(`"${given}" is no site`, { hint: "strom recordset catalog catalogue.example.org" });
+      const host = bare(new URL(url).hostname.toLowerCase());
+      const a = askAddresses(tree, host);
+      return {
+        text: a.there
+          ? `${a.task.id} already looks for the addresses of the books on ${host} (${a.task.state}): ${a.books.join(", ")}`
+          : lines(written(tree), `  ${a.books.join(", ")}${a.more ? ` — ${a.more} more after it: strom recordset catalog ${host} again` : ""}`, "  nothing allowed: how strom goes to the site and to the archives stays as it is"),
+        data: { host, task: a.task.id, books: a.books, more: a.more, ...(a.there ? { there: true } : {}) },
+      };
     },
   },
   {

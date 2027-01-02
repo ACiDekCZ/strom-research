@@ -21,8 +21,12 @@ const app = { Origin: "https://beta.stromapp.info" };
 async function settled(url: string, n: number, ms = 60_000): Promise<{ intake: string; state: string; tree?: string; tries?: number }[]> {
   let sends: { intake: string; state: string; tree?: string; tries?: number }[] = [];
   for (const until = Date.now() + ms; Date.now() < until; ) {
-    sends = JSON.parse((await get(`${url}/status?poll=1`)).body).sends;
-    if (sends.length >= n && sends.every((s) => s.state !== "pending")) break;
+    const r = await get(`${url}/status?poll=1`);
+    const said = JSON.parse(r.body);
+    // busy writing them: asked again, as the app does
+    const busy = r.status === 503 && said.code === "research.busy";
+    if (!busy) sends = said.sends;
+    if (!busy && sends.length >= n && sends.every((s) => s.state !== "pending")) break;
     await new Promise((r) => setTimeout(r, 100));
   }
   return sends;

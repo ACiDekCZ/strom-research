@@ -98,11 +98,6 @@ test("a large research's /status and its order kept are made off the bridge's th
     assert.equal(fixes.code, 200);
     assert.ok(Array.isArray(JSON.parse(fixes.body).fixes), fixes.body.slice(0, 200));
     assert.ok(fixes.longest < fixes.ms * 0.75 || fixes.longest < 50, `a cheap ask waited ${Math.round(fixes.longest)} ms of /fixes's ${Math.round(fixes.ms)} ms`);
-    // the history the app reads at each change (/log): its entries worked out on the thread of /status
-    const history = await meanwhile(info, "/log");
-    assert.equal(history.code, 200);
-    assert.ok((JSON.parse(history.body) as { entries: unknown[] }).entries.length >= 1);
-    assert.ok(history.longest < history.ms * 0.75 || history.longest < 50, `a cheap ask waited ${Math.round(history.longest)} ms of /log's ${Math.round(history.ms)} ms`);
     // the widget's overview of the research (macOS, Windows), looked at every 300 ms here: on a thread of its own too
     if (process.platform === "darwin") {
       const t = performance.now();
@@ -117,6 +112,26 @@ test("a large research's /status and its order kept are made off the bridge's th
     // of 5 000 tasks, the bridge answering nothing meanwhile) on a thread of its own too
     const log = () => fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8");
     await until("kept in order", () => /kept in order on its thread \(\d+ ms\)/u.test(log()), { ms: 30_000 });
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+test("/log is worked out on the thread of /status: the bridge answers meanwhile", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    // the thread alone stops for a while at each job, so nothing hangs on how long a history takes on this computer (a
+    // short one is made in the time a busy computer stops for: 89 ms of 91 in CI): made on the bridge's own thread, the
+    // answer comes without the pause; waited for by the bridge, a cheap ask waits all of it
+    const pause = 2000;
+    const info = (await w.ok(["live", "start", "--json"], { env: { STROM_TEST_STATUS_MS: String(pause) } })).json as Info;
+    const history = await meanwhile(info, "/log");
+    assert.equal(history.code, 200);
+    assert.ok((JSON.parse(history.body) as { entries: unknown[] }).entries.length >= 1);
+    assert.ok(history.ms >= pause, `made beside the thread, in ${Math.round(history.ms)} ms`);
+    assert.ok(history.longest < pause / 2, `a cheap ask waited ${Math.round(history.longest)} ms of the thread's ${pause} ms`);
   } finally {
     await w.run(["live", "stop"]);
     w.cleanup();

@@ -215,6 +215,62 @@ export function makeTiff(img: RawImage, o: { compression?: 1 | 8 | 32773; rows?:
   return new Uint8Array(Buffer.concat([head, ...strips, ...extra, count, ...dirEntries, Buffer.alloc(4)]));
 }
 
+/** TIFFs of one page each (makeTiff) as one TIFF of those pages, in their order: a scanner's document. */
+export function tiffOfPages(pages: Uint8Array[]): Uint8Array {
+  const parts: Buffer[] = [];
+  let size = 0;
+  let link = 4; // where the next page's directory is written: the header's own field first
+  pages.forEach((page, i) => {
+    const b = Buffer.from(page);
+    const base = size;
+    const dir = b.readUInt32LE(4);
+    const n = b.readUInt16LE(dir);
+    for (let k = 0; k < n; k++) {
+      const e = dir + 2 + k * 12;
+      const bytes = b.readUInt32LE(e + 4) * (b.readUInt16LE(e + 2) === 3 ? 2 : 4);
+      // the strips' places, wherever they are written, then the place of what does not fit in the entry
+      if (b.readUInt16LE(e) === 273) {
+        const at = bytes > 4 ? b.readUInt32LE(e + 8) : e + 8;
+        for (let j = 0; j < bytes; j += 4) b.writeUInt32LE(b.readUInt32LE(at + j) + base, at + j);
+      }
+      if (bytes > 4) b.writeUInt32LE(b.readUInt32LE(e + 8) + base, e + 8);
+    }
+    parts.push(b);
+    size += b.length;
+    if (size & 1) {
+      parts.push(Buffer.alloc(1));
+      size++;
+    }
+    if (i) {
+      const whole = Buffer.concat(parts);
+      whole.writeUInt32LE(base + dir, link);
+      parts.splice(0, parts.length, whole);
+    }
+    link = base + dir + 2 + n * 12;
+  });
+  return new Uint8Array(Buffer.concat(parts));
+}
+
+/** A simple WebP (one VP8 or VP8L chunk) of w×h with an EXIF orientation, in the extended form a phone writes. */
+export function webpWithOrientation(webp: Uint8Array, w: number, h: number, orient: number): Uint8Array {
+  const chunk = (name: string, data: Uint8Array) => {
+    const head = Buffer.alloc(8);
+    head.write(name, "latin1");
+    head.writeUInt32LE(data.length, 4);
+    return Buffer.concat([head, data, Buffer.alloc(data.length & 1)]);
+  };
+  const vp8x = Buffer.alloc(10);
+  vp8x[0] = 0x08; // it has an EXIF
+  vp8x.writeUIntLE(w - 1, 4, 3);
+  vp8x.writeUIntLE(h - 1, 7, 3);
+  const exif = exifSegment(orient).subarray(10); // its TIFF alone, without the JPEG's segment and "Exif"
+  const body = Buffer.concat([Buffer.from("WEBP", "latin1"), chunk("VP8X", vp8x), Buffer.from(webp).subarray(12), chunk("EXIF", exif)]);
+  const head = Buffer.alloc(8);
+  head.write("RIFF", "latin1");
+  head.writeUInt32LE(body.length, 4);
+  return new Uint8Array(Buffer.concat([head, body]));
+}
+
 function packBits(raw: Uint8Array): Uint8Array {
   const out: number[] = [];
   let p = 0;
@@ -232,4 +288,61 @@ function packBits(raw: Uint8Array): Uint8Array {
     p += lit;
   }
   return Uint8Array.from(out);
+}
+
+/** A BMP written as Windows writes them. */
+export function makeBmp(img: RawImage, o: { bpp: 1 | 4 | 8 | 24 | 32; topDown?: boolean; rle8?: boolean }): Uint8Array {
+  const { width: w, height: h } = img;
+  const palette: number[][] = [];
+  const index = (x: number, y: number) => {
+    const c = [...img.data.subarray((y * w + x) * 3, (y * w + x) * 3 + 3)];
+    let i = palette.findIndex((p) => p.join() === c.join());
+    if (i < 0) i = palette.push(c) - 1;
+    return i;
+  };
+  const rows: number[][] = [];
+  for (let r = 0; r < h; r++) {
+    const y = o.topDown ? r : h - 1 - r;
+    const row: number[] = [];
+    if (o.bpp === 24) for (let x = 0; x < w; x++) row.push(img.data[(y * w + x) * 3 + 2]!, img.data[(y * w + x) * 3 + 1]!, img.data[(y * w + x) * 3]!);
+    else if (o.bpp === 32) for (let x = 0; x < w; x++) row.push(img.data[(y * w + x) * 3 + 2]!, img.data[(y * w + x) * 3 + 1]!, img.data[(y * w + x) * 3]!, 0);
+    else if (o.rle8) {
+      for (let x = 0; x < w; ) {
+        const i = index(x, y);
+        let n = 1;
+        while (x + n < w && n < 255 && index(x + n, y) === i) n++;
+        row.push(n, i);
+        x += n;
+      }
+      row.push(0, 0);
+    } else {
+      const bits: number[] = [];
+      for (let x = 0; x < w; x++) bits.push(index(x, y));
+      for (let x = 0; x < w; x += 8 / o.bpp) {
+        let b = 0;
+        for (let k = 0; k < 8 / o.bpp; k++) b = (b << o.bpp) | (bits[x + k] ?? 0);
+        row.push(b);
+      }
+    }
+    if (!o.rle8) while (row.length % 4) row.push(0);
+    rows.push(row);
+  }
+  if (o.rle8) rows.at(-1)!.push(0, 1);
+  const pixels = Uint8Array.from(rows.flat());
+  const pal = o.bpp <= 8 ? Uint8Array.from(palette.flatMap((c) => [c[2]!, c[1]!, c[0]!, 0])) : new Uint8Array(0);
+  const masks = o.bpp === 32 ? Buffer.alloc(12) : Buffer.alloc(0);
+  if (o.bpp === 32) [0xff0000, 0xff00, 0xff].forEach((m, i) => masks.writeUInt32LE(m, i * 4));
+  const head = Buffer.alloc(54);
+  const at = 54 + masks.length + pal.length;
+  head.write("BM", 0, "latin1");
+  head.writeUInt32LE(at + pixels.length, 2);
+  head.writeUInt32LE(at, 10);
+  head.writeUInt32LE(40, 14);
+  head.writeInt32LE(w, 18);
+  head.writeInt32LE(o.topDown ? -h : h, 22);
+  head.writeUInt16LE(1, 26);
+  head.writeUInt16LE(o.bpp, 28);
+  head.writeUInt32LE(o.rle8 ? 1 : o.bpp === 32 ? 3 : 0, 30);
+  head.writeUInt32LE(o.bpp <= 8 ? palette.length : 0, 46);
+  return new Uint8Array(Buffer.concat([head, masks, pal, pixels]));
 }

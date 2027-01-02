@@ -10,20 +10,20 @@ import path from "node:path";
 import type { Input, Media, Source, Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { inputPath } from "./media.ts";
+import { mediaOrient } from "./views.ts";
+import { fileToShown } from "../image/image.ts";
 import { clipMark, INPUT_MARK, withMargin } from "./excerpt.ts";
 import { alive, DOC_PAGES, FINAL_STATES, listReadings, loadState, resultPath, wordHunks, words, type ReadResult, type Region, type SourceRead } from "./document.ts";
 import { create, update } from "./records.ts";
 import { phrase } from "./phrases.ts";
 import { TRIFLES, variantKind } from "./variantkind.ts";
+import { readsPages } from "./readable.ts";
 import { userReading } from "./readers.ts";
 import { readingWords } from "./transcriptguard.ts";
 import { openProposal, PROPOSAL_ORIGIN, proposeTranscript, rejectedProposal } from "./proposal.ts";
 
 /** The origin of the task a reading again that differs from a source's transcript makes. */
 export const SOURCE_READ_ORIGIN = "read:source";
-
-/** The kinds of files a reader reads a page from (a photo, a scan, a PDF). */
-const PAGE_EXT = /\.(jpe?g|png|hei[cf]|pdf)$/iu;
 
 /** A page of a source's original: its record (an image M…, an input I…), its file here, and the part of it read. */
 export interface OriginalPage {
@@ -53,13 +53,14 @@ export function originalPages(tree: Tree, shared: string | undefined, s: Source,
     const m = shared ? tree.get<Media>(id) : undefined;
     if (!m || m.type !== "media" || m.retracted || !shared) return;
     const file = path.join(shared, m.file);
-    if (!PAGE_EXT.test(file) || !fs.existsSync(file)) return;
-    out.push({ id: m.id, file, name: m.id, ...(m.sha ? { sha: m.sha } : {}), ...(region ? { region } : {}) });
+    if (!fs.existsSync(file) || !readsPages(file)) return;
+    // a clip is kept as the file lies; a page's place is of the page as it is shown
+    out.push({ id: m.id, file, name: m.id, ...(m.sha ? { sha: m.sha } : {}), ...(region ? { region: asShown(region, mediaOrient(shared, m)) } : {}) });
   };
   const input = () => {
     const i = s.input ? tree.get<Input>(s.input) : undefined;
     const file = i ? inputPath(tree, i) : undefined;
-    if (!i || !file || !PAGE_EXT.test(file) || !fs.existsSync(file)) return;
+    if (!i || !file || !fs.existsSync(file) || !readsPages(file)) return;
     out.push({ id: i.id, file, name: i.name, ...(i.sha ? { sha: i.sha } : {}) });
   };
   if (clip === INPUT_MARK) input();
@@ -69,6 +70,13 @@ export function originalPages(tree: Tree, shared: string | undefined, s: Source,
   } else if (s.clips?.length) for (const c of joinedClips(s.clips)) media(c.media, c.region); else if (s.media?.length) for (const m of s.media) media(m);
   else input();
   return out.slice(0, DOC_PAGES);
+}
+
+/** A place on an image as it lies in its file, on the image as it is shown (a photo lying on its side), to three places. */
+function asShown(r: Region, orient: number | undefined): Region {
+  if (!orient) return r;
+  const s = fileToShown({ x: r[0], y: r[1], w: r[2], h: r[3] }, orient);
+  return [s.x, s.y, s.w, s.h].map((n) => Math.round(n * 1000) / 1000) as Region;
 }
 
 /** A region with an excerpt's margin, its fractions to three places. */

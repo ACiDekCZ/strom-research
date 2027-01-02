@@ -19,11 +19,15 @@ import { pageOf } from "./calibration.ts";
 import { recordsBySha } from "./shaindex.ts";
 import type { Tree } from "./tree.ts";
 import { handedError, isHanded } from "./handover.ts";
+import { awaitsNextTry } from "./putoff.ts";
 
-/** Why a task takes no file now: it does not wait, or it waits for what only the person's word answers. */
-export function fileRefused(task: Task | undefined, id: string): { code: string; message: string; hint: string } | undefined {
+/**
+ * Why a task takes no file now: it does not wait, or it waits for what only the person's word answers. `images`: the file
+ * goes the way of a book's images (takeForTask) — one put aside until they are tried again takes those too, nothing else.
+ */
+export function fileRefused(task: Task | undefined, id: string, o: { images?: boolean } = {}): { code: string; message: string; hint: string } | undefined {
   if (!task || task.type !== "task" || task.retracted) return { code: "task.none", message: `no task ${id} in this research`, hint: "strom task list --state waiting" };
-  if (task.state !== "waiting")
+  if (task.state !== "waiting" && !(o.images && awaitsNextTry(task)))
     return { code: "task.not-waiting", message: `${id} does not wait (it is ${task.state}) — a file for it is material: strom intake <file>`, hint: `strom task show ${id}` };
   // handed over (core/handover.ts): a file for it does not take it back
   if (isHanded(task)) {
@@ -39,9 +43,9 @@ export function fileRefused(task: Task | undefined, id: string): { code: string;
 }
 
 /** The task a file is for, checked: it waits and takes a file (else an error that says why). */
-export function taskForFile(tree: Tree, ref: string): Task {
+export function taskForFile(tree: Tree, ref: string, o: { images?: boolean } = {}): Task {
   const id = normId(ref, "task");
-  const why = fileRefused(tree.get<Task>(id), id);
+  const why = fileRefused(tree.get<Task>(id), id, o);
   if (why) throw new UsageError(why.message, { hint: why.hint, code: why.code, ...(why.code === "task.handed" ? { params: handedError(tree.get<Task>(id)!).params! } : {}) });
   return requireRecord<Task>(tree, id, "task");
 }
@@ -77,7 +81,7 @@ export function handFiles(tree: Tree, ref: string, inputs: string[], by: string,
     (t) => {
       // its answer follows (the Strom app's file before its text, spec 185 V4): the file kept, the task waits for the answer
       if (how.wake === false) return { ...t, where: [...new Set([...t.where, ...ids])], files: [...(t.files ?? []), ...files] };
-      const { waitingOn: _o, awaits: _a, awaitsCheck: _c, awaitsPermission: _p, wait: _w, sent: _s, parkedUntil: _u, parkedReason: _r, ...rest } = t;
+      const { waitingOn: _o, awaits: _a, awaitsCheck: _c, awaitsPermission: _p, wait: _w, sent: _s, parkedUntil: _u, parkedReason: _r, postponed: _pp, putOff: _po, ...rest } = t;
       return { ...rest, state: "open", where: [...new Set([...t.where, ...ids])], files: [...(t.files ?? []), ...files] };
     },
     { op: "task.file", summary: `${before.id} file ${ids.join(", ")} came (${by}) — ${how.wake === false ? "waits for its answer" : "back in the queue"}`, targets: ids },

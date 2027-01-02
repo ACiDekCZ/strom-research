@@ -10,6 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { appendInto } from "./inside.ts";
 
 /** Shorter runs of base64 stay: a key, a hash, a signature is no image. */
 export const IMAGE_MIN = 2048;
@@ -154,7 +155,7 @@ export class RunLog {
     const text = this.out.join("");
     this.out = [];
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    fs.appendFileSync(this.file, text);
+    appendInto(this.file, text);
   }
 
   private cut(text: string): string {

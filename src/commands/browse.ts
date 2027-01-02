@@ -19,7 +19,7 @@ import type { Family, Person, RecordSet, Session, Source, Task } from "../core/m
 import { displayName } from "../core/people.ts";
 import { humanTask } from "../cli/human.ts";
 export { humanTask };
-import { lacksImages, waitsForArchive } from "../core/queue.ts";
+import { lacksImages, type Aside } from "../core/queue.ts";
 import { scopes } from "../core/directions.ts";
 import { notTakenBy } from "../core/offline.ts";
 import { clockUp } from "../core/net.ts";
@@ -226,7 +226,8 @@ register(
       if (stateOf(tree) === "waiting") return { text: ui(lang, "ui.plan.waitagent", { name: tree.config.name }), data: { waiting: true, tasks: [] } };
       const count = positive(opts.count, "count", 10, 200);
       // The order of a conversation (the story's turn is only for working alone).
-      const ranked = rankedQueue(tree, { strategy: ctx.settings.strategy(tree.config) });
+      const aside = new Map<string, Aside>();
+      const ranked = rankedQueue(tree, { strategy: ctx.settings.strategy(tree.config), aside });
       const queue = ranked.map((r) => r.task);
       // work off the lines, helping none: after the lines' work (core/offline.ts) — said on its row
       const offLines = new Map(ranked.filter((r) => r.offLine).map((r) => [r.task.id, r]));
@@ -241,12 +242,7 @@ register(
       const shown = work.slice(0, count);
       let n = 0;
       // put off for a while: their archive is not answering now (core/leftalone.ts) — back in the queue by themselves then
-      const held = waitsForArchive(tree);
-      const inQueue = new Set(queue.map((t) => t.id));
-      const later = rankedQueue(tree, { strategy: ctx.settings.strategy(tree.config), awake: true })
-        .map((r) => r.task)
-        .filter((t) => !inQueue.has(t.id) && !forStory(t))
-        .flatMap((t) => ((a) => (a ? [{ t, a }] : []))(held(t)));
+      const later = [...aside].flatMap(([id, a]) => ((t) => (t && !forStory(t) && a.host && (a.why === "asleep" || a.why === "archive") ? [{ t, a: { until: a.until, host: a.host } }] : []))(tree.get<Task>(id)));
       const rows = [
         ...shown.map((t) => [`  ${t.state === "doing" ? ui(lang, "ui.plan.now") : `${++n}.`}`, `${truncate(humanTask(tree, t.what, lang), 110)}${lacksImages(tree, t) ? ui(lang, "ui.plan.images") : ""}${offLines.has(t.id) ? ui(lang, offLabel(offLines.get(t.id)!)) : ""}`]),
         ...later.slice(0, 5).map(({ t, a }) => [`  ${ui(lang, "ui.plan.later")}`, `${truncate(humanTask(tree, t.what, lang), 110)}${ui(lang, "ui.plan.asleep", { at: clockUp(a.until), host: a.host })}`]),

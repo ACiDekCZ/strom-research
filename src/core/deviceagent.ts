@@ -17,6 +17,7 @@ import type { Env } from "./paths.ts";
 import type { AppClient } from "./model.ts";
 import { viaChecked } from "./devicevia.ts";
 import { RUN_ID } from "./runstate.ts";
+import { writeInto } from "./inside.ts";
 
 /** How long the device's yes holds. */
 export const YES_MS = 10 * 60_000;
@@ -75,7 +76,7 @@ export function newYes(root: string, link: string, device: string, now = Date.no
   const yes = crypto.randomBytes(16).toString("base64url");
   const until = new Date(now + YES_MS).toISOString();
   const file: YesFile = { link, device, until };
-  fs.writeFileSync(path.join(dir, `${yes}.json`), JSON.stringify(file) + "\n", { mode: 0o600 });
+  writeInto(path.join(dir, `${yes}.json`), JSON.stringify(file) + "\n", { mode: 0o600 });
   return { yes, expiresAt: until };
 }
 
@@ -109,7 +110,7 @@ export function sendYes(root: string, yes: string, on = true): void {
   const { sent: _, ...rest } = kept;
   const tmp = `${file}.${process.pid}.tmp`;
   try {
-    fs.writeFileSync(tmp, JSON.stringify(on ? { ...rest, sent: true } : rest) + "\n", { mode: 0o600 });
+    writeInto(tmp, JSON.stringify(on ? { ...rest, sent: true } : rest) + "\n", { mode: 0o600 });
     fs.renameSync(tmp, file);
   } catch {
     fs.rmSync(tmp, { force: true });
@@ -156,7 +157,7 @@ export function markAsking(root: string | undefined, kind: Asking["kind"], env: 
   const file = path.join(askingDir(root), `${process.pid}-${++marks}.json`);
   try {
     fs.mkdirSync(askingDir(root), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ kind, since: new Date().toISOString(), pid: process.pid, ...(run ? { run } : {}), ...(device ? { device } : {}) }) + "\n");
+    writeInto(file, JSON.stringify({ kind, since: new Date().toISOString(), pid: process.pid, ...(run ? { run } : {}), ...(device ? { device } : {}) }) + "\n");
   } catch {
     return () => undefined;
   }

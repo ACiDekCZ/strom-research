@@ -157,8 +157,9 @@ test("N1 never a round without an end: handed over once in a run; a session with
     assert.match(again.out + again.err, /nor had the one before it[^\n]*[\s\S]*strom task wait T0001 --browser none/);
     assert.doesNotMatch(again.out + again.err, /session close --continue/);
     await w.ok(["task", "wait", "T1", "--browser", "none"], blind(s2));
-    assert.equal(task(w, "T0001").state, "waiting");
-    assert.ok(task(w, "T0001").awaitsBrowser);
+    // put aside and tried again by itself, the person not asked (core/putaside.ts)
+    assert.equal(task(w, "T0001").state, "parked");
+    assert.equal(task(w, "T0001").putOff?.why, "browser");
   } finally {
     await two.close();
   }
@@ -234,7 +235,7 @@ test("N1 a straight request to an archive only a browser goes to (a fetch, its b
     assert.match(err, /strom task wait T0001 --browser none/);
     assert.doesNotMatch(err, /next session has the browser|session close --continue/);
     await w.ok(["task", "wait", "T1", "--browser", "none"], blind(s));
-    assert.ok(task(w, "T0001").awaitsBrowser);
+    assert.equal(task(w, "T0001").putOff?.why, "browser");
     assert.equal(browserNext(w.cwd, "conversation"), undefined, "nothing noted beside the tasks");
     assert.deepEqual([hits, pending(w)], [[], []]);
   } finally {

@@ -3,9 +3,9 @@
 
 import type { Context } from "./context.ts";
 import { ui } from "./ui.ts";
-import { oneWay, verifyFull } from "../core/integrity.ts";
+import { oneWay, takeOver, verifyFull } from "../core/integrity.ts";
 import { settingsHidden } from "../core/oldsettings.ts";
-import { createKey, fingerprint, otherKeys } from "../core/seal.ts";
+import { fingerprint, otherKeys } from "../core/seal.ts";
 import { sealedHere, type Tree } from "../core/tree.ts";
 import type { Finding } from "../core/check.ts";
 import { ofFolder } from "../core/remembered.ts";
@@ -21,12 +21,7 @@ export async function adoptSeal(ctx: Context, tree: Tree, lang: string): Promise
   const problems = verifyFull(tree).findings.filter((f) => f.level === "error");
   if (problems.length) return { adopted: false, why: "problems", problems };
   if (!(await ctx.confirm(ui(lang, "ui.seal.ask", { name: tree.config.name }), true))) return { adopted: false, why: "cancelled" };
-  tree.withTreeLock(() => {
-    createKey(tree.env, tree.config.id);
-    tree.reloadKey();
-    tree.appendOp({ op: "seal.adopt", targets: [], files: [], summary: "Tree adopted on this computer" });
-    tree.commit("Seal: tree adopted on this computer");
-  });
+  tree.withTreeLock(() => takeOver(tree, "Tree adopted on this computer"));
   return { adopted: true };
 }
 

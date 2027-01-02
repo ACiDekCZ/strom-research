@@ -7,6 +7,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { writeInto } from "./inside.ts";
 
 /** How long a link's id is said after it was taken. */
 export const HANDOFF_MS = 60_000;
@@ -83,7 +84,7 @@ export function noteHandoff(root: string, id: string, now: number = Date.now()):
   try {
     fs.mkdirSync(dir, { recursive: true });
     const tmp = path.join(dir, `.${id}.${process.pid}.tmp`);
-    fs.writeFileSync(tmp, String(now));
+    writeInto(tmp, String(now));
     fs.renameSync(tmp, path.join(dir, id));
   } catch {
     return false;

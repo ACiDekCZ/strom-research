@@ -307,9 +307,9 @@ test("an image an older strom said held back by the browser, with no answer of i
     await hook(w, "javascript_tool", { action: "javascript_exec", text: saveCall("T0001", 10), tabId: 7 }, "a4");
     // the records as strom up to 1.39.0-beta.2 left them: no answer kept (no hook after the tool), image 10 said held back
     const file = path.join(w.cwd, ".strom", "browser-saves.json");
-    type Rec = { n: number; held?: boolean; answers?: boolean; answer?: unknown };
+    type Rec = { n: number; held?: boolean; answers?: boolean; answer?: unknown; keeps?: boolean };
     const recs = () => JSON.parse(fs.readFileSync(file, "utf8")) as Rec[];
-    fs.writeFileSync(file, JSON.stringify(recs().map(({ answers: _a, answer: _b, ...r }) => (r.n === 10 ? { ...r, held: true } : r))));
+    fs.writeFileSync(file, JSON.stringify(recs().map(({ answers: _a, answer: _b, keeps: _k, ...r }) => (r.n === 10 ? { ...r, held: true } : r))));
     aMinuteOn(w);
     const was = JSON.stringify(recs());
     const r = await w.ok(["media", "add", "--inbox", "--waiting", "--json"]);
@@ -343,7 +343,7 @@ test("an image an older strom said held back by the browser, with no answer of i
   }
 });
 
-test("an image the browser did hold back stays the person's: its script answered it saved (the tree's hook), or given to an agent without the hook — held, the task waits at the session's end (1130)", opts, async () => {
+test("an image the browser did hold back: its script answered it saved (the tree's hook), or given to an agent without the hook — held, the task put aside at the session's end and tried again later (1130, 1 Jan 2027)", opts, async () => {
   const { w } = await research();
   try {
     await w.ok(["session", "start", "T1"]);
@@ -362,7 +362,7 @@ test("an image the browser did hold back stays the person's: its script answered
     assert.deepEqual(again.json.held.map((x: { image: number }) => x.image), [10, 11], "held still when read again");
     await w.ok(["session", "close", "--summary", "snímky 10–11", "--next", "povolit stahování"]);
     const t = (await w.ok(["task", "show", "T1", "--json"])).json.task;
-    assert.equal(t.state, "waiting");
+    assert.deepEqual([t.state, t.postponed?.why, t.postponed?.tries], ["parked", "held", 1]);
   } finally {
     w.cleanup();
   }

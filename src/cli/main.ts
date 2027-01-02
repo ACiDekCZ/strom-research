@@ -7,11 +7,14 @@ import { settleEventWords } from "../core/eventwords.ts";
 import fs from "node:fs";
 import { signEnded, takeOverConnectors } from "../core/terms.ts";
 import { wakeSettled } from "../core/archivewait.ts";
+import { settlePutOff } from "../core/putaside.ts";
+import { resumeStoppedSaves } from "../core/retry.ts";
+import { settleConsentSaves } from "../core/signedsave.ts";
 import { followSigned, followSignedAll } from "../core/signedwait.ts";
 import { theirsNamed } from "../core/theirs.ts";
 import { agentInAncestry, ancestryUnread, notePersonFolder } from "../core/trust.ts";
 import { netTrust } from "../core/net.ts";
-import { connectorsDir, listConnectors } from "../core/connector.ts";
+import { connectorsDir, ensurePluginsDir, listConnectors } from "../core/connector.ts";
 import path from "node:path";
 import { Cancelled, diskFull, DISK_FULL, EXIT, folderOf, isDiskFull, notFound, StromError, UsageError } from "../core/errors.ts";
 import { ownCommand, type Env } from "../core/paths.ts";
@@ -41,10 +44,12 @@ import { settleCropsBack } from "../core/cropfix.ts";
 import { settleNotes } from "../core/notefix.ts";
 import { liveRunning, reviveLive, startLive } from "../core/live.ts";
 import { revivePhone } from "../core/phone.ts";
-import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
+import { fireHooks, HOOK_INTERFACE, saidChanged, takeOverHooks } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
+import { takenBackSaid, underWay } from "./takenback.ts";
+import { takenBackHere, unfinishedFile } from "../core/unfinished.ts";
 import { followMainPerson, mainPersonLine, mainPersonTold } from "../core/mainperson.ts";
 import { owedAfterWrite } from "../core/secondowed.ts";
 import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
@@ -69,6 +74,7 @@ import { placeholders, UI, ui, type UIKey } from "./ui.ts";
 import { catalog, localized, placeholdersOf, sayCommandAs } from "../core/phrases.ts";
 import "../commands/index.ts";
 import { noteCommand } from "../core/cmdlog.ts";
+import { withoutOwnNote } from "../core/ownnote.ts";
 import { settleAgentHooks } from "../agents/files.ts";
 import { Masker, maskKey } from "../core/redact.ts";
 import { userHome } from "../core/paths.ts";
@@ -88,7 +94,8 @@ function toJson(value: unknown): string {
 }
 
 function print(io: IO, ctx: Context | undefined, result: Result): void {
-  if (ctx?.json) io.stdout(toJson(result.data ?? { text: result.text }));
+  // what the person wrote for themselves is in no output an agent reads
+  if (ctx?.json) io.stdout(isAgent(ctx.env) ? withoutOwnNote(toJson(result.data ?? { text: result.text }).trimEnd()) + "\n" : toJson(result.data ?? { text: result.text }));
   else if (result.text) io.stdout(result.text.endsWith("\n") ? result.text : result.text + "\n");
 }
 
@@ -401,13 +408,29 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       // which that sandbox writes — core/relay.ts)
       if (!ctx.settings.config.hooks?.length || env.STROM_HOOK || env[RELAYED_ENV]) return;
       // this strom on the hook's PATH: it reads more of what was saved (strom person card P0012)
-      fireHooks(ctx.settings.shared()?.value, ctx.settings.config.hooks, prependPath(env, shimDir(tree)), {
+      const shared = ctx.settings.shared()?.value;
+      // (turned on before strom kept their fingerprints: taken as they are, once)
+      if (shared && ctx.settings.config.hooks.some((h) => !ctx.settings.config.hookPins?.[h])) {
+        try {
+          takeOverHooks(env, shared);
+        } catch {
+          // settings not to be written here: the next time
+        }
+      }
+      const held = fireHooks(shared, ctx.settings.config, prependPath(env, shimDir(tree)), {
         interface: HOOK_INTERFACE,
         tree: { name: tree.config.name, id: tree.config.id, root: tree.root, lang: tree.lang },
         commit,
         at: new Date().toISOString(),
         events: ops.map((o) => ({ op: o.op, targets: o.targets, summary: o.summary, at: o.at, by: o.by, ...(o.reason ? { reason: o.reason } : {}) })),
       });
+      // changed since the user turned it on: not started, said under the command's output — to an agent once a change
+      const person = ctx.io.tty && !isAgent(env);
+      for (const h of held) {
+        const again = saidChanged(env, h, shared!);
+        const line = ui(person ? ctx.uiLang() : "en", "ui.hook.changed", { name: h.manifest.title ?? h.name, command: `strom hook on ${h.name}` });
+        if ((person || again) && !tree.notices.includes(line)) tree.notices.push(line);
+      }
     };
     // Started by the Strom app: remembered quietly (it is where the results go).
     if (env.STROM_APP) noticeStromApp(ctx.settings, env);
@@ -461,9 +484,18 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       try {
         // (read where the plugins folder is: nothing made on the disk before the setup makes it)
         const sharedNow = ctx.settings.shared()?.value;
+        if (sharedNow && ctx.settings.config.hooks?.length) takeOverHooks(env, sharedNow);
         takeOverConnectors(env, sharedNow && fs.existsSync(connectorsDir(sharedNow)) ? listConnectors(sharedNow, env) : [], last === undefined);
       } catch {
         // asked again at the first look at an archive
+      }
+      // …and strom's own files beside the connectors (the contract, the SDK to copy) are this version's: here, as reading
+      // the connectors writes nothing
+      try {
+        const sharedNow = ctx.settings.shared()?.value;
+        if (sharedNow && fs.existsSync(connectorsDir(sharedNow))) ensurePluginsDir(sharedNow);
+      } catch {
+        // the next new or added connector brings them
       }
       // …and its channel: another one than last time is a change of channel (npm's: a beta installed after strom update
       // --channel stable, or an older release after --channel beta, is a choice made with npm since — taken as it is;
@@ -507,6 +539,11 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           // …and the tasks that waited for a decision about an archive's images this version asks nobody for
           wakeSettled(Tree.open(k.root, env), ctx.settings.shared()?.value);
           followSigned(Tree.open(k.root, env), ctx.settings.shared()?.value);
+          // …and images the agent's browser did not save are tried again by themselves, no more the person's at once
+          settleConsentSaves(Tree.open(k.root, env));
+          resumeStoppedSaves(Tree.open(k.root, env));
+          // …nor what did not go just then: no browser connected, an archive that did not answer
+          settlePutOff(Tree.open(k.root, env));
         } catch {
           // another computer's seal, a tree at work: its next bridge or switch settles it
         }
@@ -645,7 +682,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     const args = parsed.positionals;
     // several IDs to a show command of one record (person show P0001 P0002): each shown in turn, as strom show does
     const shows = severalRecords(def, args) ? match(["show"])?.def : undefined;
-    if (!shows) checkArgs(def, args, parsed.fix, own, parsed.values);
+    if (!shows) checkArgs(def, args, parsed.fix, own, parsed.values, parsed.each);
 
     const work = async (): Promise<Result> => {
       // Never write on top of data that was changed outside strom.
@@ -725,7 +762,17 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         }
       }
       // what it did otherwise than asked (a long note kept as several): said under its output
-      const notices = ctx.current()?.notices ?? [];
+      const notices = [...(ctx.current()?.notices ?? [])];
+      // a write another strom ended on the way left, as this one found it
+      const here = ctx.current();
+      const cut = here && takenBackHere(here.root);
+      const words = ctx.io.tty && !isAgent(env) ? here?.lang ?? "en" : "en";
+      if (here && writes && !blocked && !cut && !ctx.dryRun && fs.existsSync(unfinishedFile(here.root))) {
+        // it could not be taken back before this write: it waits still, said as strom status says it
+        const waits = underWay(here.root, () => here.key, words);
+        if (waits?.held) notices.push(`${waits.text}\n${waits.hint}`);
+      }
+      if (cut && !ctx.dryRun) notices.push(takenBackSaid(cut, words));
       if (notices.length) {
         result.text = result.text ? `${result.text.replace(/\n+$/, "")}\n${notices.join("\n")}` : notices.join("\n");
         if (result.data && typeof result.data === "object" && !Array.isArray(result.data)) result.data = { ...(result.data as object), notices: [...notices] };
@@ -756,7 +803,13 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     };
     // Other strom processes may write to the same tree (other agents, a run): a writing
     // command has the tree to itself from its first read to its commit.
-    const result = writes && def.tree && def.lock !== "sections" ? await ctx.tree().holdTreeLock(work) : await work();
+    let result: Result;
+    try {
+      result = writes && def.tree && def.lock !== "sections" ? await ctx.tree().holdTreeLock(work) : await work();
+    } finally {
+      // a large write left uncommitted for the agent to look at: no more one under way
+      if (writes) ctx.current()?.letGo();
+    }
     // what the command left for after its commit, the tree let go (its tidy): never a reason to fail
     for (const fn of ctx.afterLock.splice(0)) {
       try {

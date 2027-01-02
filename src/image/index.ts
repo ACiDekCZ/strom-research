@@ -1,13 +1,13 @@
 // Reading and writing image files by their content, not their name.
 
 import fs from "node:fs";
-import { decodeBmp, isBmp } from "./bmp.ts";
-import { decodeGif } from "./gif.ts";
+import { bmpCutShort, decodeBmp, isBmp } from "./bmp.ts";
+import { decodeGif, gifCutShort } from "./gif.ts";
 import { turnsAcross, type RawImage } from "./image.ts";
 import { decodeJpeg, type JpegDecodeOptions } from "./jpeg-decode.ts";
 import { encodeJpeg } from "./jpeg-encode.ts";
 import { decodePng, encodePng } from "./png.ts";
-import { decodeTiff } from "./tiff.ts";
+import { decodeTiff, tiffCutShort } from "./tiff.ts";
 
 export type ImageFormat = "jpeg" | "png" | "tiff" | "gif" | "webp" | "heic" | "pdf" | "unknown";
 
@@ -45,15 +45,15 @@ export function pictureKind(bytes: Uint8Array): ImageFormat | "bmp" {
 }
 
 /**
- * Decode a picture to look at (a preview): JPEG and PNG as decodeImage, the first picture of a GIF, a BMP, the first
- * page of a TIFF (turned as its Orientation says; gif.ts, bmp.ts, tiff.ts). Anything else, or a kind of TIFF strom does
- * not read (tiff.ts says which): an error. Cropping and reading stay with decodeImage (JPEG and PNG).
+ * Decode a picture of any kind strom decodes: JPEG and PNG as decodeImage, the first picture of a GIF, a BMP, a page of
+ * a TIFF (the first unless asked, turned as its Orientation says; gif.ts, bmp.ts, tiff.ts). Anything else, or a kind of
+ * TIFF strom does not read (tiff.ts says which): an error. Cropping stays with decodeImage (JPEG and PNG).
  */
-export function decodePicture(bytes: Uint8Array): RawImage {
+export function decodePicture(bytes: Uint8Array, page = 1): RawImage {
   const f = pictureKind(bytes);
   if (f === "gif") return decodeGif(bytes);
   if (f === "bmp") return decodeBmp(bytes);
-  if (f === "tiff") return decodeTiff(bytes);
+  if (f === "tiff") return decodeTiff(bytes, page);
   return decodeImage(bytes);
 }
 
@@ -168,23 +168,44 @@ export function exifOrientationOf(bytes: Uint8Array): number | undefined {
       const len = b.readUInt16BE(p + 2);
       if (marker === 0xda || marker === 0xd9) return undefined; // the picture begins: no EXIF before it
       if (marker === 0xe1 && b.toString("latin1", p + 4, p + 10) === "Exif\0\0") {
-        const t = p + 10;
-        const le = b.toString("latin1", t, t + 2) === "II";
-        const u16 = (o: number) => (le ? b.readUInt16LE(o) : b.readUInt16BE(o));
-        const u32 = (o: number) => (le ? b.readUInt32LE(o) : b.readUInt32BE(o));
-        const ifd = t + u32(t + 4);
-        const count = u16(ifd);
-        for (let i = 0; i < count; i++) {
-          const e = ifd + 2 + i * 12;
-          if (e + 12 > b.length) return undefined;
-          if (u16(e) === 0x0112) {
-            const v = u16(e + 8);
-            return v >= 1 && v <= 8 ? v : undefined;
-          }
-        }
-        return undefined;
+        return orientationAt(b, p + 10);
       }
       p += 2 + len;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The orientation an EXIF block gives, its TIFF header at `t` (throws where the block is cut). */
+function orientationAt(b: Buffer, t: number): number | undefined {
+  const le = b.toString("latin1", t, t + 2) === "II";
+  const u16 = (o: number) => (le ? b.readUInt16LE(o) : b.readUInt16BE(o));
+  const u32 = (o: number) => (le ? b.readUInt32LE(o) : b.readUInt32BE(o));
+  const ifd = t + u32(t + 4);
+  const count = u16(ifd);
+  for (let i = 0; i < count; i++) {
+    const e = ifd + 2 + i * 12;
+    if (e + 12 > b.length) return undefined;
+    if (u16(e) === 0x0112) {
+      const v = u16(e + 8);
+      return v >= 1 && v <= 8 ? v : undefined;
+    }
+  }
+  return undefined;
+}
+
+/** The orientation the EXIF of a WebP gives (its chunk "EXIF", after the picture), undefined when it gives none. */
+export function webpOrientation(bytes: Uint8Array): number | undefined {
+  try {
+    const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (formatOf(b) !== "webp") return undefined;
+    for (let p = 12; p + 8 <= b.length; ) {
+      const len = b.readUInt32LE(p + 4);
+      // some writers keep the JPEG's own mark before the block
+      if (b.toString("latin1", p, p + 4) === "EXIF") return orientationAt(b.subarray(p + 8, p + 8 + len), b.toString("latin1", p + 8, p + 14) === "Exif\0\0" ? 6 : 0);
+      p += 8 + len + (len & 1);
     }
     return undefined;
   } catch {
@@ -210,4 +231,15 @@ export function withoutExif(bytes: Uint8Array): Uint8Array {
   if (!dropped) return bytes;
   keep.push(bytes.subarray(p));
   return new Uint8Array(Buffer.concat(keep));
+}
+
+/**
+ * Whether a WebP, TIFF (its page), GIF or BMP is cut short: what is missing would be read as an empty place. (A JPEG and
+ * a PNG are held against their end as they come: core/originals.ts, core/connector.ts.)
+ */
+export function cutShort(bytes: Uint8Array, kind: "webp" | "tiff" | "gif" | "bmp", page = 1): boolean {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (kind === "webp") return bytes.length < 12 || v.getUint32(4, true) + 8 > bytes.length;
+  if (kind === "tiff") return tiffCutShort(bytes, page);
+  return kind === "gif" ? gifCutShort(bytes) : bmpCutShort(bytes);
 }

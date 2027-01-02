@@ -12,7 +12,7 @@ import path from "node:path";
 import { crop, fileToShown, shownToFile, upright, type Box } from "../../src/image/image.ts";
 import { decodeImage, encodeImage, exifOrientationOf, imageSize, shownSize, withoutExif } from "../../src/image/index.ts";
 import { pdfScans } from "../../src/image/pdf.ts";
-import { HEIF_CHECK, pictureToReadable, readableFile, readableTypes, waysHere, WINDOWS_PDF, WINRT_HEIC, type Run } from "../../src/core/readable.ts";
+import { convertedDir, cuttableFile, HEIF_CHECK, NOT_NOW, pictureToReadable, readableFile, readableTypes, waysHere, WINDOWS_PDF, WINRT_HEIC, WINRT_PICTURE, type Run } from "../../src/core/readable.ts";
 import { StromError } from "../../src/core/errors.ts";
 import { halves, jpegWithOrientation, makePdf } from "../image-samples.ts";
 
@@ -131,7 +131,8 @@ test("readableFile: nothing to convert with — a sentence with a code, the hint
   assert.equal(e.code, "read.pdf-render");
   assert.match(e.hint!, /pdftoppm/);
   assert.equal(fs.readdirSync(path.join(root, ".strom", "converted")).length, 0, "no work folder left");
-  assert.deepEqual(readableTypes(env), ["image/jpeg", "image/png"]);
+  // what strom reads itself is read everywhere; a WebP, HEIC or PDF only where something converts it
+  assert.deepEqual(readableTypes(env), ["image/jpeg", "image/png", "image/tiff", "image/gif", "image/bmp"]);
 });
 
 test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF through Windows.Data.Pdf; paths through the environment", () => {
@@ -146,7 +147,7 @@ test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF th
     calls.push({ args, env: opts.env });
     const script = args.at(-1)!;
     if (script === HEIF_CHECK) return { status: 0, stdout: codecs, stderr: "" };
-    if (script === WINRT_HEIC) {
+    if (script === WINRT_HEIC || script === WINRT_PICTURE) {
       fs.writeFileSync(opts.env.STROM_OUT!, encodeImage(halves(30, 20), "jpeg"));
       return { status: 0, stdout: "", stderr: "" };
     }
@@ -162,7 +163,7 @@ test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF th
   codecs = "Microsoft.HEIFImageExtension\r\nMicrosoft.HEVCVideoExtension\r\n";
   const env2 = { PATH: bin + path.delimiter, PATHEXT: ".EXE" };
   assert.deepEqual(waysHere(env2, "win32", run), { heic: "winrt", pdf: "windows-pdf", picture: "winrt" });
-  assert.deepEqual(readableTypes(env2, "win32", run), ["image/jpeg", "image/png", "image/heic", "image/heif", "application/pdf"]);
+  assert.deepEqual(readableTypes(env2, "win32", run), ["image/jpeg", "image/png", "image/heic", "image/heif", "application/pdf", "image/webp", "image/tiff", "image/gif", "image/bmp"]);
 
   const heic = path.join(root, "Křest – Jiří.heic".normalize("NFD"));
   fs.writeFileSync(heic, Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypheic\0\0\0\0mif1heic", "latin1"), Buffer.alloc(64)]));
@@ -188,7 +189,7 @@ test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF th
   assert.equal(calls.at(-1)!.env.STROM_IN, webp);
   assert.ok(decodeImage(new Uint8Array(fs.readFileSync(w))).width > 0);
   // the scripts take their paths from the environment alone
-  for (const s of [WINRT_HEIC, WINDOWS_PDF]) assert.match(s, /\$env:STROM_IN/);
+  for (const s of [WINRT_HEIC, WINRT_PICTURE, WINDOWS_PDF]) assert.match(s, /\$env:STROM_IN/);
 });
 
 // stand-in programs found by their execute bit: none on Windows (found 2026-10-22 on Windows: {} there)
@@ -265,4 +266,96 @@ test("macOS: a HEIC photo through sips, a PDF of text through PDFKit — the ori
   fs.mkdirSync(into);
   const w = decodeImage(new Uint8Array(fs.readFileSync(pictureToReadable(webp, "webp", into, { env }))));
   assert.deepEqual([w.width, w.height], [67, 41]);
+});
+
+// K086: what an excerpt is cut out of. Windows' way with a stand-in for its program runs the same on every system.
+test("the picture an excerpt is cut out of: by its content, a HEIC, a WebP and a PDF through the system, each converted once", () => {
+  const root = tmp();
+  const bin = path.join(root, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "powershell.exe"), "");
+  const env = { PATH: bin, PATHEXT: ".EXE" };
+  let made = 0;
+  const run: Run = (_cmd, args, opts) => {
+    const script = args.at(-1)!;
+    if (script === HEIF_CHECK) return { status: 0, stdout: "Microsoft.HEIFImageExtension\r\nMicrosoft.HEVCVideoExtension\r\n", stderr: "" };
+    made++;
+    if (script === WINDOWS_PDF) {
+      fs.writeFileSync(path.join(opts.env.STROM_OUT!, "1.jpg"), encodeImage(halves(20, 30), "jpeg"));
+      return { status: 0, stdout: "pages 1\r\n", stderr: "" };
+    }
+    fs.writeFileSync(opts.env.STROM_OUT!, encodeImage(halves(30, 20), "jpeg"));
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  const put = (name: string, bytes: Uint8Array) => {
+    const f = path.join(root, name);
+    fs.writeFileSync(f, bytes);
+    return f;
+  };
+  const cut = (f: string) => {
+    const r = cuttableFile(root, f, { env, platform: "win32", run });
+    assert.notEqual(r, NOT_NOW);
+    return r as { file: string; asIs: boolean };
+  };
+  const heic = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypheic\0\0\0\0mif1heic", "latin1"), Buffer.alloc(64)]);
+  for (const [name, bytes] of [
+    ["Křest.jpg", heic],
+    ["Лхота.jpg", Buffer.from("RIFF\0\0\0\0WEBPVP8 ", "latin1")],
+    ["Text.png", makePdf([{}])],
+  ] as const) {
+    const f = put(name, bytes);
+    const before = made;
+    const got = cut(f);
+    assert.equal(got.asIs, false, name);
+    assert.ok(decodeImage(new Uint8Array(fs.readFileSync(got.file))).width > 0, name);
+    assert.deepEqual(cut(f), got, name);
+    assert.equal(made, before + 1, `${name}: converted once`);
+    assert.deepEqual(fs.readFileSync(f), Buffer.from(bytes), `${name}: the original as it was`);
+  }
+  // a JPEG or a PNG as it is, whatever its name says
+  const png = put("Lhota.webp", encodeImage(halves(8, 8), "png"));
+  assert.deepEqual(cut(png), { file: png, asIs: true });
+  assert.equal(code(() => cuttableFile(root, put("Lhota.jpeg", Buffer.from("<html>")), { env, platform: "win32", run })).code, "read.convert");
+});
+
+test("a converter has only the time its export has left: stopped, tried again with more; a picture it cannot convert is remembered", () => {
+  const root = tmp();
+  const bin = path.join(root, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "powershell.exe"), "");
+  const env = { PATH: bin, PATHEXT: ".EXE" };
+  let how: "slow" | "bad" | "good" = "slow";
+  const given: number[] = [];
+  const run: Run = (_cmd, args, opts) => {
+    if (args.at(-1) === HEIF_CHECK) return { status: 0, stdout: "", stderr: "" };
+    given.push(opts.timeout);
+    if (how === "slow") {
+      const until = performance.now() + opts.timeout + 1;
+      while (performance.now() < until);
+      return { status: null, stdout: "", stderr: "" };
+    }
+    if (how === "bad") return { status: 1, stdout: "", stderr: "damaged" };
+    fs.writeFileSync(opts.env.STROM_OUT!, encodeImage(halves(30, 20), "jpeg"));
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  const webp = path.join(root, "Lhota.webp");
+  fs.writeFileSync(webp, Buffer.from("RIFF\0\0\0\0WEBPVP8 ", "latin1"));
+  const cut = (ms?: number, make = true) => cuttableFile(root, webp, { env, platform: "win32", run, ms, make });
+  assert.equal(cut(20, false), NOT_NOW);
+  assert.deepEqual(given, [], "only what is made already: nothing started");
+  assert.equal(cut(20), NOT_NOW);
+  assert.ok(given[0]! <= 20);
+  assert.equal(cut(20), NOT_NOW);
+  assert.equal(given.length, 1, "no more time than before: not tried again");
+  how = "bad";
+  assert.equal(code(() => cut(40)).code, "read.convert");
+  assert.equal(code(() => cut()).code, "read.convert");
+  assert.equal(given.length, 2, "a damaged one is not tried at each export");
+  // an hour later once more
+  const note = path.join(convertedDir(root, webp), "failed.json");
+  const kept = JSON.parse(fs.readFileSync(note, "utf8")) as { at: number };
+  fs.writeFileSync(note, JSON.stringify({ ...kept, at: kept.at - 2 * 3600_000 }));
+  how = "good";
+  assert.notEqual(cut(), NOT_NOW);
+  assert.equal(fs.existsSync(note), false);
 });

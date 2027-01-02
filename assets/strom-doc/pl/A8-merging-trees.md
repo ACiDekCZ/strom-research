@@ -339,7 +339,13 @@ liczy; zmiany właściciela od udostępnienia zostają.
 - **Obsługa:** kreator **Otrzymane zmiany**: kroki **Skąd i dokąd**, **Co obowiązuje** i **Podsumowanie**; podgląd
   pakietu zmian.
 - **Obowiązuje od:** aplikacja 3.38.0
+- **Od aplikacji 3.44.0:** zmiany miejsca, której nie da się z pewnością przypisać do miejsca drzewa (w udostępnieniu
+  dwa miejsca były zapisane tak samo), aplikacja nie zgaduje i drzewo zostawia swoje. Pakiet zmian pokazuje ją
+  w części „Do rozstrzygnięcia: N”: informację o osobie można wybrać w **Przejrzyj szczegółowo**, miejsce zostaje.
+  Przy całym pliku jest w podsumowaniu w grupie **Nie zostanie przejęte** jako „miejsca zapisane w udostępnieniu tak
+  samo” albo „miejsca i domy, które drzewo zachowuje”.
 
+<!-- zdroj 3.44.0: app:ad926be69, a79c8c270 · strings.ts (K rozhodnutí, Strom nepřevezme) -->
 <!-- zdroj 3.38.0: app:24a07080 src/merge/plan-rules.ts SHARE_ASKED, treeBacks (protectionOf, factStatusOf proven/probable, factSourceIds narození/úmrtí), resolveShareField (photo both, walk, isRefinement), changedSinceShare (zmenšená kopie není změna), shareDifferences · src/merge/plan.ts keepUnchangedSinceShare · src/merge/wizard-ui.ts freshChoices (scope s, pravidlo all precise při baseline) · src/merge/steps/step1-what.ts scopeHtml (dlaždice s, shareCounts, scopeLoses, scopeBFills, moreOptions) · index.html .merge-s1-scopes.has-share (Další možnosti jen na úzké obrazovce) · src/merge/steps/step5-plan.ts shareGroups (gFixes, gDecided, decidedSum, living jen název) · src/share-diff.ts keepBackedDetails · src/ui/share-ui.ts toDecide (sectionToDecide, toDecideNote, toDecideRow), appliedKept · strings.ts mergeWizard.scopeS, scopeSDesc, shareCounts, shareHeldWhat, scopeLoses, scopeBFills, shareRuleNote, gFixes, gDecided, decidedSum, moreOptions · dirigent:spec/179 K5.1, K5.2 · dirigent:prace/1210-app-179-poslat-rodine-2, 1210-app-179-opravy -->
 
 <a id="A8.6"></a>

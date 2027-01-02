@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import type { Env } from "./paths.ts";
 import { userHome } from "./paths.ts";
 import { appCopyUrl } from "./stromapp.ts";
+import { writeInto } from "./inside.ts";
 
 export interface TransferMark {
   token: string;
@@ -165,7 +166,7 @@ export interface MovedByFile {
 /** The research was made from the file of a move, no browser here reaching strom (the app goes on through files). */
 export function noteMovedByFile(root: string, moved: { from: string; file: string }): void {
   fs.mkdirSync(path.join(root, ".strom"), { recursive: true });
-  fs.writeFileSync(path.join(root, MOVED_FILE), JSON.stringify({ ...moved, at: new Date().toISOString() }));
+  writeInto(path.join(root, MOVED_FILE), JSON.stringify({ ...moved, at: new Date().toISOString() }));
 }
 
 /** A move made by file and not yet finished in a browser that reaches strom. */
@@ -181,5 +182,5 @@ export function movedByFile(root: string): MovedByFile | undefined {
 /** The research opened in a browser that reaches strom: the move by file finished. */
 export function finishMovedByFile(root: string): void {
   const m = movedByFile(root);
-  if (m) fs.writeFileSync(path.join(root, MOVED_FILE), JSON.stringify({ ...m, done: new Date().toISOString() }));
+  if (m) writeInto(path.join(root, MOVED_FILE), JSON.stringify({ ...m, done: new Date().toISOString() }));
 }

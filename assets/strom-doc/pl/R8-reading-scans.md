@@ -231,7 +231,11 @@ swój raport.
     `--for-tree`, `--clear-tree`. Aplikacja: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
 - **Badanie nowsze niż 1.47.0:** jeden odczyt może zadać także pytania innych zadań ([R8.3.8](#R8.3.8)); domyślnie
   wyłączone.
+- **Od badania 1.49.0:** agent i czytelnicy czytają także skany WebP, TIFF, GIF i BMP (wcześniej tylko JPEG, PNG, HEIC
+  i PDF); wielostronicowy TIFF strona po stronie jak PDF. Decyduje zawartość pliku, nie rozszerzenie, a oryginał się
+  nie zmienia. Uciętego albo uszkodzonego skanu się nie czyta i strom mówi dlaczego; pozostałe zostaną przeczytane.
 
+<!-- zdroj 1.49.0: research:e5d872a3 (B102) · CHANGELOG.cs.md 1.49.0 „Snímky ve WebP, TIFF, GIF a BMP“ -->
 <!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
@@ -624,6 +628,8 @@ w których się różnią. Do drzewa z odczytanego nic się nie zapisuje bez pot
   tylko na imieniu lub nazwisku odczytanym niepewnie (oznaczonym „?”), jest wstępnie ustawiona na **Nie**; **Połącz**
   zostaje do wyboru. Dopasowanie, które niesie też data, rodzice, partner lub dziecko, oraz osoba zapisana wcześniej
   z tego samego wpisu zostają na **Połącz**.
+- **Od aplikacji 3.44.0 (badanie 1.49.0):** strony do przeczytania można wysłać także z urządzenia
+  ([S5.12](S5-phone.md#S5.12)).
 
 <!-- zdroj: app:src/ui/read-document-ui.ts · strings.ts read.* (menu, menuPerson, r1/r1Sub, r2/r2Sub, agree, differ, oneReader, variantNote, scanHint, whyText, advice, cancelled, closeNote, limit, propose, historyRow) · research:src/core/document.ts DOC_PAGES=10, SMALL_PX=800 · src/core/live-read.ts READ_MAX_BYTES=50 MB, READ_QUEUE_MAX=3, read.app (20/h, 60/den) · src/commands/document.ts:463 · config model.vision · spec 059 K1.1 · 3.25.0/1.29.0: spec 059 K2.1, K3.1, K6, K7; app:6bd8609e strings.ts read.refine, read.sourceAgain · research:c2a690ea CHANGELOG.cs.md 1.29.0 · 3.27.0: app:2f3cc0c4 src/read-propose.ts matchRestsOnUncertain (reasons jen name, uncertain given/surname, ne fromEntry), initialPropose (skip) · strings.ts read.proposeTitle, choiceLink, choiceSkip · CHANGELOG.cs.md 3.27.0 · dirigent:prace/_drobnosti/app.md ř. 73 -->
 
@@ -673,8 +679,8 @@ nowy odczyt zostaje zapisany przy źródle obok niej.
 - **Pilnuje kod:**
   - tylko przy źródle, którego oryginał badanie ma na tym komputerze i które ma transkrypcję; inaczej aplikacja mówi
     dlaczego (**Badanie nie ma oryginału źródła na tym komputerze.**, **Źródło nie ma transkrypcji, z którą można
-    porównać nowe czytanie.**). Na telefonie tylko zdanie, że ponowne czytanie działa w aplikacji na komputerze
-    z badaniem;
+    porównać nowe czytanie.**). Na telefonie do aplikacji 3.43.0 tylko zdanie, że ponowne czytanie działa w aplikacji
+    na komputerze z badaniem; od aplikacji 3.44.0 (badanie 1.49.0) działa także ze sparowanego urządzenia;
   - czytelnicy nie widzą transkrypcji ani nazwisk. Dostają to, co badanie wie o akcie: rodzaj, język, datę i gdzie
     wpis stoi;
   - z transkrypcją porównuje się tylko wpis źródła, nie sąsiednie wpisy z brzegu wycinka. Za różnicę nie liczą się

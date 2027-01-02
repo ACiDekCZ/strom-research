@@ -24,7 +24,7 @@ import { displayName } from "../core/people.ts";
 import { humanCost, humanTask } from "./human.ts";
 import { chooseHistory, historyOfferDue, historySuggested, markHistoryAsked } from "../commands/setup.ts";
 import { askGate, capProblem, ensureGatesDir, gateLabel, listGates, loadGate, pointsProblem } from "../core/gate.ts";
-import { ensureHooksDir, hooksDir, listHooks } from "../core/hooks.ts";
+import { ensureHooksDir, hooksDir, hookState, listHooks } from "../core/hooks.ts";
 import { byHandOnly, listConnectors, routeOf, routesOf, unwritten, type Connector } from "../core/connector.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL } from "../core/browser.ts";
 import { ADDON_SWITCHES, PROFILES } from "../agents/profiles.ts";
@@ -1051,13 +1051,12 @@ async function hooks(ctx: Context, run: Run, lang: string, shared: string): Prom
   }
   await subMenu(ctx, lang, () => {
     ctx.settings.reload();
-    const on = new Set(ctx.settings.config.hooks ?? []);
-    const items: Item[] = listHooks(shared).map((h, k) => ({
+    const items: Item[] = listHooks(shared).map((h, k) => ({ h, k, state: hookState(ctx.settings.config, h, shared) })).map(({ h, k, state }) => ({
       key: String(k + 1),
-      label: t(on.has(h.name) ? "ui.hooks.on" : "ui.hooks.off", { name: h.manifest.title ?? h.name }),
+      label: t(state === "off" ? "ui.hooks.off" : state === "changed" ? "ui.hooks.changed" : "ui.hooks.on", { name: h.manifest.title ?? h.name }),
       act: async () => {
         // on: the command says what it will be told and asks a yes itself (off needs none)
-        await run(["hook", on.has(h.name) ? "off" : "on", h.name], true);
+        await run(["hook", state === "on" || state === "unpinned" ? "off" : "on", h.name], true);
       },
     }));
     return { title: t("ui.hooks.title"), items };

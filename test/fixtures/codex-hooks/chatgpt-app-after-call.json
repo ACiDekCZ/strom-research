@@ -1,0 +1,156 @@
+[
+  {
+    "session_id": "chatgpt-2",
+    "transcript_path": null,
+    "cwd": "/research",
+    "hook_event_name": "PreToolUse",
+    "model": "gpt",
+    "permission_mode": "default",
+    "turn_id": "t1",
+    "tool_name": "mcp__cua_repl__js",
+    "tool_input": {
+      "code": "let t = await cua.createBrowserTab('iab', 'https://example.org', {visible: true})"
+    },
+    "tool_use_id": "call-1"
+  },
+  {
+    "session_id": "chatgpt-2",
+    "transcript_path": null,
+    "cwd": "/research",
+    "hook_event_name": "PostToolUse",
+    "model": "gpt",
+    "permission_mode": "default",
+    "turn_id": "t1",
+    "tool_name": "mcp__cua_repl__js",
+    "tool_input": {
+      "code": "let t = await cua.createBrowserTab('iab', 'https://example.org', {visible: true})"
+    },
+    "tool_use_id": "call-1",
+    "tool_response": {
+      "content": [
+        {
+          "type": "text",
+          "text": "…"
+        }
+      ],
+      "isError": false,
+      "_meta": {
+        "browser_use": {
+          "url": "https://example.org/"
+        }
+      }
+    }
+  },
+  {
+    "session_id": "chatgpt-2",
+    "transcript_path": null,
+    "cwd": "/research",
+    "hook_event_name": "PreToolUse",
+    "model": "gpt",
+    "permission_mode": "default",
+    "turn_id": "t1",
+    "tool_name": "mcp__cua_repl__js",
+    "tool_input": {
+      "code": "nodeRepl.write(await t.playwright.evaluate(() => { const c = document.createElement('canvas'); c.width = 20; c.height = 20; c.getContext('2d').fillRect(0, 0, 9, 9); return 'platno ' + c.toDataURL('image/png').length; }))"
+    },
+    "tool_use_id": "call-2"
+  },
+  {
+    "session_id": "chatgpt-2",
+    "transcript_path": null,
+    "cwd": "/research",
+    "hook_event_name": "PreToolUse",
+    "model": "gpt",
+    "permission_mode": "default",
+    "turn_id": "t1",
+    "tool_name": "mcp__cua_repl__js",
+    "tool_input": {
+      "code": "nodeRepl.write(await t.playwright.evaluate(() => { const a = document.createElement('a'); a.href = 'data:text/plain,zkouska'; a.download = 'strom-zkouska-0001.txt'; document.body.append(a); a.click(); a.remove(); return 'kliknuto'; }))"
+    },
+    "tool_use_id": "call-3"
+  },
+  {
+    "session_id": "chatgpt-2",
+    "transcript_path": null,
+    "cwd": "/research",
+    "hook_event_name": "PreToolUse",
+    "model": "gpt",
+    "permission_mode": "default",
+    "turn_id": "t1",
+    "tool_name": "mcp__cua_repl__js",
+    "tool_input": {
+      "code": "await t.playwright.getByRole('link').click()"
+    },
+    "tool_use_id": "call-4"
+  },
+  {
+    "session_id": "chatgpt-2",
+    "transcript_path": null,
+    "cwd": "/research",
+    "hook_event_name": "PostToolUse",
+    "model": "gpt",
+    "permission_mode": "default",
+    "turn_id": "t1",
+    "tool_name": "mcp__cua_repl__js",
+    "tool_input": {
+      "code": "await t.playwright.getByRole('link').click()"
+    },
+    "tool_use_id": "call-4",
+    "tool_response": {
+      "content": [
+        {
+          "type": "text",
+          "text": "…"
+        }
+      ],
+      "isError": false,
+      "_meta": {
+        "browser_use": {
+          "url": "https://example.org/"
+        }
+      }
+    }
+  },
+  {
+    "session_id": "chatgpt-2",
+    "transcript_path": null,
+    "cwd": "/research",
+    "hook_event_name": "PreToolUse",
+    "model": "gpt",
+    "permission_mode": "default",
+    "turn_id": "t1",
+    "tool_name": "mcp__cua_repl__js",
+    "tool_input": {
+      "code": "nodeRepl.write(await t.playwright.getByRole('heading').first().innerText())"
+    },
+    "tool_use_id": "call-5"
+  },
+  {
+    "session_id": "chatgpt-2",
+    "transcript_path": null,
+    "cwd": "/research",
+    "hook_event_name": "PostToolUse",
+    "model": "gpt",
+    "permission_mode": "default",
+    "turn_id": "t1",
+    "tool_name": "mcp__cua_repl__js",
+    "tool_input": {
+      "code": "nodeRepl.write(await t.playwright.getByRole('heading').first().innerText())"
+    },
+    "tool_use_id": "call-5",
+    "tool_response": {
+      "content": [
+        {
+          "type": "text",
+          "text": "…"
+        }
+      ],
+      "isError": false,
+      "_meta": {
+        "browser_use": {
+          "url": "https://www.iana.org/help/example-domains"
+        }
+      }
+    }
+  }
+]

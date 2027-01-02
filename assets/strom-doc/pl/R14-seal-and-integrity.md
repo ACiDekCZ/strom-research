@@ -43,7 +43,10 @@ To, co znajdzie `strom verify`, decyduje, którą drogą iść dalej. Każdą ur
   - git w badaniu nie uruchamia żadnego hooka, obserwatora plików (fsmonitor) ani programu do podpisu z `.git`
     badania. Badanie, którego ustawienia gita uruchomiłyby program lub czytały inny plik, strom odrzuca, zanim git
     ruszy, ze ścieżką do pliku i poleceniem, które ustawienie usuwa (`.git` badania może zapisać sandbox agenta).
+- **Od badania 1.49.0:** badanie można przenosić wielokrotnie. Po przejęciu na drugim, trzecim i kolejnym komputerze
+  przechodzi pełną kontrolę, a wcześniejsze przejęcia nie są zgłaszane jako błąd; zmiana poza strom jest zgłaszana nadal.
 
+<!-- zdroj 1.49.0: research:8d1fd88f, 76f51541 -->
 <!-- zdroj: research:efd3e123 src/core/git.ts (zámek indexu: 10 min, nikdo nepracuje; zápis znovu, zapečetěná práce commitnuta), src/commands/checks.ts repair (nejdřív jen zámek) · research:02097734 src/core/git.ts unsafeGitSettings, refuseUnsafeGit (git.unsafe-settings, hint git config --file … --unset-all), bez hooků, fsmonitor a podpisu -->
 
 <!-- zdroj: research:39c56a89 src/core/accept.ts ACCEPT_HINT, acceptWay (jen bez .git nebo s git.damaged; čitelná historie → nic, strom repair vrátí logy), GIT_DAMAGED, guardOrDamaged · src/commands/checks.ts check a verify (acceptWay nad verifyFull) · src/core/integrity.ts assertIntact, gitDamagedError (tree.git-damaged) · pl.json ui.check.accept.hint, ui.error.tree.git-damaged(.hint) · strom help repair, strom help seal adopt · CHANGELOG.pl.md 1.30.1 -->
@@ -209,3 +212,33 @@ To, co `strom repair` usunął lub nadpisał, `strom repair undo` przywraca z je
 - **Obowiązuje od:** badanie 1.31.0; przywraca też kopie ze `strom repair` badania 1.30
 
 <!-- zdroj: research:0c6f2205 src/core/repair.ts REPAIR_ASKS_ABOVE = 3, repairAsks, historyLost, applyRepair (MANIFEST repair.json vedle kopií), sameRepair · src/commands/checks.ts repair (planRepair → repairAsks → requireHuman window false → confirm(ui.repair.ask, false); pod zámkem planRepair znovu, repair.changed; ui.repair.undo.how), repairSaid, repairQuestion · src/cli/context.ts requireHuman (NeedsConsentError) · src/core/errors.ts EXIT.needsConsent 4 · pl.json ui.repair.ask.*, ui.repair.ask, ui.repair.person, ui.error.repair.changed · strom help repair · CHANGELOG.cs.md 1.31.0 -->1
+
+<a id="R14.4"></a>
+## R14.4 Przerwany zapis dużego drzewa
+
+Gdy zapis dużego drzewa w badaniu skończy się w połowie (wyłączony komputer, zakończony program), nie zostaje z niego
+w badaniu połowa. Następne polecenie, które zapisuje w badaniu, najpierw cofa go w całości.
+
+- **Których zapisów dotyczy:** `strom sync <plik> --apply`, przejęcie drzewa z aplikacji i dane wysłane przez aplikację.
+- **Pilnuje kod:**
+  - po cofnięciu strom mówi „Zapis przerwany w połowie (…) został cofnięty: nic z niego nie zostało, reszta jest bez zmian.”
+    i przy pliku dodaje polecenie, które zapis powtórzy. Dzięki temu nikt nie powstaje dwa razy;
+  - `strom status` i `strom doctor` pokazują, że zapis właśnie trwa albo że został przerwany i cofnie go następne polecenie;
+  - gdy na części zapisu opiera się już późniejsza praca, nic nie zostaje cofnięte i strom to mówi. Przed ponownym zapisem
+    tego samego pliku pomogą wtedy `strom check` i `strom recent`.
+- **Gdy cofnąć się nie da:** polecenie kończy się zdaniem „wcześniejszy duży zapis został przerwany i nie udało się go cofnąć:
+  nic nie zapisano” i radzi zależnie od przyczyny:
+
+  | Przyczyna | Co pomoże |
+  |---|---|
+  | historii (git) badania nie można teraz odczytać | `strom doctor`; gdy będzie można, zapis cofnie następne polecenie |
+  | historia nie wydaje poprzedniej treści niektórych zapisów | przywrócić folder `.git` z kopii zapasowej; zapis cofnie wtedy następne polecenie |
+  | notatka o zapisie jest uszkodzona | `strom repair`, potem `strom check` |
+  | notatkę utworzyła nowsza wersja strom | `strom update` |
+
+  Gdzie pierwsza droga nie prowadzi do celu, `strom repair` zostawia zapisy bez zmian, a w badaniu można znów zapisywać.
+- **Obsługa:** terminal: `strom status`, `strom doctor`, `strom repair`. Przy takim badaniu aplikacja Strom mówi, że nowy
+  zapis się nie zaczął, i odsyła do `strom status`.
+- **Obowiązuje od:** badanie 1.49.0
+
+<!-- zdroj: research:3dad273e, b5262537 src/core/unfinished.ts (takeBack, heldError sync.unfinished), src/cli/takenback.ts · cs.json ui.cut.*, ui.error.sync.unfinished* · app:c44d241ac -->

@@ -135,7 +135,7 @@ export function warmWriter(o: { root: string; env: NodeJS.ProcessEnv; note(text:
     // never what keeps the bridge's process alive: the bridge's end ends it
     c.unref();
     (c.channel as { unref?: () => void } | undefined)?.unref?.();
-    c.stderr!.on("data", (d: Buffer) => (tail = (tail + d.toString("utf8")).slice(-2000)));
+    c.stderr!.setEncoding("utf8").on("data", (d: string) => (tail = (tail + d).slice(-2000)));
     c.on("message", (m: { id?: number; code?: number; stdout?: string; stderr?: string }) => {
       const done = typeof m?.id === "number" ? waiting.get(m.id) : undefined;
       if (!done) return;

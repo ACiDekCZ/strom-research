@@ -1,5 +1,5 @@
 {
- "source": {"repo": "strom-beta", "commit": "05c631db", "collected": "the bridge's routes the app calls (fetch of the bridge and the devices' tunnel), each body that decides differently its own"},
+ "source": {"repo": "strom-beta", "commit": "2c7d7960", "collected": "the bridge's routes the app calls (fetch of the bridge and the devices' tunnel), each body that decides differently its own"},
  "routes": [
   {"method": "GET", "route": "status", "example": "status"},
   {"method": "GET", "route": "status/<part>", "example": "status/queue"},
@@ -99,6 +99,10 @@
   {"method": "POST", "route": "device/hypothesis/<hypothesis>/move", "example": "device/hypothesis/H3/move", "body": {"do": "move"}},
   {"method": "POST", "route": "device/hypothesis/<hypothesis>/move", "example": "device/hypothesis/H3/move", "body": {"do": "keep"}},
   {"method": "POST", "route": "device/hypothesis/<hypothesis>/move", "example": "device/hypothesis/H3/move", "body": {"do": "undo"}},
+  {"method": "POST", "route": "device/hypothesis/<hypothesis>/reopen", "example": "device/hypothesis/H3/reopen", "body": {}},
+  {"method": "POST", "route": "device/hypothesis/<hypothesis>/argue", "example": "device/hypothesis/H3/argue", "body": {"variant": "A", "for": "x"}},
+  {"method": "POST", "route": "device/hypothesis/<hypothesis>/variant", "example": "device/hypothesis/H3/variant", "body": {"claim": "x"}},
+  {"method": "POST", "route": "device/story/<record>", "example": "device/story/P1", "body": {"do": "final"}},
   {"method": "POST", "route": "device/sync/<input>/undo", "example": "device/sync/I12/undo", "body": {"dry": true}},
   {"method": "POST", "route": "device/sync/<input>/undo", "example": "device/sync/I12/undo", "body": {}},
   {"method": "GET", "route": "device", "example": "device"},
@@ -126,6 +130,12 @@
   {"method": "POST", "route": "houses/confirm", "example": "houses/confirm", "body": {"what": "notSame"}},
   {"method": "POST", "route": "houses/request", "example": "houses/request", "body": {}},
   {"method": "POST", "route": "houses/story", "example": "houses/story", "body": {}},
+  {"method": "GET", "route": "houses/sources", "example": "houses/sources"},
+  {"method": "POST", "route": "houses/sources", "example": "houses/sources", "body": {"region": "x", "op": "drop"}},
+  {"method": "POST", "route": "houses/regions", "example": "houses/regions", "body": {"regions": ["x"]}},
+  {"method": "POST", "route": "houses/reread", "example": "houses/reread", "body": {}},
+  {"method": "POST", "route": "houses/reread", "example": "houses/reread", "body": {"preview": true}},
+  {"method": "POST", "route": "houses/reread", "example": "houses/reread", "body": {"settled": true}},
   {"method": "GET", "route": "diary", "example": "diary"},
   {"method": "GET", "route": "diary/search", "example": "diary/search"},
   {"method": "GET", "route": "people", "example": "people"},
@@ -306,6 +316,8 @@
   {"method": "POST", "route": "device/handover/undo", "example": "device/handover/undo", "body": {}},
   {"method": "POST", "route": "device/handover/take-back", "example": "device/handover/take-back", "body": {}},
   {"method": "POST", "route": "device/handover/hand-again", "example": "device/handover/hand-again", "body": {}},
-  {"method": "POST", "route": "device/handover/snooze", "example": "device/handover/snooze", "body": {}}
+  {"method": "POST", "route": "device/handover/snooze", "example": "device/handover/snooze", "body": {}},
+  {"method": "POST", "route": "browser/fix", "example": "browser/fix", "body": {"key": "permit:archive.example.org"}},
+  {"method": "POST", "route": "browser/fix", "example": "browser/fix", "body": {"do": "show"}}
  ]
 }

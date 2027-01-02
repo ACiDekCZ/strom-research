@@ -5,6 +5,78 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.49.0
+
+*2.1.2027 · gehört zur Strom-App 3.44.0.*
+
+- **Ein Telefon, ein Tablet oder ein weiterer Computer kann mehr:** Ein verbundenes Gerät im Heimnetz kann jetzt fast
+  alles, was die Strom-App auf diesem Computer mit einer Forschung tut: die Fragen zu gesendeten Änderungen beantworten,
+  einer wartenden Aufgabe eine Datei oder einer Person ein Original hinzufügen, Seiten eines Dokuments lesen lassen,
+  eine Erzählung freigeben, eine Hypothese wieder öffnen oder ihr widersprechen, eine neue Linie der Forschung anlegen,
+  dem Agenten eine Aufgabe geben und zurücknehmen, was er geändert hat. Eine nach einem Verbindungsabbruch erneut
+  gesendete Anfrage wird nicht zweimal geschrieben. Eine später auf diesem Computer angelegte Forschung erscheint auf
+  dem Gerät von selbst, ohne es neu zu koppeln. Einwilligungen, die Einstellungen der Archive und das Koppeln bleiben
+  auf dem Computer. Die Strom-App bietet das ab 3.44.0. Ein in der App von Hand gewähltes Bild eines Hauses kommt mit
+  Ausschnitt, Quelle und Autor auch auf die anderen Geräte derselben Forschung; ein privates geht nirgendwo sonst hin.
+- **Eine Linie der Forschung nimmt nur, was zu ihr gehört:** Eine Linie der Nachkommen oder einer einzelnen Frage nahm
+  Aufgaben zu beliebigen Personen des Stammbaums; jetzt nimmt sie nur die ihrer eigenen Personen, und auch die Prüfung
+  des Stammbaums und die gesammelte Überprüfung der Linie richten sich nach ihnen. Aufgaben zu Häusern, Büchern, Quellen
+  und Orten bekommt die Linie, deren Personen sie dienen; die übrigen bleiben in der gemeinsamen Warteschlange, und eine
+  Linie ohne weitere Aufgaben sagt, wie viele dort sind. Eine Linie der Nachkommen schlägt jetzt auch selbst die Suche
+  nach fehlenden Heiraten, weiteren Kindern und Todesfällen vor, höchstens zehn Aufgaben auf einmal; nie bei jemandem,
+  der noch leben kann, und nie in Jahren, deren Einträge die Archive gewöhnlich noch sperren. Aufgaben, die eine ältere
+  Version einer solchen Linie irrtümlich gab, werden von ihr gelöst, und nichts wird gelöscht.
+- **Was gerade nicht geht, wird von selbst erneut versucht:** Ein Bild, das der Browser des Agenten nicht gespeichert
+  hat, kein verbundener Browser und ein Archiv oder ein Katalog, der nicht antwortet, gehen nicht mehr sofort an einen
+  Menschen. strom macht mit anderen Aufgaben weiter und versucht es nach einer Stunde, sechs Stunden und einem Tag
+  erneut (`browser.again` in den Einstellungen). Eine Aufgabe sucht den Browser oder versucht das stumme Archiv für
+  alle übrigen, und sobald es geht, kommen alle zurück; eine einzige Frage kommt erst nach vier Versuchen und mehr als
+  einem Tag. Die Liste der Aufgaben zeigt, was wartet und wann der nächste Versuch kommt. Nach einer Anmeldung, einer
+  Prüfung, ob ein Mensch da ist, bezahltem Zugang und einer Ablehnung fragt strom weiterhin sofort. Bilder lassen sich
+  inzwischen auch von Hand speichern: `strom task show` nennt die Seite und den Ordner.
+- **Ein Stammbaum aus einem anderen Programm bringt mit, was bei seinen Zitaten steht:** Die Notiz und die Abschrift bei
+  einem Zitat werden zu einer Quelle bei derselben Angabe, gekennzeichnet als aus einem fremden Stammbaum und nicht
+  geprüft. Die Bilder und PDFs, die die Datei nennt, werden erst übernommen, wenn ein Mensch den angezeigten Ordnern
+  zugestimmt hat; was fehlt oder nicht sicher ist, wird aufgelistet. Bei einem früher importierten Stammbaum: `strom
+  input files I0001 --notes`, seine Bilder `strom input files I0001 --take`, mit `--folder`, wenn sie anderswo auf dem
+  Computer liegen.
+- **Bilder in WebP, TIFF, GIF und BMP:** Der Agent und die Leser lesen jetzt auch sie, ein mehrseitiges TIFF Seite für
+  Seite; das Original bleibt unverändert. Ein abgeschnittenes oder beschädigtes Bild wird nicht gelesen, und strom sagt
+  warum. Ausschnitte von Quellen entstehen auch aus diesen Formaten, aus HEIC und aus PDF, und ein einzelnes unlesbares
+  Bild hält den Stammbaum für die Strom-App nicht mehr auf: Nur sein Ausschnitt fehlt, und strom nennt die Quelle und
+  das Bild.
+- **Bücher unter der Website, auf der sie wirklich sind:** Eine Frage zu einer Website steht jetzt unter dieser Website,
+  nicht unter dem Archiv, dem eines ihrer Bücher gehört. Wo eine Website die Bücher nur verzeichnet und keine Bilder
+  hat, bietet *Was wartet* stattdessen eine Aufgabe für den Agenten an: die Adresse jedes Buchs bei seinem Archiv zu
+  finden (`strom recordset catalog <Website>`). Erlaubt wird damit nichts.
+- **Der Browser von Codex und eigene Hooks werden genauer überwacht:** Nach einem Klick in Codex arbeitet der Agent nur
+  über vollständige Adressen weiter, bis strom die Adresse der Seite gelesen hat, zu der der Klick führte; auf der Seite
+  eines Archivs macht er einen Schritt nach dem anderen. Codex verlangt einmal die Bestätigung des neuen Hooks von strom
+  (`/hooks` in Codex); bis dahin geht es nach jedem Klick nur über Adressen weiter, und `strom doctor` sagt, ob der Hook
+  wartet. Ein eigener Hook, dessen Dateien sich geändert haben, startet erst wieder, wenn ein Mensch ihn mit `strom hook
+  on <Name>` einschaltet; bereits eingeschaltete Hooks laufen so weiter, wie sie sind, und einen nicht eingeschalteten
+  kann nur ein Mensch ausprobieren.
+- **Kleinere Änderungen und Korrekturen:** Fotos des Stammbaums, die ein verbundenes Telefon noch nicht geladen hat,
+  werden nach einer Aktualisierung von strom weiter geladen und nicht mehr als fehlend gemeldet. Die in der Strom-App
+  bearbeitete Notiz einer Quelle kommt in die Forschung, und `strom sync undo` nimmt die Änderung zurück. Ein Stammbaum
+  mit Zehntausenden Personen wird vollständig übernommen; früher endete der Import mit einem Fehler, und nichts wurde
+  dauerhaft gespeichert. Dieselbe Datei noch einmal eingelesen ist in Sekunden verglichen. Übergibt die Strom-App einen
+  solchen Stammbaum, lässt sich erkennen, wie weit die Übernahme ist und wie sie endete; eine gescheiterte hinterlässt
+  nichts Halbfertiges und lässt sich in dieselbe Forschung wiederholen. Eine sehr lange Notiz hält das Senden aus der
+  App nicht mehr auf, ein Ereignis mit einem Punkt zwischen den Wörtern („groß · blaue Augen“) fügt der Person keine
+  zusätzliche Notiz hinzu, und Text hinter der Zeile mit der Ursache einer Geburt geht nicht verloren. Zu einer Linie
+  der Forschung lässt sich eine rein persönliche Notiz schreiben (`strom research edit <G…> --own-note "<Text>"`): Kein
+  Agent liest sie, und sie wird nie weitergegeben. Beim erneuten Lesen einer Quelle aus einem auf der Seite liegenden
+  Foto erscheint die richtige Stelle der Seite. `strom source add` nennt eine Quelle, die die Forschung aus demselben
+  Buch, derselben Art, demselben Datum und derselben Seite schon hat. `strom house request` nimmt die neuen und die
+  unfertigen Quellen auf einmal. Fehlermeldungen auf einem verbundenen Gerät zeigen keine Ordner des Computers. Ein
+  Ordner in der Forschung, der durch eine nach außen führende Verknüpfung ersetzt wurde, wird mit einer Erklärung
+  abgelehnt. `strom doctor` ist bei einer großen Forschung schneller. Wird ein großer Stammbaum in eine Forschung
+  übernommen, in der schon Personen sind (aus der App oder mit `strom sync --apply`), und dabei unterbrochen (Computer
+  ausgeschaltet, Programm beendet), wird er beim nächsten Start ganz zurückgenommen, und erneut eingelesen legt er
+  niemanden doppelt an; bis dahin sagen es `strom status` und `strom doctor`. Eine Forschung, die mehr als einmal
+  von Computer zu Computer umgezogen ist, meldet nach der zweiten Übernahme bei der Prüfung nicht mehr dauerhaft einen
+  Fehler, und ihr Paket lässt sich auch auf einem Computer entpacken, auf dem die Forschung schon einmal war.
 ## 1.48.0
 
 *30.12.2026 · gehört zur Strom-App 3.43.0.*

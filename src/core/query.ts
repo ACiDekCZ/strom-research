@@ -32,6 +32,7 @@ import { searchText } from "./searchtext.ts";
 import { sourcesNamed, storySources } from "./storykeep.ts";
 import type { Tree } from "./tree.ts";
 import { idOrder } from "./idorder.ts";
+import { leastOf } from "./longlists.ts";
 
 export const KIN_SETS = ["ancestors", "blood", "family", "all"] as const;
 export type KinSet = (typeof KIN_SETS)[number];
@@ -509,7 +510,7 @@ export function groupRows<R extends GroupedRow>(rows: R[], by: FactGroup, term: 
       const gens = g.rows.map((r) => r.relation?.generation).filter((x): x is number => x !== undefined);
       if (!gens.length) return 1e7 - g.facts;
       const gen = (x: number) => (x >= 1 ? x : 1000 + (1 - x));
-      return Math.min(...gens.map(gen)) * 1e4 - g.facts;
+      return leastOf(gens.map(gen)) * 1e4 - g.facts;
     }
     return -g.facts;
   };

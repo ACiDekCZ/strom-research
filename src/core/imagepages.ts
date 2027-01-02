@@ -20,9 +20,10 @@
 // What the export and the bridge link (scanPages): an image registered with its book's address gets the page of its
 // image when strom knows it for certain; a source with none at all, the page of the image its entry is on.
 
-import type { ImagePages, Media, RecordSet, Source } from "./model.ts";
+import type { ImagePages, Media, RecordSet, Source, Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
-import { hasMark, markOf, pageOf } from "./imageat.ts";
+import { parseImageList } from "./media.ts";
+import { hasMark, keptPage, markOf, pageOf } from "./imageat.ts";
 import { excerptPage, goesOn, publicPage, sameAddress, sourcePage } from "./scanlink.ts";
 import { recognizeLocation } from "./sourcefields.ts";
 
@@ -382,4 +383,17 @@ export function scanPages(tree: Tree): {
   };
   const excerpt = (url: string | undefined, id: string, s: Source) => excerptPage(image(tree.get<Media>(id)) ?? url, s, publicPage(bookOf(s.recordset)?.url));
   return { image, source, excerpt };
+}
+
+/**
+ * Where a person saves image n of those a task's browser did not save (Task.postponed): its page as kept with them, else
+ * as the book's known pages tell it, else the book's own address; none known: undefined.
+ */
+export function pageToSave(tree: Tree, p: Pick<NonNullable<Task["postponed"]>, "recordset" | "images" | "at">, n: number): string | undefined {
+  const kept = keptPage(p.at, parseImageList(p.images) ?? [], n);
+  if (kept && /^https?:/iu.test(kept)) return kept;
+  const b = tree.get<RecordSet>(p.recordset);
+  if (!b) return undefined;
+  const page = pageOfImage(n, knownPages(tree).get(b.id) ?? [], b);
+  return "url" in page ? page.url : b.url;
 }

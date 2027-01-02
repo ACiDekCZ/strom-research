@@ -92,7 +92,11 @@ Stupeň nesmí tvrdit víc, než dávají citace údaje. Kód to kontroluje při
   té citace ([A2.6.1](A2-loading-a-family-tree.md#A2.6.1)). Výzkum z ní bere jen formu a informaci nového pramene
   (výchozí spolehlivost pramene, jinak `QUAY` jeho první citace); `QUAY` citace, kterou zapsal výzkum sám, se cestou
   přes aplikaci nemění.
+- **Od výzkumu 1.49.0:** `strom source add` připomene pramen, který už výzkum má: stejná kniha, druh a datum a stejné
+  folio nebo snímek (nejvýš 3). Jen upozorní a nový pramen zapíše, protože na jedné stránce mohou být v jeden den dva
+  křty. Je-li to tentýž zápis, patří citace k pramenu, který tam už je.
 
+<!-- zdroj 1.49.0: research:42af7f07, 564f1bd2 src/commands/sources.ts alikeSources, src/core/sourcefields.ts -->
 <!-- zdroj: research:src/commands/sources.ts:197-198, :221, :837 · src/core/evidence.ts:40 quay · src/core/sync.ts:4660 QUAY_EVIDENCE · assets/method/recording.md:38-46 · app:strings.ts sources.quality1-3, src/ui/sources.ts:76 · 3.27.0: research:ff760309 src/core/sync.ts:1095 (zdroj aplikace a.quality), :963 citedDetails (s.quay z první citace), :4361 QUAY_EVIDENCE · app:5721b016 export QUAY citace · dirigent:test/vysledek-1111-app-spolehlivost-citace.md (round trip QUAY 2/3, sync --dry-run nic nového) -->
 
 <a id="R3.2.2"></a>

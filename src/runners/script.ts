@@ -4,6 +4,7 @@
 // prompt both on stdin (like a headless agent) and in STROM_PROMPT.
 
 import { spawn } from "node:child_process";
+import { sayable } from "../core/nul.ts";
 import { appendLog, feedStdin, looksLikeLimit, looksLikeModelRejected, OWN_GROUP, stopTree, tellUsage, type RunOptions, type RunResult, type Runner, type UsageSample } from "./runner.ts";
 
 export const scriptRunner: Runner = {
@@ -26,7 +27,7 @@ function once(opts: RunOptions, prompt: string, timeoutMs: number | undefined, w
     const child = spawn(process.execPath, [script, ...(opts.extraArgs ?? [])], {
       cwd: opts.cwd,
       // (the model and effort it was asked to read with, so a script tells readers apart: STROM_RUNNER_MODEL, STROM_RUNNER_EFFORT)
-      env: { ...(opts.env as NodeJS.ProcessEnv), STROM_PROMPT: prompt, ...(wrapUp ? { STROM_WRAP_UP: "1" } : {}), ...(opts.model ? { STROM_RUNNER_MODEL: opts.model } : {}), ...(opts.effort ? { STROM_RUNNER_EFFORT: opts.effort } : {}) },
+      env: { ...(opts.env as NodeJS.ProcessEnv), STROM_PROMPT: sayable(prompt), ...(wrapUp ? { STROM_WRAP_UP: "1" } : {}), ...(opts.model ? { STROM_RUNNER_MODEL: opts.model } : {}), ...(opts.effort ? { STROM_RUNNER_EFFORT: opts.effort } : {}) },
       stdio: ["pipe", "pipe", "pipe"],
       detached: OWN_GROUP,
     });
@@ -41,10 +42,10 @@ function once(opts: RunOptions, prompt: string, timeoutMs: number | undefined, w
     opts.signal?.addEventListener("abort", () => stopTree(child), { once: true });
     let out = "";
     const denied: string[] = [];
-    const on = (d: Buffer) => {
-      for (const l of d.toString("utf8").split("\n")) if (l.startsWith("denied: ")) denied.push(l.slice(8).trim());
+    const on = (d: string) => {
+      for (const l of d.split("\n")) if (l.startsWith("denied: ")) denied.push(l.slice(8).trim());
       // a script says its use as an agent's stream would: a line "usage: {…}" (a sample, core/metrics.ts)
-      for (const l of d.toString("utf8").split("\n"))
+      for (const l of d.split("\n"))
         if (l.startsWith("usage: "))
           try {
             const u = JSON.parse(l.slice(7)) as unknown;
@@ -52,12 +53,12 @@ function once(opts: RunOptions, prompt: string, timeoutMs: number | undefined, w
           } catch {
             // not a sample
           }
-      out += d.toString("utf8");
-      appendLog(opts.logFile, d.toString("utf8"));
-      for (const l of d.toString("utf8").split("\n")) if (l.trim()) opts.onProgress?.(l.trim().slice(0, 160));
+      out += d;
+      appendLog(opts.logFile, d);
+      for (const l of d.split("\n")) if (l.trim()) opts.onProgress?.(l.trim().slice(0, 160));
     };
-    child.stdout.on("data", on);
-    child.stderr.on("data", on);
+    child.stdout.setEncoding("utf8").on("data", on);
+    child.stderr.setEncoding("utf8").on("data", on);
     child.on("close", (code) => {
       if (timer) clearTimeout(timer);
       const limit = looksLikeLimit(out);

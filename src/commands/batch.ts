@@ -186,7 +186,7 @@ register({
         if (parsed.values.tree) throw new UsageError("--tree applies to the whole batch: strom batch --tree <name> …");
         // one line cannot be a dry run while the others write: the whole batch is one or neither
         if (parsed.values["dry-run"]) throw new UsageError("--dry-run applies to the whole batch: strom batch --dry-run …");
-        checkArgs(def, parsed.positionals, parsed.fix, "", parsed.values);
+        checkArgs(def, parsed.positionals, parsed.fix, "", parsed.values, parsed.each);
         // the person's own (a hypothesis decided, a conflict left): never an agent's, in a batch as on its own (main.ts)
         if (def.person && isAgent(ctx.env) && !def.agentMay?.check(ctx, { args: parsed.positionals, opts: parsed.values })) ctx.requireHuman(def.person, ["strom", ...def.path, ...rest].join(" "), def.path[0]!, undefined, { window: false });
         const before = tree.written.length;

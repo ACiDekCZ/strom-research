@@ -108,6 +108,11 @@ export interface CommandDef {
   args?: ArgDef[];
   options?: OptionDef[];
   examples?: string[];
+  /**
+   * Options agents type here for what another command does (--place of strom person list: strom query --place): never
+   * taken — the unknown option says that command, its values in <…>. By the option's name, without the dashes.
+   */
+  elsewhere?: Record<string, string>;
   /** What the brief's command sheet says after it — a mistake agents make with it, in a few words. */
   sheet?: string;
   /** Writes to the tree: gets --dry-run, is committed automatically. */

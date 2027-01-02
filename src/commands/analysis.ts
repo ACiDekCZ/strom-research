@@ -2,7 +2,7 @@
 
 import { isArchive } from "../core/mode.ts";
 import { weighedLine } from "./reviewsaid.ts";
-import { bySaid } from "../core/decide.ts";
+import { bySaid, nextLabel } from "../core/decide.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
@@ -265,14 +265,6 @@ function stillOpen(tree: Tree, id: string): string | undefined {
 }
 
 // ── what a variant would connect (strom hypothesis link) ───────────────────
-
-/** The next letter of a hypothesis's variants: after the last one used (A, B → C), never one before it. */
-function nextLabel(labels: string[]): string {
-  const letters = labels.filter((l) => /^[A-Z]$/.test(l)).map((l) => l.charCodeAt(0));
-  const next = letters.length ? Math.max(...letters) + 1 : 65;
-  if (next <= 90) return String.fromCharCode(next);
-  for (let n = labels.length + 1; ; n++) if (!labels.includes(String(n))) return String(n);
-}
 
 /** IDs given to a link: repeated, or several in one value (commas or spaces). */
 function idsOpt(v: unknown): string[] {

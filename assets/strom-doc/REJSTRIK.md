@@ -275,7 +275,7 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 | pl | linia | Jeden cel badania: przodkowie osoby, potomkowie osoby albo jedno pytanie. Każde zadanie należy do którejś linii. |
 
 - **Genealogicky:** cíl výzkumu (research objective) ve smyslu GPS.
-- **Čísla:** [R2.1](cs/R2-lines-and-queue.md#R2.1), R2.1.1, R2.1.2, R2.1.3, R2.1.4, R2.1.5, R7.10, S3.3
+- **Čísla:** [R2.1](cs/R2-lines-and-queue.md#R2.1), R2.1.1, R2.1.2, R2.1.3, R2.1.4, R2.1.5, R2.1.6, R7.10, S3.3
 
 <a id="source-transcriptions-setting"></a>
 ### Moje přepisy pramenů
@@ -1704,7 +1704,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Ansichtsmodus · Ansichtsmodus für diesen Stammbaum | Ein Modus des Stammbaums nur zum Lesen: ohne Bearbeiten, Prüfungen und Forschungsaktionen, mit einem Lesedetail der Person statt des Personenmenüs. Die Daten ändern sich nicht; in der eigenen App merkt ihn sich der Stammbaum, die App im Geschenk und eine HTML-Datei mit dem Schalter öffnen sich darin. **Bearbeiten** führt zurück. |
 | pl | Tryb przeglądania · Tryb przeglądania dla tego drzewa | Tryb drzewa tylko do odczytu: bez edycji, kontroli i działań badawczych, ze szczegółem osoby do czytania zamiast menu osoby. Dane się nie zmieniają; we własnej aplikacji pamięta go drzewo, aplikacja w prezencie i plik HTML z przełącznikiem otwierają się w nim. Z powrotem prowadzi **Edytuj**. |
 
-- **Čísla:** [A9.9](cs/A9-using-the-app.md#A9.9), A9.9.1, A9.9.2, A9.9.3, A9.9.4, A7.7, A7.9
+- **Čísla:** [A9.9](cs/A9-using-the-app.md#A9.9), A9.9.1, A9.9.2, A9.9.3, A9.9.4, A9.9.5, A7.7, A7.9
 
 <a id="slideshow"></a>
 ### Průlet stromem

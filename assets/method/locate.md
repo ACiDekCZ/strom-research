@@ -22,9 +22,10 @@ Before anything can be proven, know where the records are.
 4. Indexes, catalogues and online trees tell you where to look — they are not
    evidence of the fact itself. Use a catalogue as a person would: a search or
    the page of one book — never walk its record numbers one after another
-   (archives block that). A catalogue you cannot read (an app, a login): ask
-   the user — the archive, the village, the years, the kind of book — with
-   `strom task wait T… --on "…" --kind web --url <the catalogue>`.
+   (archives block that). No answer now (error, timeout): `strom task park T…
+   --down <url> --reason "…"`. One you cannot read (an app, a login, a robot
+   check, paid, refused): ask the user — the archive, the village, the years,
+   the kind of book — with `strom task wait T… --on "…" --kind web --url <it>`.
 5. Record where you looked, also what gave nothing: `strom search add "<what>"
    --method web|catalog --result found|negative --task T…` — the next session
    must not search the same catalogues again. Found: the source first, in this

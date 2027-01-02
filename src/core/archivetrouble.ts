@@ -85,6 +85,9 @@ export function troubleAsks(x: Trouble): string {
 
 /** What strom says an agent of the question it kept: whose it is, and that its task waits for it. */
 export function troubleSaid(x: Trouble, title: string, task?: string): string {
+  // no browser for the agent: mostly there in a while — the person is asked only after the tries of more than a day
+  if (x.kind === "browser")
+    return `${title} lets its images out only through the agent's browser, and it has none now: nothing for the user yet — strom looks for it by itself and asks them only if none is there after the tries of browser.again (more than a day). ${task ?? "The task"} is put aside when the session ends unfinished (strom session close) and comes back by itself; go on with other work — no wait of its own for it`;
   return `one question for ${title} waits for the person in What waits: ${troubleAsks(x)}. ${task ?? "The task"} waits for it when the session ends unfinished (strom session close) and comes back by itself; go on with other work — no wait of its own for it`;
 }
 

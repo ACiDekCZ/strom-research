@@ -25,6 +25,7 @@ import { commandLine, deniedCall, usageNumber, tellUsage, tellWeb, type RunOptio
 import { effortArgs } from "../agents/effort.ts";
 import { DOC_NEXT } from "../core/document.ts";
 import { inRoom, readerRoom } from "./room.ts";
+import { writeInto } from "../core/inside.ts";
 
 /** Command-line arguments of a headless run (exported for tests); `first` is its first message. */
 export function antigravityArgs(opts: Pick<RunOptions, "model" | "effort" | "extraArgs" | "permissions" | "shared" | "timeoutMs">, first: string): string[] {
@@ -66,7 +67,7 @@ export function addReaderAnswer(report: string, answer: string, next: string): b
   const text = fs.existsSync(report) ? fs.readFileSync(report, "utf8") : "";
   const at = text.lastIndexOf(next);
   if (at < 0 || !answer.trim() || text.slice(0, at).includes("## Document")) return false;
-  fs.writeFileSync(report, `${text.slice(0, at)}${answer.trim()}\n${text.slice(at)}`);
+  writeInto(report, `${text.slice(0, at)}${answer.trim()}\n${text.slice(at)}`);
   return true;
 }
 
@@ -129,7 +130,7 @@ export const antigravityRunner: Runner = {
     if (opts.prompt !== opts.kickoff) {
       const file = antigravityBriefFile(opts.logFile);
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, opts.prompt);
+      writeInto(file, opts.prompt);
       first = antigravityFirstMessage(path.resolve(file));
     }
     // (nothing on stdin: agy does not read it beside --print)

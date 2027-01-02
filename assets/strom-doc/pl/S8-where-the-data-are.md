@@ -42,6 +42,40 @@ pamięć skasować; kopie zapasowe w aplikacji leżą w tej samej pamięci i zni
 
 <!-- zdroj: app:src/storage.ts strom-db · src/ui/file-copy-ui.ts · strings.ts fileCopy.title, intro, statePersistent, stateNotPersistent, statePrivate, backupsNote, save, quickHint, saveEncryptedBtn, details, settingLabel · materials.whereApp · S1.8 · 3.33.0: app:src/ui/encryption-ui.ts:1357 (exportQuick: záloha bez bloku ochrany) · dirigent:spec/151 K3.1 -->
 
+<a id="S8.1.1"></a>
+### S8.1.1 Zapisanego drzewa brakuje lub jest uszkodzone
+
+Gdy drzewa z listy nie ma w przeglądarce albo nie da się go odczytać, aplikacja to mówi i nie otwiera zamiast niego
+pustego drzewa. Tego, co jest zapisane, nic samo nie nadpisuje.
+
+| Okno | Co się stało |
+|---|---|
+| **Brak zapisanego drzewa** | drzewo jest na liście, ale jego danych nie ma w przeglądarce |
+| **Zapisane drzewo jest uszkodzone** | dane są w przeglądarce, ale nie da się ich odczytać jako drzewa; zostają takie, jakie są |
+
+- **Co proponuje okno:** gdy w przeglądarce jest kopia zapasowa, **Pokaż kopie zapasowe**. Bez niej mówi: „W tej
+  przeglądarce nie ma kopii zapasowej drzewa. Drzewo można ponownie zaimportować z wyeksportowanego pliku.”
+- **Przywrócenie kopii zapasowej** najpierw pyta. Kopia zastępuje brakujące lub uszkodzone drzewo, usuwa jego
+  pozostałości i nie da się tego cofnąć. Gdy zapis się nie uda, zostaje to, co było zapisane.
+- **Granice:**
+  - próba zapisu kończy się komunikatem „Nic nie zapisano: zapisanego drzewa brakuje lub jest uszkodzone i nic go nie
+    nadpisze.”;
+  - z takiego drzewa nie powstaje kopia zapasowa i nic nie jest z nim scalane;
+  - nowe drzewo, w którym jeszcze nic nie zapisano, nie jest drzewem brakującym.
+- **Kopia pliku** ([A9.9.5](A9-using-the-app.md#A9.9.5)): gdy brakuje kopii drzewa z otwartego pliku lub jest
+  uszkodzona, wyświetlone zostaje drzewo z pliku. Okno proponuje **Zacznij od nowa z pliku…** (przy uszkodzonej kopii
+  najpierw pyta) i **Pokaż kopie zapasowe**.
+- **Obsługa:** okno samo po otwarciu drzewa; **Pokaż kopie zapasowe**.
+- **Obowiązuje od:** aplikacja 3.44.0
+- **Uratować to, co zostało:** z dużego drzewa, które przeglądarka zapisuje częściami, często da się odczytać przynajmniej
+  część. Okno mówi wtedy „Nadal da się odczytać … z … osób” i proponuje **Zapisz to, co zostało, jako nowe drzewo**. Nowe
+  drzewo nazywa się „<nazwa> – odzyskane” i otwiera się; uszkodzone zostaje, jakie jest, nawet gdy zapis się nie uda.
+  W miejscu utraconego rodzica lub partnera jest w nim „?”. Gdy przepadła podstawa drzewa, zostają tylko osoby i związki bez
+  cytatów źródeł. Zaszyfrowane drzewo wymaga najpierw hasła.
+
+<!-- zdroj: app:195686617, 4a270a045 src/tree-salvage.ts · strings.ts saveRemains, remainsName -->
+<!-- zdroj: app:0840ac65f (uložený strom chybí nebo je poškozený; okno, zálohy, obnovení bez kroku zpět, kopie souboru) -->
+
 <a id="S8.2"></a>
 ## S8.2 Co jest w badaniu i w Archiwum Strom
 
@@ -95,7 +129,7 @@ drzewa przekazuje je wszystkie; badanie zapisuje każdy plik raz, według zawart
     tylko wewnątrz kwadratu portretu ([A12.3](A12-portrait-and-couple-photo.md#A12.3));
   - badanie do 1.34 plików drzewa nie trzyma: portrety, zdjęcia par i załączniki są tylko w aplikacji, a wczytanie
     z badania zostawia je w drzewie ([A12.8](A12-portrait-and-couple-photo.md#A12.8));
-  - tylko na komputerze i tylko z mostem badania.
+  - tylko z mostem badania; oryginały z urządzenia od aplikacji 3.44.0 z badaniem 1.49.0 ([S5.12](S5-phone.md#S5.12)).
 - **Obsługa:** aplikacja: zapis drzewa (**Wyślij**, [S2](S2-edits-from-the-app.md)); **Badanie dla drzewa →
   Wysyłanie oryginałów plików**.
 - **Obowiązuje od:** aplikacja 3.30.0, badanie 1.35.0
@@ -189,7 +223,12 @@ można z archiwum pobrać ponownie, rodzinnych zdjęć i oryginałów nie.
   - drzewo genealogiczne usuwa tylko człowiek przy komputerze, nie agent.
 - **Obsługa:** terminal: `strom pack [--all-images]`, `strom unpack "<plik>"`, `strom trees remove`.
 - **Obowiązuje od:** badanie 1.35.0
+- **Od badania 1.49.0:** paczkę można rozpakować także na komputerze, na którym badanie już kiedyś było, a w międzyczasie
+  pracowano nad nim gdzie indziej. Przed pytaniem `strom unpack` mówi, że paczkę ostatnio zapieczętował inny komputer, kiedy
+  pracowano nad badaniem tutaj i ile zapisów przybyło gdzie indziej. Przejmuje je w postaci, w jakiej przyszło; decyduje
+  tylko człowiek przy komputerze ([R14.1](R14-seal-and-integrity.md#R14.1)).
 
+<!-- zdroj 1.49.0: research:36e684c9 · cs.json ui.unpack.elsewhere, ui.unpack.ask -->
 <!-- zdroj: research:31def74a src/commands/pack.ts (ui.pack.images, ui.pack.family, ui.pack.batches, pack.too-large), src/core/pack.ts (bez ZIP64), src/core/zip.ts ZIP_MAX_FILES=0xffff · src/commands/trees.ts:271-287 (záloha výchozí ano, skeny ano jen se zálohou, rodinné ne, název), ui.remove.images.folder · research:771d8af0 (zmenšené kopie v balíku) · assets/lang/cs.json ui.pack.*, ui.remove.*, ui.error.pack.too-large · ui.pack.batches, ui.unpack.batches (v1.35.0) · trees remove: strom pack --all-images · e6bbfb40 ui.pack.which, ui.remove.backup (1.36.0 jen texty) -->
 
 <a id="S8.7"></a>

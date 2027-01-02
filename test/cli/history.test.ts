@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
@@ -37,6 +38,25 @@ test("strom compact: below the threshold nothing; past it the history packed, lo
   // doctor: how much the history takes
   const doc = (await w.run(["doctor", "--json"])).json.checks.find((c: { name: string }) => c.name === "history");
   assert.equal(doc.status, "ok");
+  w.cleanup();
+});
+
+test("git packing the history by itself (gc --auto after a large write) is nothing wrong: packed another time, strom doctor says nothing of it — nor of what an older strom noted so", opts, async () => {
+  const w = await grown();
+  w.env.STROM_COMPACT_MB = "0";
+  // git's own lock of a gc at work: a live process of this computer
+  fs.writeFileSync(path.join(w.cwd, ".git", "gc.pid"), `${process.pid} ${os.hostname()}`);
+  const r = await w.ok(["compact", "--json"]);
+  assert.deepEqual([r.json.done, r.json.why], [false, "busy"], JSON.stringify(r.json));
+  assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "tidy.log"), "utf8"), /git is packing it by itself/);
+  const history = async () => (await w.run(["doctor", "--json"])).json.checks.find((c: { name: string }) => c.name === "history");
+  assert.equal((await history()).status, "ok");
+  const state = path.join(w.cwd, ".strom", "compact.json");
+  const noted = (error: string) => fs.writeFileSync(state, JSON.stringify({ at: new Date().toISOString(), ok: false, before: 1, error, stage: "gc" }));
+  noted("fatal: gc is already running on machine 'lhota' pid 1 (use --force if not)");
+  assert.equal((await history()).status, "ok");
+  noted("fatal: unable to write new packfile");
+  assert.equal((await history()).status, "warn", "a real one is said");
   w.cleanup();
 });
 

@@ -111,7 +111,21 @@ whole, but only as leads.
   an import or a sync wrote ("I1 BIRT", "BIRT DATE PLAC", "family") and a citation without a line get no `PAGE`. The
   line also stays in `DATA` › `TEXT`. A family tree given back by the app unchanged is no edit of the user and nothing
   is cited twice; a line changed in the app is the user's edit as at any source.
+- **From research 1.49.0:** from a family tree of another program, what stands at the citations is taken over too:
+  - each citation with a note, a transcript or a file is a source of its own at the same fact: the note word for word,
+    the transcript marked "From another family tree, unverified". It is a lead, not a record that was read;
+  - the images and documents the family tree names are not read by themselves. They are taken over only when a person
+    agrees to the listed folders; the agent cannot answer for them. Only images and PDFs by their content are taken,
+    not through a link, from the network or from the tree's own folders. One question has at most 12 folders, the rest
+    comes next time;
+  - what was not found, and where there are several files of the same name, the research lists and does not guess. A
+    new run takes only what is missing.
 
+  **Controls:** terminal: `strom input files I…` (what the family tree names), `--notes` (only notes and transcripts,
+  also at a family tree taken over earlier), `--take` (images and documents after the consent), `--folder "<folder>"`
+  (search by name here too, when the paths lead to another computer).
+
+<!-- zdroj 1.49.0: research:3dcfabf6 src/core/citedfiles.ts (planCited, foldersOf FOLDERS_ASKED 12, lookFor) · strom help input files · assets/lang/cs.json cited.text, ui.intake.cited* · dirigent:spec/214 -->
 <!-- zdroj: research:src/core/import.ts hlavička ("as LEADS", oursByRefn), source kind family-tree form authored :113-117, status lead :294 · research:src/commands/intake.ts --no-import · research:assets/method/intake.md krok 5 · research:94d75934 src/core/import.ts (soubor aplikace Strom → origin user + tree), src/core/model.ts ValueOrigin.tree · 1.32.0: research:ac489205 src/core/import.ts importStromJson (godparent/weddingWitness → EVEN v jazyce výzkumu s roleAt, participants, partnerships[].participants, shareId/shareRole), src/core/roles.ts, src/gedcom/export.ts (porodní bába RELA Present + poznámka), celá poznámka události · research:f8eb2032 Note.whole, makeNote 500, factDetails, partnersAges, childRelation · research:01125661 appNobody, appMarriedName, appUnionFacts, appLooseFamilies · research:CHANGELOG 1.32.0 „Events shared in the Strom app“ · src/core/live.ts BRIDGE_FEATURES event.share · dirigent:prace/1113-vyzkum-085-json, 1113-vyzkum-json-intake-uplny, 1113-vyzkum-json-intake-drobnosti Výsledek · 1.34.0: research:aa0d53d5 src/core/import.ts gedRoleEventLabel (B6) · 1.36.0: research:519951b3 src/gedcom/export.ts stromPage (family-tree: PAGE = locator citace, ne treePointer), citation where (DATA TEXT i vedle PAGE), src/core/sourcefields.ts treePointer · test/cli/origin-ids.test.ts · CHANGELOG.cs.md 1.36.0 -->
 
 <a id="R11.3.1"></a>

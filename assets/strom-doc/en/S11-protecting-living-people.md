@@ -169,7 +169,11 @@ Every output going out offers the same modes in the same order.
 - **From app 3.40.0:** a frame on a picture that names a protected living person does not link to the person in an
   output that protects the living; with **Leave out the living** and for a person outside the cut, the output leaves
   out the frame and the suggested frame entirely.
+- **From app 3.44.0:** the full name of a protected living person is shortened in places, addresses and house names
+  too, and in notes, in an age and in a date written in words. Real dates stay. When the shared file comes back, an
+  unchanged place and text have their original form in the tree again ([A8.5.3](A8-merging-trees.md#A8.5.3)).
 
+<!-- zdroj 3.44.0: app:2d3e948da, be8e97bfc · tester B078 -->
 <!-- zdroj 3.40.0: app:7e1a49d3 src/privacy.ts protectPhotoRegions (regions personId/suggestPersonId; omit a řez vynechá rámeček) · 9b0790db src/output-privacy.ts cutLivingIds, protectForOutput s whole, značka soukromí GEDCOMu · CHANGELOG.cs.md 3.40.0 „Drobné opravy“ -->
 <!-- zdroj 3.39.0: app:c4cc991c src/privacy.ts, src/output-privacy.ts (personNotes jako vlastní poznámky osoby ve všech výstupech; poznámka upozornění jmenuje žijící jako výstup; bez poznámek i poznámky seznamů) · src/gift-alerts.ts · dirigent:spec/189 K1.6 -->
 <!-- zdroj: app:61f9b492 src/privacy.ts PRIVACY_ORDER, privacyModeLabel, stripDetails, stripPartnershipDetails, applyLivingPrivacy (merges, house name, keepDeceasedSources) · fe52bfb2 applyOutputPrivacy (keepDeceasedSources: true všude) · src/ui/privacy-block.ts privacyBlockHtml, privacyDescText · strings.ts privacy.label, modeFull, modeInitials, modeMinimal, modeAnonymous, short, desc.*, deceasedStay, livingPerson · app:24f94c3e nápověda bloku a řádku Nastavení → S11 · dirigent:spec/151 K1.2, K1.4, Mimo rozsah (vyprávění) -->

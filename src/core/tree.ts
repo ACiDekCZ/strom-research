@@ -17,12 +17,12 @@ import { refusedWrite } from "./transcriptguard.ts";
 import { refusedHanded } from "./handover.ts";
 import { takesAway, type AddOnly } from "./addonly.ts";
 import { folderStamp, readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
-import { acquireLock, sleepSync, withLock } from "./lock.ts";
+import { acquireLock, sleepSync } from "./lock.ts";
 import { idOrder } from "./idorder.ts";
 
 /** How long a writer waits for the tree while another one works (a long intake, a batch). */
 const LOCK_WAIT_MS = 120_000;
-import { RECORD_TYPES, ALL_PREFIXES, SCHEMA_VERSION, type AnyRecord, type AppClient, type RecordType, type TreeConfig } from "./model.ts";
+import { RECORD_TYPES, ALL_PREFIXES, SCHEMA_VERSION, type AnyRecord, type AppClient, type Family, type RecordType, type TreeConfig } from "./model.ts";
 import { factMarksAfter, settledRecord, validateRecord } from "./validate.ts";
 import { imageRecordsOf } from "./mediaindex.ts";
 import { NeedsConsentError, StromError, UsageError } from "./errors.ts";
@@ -35,6 +35,9 @@ import { lastBackup } from "./backup.ts";
 import { diskVersion } from "./self.ts";
 import { compareVersions } from "./semver.ts";
 import { ofFolder } from "./remembered.ts";
+import { isResearch, keepOwnFolders, writeInto } from "./inside.ts";
+import { addAll } from "./longlists.ts";
+import { beginUnfinished, heldError, noteUnfinished, takeBack, unfinishedFile, type Held } from "./unfinished.ts";
 
 export const TREE_FILE = "strom.json";
 /** The code of a write refused because the research is sealed on another computer (CLI, the bridge: 409). */
@@ -42,7 +45,7 @@ export const SEAL_FOREIGN = "seal.foreign";
 
 // between releases the candidate being made (a bridge run from the sources says what it is: the Strom app goes by it);
 // at a release the release's own (package.json)
-export const VERSION = "1.48.0";
+export const VERSION = "1.49.0";
 
 /** .strom/cut-write.json: the files of a write under way, each with its content and the hash of what it was before (none: not there). */
 interface CutWrite {
@@ -86,6 +89,11 @@ export interface Op {
   sig: string;
   /** seal.unite: the fingerprints of the other keys of this computer whose operations until then were checked and taken. */
   keys?: string[];
+  /**
+   * seal.adopt: the print of every operation of other computers as the person took them over (core/integrity.ts
+   * takenPrint). None: taken over by a strom before 1.49. Optional — an older strom reads it as any field it signs over.
+   */
+  taken?: string;
 }
 
 const GITIGNORE = `# Strom Research — local state and large files are not versioned
@@ -114,7 +122,7 @@ export interface KnownTree {
 }
 
 /** All trees Strom knows about: folders in the trees dir plus remembered ones. */
-export function knownTreesIn(treesDir: string | undefined, extra: readonly string[] = []): KnownTree[] {
+export function knownTreesIn(treesDir: string | undefined, extra: readonly string[] = [], unread?: (root: string, error: unknown) => void): KnownTree[] {
   const roots = new Set<string>();
   if (treesDir && fs.existsSync(treesDir))
     for (const name of fs.readdirSync(treesDir)) {
@@ -124,7 +132,13 @@ export function knownTreesIn(treesDir: string | undefined, extra: readonly strin
   for (const e of extra) if (isTreeDir(e)) roots.add(e);
   const out: KnownTree[] = [];
   for (const root of [...roots].sort()) {
-    const cfg = readJsonIfExists<TreeConfig>(path.join(root, TREE_FILE));
+    let cfg: TreeConfig | undefined;
+    try {
+      cfg = readJsonIfExists<TreeConfig>(path.join(root, TREE_FILE));
+    } catch (e) {
+      if (!unread) throw e;
+      unread(root, e);
+    }
     if (cfg) out.push({ name: cfg.name, root, lang: cfg.lang, id: cfg.id, ...(cfg.mode === "archive" ? { mode: "archive" as const } : {}) });
   }
   return out;
@@ -313,6 +327,12 @@ export class Tree {
   /** Bumped on every write; lets derived indexes know they are stale. */
   version = 0;
   /**
+   * The families added one after another with nothing else changed between them: the first raised the version from
+   * `from`, each next by one. What is built of every family (core/people.ts relatives) takes them in, never built anew
+   * for each — a large tree sent brings nine thousand.
+   */
+  addedFamilies: { from: number; list: Family[] } | undefined = undefined;
+  /**
    * Bumped whenever this process forgets what it read (the lock taken, a rollback, a savepoint put back): what is derived
    * from the files (core/shaindex.ts) is checked against them again.
    */
@@ -323,6 +343,7 @@ export class Tree {
     this.root = root;
     this.config = config;
     this.env = env;
+    isResearch(root);
   }
 
   static open(root: string, env: Env): Tree {
@@ -404,19 +425,87 @@ export class Tree {
         return fn();
       } finally {
         this.lockDepth--;
+        if (this.lockDepth === 1 && this.kept && !this.begun) this.letGo();
       }
     }
-    return withLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000, ...(opts.yields ? { yields: true } : {}) }, () => {
-      this.lockDepth = 1;
-      try {
-        this.finishCut();
-        this.fresh();
-        return fn();
-      } finally {
-        this.lockDepth = 0;
-        this.flushCounters();
-      }
-    });
+    keepOwnFolders(this.root);
+    const release = acquireLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000, ...(opts.yields ? { yields: true } : {}) });
+    this.lockDepth = 1;
+    try {
+      this.finishCut();
+      this.takeBackCut();
+      this.fresh();
+      return fn();
+    } finally {
+      this.kept = release;
+      if (!this.begun) this.letGo();
+    }
+  }
+
+  /** The tree's lock a write begun here holds on to after the part it locked for (begin), until it is saved or taken back. */
+  private kept: (() => void) | undefined;
+  /** The write begun here (begin): what was not saved before it. */
+  private begun: { dirty: ReadonlySet<string> } | undefined;
+
+  /**
+   * A large write begins (strom sync --apply: thousands of records before one commit): noted in .strom before its first
+   * record, until it is saved (settle) or taken back (rollback) — the tree is this strom's all the while. Ended by force
+   * on the way, whoever takes the tree next puts back what it wrote (core/unfinished.ts). `file`: what it writes, as said
+   * to the person. Inside withTreeLock.
+   */
+  begin(file: string, dirty: readonly git.Change[]): void {
+    if (this.dryRun || this.begun) return;
+    if (this.lockDepth === 0) throw new StromError("internal: begin() outside withTreeLock()");
+    // one that ended before it waits still, with no way to put it back now: written over, its note would be lost and its people twice here
+    if (this.cutHeld && fs.existsSync(unfinishedFile(this.root))) throw heldError(this.cutHeld.why);
+    beginUnfinished(this.root, file);
+    this.begun = { dirty: new Set(dirty.map((c) => c.path)) };
+    // its operations in logs of its own: what was written before it stays when it is taken back
+    this.opsNow.clear();
+  }
+
+  /** A file the write begun keeps beside the records (the document in inputs/), named before it is written: what it is to hold. */
+  keeps(file: string, text: string): void {
+    if (this.begun) noteUnfinished(this.root, { file: this.relative(file), sha: sha256(text) });
+  }
+
+  /** Every record of the write begun is written: only its commit is to come. */
+  writtenWhole(): void {
+    if (this.begun) noteUnfinished(this.root, { whole: true });
+  }
+
+  /** The write begun here is over, however it ended: its note gone, the lock it held let go. */
+  letGo(): void {
+    if (this.begun) removeRetrying(unfinishedFile(this.root));
+    this.begun = undefined;
+    const release = this.kept;
+    if (!release || this.lockDepth > 1) return;
+    this.kept = undefined;
+    this.lockDepth = 0;
+    try {
+      this.flushCounters();
+    } finally {
+      release();
+    }
+  }
+
+  /** A write ended on the way this command could not take back (its note's time then), and why. */
+  private cutHeld: { at: number; why: Held } | undefined;
+
+  /** What a write ended on the way left is put back before anything is read or written (begin) — the same way a cut one is brought to its end. */
+  private takeBackCut(): void {
+    if (this.dryRun) return;
+    const note = fs.statSync(unfinishedFile(this.root), { throwIfNoEntry: false });
+    if (!note) return void (this.cutHeld = undefined);
+    // (a command that locks by parts: what it could not take back at its first lock is not looked at again at each)
+    if (this.cutHeld?.at === note.mtimeMs) return;
+    const key = this.key;
+    if (!key) return; // another computer's seal: the person adopts it first
+    const was = takeBack(this.root, key);
+    this.cutHeld = was && "why" in was ? { at: note.mtimeMs, why: was } : undefined;
+    if (!was || !("back" in was) || !was.back) return;
+    for (const k of Object.keys(this.config)) delete (this.config as unknown as Record<string, unknown>)[k];
+    Object.assign(this.config, readJson<TreeConfig>(path.join(this.root, TREE_FILE)));
   }
 
   /**
@@ -432,10 +521,12 @@ export class Tree {
 
   async holdTreeLock<T>(fn: () => Promise<T>): Promise<T> {
     if (this.lockDepth > 0) return fn();
+    keepOwnFolders(this.root);
     const take = () => acquireLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000 });
     const enter = () => {
       this.lockDepth = 1;
       this.finishCut();
+      this.takeBackCut();
       this.fresh();
     };
     let release = take();
@@ -563,7 +654,10 @@ export class Tree {
     // the content before the line of a batch at work (savepoint): what its failure puts back
     if (this.lineUndo && !this.lineUndo.has(file)) this.lineUndo.set(file, contentBefore(file));
     if (this.undo.has(file)) return;
-    this.undo.set(file, contentBefore(file));
+    const was = contentBefore(file);
+    // not in the history as it was: only the note of the write can say it
+    if (this.begun?.dirty.has(this.relative(file))) noteUnfinished(this.root, { was: this.relative(file), content: was && was.toString("utf8") });
+    this.undo.set(file, was);
   }
 
   /** What changed since the savepoint at work: the content of each file before it. */
@@ -593,7 +687,7 @@ export class Tree {
   restore(sp: Savepoint): void {
     for (const [file, content] of this.lineUndo ?? []) {
       if (content === null) fs.rmSync(file, { force: true });
-      else fs.writeFileSync(file, content);
+      else writeInto(file, content);
     }
     this.lineUndo = undefined;
     if (sp.cache && sp.single) {
@@ -663,7 +757,8 @@ export class Tree {
     // not be is thrown once the others are back
     let failed: unknown;
     this.countersSettled();
-    for (const [file, content] of this.undo) {
+    // (the last first: a log is there until what it says is back — ended by force here, the next strom goes on by it)
+    for (const [file, content] of [...this.undo].reverse()) {
       try {
         if (content === null) removeRetrying(file);
         // a file the command never got to change (found on Windows: _counters.json held by another program, its write
@@ -672,7 +767,7 @@ export class Tree {
         // renamed into place like every write: a folder's stamp (core/mediaindex.ts) sees the change
         else {
           const tmp = `${file}.${process.pid}.undo.tmp`;
-          fs.writeFileSync(tmp, content);
+          writeInto(tmp, content);
           try {
             renameRetrying(tmp, file);
           } catch (e) {
@@ -703,6 +798,9 @@ export class Tree {
     this.committedTo = 0;
     this.version++;
     this.epoch++;
+    // (what could not be put back waits with the note: the next strom at the tree tries it)
+    if (failed) this.begun = undefined;
+    this.letGo();
     if (failed) throw failed;
     return restored;
   }
@@ -726,6 +824,7 @@ export class Tree {
   /** Forget the undo log once the changes are committed. */
   settle(): void {
     this.undo.clear();
+    this.letGo();
   }
 
   /**
@@ -734,13 +833,18 @@ export class Tree {
    * What lies outside its pathspec, or what git ignores there, stays to be taken back.
    */
   private settleCommitted(pathspec: string[]): void {
-    const specs = pathspec.map((p) => p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, ""));
-    const held = (rel: string) => specs.some((p) => p === "." || p === "" || rel === p || rel.startsWith(`${p}/`));
+    const specs = new Set(pathspec.map((p) => p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "")));
+    const all = specs.has(".") || specs.has("");
+    // itself, or a folder it lies in (looked up, never each of the pathspec for each file: a large tree names tens of thousands)
+    const held = (rel: string) => {
+      if (all || specs.has(rel)) return true;
+      for (let i = rel.indexOf("/"); i >= 0; i = rel.indexOf("/", i + 1)) if (specs.has(rel.slice(0, i))) return true;
+      return false;
+    };
     const files = [...new Set([...this.undo.keys(), ...(this.lineUndo?.keys() ?? [])])].filter((f) => held(this.relative(f)));
     if (!files.length) return;
     // a file there named itself (not by its folder) was taken by git add, which refuses one git ignores: only the rest is asked about
-    const named = new Set(specs);
-    const ignored = git.ignoredOf(this.root, files.filter((f) => !named.has(this.relative(f)) || !fs.existsSync(f)).map((f) => this.relative(f)));
+    const ignored = git.ignoredOf(this.root, files.filter((f) => !specs.has(this.relative(f)) || !fs.existsSync(f)).map((f) => this.relative(f)));
     for (const f of files) {
       if (ignored.has(this.relative(f))) continue;
       this.undo.delete(f);
@@ -1022,6 +1126,7 @@ export class Tree {
     const when = at.slice(11).replace(/[-:.]/g, "");
     const file = path.join(this.dataDir, "ops", month, at.slice(8, 10), `${name}.${when}-${crypto.randomBytes(3).toString("hex")}.jsonl`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
+    if (this.begun) noteUnfinished(this.root, { log: this.relative(file) });
     this.opsNow.set(name, file);
     return file;
   }
@@ -1235,6 +1340,11 @@ export class Tree {
       this.remember(file);
       writeFileAtomic(file, content);
     }
+    if (record.type === "family" && this.cache.has("family") && !this.cache.get("family")!.has(record.id)) {
+      const run = this.addedFamilies;
+      if (run && run.from + run.list.length === this.version) run.list.push(record as Family);
+      else this.addedFamilies = { from: this.version, list: [record as Family] };
+    }
     this.version++;
     this.collected?.records.set(record.id, record);
     this.single.set(record.id, record);
@@ -1360,6 +1470,11 @@ export class Tree {
    * its version: another filter, another name.
    */
   opsKept(name: string, keep: (op: Op) => boolean): Op[] {
+    return this.opsPicked(name, (log) => log.filter(keep));
+  }
+
+  /** opsKept where one operation alone does not tell (a run of many in its log): `pick` takes a whole log's, in its order. */
+  opsPicked(name: string, pick: (log: Op[]) => Op[]): Op[] {
     const file = path.join(this.root, ".strom", "cache", `ops-${name}.json`);
     let stored: Record<string, { size: number; mtimeNs: string; ops: Op[] }> = {};
     try {
@@ -1381,7 +1496,7 @@ export class Tree {
       // a log of a closed day looked at already: as it was then
       if (day && before && was?.day === day && was.size === before.size && was.mtimeNs === before.mtimeNs && Array.isArray(before.ops)) {
         logs[rel] = before;
-        out.push(...before.ops);
+        addAll(out, before.ops);
         continue;
       }
       opsLooked.count++;
@@ -1396,11 +1511,11 @@ export class Tree {
       if (held && held.size === Number(st.size) && held.mtimeNs === String(st.mtimeNs) && Array.isArray(held.ops)) {
         logs[rel] = held;
         if (day) seen.set(rel, { day, size: held.size, mtimeNs: held.mtimeNs });
-        out.push(...held.ops);
+        addAll(out, held.ops);
         continue;
       }
-      const ops = opsOfFile(f).filter(keep);
-      out.push(...ops);
+      const ops = pick(opsOfFile(f));
+      addAll(out, ops);
       changed = true;
       // kept only as read whole (opsOfFile keeps it only when it did not change while it was read)
       const after = opsRead.get(f);

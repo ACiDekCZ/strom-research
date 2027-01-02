@@ -16,6 +16,7 @@ import { deviceAppFiles, deviceAppRoot, deviceAppSource, deviceAppState, DEVICE_
 import { appVersionOf } from "../../src/core/live.ts";
 import { Settings } from "../../src/core/config.ts";
 import { APP_DEVICE_MODE, APP_DEVICE_MODE_BETA, deviceAppServable, STROM_APP_BETA_URL, STROM_APP_URL } from "../../src/core/stromapp.ts";
+import { VERSION } from "../../src/core/tree.ts";
 import { servable } from "../../src/core/device-gateway.ts";
 
 const T0 = Date.parse("2026-11-24T10:00:00.000Z");
@@ -159,6 +160,8 @@ test("downloaded into <shared>/device-app/<version>/: the index, the manifest an
     // nothing outside the app's path asked at all
     const asked = s.requests.map((r) => r.path);
     for (const p of asked) assert.ok(p.startsWith("/run/"), p);
+    // who asks: strom and its version, nothing of the computer or the person
+    for (const r of s.requests) assert.equal(r.headers["user-agent"], `strom-research/${VERSION}`);
     assert.ok(!asked.includes("/run/icons/icon.gif"));
     assert.deepEqual(fs.readdirSync(path.join(w.dir, "shared", "device-app")), ["3.40.0"], "no temporary folder left");
 

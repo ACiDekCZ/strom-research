@@ -11,6 +11,7 @@ import path from "node:path";
 import { acquireLock } from "./lock.ts";
 import { viaChecked } from "./devicevia.ts";
 import type { AppClient } from "./model.ts";
+import { writeInto } from "./inside.ts";
 
 /** A run's worker as the app is told it and sends it back (strom run: run-<pid>-<base36>). */
 export const RUN_ID = /^run-[A-Za-z0-9._-]{1,36}$/;
@@ -88,7 +89,7 @@ function writeWhole(file: string, data: unknown): boolean {
   const aside = `${file}.${process.pid}.tmp`;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(aside, JSON.stringify(data));
+    writeInto(aside, JSON.stringify(data));
     fs.renameSync(aside, file);
     return true;
   } catch {
@@ -205,8 +206,8 @@ export function clearRunFiles(root: string, id: string): void {
 /** Why a run ended, from strom run's stop code (and whether it was asked to stop). */
 export function runEndOf(stop: string, asked: boolean): RunEnd {
   if (asked || stop === "user") return "stopped";
-  // nothing to do until a time (asleep: the subscription's window; web: a site whose pages are used up here) is a run done
-  if (["done", "empty", "tasks", "sessions", "asleep", "web"].includes(stop)) return "done";
+  // nothing to do until a time (asleep: the subscription's window; web: a site whose pages are used up here; later: images tried again then) is a run done
+  if (["done", "empty", "tasks", "sessions", "asleep", "web", "later"].includes(stop)) return "done";
   if (stop === "limit") return "limit";
   if (stop === "gate" || stop === "gate.cap" || stop === "gate.declined") return "gate";
   if (stop === "time") return "time";

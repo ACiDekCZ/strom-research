@@ -17,13 +17,14 @@ import { UsageError } from "./errors.ts";
 import { now, type Tree } from "./tree.ts";
 import { crop, fileToShown, grid, resize, rotate, shownBoxToFile, shownToFile, stretch, toGrey, turnsAcross, upright, type RawImage } from "../image/image.ts";
 import { decodeImage, encodeImage, exifOrientation, exifOrientationOf, formatOf, ImageFormatError, imageSize } from "../image/index.ts";
-import { readableFile } from "./readable.ts";
+import { kindOfPicture, readableFile, readableSize } from "./readable.ts";
 import { ofFolder } from "./remembered.ts";
 import { knownOrient, rememberOrient } from "./orients.ts";
 import { findImage, mediaMime } from "./media.ts";
-import type { Media, Region } from "./model.ts";
+import type { Input, Media, Region } from "./model.ts";
 import { IMAGE_MAX, VIEW_MIN } from "../agents/images.ts";
 import { isWorkerId } from "./workers.ts";
+import { appendInto, writeInto } from "./inside.ts";
 
 /**
  * Longest side of a view by default: what every vision model takes in without shrinking it again. A view made for
@@ -76,6 +77,8 @@ export interface View {
    * upright; a place kept of it (a clip) is kept as the picture lies in its file (image.ts shownToFile).
    */
   orient?: number;
+  /** Of a document of several pages (a PDF, a TIFF): the page shown, of how many. */
+  pages?: { page: number; of: number };
 }
 
 export function parseCrop(spec: string, w: number, h: number): { x: number; y: number; w: number; h: number } {
@@ -226,7 +229,7 @@ export function freshViews(files: string[]): void {
 export function makeView(tree: Tree, source: string, key: string, spec: ViewSpec, meta: ViewMeta = {}): View {
   const { view, record } = drawView(tree, source, key, spec, meta);
   try {
-    fs.appendFileSync(path.join(path.dirname(view.file), "views.jsonl"), JSON.stringify(record) + "\n");
+    appendInto(path.join(path.dirname(view.file), "views.jsonl"), JSON.stringify(record) + "\n");
   } catch {
     // the record is no reason to fail the view
   }
@@ -249,12 +252,12 @@ function drawView(tree: Tree, source: string, key: string, spec: ViewSpec, meta:
       hint: again ? `fetch it again from the archive (checked: the same scan): ${again} — or the shared folder moved: strom config where` : "the shared folder may have moved: strom config where",
     });
   }
-  // a photo in HEIC, a page of a PDF: the JPEG made of it for reading (the original stays as it is)
+  // a photo in HEIC, a page of a PDF, a WebP, TIFF, GIF or BMP: the JPEG made of it for reading (the original stays as it is)
   const original = new Uint8Array(fs.readFileSync(source));
   const kind = formatOf(original);
-  // anything but a JPEG or PNG (a HEIC photo, a PDF, no picture at all) and every page past the first: readableFile
+  // anything but a JPEG or PNG (or no picture at all) and every page past the first: readableFile
   // converts it, or says in the person's language why it cannot be read (read.type, read.page …)
-  const readable = (kind !== "jpeg" && kind !== "png") || (spec.page && spec.page !== 1) ? readableFile(tree.root, source, { env: tree.env, ...(spec.page ? { page: spec.page } : {}) }) : undefined;
+  const readable = (kind !== "jpeg" && kind !== "png") || (spec.page && spec.page !== 1) ? readableFile(tree.root, source, { env: tree.env, name: nameOfKey(tree, key, source), ...(spec.page ? { page: spec.page } : {}) }) : undefined;
   const bytes = readable && readable.file !== source ? new Uint8Array(fs.readFileSync(readable.file)) : original;
   const size = imageSize(bytes);
   if (!size) {
@@ -317,7 +320,7 @@ function drawView(tree: Tree, source: string, key: string, spec: ViewSpec, meta:
     if (spec.grid) img = grid(img);
     dims = { width: img.width, height: img.height };
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, encodeImage(img, spec.png ? "png" : "jpeg"));
+    writeInto(file, encodeImage(img, spec.png ? "png" : "jpeg"));
   } else if (spec.rotate === 90 || spec.rotate === 270) dims = { width: outH, height: outW };
   // Which images were looked at, and by whom (session costs, "who read this"); how big, what kind, for whom (the
   // reading of scans measured: core/metrics.ts)
@@ -346,7 +349,31 @@ function drawView(tree: Tree, source: string, key: string, spec: ViewSpec, meta:
     ...(orient ? { orient } : {}),
     ...(spec.page && spec.page !== 1 ? { page: spec.page } : {}),
   };
-  return { view: { file, ...dims, scale, original: { width: W, height: H }, region, cached, ...(lifted !== undefined ? { lifted } : {}), ...(orient ? { orient } : {}) }, record };
+  return { view: { file, ...dims, scale, original: { width: W, height: H }, region, cached, ...(lifted !== undefined ? { lifted } : {}), ...(orient ? { orient } : {}), ...(readable && readable.pages > 1 ? { pages: { page: spec.page ?? 1, of: readable.pages } } : {}) }, record };
+}
+
+/** An image as an error names it to who asked: its ID with the name it came under, never the shared store's hash. */
+function nameOfKey(tree: Tree, key: string, source: string): string {
+  const rec = /^[MI]\d+$/.test(key) ? tree.get<Media | Input>(key) : undefined;
+  if (!rec) return path.basename(source);
+  const named = rec.type === "input" ? rec.name : rec.from ? path.basename(rec.from) : undefined;
+  return named ? `${key} (${named})` : key;
+}
+
+/**
+ * The size of a registered image as its views show it (upright): the one its record says, else — a HEIC photo, a PDF's
+ * first page, a WebP, TIFF, GIF or BMP, whose record says none — that of the JPEG made of it for reading. Undefined when
+ * neither tells (a file not here, one that cannot be converted: its view says why).
+ */
+export function shownMediaSize(tree: Tree, shared: string | undefined, m: Media): { width: number; height: number } | undefined {
+  if (m.width && m.height) return turnsAcross(mediaOrient(shared, m)) ? { width: m.height, height: m.width } : { width: m.width, height: m.height };
+  if (!shared || !m.file) return undefined;
+  return readableSize(tree.root, path.join(shared, m.file), { env: tree.env });
+}
+
+/** The size of a HEIC, PDF, WebP, TIFF, GIF or BMP (a page of it) as its views show it: that of the JPEG made of it. Undefined of any other file. */
+export function convertedSize(tree: Tree, file: string, page?: number): { width: number; height: number } | undefined {
+  return ["heic", "pdf", "webp", "tiff", "gif", "bmp"].includes(kindOfPicture(file)) ? readableSize(tree.root, file, { env: tree.env, ...(page ? { page } : {}) }) : undefined;
 }
 
 /** What a view shows: "1000×1568 px · part 0,0 1200×2000 px of 2400×2000 · 78 %". */
@@ -386,7 +413,8 @@ export function describeView(v: View, display: (p: string) => string, fetchPart?
 
 /** The EXIF orientation a registered image is shown turned by (2–8), when its file is here; none for 1 or no file. */
 export function mediaOrient(shared: string | undefined, m: Media | undefined): number | undefined {
-  if (!shared || !m || !/^image\/jpeg$/.test(mediaMime(m, shared))) return undefined;
+  // by its content (exifOrientation reads a JPEG's alone): a JPEG saved under another picture's name is turned too
+  if (!shared || !m || !/^image\//.test(mediaMime(m, shared))) return undefined;
   // remembered by its content: its file opened once (core/orients.ts)
   const known = m.sha ? knownOrient(shared, m.sha) : undefined;
   if (known !== undefined) return known !== 1 ? known : undefined;

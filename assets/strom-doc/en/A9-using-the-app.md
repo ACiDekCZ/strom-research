@@ -251,7 +251,15 @@ An action that takes longer shows its progress in a notice: what is happening ri
     research before closing – the result is not known.** with **Find out**.
 - **Controls:** app: **Cancel**, **Continue in the background**, **Find out**, **Try again** in the notice.
 - **Since:** app 3.30.0
+- **From app 3.44.0 (research 1.49.0), handing over a large tree:**
+  - the research takes minutes to write a large tree. The window says so and can be closed; the work goes on. After the page
+    is loaded again, the app asks the research by itself how the handover ended;
+  - when the research stops responding while it takes the tree over, the app says it is not known yet whether the research has
+    it, and that the handover goes on by itself once the research runs;
+  - after a failed handover the tree in the app is unchanged and not connected to a research. **Start research** hands it
+    over again to the same research, which stayed empty. An empty research never replaces a tree with people.
 
+<!-- zdroj 3.44.0: app:cefbec85b, 3d64b578d, 3a6569cb6 · strings.ts adoptLongNote, adoptBackground · research:5717a36b, b07ed641, e2cd4d24 -->
 <!-- zdroj: app:2d01dffd, 3f841191, 1473151c, d2bdabac src/ui/toast.ts showProgressToast (ELAPSED_FROM_MS 10 s, TAKING_LONG_MIN_MS 20 s a 2× usualMs, SUMMARY_MS 4000, cancel jen kde jde) · src/ui/busy.ts BUSY_LONG_TOAST_MS 3000 · src/ui/adopt-progress.ts, research-adopt-ui.ts (kroky adoptBackup, adoptGedcom, adoptTaking, loadingTree; adoptBackground) · src/ui/tree-edit-lock.ts (load, adopt, switch; editsWaitLoad, editsWaitAdopt, editsWaitSwitch) · src/ui/busy-leave.ts (beforeunload při send, adopt, load; strom.busy.pending → unknownAfterLeave + findOut) · strings.ts busy.* · app:docs/ZADANI_DEV_tlacitka-cekani.md §2 · fáze 2–4: app:79a05311 src/ui/tree-switch-busy.ts (TREE_SWITCH_SEND_MS 15 s, beforeSwitchSend, switchNotSent, retry) · src/ui/book-ui.ts (nové okno book-window.ts preparingBook, chapterK, showProgressToast) · src/ui/split-ui.ts, split-families-ui.ts creatingTreeK · src/ui/encryption-ui.ts encryptingK · db6f48cd src/ui/in-parts.ts, import-export.ts (GED po částech, počet osob) · de144a3e jeden pruh .bar + .prog „k z n“ (dávka, snímky k úkolu, čtení dokumentu, obrazy pramenů, dohledání míst) · ZADANI_DEV §2.3, §2.6, §2.8, §3.4, §8 -->
 
 <a id="A9.7.2"></a>
@@ -487,8 +495,8 @@ The app in a gift ([A7.9](A7-book-pages-and-export.md#A7.9)) always opens in vie
   in the mode), under them **Changes stay in this browser only.**
 - **Edit** (in the bar, in the bubble and in the notice) has at a file the tip **Changes stay in this browser only.**
   It saves the tree into this browser as a new tree without view mode and turns editing on (**Editing on. Changes
-  stay in this browser only.**). When a tree from the same file already is in the browser, the dialog **Tree already
-  exists** asks.
+  stay in this browser only.**). When a tree from the same file already is in the browser, the window of the
+  saved copy asks ([A9.9.5](#A9.9.5)).
 - The state bubble (on a phone the sheet) offers at a file also **Save in this browser**: the tree is saved and view
   mode stays with it until the recipient turns it off. The saved tree opens next time in its own state. **Go to
   stromapp.info ↗** opens the app on the web.
@@ -519,8 +527,8 @@ The app in a gift ([A7.9](A7-book-pages-and-export.md#A7.9)) always opens in vie
   - the option **Open in view mode** is on each time the dialog opens. A quick save does not have it and its file opens
     in view mode;
   - the option off: the file opens ready for editing. The tree is saved into the browser at once and a short message
-    says that changes stay only there. When a tree from the same file already is in the browser, the dialog asks as
-    before;
+    says that changes stay only there. When a tree from the same file already is in the browser, the window of the
+    saved copy asks ([A9.9.5](#A9.9.5));
   - the way to stromapp.info is in the bubble of view mode and in **About**. Only a file from a newer version of the
     app has a bar;
   - files saved by an older app do not change.
@@ -579,6 +587,42 @@ window of the former welcome, an introduction: what the tree offers and where to
 - **Since:** app 3.40.0
 
 <!-- zdroj: app:06caefdd src/browse-start.ts (model: seznamy, mapa jen s místy, časová osa s roky, domy s domem s číslem, vějíř, přehled; viděno podle exportId, jinak adresy, localStorage, jinak sessionStorage, odmítnuto obojí = pokaždé; tourHashScope), src/ui/browse-start-ui.ts (okno uvítání, Prohlížet hlavní, Doplnit, co vím jen s podpisem nebo vzkazem, Zavřít při znovuotevření, nápověda, coverHome jen na file:), src/ui/share-ui.ts (odpověď, novější verze, existující strom beze změny) · app:679f9aac (⋯ Úvod / Úvod a vzkaz jen v režimu prohlížení, v souboru první řádek, ve vlastní aplikaci pod přepínačem; Více, bublina oka, list stavu; Zavřít a ×, fokus zpět; telefon ≤ 640 celá obrazovka, vzkaz 4 řádky, Zpět zavře; na šířku dva sloupce; 44 px) · test browse-start.test.ts, browse-intro-menu.test.ts · strings.ts browseStart.* (secLook, secRead, secCan, show, personTitle, searchTitle, mediaTitle, familyTitle, help, fullMessage, menuIntro, menuIntroMsg, coverHome), share.welcomeBrowse, welcomeEdit · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_uvod-obdarovaneho.md) -->
+
+<a id="A9.9.5"></a>
+### A9.9.5 A file opened again: the saved copy
+
+Edits in a gift and in an HTML file are saved to a copy of the tree in the browser; the file itself does not change. When
+the same file is opened again, the window **This tree is already saved in the browser** asks which tree to continue with.
+
+- **When the window shows:** after opening a file whose tree is already saved in this browser, and after **Edit** in it.
+  A file with a reply to one's own shared tree offers a merge instead.
+
+| Choice | What it does | The saved copy |
+|---|---|---|
+| **Continue in the saved copy** (main) | opens the tree with all edits | work goes on in it |
+| **View the tree from the file** | shows the tree as it was sent, read-only | unchanged |
+| **Start again from the file…** | replaces the copy with the tree from the file and opens it | a backup of it is saved first |
+
+- **Limits:**
+  - the sentence “The copy was edited …” with the date is in the window only when the copy has something the replacement
+    would lose: a different fact, source, photo, file, list or saved view. When the time of the edit is not known, the
+    window says “The copy differs from the file.”;
+  - an edit taken back, mere viewing, the results of the tree check and the same photos stored in another way do not
+    count. What cannot be compared (a locked copy that was edited at some time) the app rather takes as changed;
+  - **Start again from the file…** first asks when the copy has changed (**Replace the copy**); an unchanged one it
+    replaces at once. The backup **Before import** is made in both cases, even with automatic backups off: **Manage
+    trees**, the menu of the tree, **Backups** ([S6.5](S6-tree-from-another-program.md#S6.5));
+  - an encrypted copy is unlocked first, before it is opened or replaced;
+  - until the copy is read, the file stays read-only. When it cannot be read, the file stays shown;
+  - Esc and × close the window; the file stays open for viewing and the copy does not change.
+- **Example:** Marie Vlková got a gift with a family tree and added a date in it. When the file is opened next time, the
+  window says “The copy was edited …”; **Continue in the saved copy** opens the tree with the added date.
+- **Controls:** only in a file: the window by itself after opening, or **Edit**.
+- **Since:** app 3.44.0. Up to app 3.43.0 the window was called **Tree already exists**, its choices **View stored
+  version**, **View embedded version** and **Update storage**, and it could report a change even when nothing was edited.
+  A file saved by an older app keeps the earlier window.
+
+<!-- zdroj: app:4078d9b71 src/stored-copy.ts sameStoredCopy, KEPT_BY_THE_APP, comparable · src/data.ts storedCopyChanged, importFromViewMode update (createSnapshot pre-import vždy), getExistingTreeFromExport · src/ui/app-mode.ts showExistingExportDialog, viewStoredVersion, viewEmbeddedVersion, updateStoredVersion, stayWithFile, initViewMode (ne u odpovědi) · app:3cf058f88 src/data.ts switchToStoredVersion, isLeavingFile · index.html #existing-export-modal · strings.ts viewMode.existingTitle, existingMessage, viewStored, viewEmbedded, startAgain, copyEdited, copyDiffers, startAgainConfirm, startAgainOk · dirigent:prace/1230-app-darek-ulozena-kopie -->
 
 <a id="A9.10"></a>
 ## A9.10 Search of the tree
@@ -653,7 +697,11 @@ what it found under the field in groups by type. It searches people by name as b
 - **Controls:** the field **Search the tree…** in the bar; the keys / and Ctrl+F ([A9.8](#A9.8)); arrows and Enter in
   the list. On a phone **Cancel** closes the search.
 - **Since:** app 3.36.0
+- **From app 3.44.0:** people are shown at once while typing. The other finds, houses and the research included, come under
+  them after a short pause in typing; another letter stops them. Rows already in the list do not move. Houses are also
+  searched by a query shorter than three characters ("no. 9").
 
+<!-- zdroj 3.44.0: app:4a35bce5c, 46be8629b -->
 <!-- zdroj: app:cc8fc500 src/fulltext/fulltext-index.ts (hlavička: pole osob, poznámek, svazků; FT_TYPES pořadí; kopie nese ochranu; dávky 1000/500 isPhoneBar) · src/fulltext/fulltext-query.ts parseQuery, ftQueryReady (FT_MIN_WORD 3, fráze, číslo) · src/fulltext/fulltext-fold.ts foldText (ß, ł, đ, ø, æ, œ) · src/fulltext/fulltext-search.ts matchFtDoc (byNumber), sortScored (číslo, titleScore, collator) · src/fulltext/fulltext-snippet.ts FT_SNIPPET_MAX 120 · src/fulltext/fulltext-choice.ts (paměť volby typů, kdy končí) · src/person-picker.ts renderFt (osoby filterAndSort + připojené z rejstříku, domy findHousesByQuery, FT_NARROWED), drawFt (5 osob, 3 ostatní, Zobrazit vše, Všechny výsledky, Hledá se dál, typesNone, min3, nothing, narrowElsewhere) · src/house-search.ts findHousesByQuery (≥ 3 znaky, nejvýš 5) · src/ui/search.ts (placeholderTree, filtersPersonsOnly :276, cancelSearch → setFtTypes(null)) · src/ui/misc.ts:1551, :1589 (Ctrl+F, /) · strings.ts search.placeholderTree, placeholderShort, shortcutAriaTree, fulltextHint, fulltextSyntax, filtersPersonsOnly, search.ft.* (group, groupHead, more, all, pending, edit, allTypes, typesNone, searchAllTypes, typesBadge, typesBadgeTitle, min3, nothing, narrowElsewhere, resultsSummary), searchScope.searchWhole · commity 236607e3, a17c8a01, d6cb45af, e9c93ef5, 8f94709f, 7cf0694d, 083bcddb, a4775428, ae50c9df, 575bc8d5, 62c535c6 · CHANGELOG.cs.md 3.36.0 „Hledání v celém stromu“ · dirigent:spec/165 §1–§6 -->
 
 <a id="A9.10.1"></a>
@@ -743,7 +791,8 @@ existing person**).
   marked deceased), **Divorce** (the union will be divorced) and **Unknown** (nothing changes); “optional – nothing
   changes without a choice”. Further such marriages: “more open marriages in Manage relationships”. The whole adding
   is one step of **Undo** (“adding partner {name}”).
-- **Places:** the place of birth and of death offers the tree's places.
+- **Places:** the place of birth and of death offers the tree's places. From app 3.44.0 they are offered in
+  alphabetical order.
 - **Link existing person** searches for the name already typed, and the cursor stands in the search.
 - **Add child:** a similar person who is already a child of the person is told above the offer of similar people:
   “{name (*year)} is already a child of this couple.” when they are also a child of the chosen other parent, otherwise

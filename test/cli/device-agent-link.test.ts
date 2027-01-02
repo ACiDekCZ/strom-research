@@ -139,3 +139,44 @@ test("link device: a house's history searched for and a conversation about a hou
     w.cleanup();
   }
 });
+
+test("link device: a new direction, a review, a session to finish and one of strom's fixes asked on the device (spec 157 U4); its yes answers that one question in the terminal, the next is asked there; every fix at once stays the computer's", opts, async () => {
+  const { w, id, root, scripts, clear, device } = await world();
+  try {
+    await w.ok(["session", "start", "T0001"], { env: { CLAUDECODE: "1" } });
+    const session = Tree.open(root, w.env).list<Session>("session")[0]!.id;
+    const asks: [string, RegExp][] = [
+      [`research?tree=${id}&person=P0001&direction=ancestors`, /Vojtěch Lhoták/u],
+      [`review?tree=${id}&person=P0001&scope=person`, /Vojtěch Lhoták/u],
+      [`finish?tree=${id}&session=${session}`, /Porovnat čtení křtu/u],
+    ];
+    for (const [link, what] of asks) {
+      const asked = await device(`strom-research://${link}`, undefined, SCRIPT);
+      assert.deepEqual([asked.status, asked.answer.state], [200, "ask"], `${link}: ${JSON.stringify(asked)}`);
+      assert.match(asked.answer.ask.what, what);
+    }
+    assert.equal(Tree.open(root, w.env).list("research").length, 0, "asked, nothing made");
+    const none = await device(`strom-research://finish?tree=${id}&session=N0099`, undefined, SCRIPT);
+    assert.deepEqual([none.status, none.answer.state], [200, "said"], JSON.stringify(none));
+    const all = await device(`strom-research://fixes?tree=${id}`);
+    assert.deepEqual([all.status, all.answer.action], [403, "link.fixes"], JSON.stringify(all));
+    assert.deepEqual(scripts(), []);
+
+    // the yes taken by the terminal: the direction made, that question not asked again
+    const link = `strom-research://research?tree=${id}&person=P0001&direction=ancestors`;
+    const yes = (await device(link, undefined, SCRIPT)).answer.yes as string;
+    assert.equal((await device(link, yes, SCRIPT)).answer.state, "started");
+    clear();
+    const open = await w.run(["link", "open", link], { tty: true, answers: ["", "", ""], env: { ...DEVICE, STROM_DEVICE_YES: yes } });
+    assert.match(open.out, /▶ Spuštěno ze zařízení Telefon Lhotáků/u, open.out);
+    assert.doesNotMatch(open.out, /Pokračovat\?/u, open.out);
+    assert.equal(Tree.open(root, w.env).list("research").length, 1, open.out);
+    const finish = `strom-research://finish?tree=${id}&session=${session}`;
+    const end = (await device(finish, undefined, SCRIPT)).answer.yes as string;
+    assert.equal((await device(finish, end, SCRIPT)).answer.state, "started");
+    const ended = await w.run(["link", "open", finish], { tty: true, answers: [], env: { ...DEVICE, STROM_DEVICE_YES: end } });
+    assert.doesNotMatch(ended.out, /Pokračovat\?/u, ended.out);
+  } finally {
+    w.cleanup();
+  }
+});

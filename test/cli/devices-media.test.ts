@@ -5,7 +5,7 @@
 // (respond-async) and the batch closed through the tunnel, names in any script and decomposed; the bytes the research
 // keeps are the file's. Refused: another device's key, a device unpaired (its part gone), blocks past the last, a block
 // changed, swapped, From out of range or not what the gateway has, a way out in the hash or in X-Strom-Path, the bridge's
-// secret, a request sent again (its nonce: sealed media.replay with what the gateway has, nothing written), a time off, another Host, another page, X-Strom-Read, a file over the limit, a second file of a
+// secret, a request sent again (its nonce: sealed media.replay with what the gateway has, nothing written), a time off, another Host, another page, a file over the limit, a second file of a
 // row at once. A request's body gzipped in the tunnel (z) unpacked, a bomb stopped.
 
 import { test } from "node:test";
@@ -441,8 +441,8 @@ test("a large file of a device in sealed blocks: taken whole, gone on with after
     // ——— refused once opened (sealed) ———
     step("refused once opened");
 
-    assert.deepEqual(coded(await put(me, plain, { meta: { "X-Strom-Read": "1" } })).slice(0, 3), [200, 403, "device.computer-only"]);
-    assert.equal((await put(me, plain, { meta: { "X-Strom-Read": "1" } })).data.action, "media.read");
+    // (a page to read, X-Strom-Read, is taken: devices-second-part.test.ts)
+    assert.deepEqual(coded(await put(me, plain, { meta: { "X-Strom-Read": "yes" } })), [200, 400, "media.bad-header"]);
     const unknown = await put(me, plain, { meta: { "X-Strom-Secret": "1" } });
     assert.deepEqual([...coded(unknown), unknown.data.params], [200, 400, "device.bad", { header: "X-Strom-Secret" }]);
     assert.deepEqual(coded(await put(me, plain, { meta: { "X-Strom-Name": "Лхота.pdf" } })), [200, 400, "device.bad"], "a header's value: printable ASCII (percent-encoded)");

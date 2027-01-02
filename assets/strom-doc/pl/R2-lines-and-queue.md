@@ -20,7 +20,7 @@ linii, a agent pracuje nad zadaniami linii.
 ### R2.1.1 Rodzaje linii i ograniczenia
 
 - **Przodkowie osoby**, najwyżej podana liczba pokoleń albo tylko przodkowie urodzeni przed podanym rokiem.
-- **Potomkowie osoby.**
+- **Potomkowie osoby**, najwyżej podana liczba pokoleń. Czego linia szuka sama: [R2.1.6](#R2.1.6).
 - **Jedno pytanie** (zmyślony przykład: „Kto był ojcem Marie Vlkovej?”).
 - **Przegląd osoby** powstaje z przeglądu osoby, nie z oferty nowej linii.
 - **Obsługa:** terminal: `strom research new --direction ancestors|descendants --generations <n> --before <rok>
@@ -47,11 +47,27 @@ linii, a agent pracuje nad zadaniami linii.
 ### R2.1.3 Kto należy do linii
 
 - Linia przodków: osoba, jej przodkowie w granicach linii oraz mąż lub żona przodka.
+- Linia potomków: osoba i jej potomkowie w granicach linii.
 - Linia z pytaniem: osoba, której dotyczy pytanie.
 - Zadanie bez określonej linii należy do najwęższej linii, do której należą jego ludzie.
 - **Obowiązuje od:** badanie 1.0.0. Małżonkowie i osoba pytania od 1.26.0.
+- **Od badania 1.49.0** linia bierze tylko to, co do niej należy:
+  - linia potomków i linia z pytaniem biorą tylko zadania swoich osób (wcześniej zadania o kimkolwiek z drzewa). Według
+    osób linii idzie też kontrola drzewa i zbiorcza weryfikacja linii
+    ([S7.5](S7-reliability-and-verification.md#S7.5));
+  - zadanie o nikim (dom, księga, źródło, miejsce, historia) dostaje linia, której osobom służy: dom, w którym
+    mieszkały albo który posiadały, razem z tym, co trzeba ustalić przed nim; źródło albo księga, które cytują ich dane
+    albo w których ma szukać otwarte zadanie linii; miejsce ich zdarzeń i historia jego regionu; zadanie, które
+    wymienia osobę albo dom linii. Może służyć kilku liniom;
+  - zadanie o nikim, które nie służy żadnej linii, zostaje we wspólnej kolejce. Przebieg linii, której zabraknie zadań,
+    podaje na końcu, ile ich tam jest: „brak otwartych zadań w G0002 – we wspólnej kolejce 12 zadań”;
+  - drzewo z jedną niezakończoną linią (aktywną albo wstrzymaną): linia bierze wszystkie zadania o nikim jak dotąd;
+  - otwarte zadanie o zdarzeniu po śmierci obcej osoby, które starsza wersja omyłkowo przydzieliła linii potomków albo
+    pytania, zostaje od niej odłączone i pozostaje we wspólnej kolejce. Zadania rozpoczęte, czekające, odłożone
+    i gotowe się nie zmieniają, nic nie jest usuwane.
 
 <!-- zdroj: research:src/core/frontier.ts:159-194 researchPeople/linePeople · src/core/directions.ts:75-82 directionOf · CHANGELOG.cs.md 1.26.0 -->
+<!-- zdroj 1.49.0: research:9d9ca9f3 src/core/frontier.ts linePeople, src/core/people.ts descendantGenerations · src/core/directions.ts ofResearch · src/core/linework.ts (hlavička, onlyLine, LineWork.serves: hasRecord, ofHouse, placeOfTask, historyRegionOf, saysName, saysHouse, isBefore) · src/core/health.ts scopePeople, src/core/verify.ts verifyBulk (linePeople) · src/commands/session.ts stopValues.common, cs.json ui.run.stop.empty.line · CHANGELOG.cs.md 1.49.0 · dirigent:prace/1230-research-linie-potomku -->
 
 <a id="R2.1.4"></a>
 ### R2.1.4 Kolejność linii to kolejność pracy
@@ -105,6 +121,58 @@ O przeniesieniu decyduje człowiek i można je cofnąć.
 - **Obowiązuje od:** badanie 1.36.0
 
 <!-- zdroj: research:src/core/gather.ts widerLines (bez pozastavených a vzatých zpět), gatherable (MOVABLE open, waiting; ne doing, držené sezením, odložené, hotové, bez lidí, s někým mimo), gatherPreview, gather, lastGather, ungather; operace research.gather / research.ungather · src/commands/research.ts research new --move-tasks|--keep-tasks (dotaz u terminálu, jinak movable {count, from}), research gather [--undo] · src/core/live.ts directions/preview, POST directions moveTasks, gather/undo (409 gather.none) · help research gather, research new · dirigent:spec/126 U11 -->
+
+<a id="R2.1.6"></a>
+### R2.1.6 Czego linia potomków szuka sama
+
+Aktywna linia potomków sama proponuje to, czego brakuje jej osobom: ślub, dalsze dzieci i zgon. Bliższe pokolenie idzie
+wcześniej.
+
+| Szuka się | U kogo | W których latach |
+|---|---|---|
+| ślubu | dorosły bez znanego partnera; para bez zapisanego ślubu | od 18 do 45 lat życia, najdłużej do zgonu; u pary z dziećmi od 8 lat przed pierwszym znanym dzieckiem do jego urodzenia |
+| dalszych dzieci | znana para, raz na rodzinę | od ślubu (inaczej od pierwszego dziecka) do 50 lat życia matki, bez jej znanego urodzenia 25 lat; najdłużej do zgonu matki i rok po zgonie ojca albo rozwodzie |
+| zgonu | osoba bez zapisanego zgonu i pogrzebu | od ostatniej znanej danej do 100 lat życia; gdy znany jest tylko chrzest, najpierw do 18 lat |
+
+- **Granice:**
+  - linia ma najwyżej 10 otwartych własnych propozycji naraz, a na osobę jedną. Następna przychodzi, gdy któraś zostanie
+    ukończona;
+  - nigdy u nikogo, kto może żyć (bez zapisanego zgonu i urodzony mniej niż 110 lat temu albo bez znanych lat); gdy może
+    żyć jedno z pary, nie szuka się dla niej niczego;
+  - nigdy w latach, których archiwa zwykle jeszcze nie udostępniają: ostatnie 80 lat przy ślubach, 110 przy chrztach
+    i 80 przy zgonach. Obowiązuje tak samo dla wszystkich krajów; szukane lata się do nich skraca;
+  - bez miejsca i roku nic nie jest proponowane; ani to, co obejmuje już otwarte zadanie którejkolwiek linii albo czego
+    w tej samej księdze już szukano;
+  - obowiązują granice linii ([R2.1.1](#R2.1.1)) i wybór **nigdy** przy gałęzi ([R2.3.1](#R2.3.1)).
+- **Gdzie się szuka:** w księdze, którą badanie zna dla tego miejsca i lat. Gdy nie zna żadnej, zadanie najpierw ustala,
+  gdzie są zapisy; o jedno miejsce i jego lata pyta raz.
+- **Koniec szukania:** ukończone szukanie dalszych dzieci w księdze zamyka rodzinę, niezależnie od tego, czy coś się
+  znalazło. Gdy zgon w dzieciństwie się nie znajdzie, osobę uznaje się za dorosłą i szuka się jej ślubu oraz
+  późniejszego zgonu.
+- **Przykład:** Jan Horák (ur. 1789) ma zapisany ślub z 1814 roku i dwoje dzieci. Linia proponuje przejrzeć chrzty tego
+  samego miejsca, dopóki jego żona Marie mogła mieć dzieci, a potem szukać zgonu Jana.
+- **Obsługa:** żadna, przebieg linii sam zakłada propozycje. Terminal: `strom frontier --research G…` je wypisuje,
+  a z `--apply` zakłada.
+- **Obowiązuje od:** badanie 1.49.0
+
+<!-- zdroj: research:9d9ca9f3 src/core/descend.ts (DESCEND_OPEN_MAX 10, CLOSED_YEARS marriage 80, children 110, death 80, ADULT_AGE 18, MARRIAGE_AGE_MAX 45, MOTHER_AGE_MAX 50, AGE_MAX 100, CHILDREN_YEARS 25; look: living, partner, covered, fresh → link, jinak locate jednou na místo a roky; grown po hledání úmrtí; never neverPeople; limits.before, limits.generations; descendProposals jen state active, busy) · src/core/taskcut.ts livingOfTree · src/commands/session.ts researchProposals, frontier · CHANGELOG.cs.md 1.49.0 · uzavření rodiny po hledání dětí: research:1ddcc518 src/core/descend.ts sought, dirigent:prace/1230-research-linie-nalezy N1 -->
+
+<a id="R2.1.7"></a>
+### R2.1.7 Własna notatka linii
+
+Linia może mieć notatkę tylko dla człowieka. Agent jej nie dostaje i zostaje w badaniu.
+
+- **Granice:**
+  - nie ma jej w poleceniu dla agenta ani w tym, co wypisują polecenia, w eksporcie GEDCOM ani w przekazanym zadaniu,
+    a wyszukiwanie badania jej nie znajduje;
+  - pisze ją tylko człowiek, agentowi strom odmawia;
+  - najwyżej 2000 znaków; pusty tekst usuwa notatkę.
+- **Obsługa:** aplikacja: pole **Własna notatka** w oknie nowej lub edytowanej linii i w szczegółach linii
+  ([S4.3](S4-research-from-the-app.md#S4.3)); terminal: `strom research new|edit <G…> --own-note "<tekst>"`, w menu
+  edycji linii **Notatka dla siebie, agent jej nie czyta**.
+- **Obowiązuje od:** badanie 1.49.0, aplikacja 3.44.0
+
+<!-- zdroj: research:3820c7df src/core/ownnote.ts (--own-note, 2 000 znaků, jen člověk) · app:a1fc646c7 (Vlastní poznámka ve formuláři a detailu linie) -->
 
 <a id="R2.2"></a>
 ## R2.2 Kolejka wyznacza, które zadanie przychodzi na kolej
@@ -205,7 +273,11 @@ Materiały (zadanie typu materiały) i zadanie rozpoczęte nie czekają nigdy.
 
 - **Obsługa:** terminal: `strom task list --off-tree` (zadania poza drzewem).
 - **Obowiązuje od:** badanie 1.9.0 (poza drzewem); pozostałe powody według wersji w przywołanych zasadach.
+- **Od badania 1.49.0:** poza kolejką stoi także zadanie, którego skany się nie zapisały, dla którego nie była połączona
+  przeglądarka agenta albo którego archiwum nie odpowiedziało. Strom je odkłada i o określonym czasie przywraca sam
+  ([R6.7.5](R6-awaiting-action.md#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:c1e80a1b, b3ee2b79, d45b142a src/core/putoff.ts, src/core/putaside.ts -->
 <!-- zdroj: research:src/core/queue.ts:205-210 waits · src/core/kin.ts:98 offTree · assets/method/core.md „The tree first, then above it“ -->
 
 <a id="R2.2.4"></a>

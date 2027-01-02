@@ -22,22 +22,25 @@ import { APP_READ_FROM, alive, backBefore, buildResult, DOC_PAGES, FINAL_STATES,
 import { knownOriginal } from "./originals.ts";
 import { readableTypes } from "./readable.ts";
 import { makeView } from "./views.ts";
-import { inputPath } from "./media.ts";
+import { inputPath, mimeOfContent } from "./media.ts";
 import { sandboxOf } from "./sandbox.ts";
 import { AGENTS, findAgent } from "./which.ts";
 import { hasDesktopApp } from "./apps.ts";
 import { CLI_MISSING } from "./agentcli.ts";
 import { assetPath } from "./assets.ts";
 import { EXIT } from "./errors.ts";
-import { forApp, refusal } from "./receive.ts";
+import { errorSaid } from "./errorsaid.ts";
+import { errorText, forApp, refusal } from "./receive.ts";
 import { stromLauncher } from "./self.ts";
 import { normId } from "./records.ts";
 import { metricsDir } from "./metrics.ts";
 import { readJournal } from "./readstats.ts";
 import type { Input, Media, Person, Source } from "./model.ts";
+import { unfitBody } from "./nul.ts";
 import { checkWith, readChoices, whoForApp, withArgs, type AgentHeld, type ReadChoices } from "./readchoice.ts";
 import { notAgain, readingOfSource, sourceReadForApp } from "./sourceread.ts";
 import { ofFolder } from "./remembered.ts";
+import { writeInto } from "./inside.ts";
 
 /** The readings the app may ask, unless the person set others (read.app). */
 export const APP_READ_DEFAULT = { hour: 20, day: 60 } as const;
@@ -123,7 +126,7 @@ export function noteAsked(root: string, id: string, what: "read" | "again" | "so
   fs.mkdirSync(readsDir(root), { recursive: true });
   const tmp = `${askedFile(root)}.${process.pid}.tmp`;
   const asked = Array.from({ length: Math.max(1, times) }, () => JSON.stringify({ at: new Date(now).toISOString(), id, what }));
-  fs.writeFileSync(tmp, [...keep, ...asked].join("\n") + "\n");
+  writeInto(tmp, [...keep, ...asked].join("\n") + "\n");
   fs.renameSync(tmp, askedFile(root));
 }
 
@@ -616,7 +619,7 @@ export class AppReadings {
     this.json(res, 200, { ...r, ...expect, pages: r.pages.map((p) => ({ ...p, image: `read/${id}/page/${p.n}.jpg` })) });
   }
 
-  /** GET /read/<id>/page/<n>.jpg: the page upright as a JPEG of 2000 px at most (a HEIC's, a PDF's page too). */
+  /** GET /read/<id>/page/<n>.jpg: the page upright as a JPEG of 2000 px at most (a picture's of another format, a PDF's page too). */
   private page(res: http.ServerResponse, id: string, rest: string): void {
     const m = /^(\d{1,3})\.jpg$/u.exec(rest);
     const got = this.open(id);
@@ -665,9 +668,10 @@ export class AppReadings {
     }
     let text = "";
     let over = false;
-    req.on("data", (c: Buffer) => {
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
       if (text.length + c.length > BODY_MAX) over = true;
-      else text += c.toString("utf8");
+      else text += c;
     });
     req.on("end", () =>
       this.b.safely(req, res, () => {
@@ -688,6 +692,8 @@ export class AppReadings {
           over = true;
         }
         if (over) return this.json(res, 400, refusal(`the body: a JSON object of at most ${BODY_MAX / 1024} KB`, "read.bad-body"));
+        const unfit = unfitBody(body);
+        if (unfit) return this.json(res, 400, refusal(unfit, "read.bad-body"));
         const asked = ask(body, tree);
         if ("code" in asked) return this.json(res, asked.code, asked.body);
         this.run(asked, (code, out) => this.json(res, code, out));
@@ -741,7 +747,9 @@ export class AppReadings {
       const known = knownOriginal(tree, shared, sha);
       if (!known) return { code: 404, body: refusal(`the research has no file ${sha} (PUT /media/${sha} first)`, "read.no-file", { sha }) };
       if (!known.file || !fs.existsSync(known.file)) return { code: 410, body: refusal(`the file ${sha} is not on this computer`, "read.no-file", { sha }) };
-      if (!types.includes(known.mime)) return { code: 415, body: refusal(`a reader reads no ${known.mime} here`, "read.type", { sha, mime: known.mime }) };
+      // by what it is, whatever its name says; one of no known content by what it is kept as
+      const mime = mimeOfContent(known.file) ?? known.mime;
+      if (!types.includes(mime)) return { code: 415, body: refusal(`a reader reads no ${mime} here`, "read.type", { sha, mime }) };
       if (known.bytes > READ_MAX_BYTES) return { code: 413, body: refusal(`larger than a reading takes (${READ_MAX_BYTES / 1024 / 1024} MB)`, "read.large", { sha, mb: String(READ_MAX_BYTES / 1024 / 1024) }) };
       records.push(known.id);
       const name = this.names.get(sha);
@@ -863,11 +871,14 @@ export class AppReadings {
     const child: ChildProcess = spawn(command, [...args, ...asked.args, ...(early ? ["--id", early.id] : []), "--json"], { cwd: this.b.root, env: forApp(this.b.env, this.b.root), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let out = "";
     let err = "";
-    child.stdout!.on("data", (d: Buffer) => (out += d.toString("utf8")));
-    child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")));
+    child.stdout!.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    child.stdout!.on("data", (d: string) => (out += d));
+    child.stderr!.setEncoding("utf8");
+    child.stderr!.on("data", (d: string) => (err += d));
     child.on("error", (e) => {
       uncount();
-      reply(500, refusal(e.message, "read.failed"));
+      this.b.note(`${asked.what} not asked: ${errorText(e)}`);
+      reply(500, refusal(errorSaid(e), "read.failed"));
     });
     child.on("close", (code) => {
       let data: Record<string, unknown> = {};
@@ -897,7 +908,7 @@ export class AppReadings {
       if (code === EXIT.locked) return reply(503, { ...refusal(why, "research.busy"), retry: 5 });
       const said = typeof data.code === "string" ? data.code : "";
       const params = data.params && typeof data.params === "object" ? Object.fromEntries(Object.entries(data.params as Record<string, unknown>).map(([k, v]) => [k, String(v)])) : {};
-      // what the reading cannot read (a type, a PDF no system here draws, a HEIC not converted), too many pages
+      // what the reading cannot read (a type, a PDF no system here draws, a picture not converted), too many pages
       if (/^read\.(type|pdf-render|heic|convert|page)/u.test(said)) return reply(415, refusal(why, said, params));
       if (said === "read.pages") return reply(413, refusal(why, said, params));
       // a source read again that cannot be (it went, its original, read again meanwhile), a reader the CLI has none of

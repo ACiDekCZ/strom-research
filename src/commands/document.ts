@@ -22,7 +22,7 @@ import { VIEW_MIN } from "../agents/images.ts";
 import { fileToShown, shownToFile } from "../image/image.ts";
 import { findImage, framedApart, regionText, sharperCover } from "../core/media.ts";
 import { byHandOnly, listConnectors, missingConsents } from "../core/connector.ts";
-import { readableFile } from "../core/readable.ts";
+import { readableFile, readsPages } from "../core/readable.ts";
 import { shownSize } from "../image/index.ts";
 import { verifyFast } from "../core/integrity.ts";
 import { writeFileAtomic } from "../core/json.ts";
@@ -79,11 +79,10 @@ import {
   type SourceAbout,
   type SourceRead,
 } from "../core/document.ts";
+import { copyInto, writeInto } from "../core/inside.ts";
 
 /** How often a reading at work looks whether it was cancelled (strom document cancel, from another process). */
 const CANCEL_LOOK_MS = 500;
-/** The image types a document is read from: a photo, a scan, a PDF (HEIC and PDF converted for the reader). */
-const DOC_EXT = new Set([".jpg", ".jpeg", ".png", ".heic", ".heif", ".pdf"]);
 
 const now = () => new Date().toISOString();
 
@@ -224,7 +223,7 @@ function filesOf(ctx: Context, tree: Tree, args: string[], persons: string[], no
     const p = ctx.resolvePath(a);
     if (!fs.existsSync(p)) throw notFound(a);
     if (fs.statSync(p).isDirectory()) throw new UsageError(`${ctx.display(p)} is a folder: one document is read at once`, { hint: "the files of the document: strom document read <page 1> <page 2> … — a folder of documents: strom intake" });
-    if (!DOC_EXT.has(path.extname(p).toLowerCase())) throw new UsageError(`${ctx.display(p)} is no photo, scan or PDF`, { hint: "a JPEG, PNG, HEIC or PDF" });
+    if (!readsPages(p)) throw new UsageError(`${ctx.display(p)} is no photo, scan or PDF`, { hint: "a JPEG, PNG, HEIC, WebP, TIFF, GIF, BMP or PDF" });
     const sha = fileSha256(p);
     const had = known.get(sha);
     if (had) {
@@ -239,7 +238,7 @@ function filesOf(ctx: Context, tree: Tree, args: string[], persons: string[], no
       const rel = `inputs/${id}-${safeFolderName(path.basename(p))}`;
       tree.remember(path.join(tree.root, rel));
       fs.mkdirSync(path.join(tree.root, "inputs"), { recursive: true });
-      fs.copyFileSync(p, path.join(tree.root, rel));
+      copyInto(p, path.join(tree.root, rel));
       stored = rel;
     } else stored = `media:${path.relative(shared, storeShared(shared, p, sha))}`;
     const input = create<Input>(
@@ -255,14 +254,14 @@ function filesOf(ctx: Context, tree: Tree, args: string[], persons: string[], no
   return { records, added };
 }
 
-/** The pages of the files, upright, at most DOC_PAGES (a PDF's own pages counted). */
+/** The pages of the files, upright, at most DOC_PAGES (the pages of a PDF or a TIFF of several counted). */
 function pagesOf(tree: Tree, records: { id: string; file: string; name: string; sha?: string; region?: Region }[], regions: Map<number, Region>): ReadPage[] {
   const pages: ReadPage[] = [];
   for (const r of records) {
-    const first = readableFile(tree.root, r.file, { env: tree.env });
+    const first = readableFile(tree.root, r.file, { env: tree.env, name: r.name });
     for (let p = 1; p <= first.pages; p++) {
       if (pages.length >= DOC_PAGES) throw new UsageError(`more than ${DOC_PAGES} pages: one reading reads at most ${DOC_PAGES}`, { code: "read.pages", params: { pages: String(DOC_PAGES) }, hint: "the pages of one document only, in parts: strom document read <file> … of its first pages, then of the next" });
-      const readable = p === 1 ? first : readableFile(tree.root, r.file, { env: tree.env, page: p });
+      const readable = p === 1 ? first : readableFile(tree.root, r.file, { env: tree.env, name: r.name, page: p });
       const size = shownSize(new Uint8Array(fs.readFileSync(readable.file)));
       const n = pages.length + 1;
       const region = regions.get(n) ?? (p === 1 ? r.region : undefined);
@@ -301,13 +300,14 @@ export function locatorOf(src: Pick<Source, "locator" | "transcript">): string |
   return /[\p{L}\p{N}]/u.test(out.replace(/…/gu, "")) ? out : undefined;
 }
 
-/** Of a source read again, its excerpts on a page that lie in the page's place (fractions of the page, as shown): what must be read of it. */
-function excerptsOn(tree: Tree, source: string | undefined, page: ReadPage): { x: number; y: number; w: number; h: number }[] {
+/** Of a source read again, its excerpts on a page that lie in the page's place, as they lie in its file (fractions): what must be read of it. `orient`: how the image is turned to be shown. */
+function excerptsOn(tree: Tree, source: string | undefined, page: ReadPage, orient: number | undefined): { x: number; y: number; w: number; h: number }[] {
   if (!source || !page.region) return [];
   const src = tree.get<Source>(source);
   const [x, y, w, h] = page.region;
   const e = 0.002;
-  return (src?.type === "source" ? (src.clips ?? []) : []).filter((c) => c.media === page.file && c.region.x >= x - e && c.region.y >= y - e && c.region.x + c.region.w <= x + w + e && c.region.y + c.region.h <= y + h + e).map((c) => c.region);
+  const inside = (r: { x: number; y: number; w: number; h: number }) => r.x >= x - e && r.y >= y - e && r.x + r.w <= x + w + e && r.y + r.h <= y + h + e;
+  return (src?.type === "source" ? (src.clips ?? []) : []).filter((c) => c.media === page.file && inside(fileToShown(c.region, orient))).map((c) => c.region);
 }
 
 /**
@@ -321,7 +321,7 @@ function sharperOf(tree: Tree, shared: string, page: ReadPage, source?: string):
   if (!m?.width || m.part) return undefined;
   const [x, y, w, h] = page.region;
   const o = mediaOrient(shared, m);
-  const holds = excerptsOn(tree, source, page).map((r) => shownToFile(r, o));
+  const holds = excerptsOn(tree, source, page, o);
   return sharperCover(tree.list<Media>("media"), m, shownToFile({ x, y, w, h }, o), holds).use;
 }
 
@@ -783,7 +783,8 @@ register({
     "--readers 2: a second reader reads it blind (transcript, people, events alone); where the two differ is said.\n" +
     "No text on it (a photo of a house), or a photo of text that cannot be read: said with why (not-text, blur,\n" +
     `glare, angle, cut, dark, small) — a page whose shorter side is below ${SMALL_PX} px is said small with no reader.\n` +
-    `A file not in the research yet becomes an input of it (no task). At most ${DOC_PAGES} pages; HEIC and PDF are converted.\n` +
+    `A file not in the research yet becomes an input of it (no task). At most ${DOC_PAGES} pages (each of a PDF, of a TIFF of\n` +
+    "several); HEIC, WebP, TIFF, GIF, BMP and PDF are converted for the reader, the file kept as it is.\n" +
     "Nothing enters the tree by itself: look at it yourself and record a source as usual. It waits for its reader\n" +
     "(a few minutes): run it in the foreground. The result: strom document show D…; again: strom document again D….\n" +
     "--queue: only kept to be read, nothing read now (the bridge of the Strom app reads its queue one at a time); a\n" +
@@ -940,7 +941,7 @@ register({
       return { text: `${s.id}: queued, cancelled — nothing was read${kept}`, data: { id: s.id, state: done.state, cancelled: true } };
     }
     fs.mkdirSync(path.dirname(cancelPath(tree.root, s.id)), { recursive: true });
-    fs.writeFileSync(cancelPath(tree.root, s.id), `${now()}\n`);
+    writeInto(cancelPath(tree.root, s.id), `${now()}\n`);
     return { text: `${s.id}: its readers are being stopped (strom document show ${s.id})`, data: { id: s.id, state: s.state, cancelled: true } };
   },
 });

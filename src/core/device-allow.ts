@@ -2,7 +2,7 @@
  * What a device of the home network may ask a tree's bridge through the gateway (POST /device/x): denied unless named
  * here. Reads (the research's finds among them: GET finds, its since and lang in the envelope's query), and what the
  * person writes in the app on the computer (sends, materials, sources, what waits, facts, history and places, lines and
- * the queue, the houses, stopping or finishing runs) pass; so does what the bridge has its agent do in the background as the app on the computer
+ * the queue, instructions, the houses, stopping or finishing runs) pass; so does what the bridge has its agent do in the background as the app on the computer
  * asks it (spec 094 K3.15: sorting the material, verifying, reading a record or a source, identifying places — the
  * question before it the app's dialog, as on the computer). What opens the agent's terminal goes by the gateway's own
  * device/agent; what changes the research's settings or what only the computer decides is answered 403
@@ -119,14 +119,16 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       // a reading and the pages of its scan
       return n === 2 || (n === 4 && act === "page" && /^\d{1,5}\.jpg$/.test(rest ?? ""));
     case "waiting":
-      return n === 3 && act === "fix";
+      // a task put aside over its images, to save them by hand (waiting.later); a wait's fix, a send's preview
+      return (n === 2 && /^T\d{1,9}$/iu.test(sub ?? "")) || (n === 3 && (act === "fix" || (act === "preview" && ofSend(sub ?? "") !== undefined)));
     case "group":
       return n === 3 && act === "note";
     case "offline":
       return n === 2;
     case "houses":
       // the houses of the research, one house whole (spec 157 K1.1); a region's list of sources is the computer's (spec 210)
-      return n === 1 || (n === 2 && sub !== "sources");
+      // — and a picture of a house the person chose by hand (spec 145 T38), by its hash
+      return n === 1 || (n === 2 && sub !== "sources") || (n === 3 && sub === "portraits" && SHA.test(act ?? ""));
     case "health":
       // the tree check's reports, one of them, the built-in part (spec 091: read only)
       return n <= 2;
@@ -157,7 +159,12 @@ function computerOnlyRead(what: string, sub: string | undefined): string | undef
   return undefined;
 }
 
-const WAIT_DO = new Set(["sent", "unsent", "answer", "retry"]);
+const WAIT_DO = new Set(["sent", "unsent", "answer", "retry", "fix", "unfix", "keep", "unkeep"]);
+const IMPORT_DO = new Set(["import", "own"]);
+const DELETED_DO = new Set(["take", "keep", "undo"]);
+const MISSING_DO = new Set(["keep", "each", "undo"]);
+/** A question of a send of the app, by its ID in What waits: people taken over, deletions, people the send lacks. */
+const ofSend = (id: string): Set<string> | undefined => (/^W-S-/iu.test(id) ? IMPORT_DO : /^W-D$/iu.test(id) ? DELETED_DO : /^W-N-/iu.test(id) ? MISSING_DO : undefined);
 const BRANCH_DO = new Set(["line", "keep", "never"]);
 
 /** A POST a device may send: undefined when it passes, else the refusal. */
@@ -201,9 +208,11 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       return only(n === 3 && sub === "split" && act === "undo", "sources");
     case "waiting":
       if (n !== 2 || !sub) return deny("waiting");
-      // a branch that grows (W-B-…) answered; a task's request marked sent, answered, returned to the agent
+      // a branch that grows (W-B-…) answered; a task's request marked sent, answered, returned to the agent, a finding of
+      // its check set right or left (spec 157 K3.2); a send's question (W-S-…, W-D, W-N-…: K3.2, K3.5) — each with what it
+      // would change read first (GET waiting/<id>/preview, /fix)
       if (/^W-B-/iu.test(sub)) return only(typeof body?.do === "string" && BRANCH_DO.has(body.do), "waiting.branch");
-      return only(typeof body?.do === "string" && WAIT_DO.has(body.do), `waiting.${typeof body?.do === "string" && /^[a-z]{1,12}$/.test(body.do) ? body.do : "do"}`);
+      return only(typeof body?.do === "string" && (ofSend(sub) ?? WAIT_DO).has(body.do), `waiting.${typeof body?.do === "string" && /^[a-z]{1,12}$/.test(body.do) ? body.do : "do"}`);
     case "group":
       return only(n === 2, "group");
     case "facts":
@@ -213,9 +222,10 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // the device showed it); deciding it goes by the gateway's own device/conflict/<X>
       return only(n === 2 && (sub === "keep" || sub === "apply"), "conflict.decide");
     case "history":
-      if (n === 2 && (sub === "hide" || sub === "skip" || sub === "delete" || sub === "map" || sub === "first" || sub === "align")) return undefined;
+      if (n === 2 && (sub === "hide" || sub === "skip" || sub === "delete" || sub === "map" || sub === "first" || sub === "align" || sub === "place" || sub === "plan")) return undefined;
       if (n === 3 && sub === "align" && act === "undo") return undefined;
-      return deny(sub === "place" || sub === "kinds" || sub === "plan" ? `history.${sub}` : "history");
+      // (planned only: nothing of the agent's starts by it — the kinds looked for are a setting)
+      return deny(sub === "kinds" ? `history.${sub}` : "history");
     case "quality":
       return only(n === 2 && sub === "dismiss", "quality");
     case "browser":
@@ -227,16 +237,15 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       if (n === 2 && (sub === "answer" || sub === "undo" || sub === "identify")) return undefined;
       return deny(sub === "run" ? `places.${sub}` : "places");
     case "directions":
-      // a new line, its preview: the computer's
-      if (n === 1) return deny("directions.new");
-      if (n === 2 && sub === "order") return undefined;
+      // a new line, its preview (spec 157, what the person decided): its tasks wait for a run
+      if (n === 1 || (n === 2 && (sub === "order" || sub === "preview"))) return undefined;
       if (sub && /^G\d{1,9}$/iu.test(sub)) {
         if (n === 2) return undefined;
         if (n === 3 && act === "state") return undefined;
         if (n === 4 && act === "gather" && rest === "undo") return undefined;
       }
-      // a suggestion of a new line closed or offered again (spec 183): the computer's
-      return deny(sub === "preview" ? "directions.preview" : sub === "suggest" ? "directions.suggest" : "directions");
+      // a suggestion of a new line closed or offered again (spec 183)
+      return only(n === 3 && sub === "suggest", "directions");
     case "queue":
       // a task's turn, put aside, given up, brought back (spec 157 K1.4), or many at once (spec 180 K1, POST /queue) —
       // the bridge checks each as the terminal does
@@ -247,10 +256,11 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // its street panorama by hand (T15), where houses stand and several houses at once (T18, as its story); the history of
       // the houses by itself on or off (POST houses) is a setting: the computer's; its history looked for further (T35,
       // as its history asked for); a contradiction read again (spec 208); its family found and checked, a resident linked to a person of the tree (T34);
+      // the picture of a house chosen by hand, for the person's other devices (T38);
       // the sources of regions looked for (POST houses/regions, spec 209), their lists (POST houses/sources, spec 210) as a
       // setting: the computer's; which sources of a house are gone through too — a house asked for without it is anyone's
       if (n === 2 && sub === "request" && (body?.scope !== undefined || body?.what !== undefined)) return deny("houses.scope");
-      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "reread" || sub === "family" || sub === "resident")) return undefined;
+      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "reread" || sub === "family" || sub === "resident" || sub === "portrait")) return undefined;
       return deny(n === 1 ? "houses.auto" : "houses");
     case "runs":
       // a run asked to stop, or to finish now (spec 157 K3.3: {finish: true})
@@ -274,11 +284,17 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
     case "tasks":
       // the person's answer to a task set right or taken back while no session took it: as answering, anyone's (spec 185)
       if (n === 3 && act === "answer") return undefined;
-      // an instruction given, its changes undone: the person's on the computer (spec 173)
-      return deny(n === 3 && act === "undo" ? "tasks.undo" : "tasks");
+      // an instruction given (it waits for a run), its changes undone (spec 173; spec 157, question 5)
+      return only(n === 1 || (n === 3 && act === "undo"), "tasks");
     case "lists":
-      // a list after the person's request starts an agent's work: the person's on the computer (spec 190)
-      return deny(sub === "task" ? "lists.task" : "lists");
+      // a list after the person's request, its description: a task that waits for a run (spec 190; spec 157, question 5)
+      return only(n === 2 && sub === "task", "lists");
+    case "books":
+      // a file of the inbox set aside: which image it is, or into the trash (spec 157 K3.2); the rest a setting
+      return only(n === 2 && sub === "aside", "books");
+    case "offline":
+      // one branch off the lines; the tree's own mode is a setting
+      return only(n === 2, "offline");
     case "review":
       // kept, dropped, taken as proposed, undone: the state of tasks, as the queue (spec 194 V8, Q5); the run of the
       // agent over them only on the computer with the research
@@ -303,8 +319,7 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // the AI checks asked or stopped, findings decided: only the computer with the research (spec 091 Q9)
       return deny(what === "health" ? (sub === "stop" ? "health.stop" : "health.run") : "audit.decide");
     default:
-      // hypotheses, stories, experiments, intake, sourceTask, live, offline, books, census, adopt, transfer, phone,
-      // and anything not known
-      return deny(what === "books" && sub === "aside" ? "books.aside" : what);
+      // hypotheses, stories, experiments, intake, sourceTask, live, census, adopt, transfer, phone, and anything not known
+      return deny(what);
   }
 }

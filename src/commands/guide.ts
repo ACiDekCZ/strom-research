@@ -93,9 +93,11 @@ HARD RULES
    recommend it. Codex's browser in the terminal (its js tool) strom's hook
    keeps by the addresses its code names, once the person confirmed strom's
    hooks in Codex: each page's address written out in the call, one at a
-   time; code with none is recorded as unwatched. The ChatGPT app's browser
-   runs through ChatGPT's cloud, where strom's hooks do not run: strom does
-   not watch it. That one and any other agent's browser or computer use
+   time; code with none is recorded as unwatched. After a click the page is
+   unknown: read it in a call of its own before the next step. The ChatGPT
+   app in the tree's folder is watched the same way (its cloud is not), yet
+   it saves no images there and strom does not recommend it for an
+   archive. Any other agent's browser or computer use
    (Antigravity's, the desktop apps' computer use, a browser's MCP) strom
    does not see and does not recommend (strom doc R12): never of your own
    accord — those built-in browsers neither — to an archive only a
@@ -303,7 +305,8 @@ SEARCHING
   strom place add "<village>" --kind village --lat … --lon …   the places of the facts, on the Strom app's map —
                                        identify the place first (district, parish, today's name: of several
                                        villages of a name, the one the records mean); not sure: --unlocated "<why>".
-                                       session close and strom place list --off-map say which are still off it
+                                       strom place list --off-map says which are still off it (in a
+                                       conversation session close too)
   strom connector list                 connectors: they find books and fetch scans
   strom fetch <connector> --find "<place>" --years 1780-1850
   strom fetch <connector> <book> --images 40-69 --recordset B0001    registered as they come

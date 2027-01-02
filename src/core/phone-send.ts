@@ -83,9 +83,10 @@ export function phoneSend(env: Env, note: (text: string) => void): PhoneSend {
     }
     return r;
   };
-  const trees = (): KnownTree[] => {
+  // (one whose strom.json cannot be read now is left out, never the others with it — nor the server: its tick asks too)
+  const trees = (unread: unknown[] = []): KnownTree[] => {
     const settings = new Settings(env, {});
-    return knownTreesIn(settings.trees()?.value, settings.config.extraTrees ?? []);
+    return knownTreesIn(settings.trees()?.value, settings.config.extraTrees ?? [], (_root, e) => unread.push(e));
   };
   let heic: boolean | undefined;
 
@@ -100,7 +101,12 @@ export function phoneSend(env: Env, note: (text: string) => void): PhoneSend {
     // a tree by the id the page has (a tree gone: the page says so and keeps its photos)
     const treeOf = (): KnownTree | undefined => {
       const id = url.searchParams.get("tree") ?? "";
-      return id ? trees().find((t) => t.id === id) : undefined;
+      if (!id) return undefined;
+      const unread: unknown[] = [];
+      const tree = trees(unread).find((t) => t.id === id);
+      // (it may be the one that cannot be read: never said to be unknown)
+      if (!tree && unread.length) throw unread[0];
+      return tree;
     };
     const gone = () => refuse(404, refusal("no such research on this computer", "phone.tree-gone"));
     // its own page alone asks and sends (another page of the network neither reads nor sends to the research)

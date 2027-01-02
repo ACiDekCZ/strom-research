@@ -31,6 +31,7 @@ import { putImage, sweepImages } from "./liveimages.ts";
 import { servedCopy, treeMedia } from "./treemedia.ts";
 import type { AppMediaFile } from "../gedcom/export.ts";
 import { idOrder } from "./idorder.ts";
+import { ready } from "./inside.ts";
 
 /** How a file for the app carries its images: in it (data URLs, as always) or by reference (spec 071, ?images=ref). */
 export type GedImages = "data" | "ref";
@@ -51,7 +52,7 @@ export interface GedMade {
   /** A file with its images by reference: the hashes of the images it names (each kept: core/liveimages.ts). */
   images?: string[];
   /** What making it took (a file made now, not one kept): the bridge's log (K071). */
-  made?: { ms: number; records: number; images: number; later: number; imagesMs?: number };
+  made?: { ms: number; records: number; images: number; later: number; imagesMs?: number; unreadable?: string[] };
 }
 
 /** What the file is made for: the tree, its head now, the app's version, the links this computer takes (said to an app that opens them). */
@@ -245,7 +246,7 @@ export function buildGed(ask: GedAsk): GedMade {
   // what came after the new images, for the next one's time
   const ended = performance.now();
   if (images) lastTailMs = ended - afterImages;
-  const made = { ms: Math.round(ended - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0, ...(images ? { imagesMs: Math.round(afterImages - started) } : {}) };
+  const made = { ms: Math.round(ended - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0, ...(images?.report.unreadable.length ? { unreadable: images.report.unreadable.map((x) => `${x.source} ${x.media} (${x.why})`) } : {}), ...(images ? { imagesMs: Math.round(afterImages - started) } : {}) };
   return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort(idOrder) } : {}), made };
 }
 
@@ -310,13 +311,63 @@ const storedName = (variant: string) => crypto.createHash("sha256").update(varia
 /** A file written whole or not at all (beside it, then put in its place). */
 async function writeWhole(file: string, data: string | Uint8Array): Promise<void> {
   const part = `${file}.${process.pid}.part`;
+  ready(part);
   await fs.promises.writeFile(part, data);
   await fs.promises.rename(part, file);
 }
 
+/** A file kept on disk by its stamp: whose strom made it (none: not whole), when, whether it names its images. */
+interface Stored {
+  name: string;
+  strom: string | undefined;
+  at: number;
+  images: boolean;
+}
+
+/** The files kept on disk, each by its stamp (`but`: one left out). */
+async function storedStamps(dir: string, but?: string): Promise<Stored[]> {
+  const out: Stored[] = [];
+  let files: string[];
+  try {
+    files = await fs.promises.readdir(dir);
+  } catch {
+    return out;
+  }
+  for (const f of files) {
+    const name = /^([0-9a-f]{16})\.json$/.exec(f)?.[1];
+    if (!name || name === but) continue;
+    try {
+      const file = path.join(dir, f);
+      const was = JSON.parse(await fs.promises.readFile(file, "utf8")) as GedStamp;
+      out.push({ name, strom: (JSON.parse(was.variant) as { strom?: string }).strom, at: (await fs.promises.stat(file)).mtimeMs, images: !!was.images });
+    } catch {
+      out.push({ name, strom: undefined, at: -1, images: false });
+    }
+  }
+  return out;
+}
+
+/**
+ * The files of another strom to be removed, and whether this strom has a file with its images by reference of its own
+ * (`now`: the one just made is). Until it has, the newest such file of another strom stays with the images it names: an
+ * app that has that file loads its images from here still — a research that did not change gives it no reason to ask
+ * for a new file, and the images removed at an update were never to be had again (found 2026-12-31: 2397 photos of a
+ * phone). At most one set of images more is kept so.
+ */
+function ofOthers(stored: readonly Stored[], now = false): { gone: string[]; own: boolean } {
+  const own = now || stored.some((x) => x.strom === VERSION && x.images);
+  const others = stored.filter((x) => x.strom !== VERSION);
+  const held = own ? undefined : others.filter((x) => x.images).sort((a, b) => b.at - a.at)[0];
+  return { gone: others.filter((x) => x !== held).map((x) => x.name), own };
+}
+
+const dropStored = async (dir: string, name: string): Promise<void> => {
+  for (const ext of ["json", "ged"]) await fs.promises.rm(path.join(dir, `${name}.${ext}`), { force: true });
+};
+
 /**
  * The file made kept on disk for its variant (written whole: the file first, then its stamp); the other variants beyond
- * the newest STORED_VARIANTS, and those of another strom, go.
+ * the newest STORED_VARIANTS, and those of another strom (ofOthers), go.
  */
 export async function storeGed(root: string, variant: string, made: GedMade): Promise<void> {
   const dir = gedStoreDir(root);
@@ -334,27 +385,17 @@ export async function storeGed(root: string, variant: string, made: GedMade): Pr
   await writeWhole(path.join(dir, `${name}.ged`), made.bytes);
   await writeWhole(path.join(dir, `${name}.json`), JSON.stringify(stamp));
   // the variants kept: this one and the newest others of this strom
-  const others: { name: string; at: number }[] = [];
-  for (const f of await fs.promises.readdir(dir)) {
-    const m = /^([0-9a-f]{16})\.json$/.exec(f);
-    if (!m || m[1] === name) continue;
-    try {
-      const was = JSON.parse(await fs.promises.readFile(path.join(dir, f), "utf8")) as GedStamp;
-      const strom = (JSON.parse(was.variant) as { strom?: string }).strom;
-      others.push({ name: m[1]!, at: strom === VERSION ? (await fs.promises.stat(path.join(dir, f))).mtimeMs : -1 });
-    } catch {
-      others.push({ name: m[1]!, at: -1 });
-    }
-  }
-  others.sort((a, b) => b.at - a.at);
-  for (const o of others.filter((o, i) => o.at < 0 || i >= STORED_VARIANTS - 1)) for (const ext of ["json", "ged"]) await fs.promises.rm(path.join(dir, `${o.name}.${ext}`), { force: true });
+  const stored = await storedStamps(dir, name);
+  const { gone, own } = ofOthers(stored, !!made.images);
+  const older = stored.filter((x) => x.strom === VERSION).sort((a, b) => b.at - a.at).slice(STORED_VARIANTS - 1);
+  for (const x of [...gone, ...older.map((x) => x.name)]) await dropStored(dir, x);
   // a part left by a bridge that ended under it
   for (const f of await fs.promises.readdir(dir)) if (f.endsWith(".part")) {
     const at = (await fs.promises.stat(path.join(dir, f)).catch(() => undefined))?.mtimeMs;
     if (at !== undefined && Date.now() - at > 3600_000) await fs.promises.rm(path.join(dir, f), { force: true });
   }
   // the images no kept file names any more (and not named within the hour) go
-  await sweepImages(root, await keptImages(root));
+  if (own) await sweepImages(root, await keptImages(root));
 }
 
 /** The hashes of the images the files kept on disk name (those with the images by reference). */
@@ -406,27 +447,15 @@ export async function gedSizeKnown(root: string): Promise<{ bytes: number; head:
   return best ? { bytes: best.bytes, head: best.head } : undefined;
 }
 
-/** The files kept on disk by another strom (its bridge gone, never given again): removed — and the images none names. */
+/**
+ * The files kept on disk by another strom (its bridge gone, never given again): removed, and the images none names —
+ * but the last one with its images by reference, and the images, only once this strom has such a file (ofOthers).
+ */
 export async function tidyStoredGeds(root: string): Promise<void> {
   const dir = gedStoreDir(root);
-  let files: string[];
-  try {
-    files = await fs.promises.readdir(dir);
-  } catch {
-    files = [];
-  }
-  for (const f of files) {
-    const m = /^([0-9a-f]{16})\.json$/.exec(f);
-    if (!m) continue;
-    let strom: string | undefined;
-    try {
-      strom = (JSON.parse((JSON.parse(await fs.promises.readFile(path.join(dir, f), "utf8")) as GedStamp).variant) as { strom?: string }).strom;
-    } catch {
-      // not whole: removed
-    }
-    if (strom !== VERSION) for (const ext of ["json", "ged"]) await fs.promises.rm(path.join(dir, `${m[1]}.${ext}`), { force: true });
-  }
-  await sweepImages(root, await keptImages(root));
+  const { gone, own } = ofOthers(await storedStamps(dir));
+  for (const x of gone) await dropStored(dir, x);
+  if (own) await sweepImages(root, await keptImages(root));
 }
 
 /**
@@ -459,7 +488,7 @@ export async function storedGed(root: string, env: Env, variant: string, head?: 
  */
 export function excerptAnswer(ask: ExcerptAsk): Answer {
   const { root, env, version, id, clip } = ask;
-  if (!/^S\d{1,9}$/.test(id)) return { code: 400, body: refusal("/excerpt/S… (a source of the research)", "source.id", { source: id.slice(0, 32) }) };
+  if (!/^S\d{1,9}$/.test(id)) return { code: 400, body: refusal("GET /excerpt/S… (a source of the research)", "source.id", { source: id.slice(0, 32) }) };
   if (clip !== undefined && clip !== INPUT_MARK && !/^c[0-9a-f]{10}$/.test(clip)) return { code: 400, body: refusal("?clip=<the excerpt's mark, _STROM_CLIP>", "excerpt.mark", { clip: clip.slice(0, 32) }) };
   const tree = Tree.open(root, env);
   const s = tree.get<Source>(id);
@@ -476,7 +505,7 @@ export function excerptAnswer(ask: ExcerptAsk): Answer {
   // a level this strom does not know (a newer app's) is no refusal: the research's quality, said in the answer
   const level = excerptLevel(ask.level) ?? excerptLevel(settings.excerpts(tree.config).quality) ?? LEVELS[1]!;
   const shared = settings.shared()?.value;
-  const got = shared || !s.clips?.length ? sourceExcerpts(tree, shared ?? "", s, { level, clip, budgetMs: ask.budgetMs }) : { excerpts: [], missing: clip ? [clip] : marks, later: [] };
+  const got = shared || !s.clips?.length ? sourceExcerpts(tree, shared ?? "", s, { level, clip, budgetMs: ask.budgetMs }) : { excerpts: [], missing: clip ? [clip] : marks, unreadable: [], later: [] };
   if (got.later.length) return { code: 202, body: { later: true, source: id, made: got.excerpts.length, left: got.later.length } };
   const turns = appTurnsExcerpts(settings, version);
   const each = !clip && got.excerpts.length > ask.atOnce;
@@ -498,7 +527,7 @@ export function excerptAnswer(ask: ExcerptAsk): Answer {
       ...(each ? {} : { dataUrl: dataUrl(e) }),
     };
   });
-  return { code: 200, body: { source: id, level: level.name, excerpts, missing: got.missing, ...(each ? { each: true } : {}) } };
+  return { code: 200, body: { source: id, level: level.name, excerpts, missing: got.missing, ...(got.unreadable.length ? { unreadable: got.unreadable } : {}), ...(each ? { each: true } : {}) } };
 }
 
 /** strom's fixes of a research for the app (GET /fixes): who asks, and what they are told. */

@@ -136,17 +136,69 @@ const DATE_WORDS = new Map<string, string>([
 ]);
 /** A date as its numbers and signs in order, whatever language it is written in; `strict`: undefined when a word of it is no date's. */
 function dateSaid(text: string, strict: boolean): string | undefined {
+  const out = tokensOf(text, strict);
+  return out?.some((x) => /\p{N}/u.test(x)) ? out.join(" ") : undefined;
+}
+/** The numbers and signs of a date's text in order; `strict`: undefined when a word of it is no date's. */
+function tokensOf(text: string, strict: boolean): string[] | undefined {
   const out: string[] = [];
   for (const w of fold(text).match(/[\p{L}\p{M}]+|\p{N}+|[~<>]/gu) ?? []) {
     const known = /^\p{N}/u.test(w) ? String(Number(w)) : /^[~<>]$/u.test(w) ? w : DATE_WORDS.get(w);
     if (known === undefined && strict) return undefined;
     if (known) out.push(known);
   }
-  return out.some((x) => /\p{N}/u.test(x)) ? out.join(" ") : undefined;
+  return out;
 }
 
+/**
+ * Where a date that says `want` (dateSaid) can end in `l`, begun at `a` and `end` at the latest: each place given to `take`
+ * as a range, any end of which says it. Read once from the left — the first word that is no date's, or is another day's,
+ * ends it — so a long text costs its length once, never once for each of its words (upTo below).
+ */
+function dateEnds(l: string, a: number, end: number, want: string, take: (from: number, to: number) => void): void {
+  const words = want.split(" ");
+  const out: string[] = [];
+  const says = (more: string[] | undefined) => !!more && [...out, ...more].join(" ") === want;
+  // (≮ and ≯ fold into the signs a date has: "<", ">" and a mark)
+  const run = /[\p{L}\p{M}\p{N}]+|[~<>≮≯]|[^\p{L}\p{M}\p{N}~<>≮≯]+/gu;
+  run.lastIndex = a;
+  for (let m = run.exec(l); m && m.index < end; m = run.exec(l)) {
+    const text = m[0].slice(0, end - m.index);
+    const word = /^[\p{L}\p{M}\p{N}]/u.test(text);
+    // a character of two code units has an end beside it, never in it: up to the first such letter, which no date's word has
+    for (const c of word ? text.matchAll(/[\u{10000}-\u{10FFFF}]/gu) : []) {
+      for (const e of [c.index, c.index + 2]) if (e > 0 && says(tokensOf(text.slice(0, e), true))) take(m.index + e, m.index + e);
+      if (/[\p{L}\p{M}]/u.test(c[0])) return;
+    }
+    const more = tokensOf(text, true);
+    if (!more || more.some((x, i) => x !== words[out.length + i])) return;
+    out.push(...more);
+    // what stands between words changes nothing of the day: any end in it
+    if (out.length === words.length) take(m.index + (word ? text.length : 1), m.index + text.length);
+  }
+}
+
+/** What the app joins what a fact says with. */
+const JOIN = " · ";
+/** The dot of it: words of a fact that have one may have the whole join. */
+const DOT = "·";
+/** What of `l` from `a` on stands before its first dot. */
+const beforeDot = (l: string, a: number): string => l.slice(a, l.indexOf(DOT, a)).trimEnd();
+/** From so many parts of a line at most are words with a dot of their own looked for (the app joins six at most). */
+const DOTTED_STARTS = 32;
 /** So long at least is what the app has of words it cut (250 characters; one broken at its end left out). */
 const NOTED_CUT = 200;
+
+/** What appNotedLine tells of a line, whole or begun by such a one. */
+export interface AppNoted {
+  (line: string): boolean;
+  /**
+   * The longest beginning of `l` (a line as compared: NFC, its spaces one) that is such a line, where `ok` lets it end;
+   * undefined — none. The same as asking of each beginning in turn, without reading the line again for each: one very
+   * long note of the user's held a send of the Strom app for minutes. (A name with nothing behind it is not looked for.)
+   */
+  upTo(l: string, ok: (end: number) => boolean): number | undefined;
+}
 
 /**
  * Whether a line of a note is what the Strom app made of one of these facts it has no field for (APP_NOTED): its name in
@@ -154,7 +206,7 @@ const NOTED_CUT = 200;
  * a fact's longer note, its date and place behind it, too; and a detail it has no field for at its fact (APP_LEAVES:
  * "Birth: Cause: typhus"). A word or a day more, or another one: the user's line.
  */
-export function appNotedLine(given: readonly { kind: string; date?: string | undefined }[]): (line: string) => boolean {
+export function appNotedLine(given: readonly { kind: string; date?: string | undefined }[]): AppNoted {
   const facts = given as readonly { kind: string; date?: string | undefined; [k: string]: unknown }[];
   const noted = facts.filter((f) => Object.hasOwn(APP_NOTED, f.kind));
   const key = (t: string) => t.normalize("NFC").replace(/\s+/g, " ").trim();
@@ -164,28 +216,127 @@ export function appNotedLine(given: readonly { kind: string; date?: string | und
     if (typeof v !== "string") return [];
     return [v, ...(k === "house" ? Object.keys(LABELS).map((l) => `${labels(l)("house")} ${v}`) : [])];
   };
-  const left = new Set(facts.flatMap((f) => (["cause", "house"] as const).filter((k) => APP_LEAVES[f.kind]?.includes(k)).flatMap((k) => words(f, k).map((v) => `${k} ${key(v)}`))));
-  const detail = (l: string) => {
-    const m = /^(?:[^:]{1,30}: )?([^:]{1,30}): (.+)$/u.exec(l);
-    const what = m ? DETAIL_LABELS[fold(m[1])] : undefined;
-    return !!what && left.has(`${what} ${m![2]}`);
+  const details = facts.flatMap((f) => (["cause", "house"] as const).filter((k) => APP_LEAVES[f.kind]?.includes(k)).flatMap((k) => words(f, k).map((v) => [k, key(v)] as const)));
+  const left = new Set(details.map(([k, v]) => `${k} ${v}`));
+  // (its own words may have a colon: "Cause: tyfus: druhý", "Birth: Cause: …")
+  const detail = (l: string) =>
+    [0, l.indexOf(": ") + 2].some((at) => {
+      const m = at === 0 || (at > 1 && at <= 32) ? /^([^:]{1,30}): (.+)$/u.exec(l.slice(at)) : null;
+      const what = m ? DETAIL_LABELS[fold(m[1])] : undefined;
+      return !!what && left.has(`${what} ${m![2]}`);
+    });
+  const known = noted.map((f) => {
+    const said = new Set(["value", "label", "place", "house", "cause", "age", "note"].flatMap((k) => words(f, k).flatMap((v) => [...v.split("\n"), v])).map(key).filter(Boolean));
+    const dotted = new Map<string, string[]>();
+    for (const v of said) {
+      if (!v.includes(DOT)) continue;
+      const its = dotted.get(beforeDot(v, 0));
+      if (its) its.push(v);
+      else dotted.set(beforeDot(v, 0), [v]);
+    }
+    return {
+      kind: f.kind,
+      date: f.date ? dateSaid(f.date.replace(/@#[^@]*@/gu, " "), false) : undefined,
+      said,
+      note: new Set((typeof f.note === "string" ? f.note.split("\n") : []).map(key).filter(Boolean)),
+      // what it says with the app's join, or its dot, in its own words ("vysoký · modré oči"), by what stands before the first
+      dotted,
+    };
+  });
+  // (words longer than a line of the app's holds: their beginning alone)
+  const begins = (x: (typeof known)[number], p: string) => p.length >= NOTED_CUT && [...x.said].some((s) => s.startsWith(p));
+  const part = (x: (typeof known)[number], p: string) => p === "Y" || x.said.has(p) || begins(x, p) || (!!x.date && dateSaid(p, true) === x.date);
+  /** Its words with a dot of their own that may stand in `l` at `a`. */
+  const dottedAt = (x: (typeof known)[number], l: string, a: number): string[] => (x.dotted.size && l.indexOf(DOT, a) >= 0 ? (x.dotted.get(beforeDot(l, a)) ?? []) : []);
+  /** So many units of `v` at most stand in `l` at `a`, up to `end`. */
+  const common = (l: string, a: number, v: string, end: number): number => {
+    let n = 0;
+    while (n < v.length && a + n < end && v[n] === l[a + n]) n++;
+    return n;
   };
-  if (!noted.length) return left.size ? (line) => detail(key(line)) : () => false;
-  const known = noted.map((f) => ({
-    kind: f.kind,
-    date: f.date ? dateSaid(f.date.replace(/@#[^@]*@/gu, " "), false) : undefined,
-    said: new Set(["value", "label", "place", "house", "cause", "age", "note"].flatMap((k) => words(f, k).flatMap((v) => [...v.split("\n"), v])).map(key).filter(Boolean)),
-    note: new Set((typeof f.note === "string" ? f.note.split("\n") : []).map(key).filter(Boolean)),
-  }));
-  return (line) => {
+  /**
+   * Where the parts of what the fact says begin in `l`, from `s` on, each part before them whole: the app joins them by
+   * " · ", which may be in the words of one of them too. In no order.
+   */
+  const starts = (x: (typeof known)[number], l: string, s: number): number[] => {
+    // (a set is read in the order it is added to, while it grows)
+    const out = new Set([s]);
+    let n = 0;
+    for (const a of out) {
+      const b = l.indexOf(JOIN, a);
+      if (b >= 0 && part(x, l.slice(a, b))) out.add(b + JOIN.length);
+      // (a fact says a few things: no line of thousands of them is read for each again)
+      if (b < 0 || n++ >= DOTTED_STARTS) continue;
+      for (const v of dottedAt(x, l, a)) {
+        if (l.startsWith(v, a) && l.startsWith(JOIN, a + v.length)) out.add(a + v.length + JOIN.length);
+        if (v.length < NOTED_CUT) continue;
+        const to = a + common(l, a, v, l.length);
+        for (let e = l.indexOf(JOIN, a + NOTED_CUT); e >= 0 && e <= to; e = l.indexOf(JOIN, e + 1)) out.add(e + JOIN.length);
+      }
+    }
+    return [...out];
+  };
+  const says = (x: (typeof known)[number], text: string) =>
+    x.said.has(text) ||
+    starts(x, text, 0).some((a, n) =>
+      text.indexOf(JOIN, a) < 0 ? part(x, text.slice(a)) : n < DOTTED_STARTS && dottedAt(x, text, a).some((v) => (v.length === text.length - a || text.length - a >= NOTED_CUT) && v.startsWith(text.slice(a))),
+    );
+  /** The line of its note that begins `l`, alone or with the fact's other words behind it. */
+  const noteAt = (x: (typeof known)[number], l: string): boolean => x.note.has(l.split(JOIN)[0]!) || dottedAt(x, l, 0).some((v) => x.note.has(v) && l.startsWith(v) && (l.length === v.length || l.startsWith(JOIN, v.length)));
+  const is = (line: string): boolean => {
     const l = key(line);
     if (left.size && detail(l)) return true;
+    if (!known.length) return false;
     const m = /^([^:]{1,60})(?:: ?(.*))?$/u.exec(l);
     const kind = m ? NOTED_LABELS.get(fold(m[1])) : undefined;
-    // (words longer than a line of the app's holds: their beginning alone)
-    const begins = (x: (typeof known)[number], p: string) => p.length >= NOTED_CUT && [...x.said].some((s) => s.startsWith(p));
-    const says = (x: (typeof known)[number], text: string) => x.said.has(text) || text.split(" · ").every((p) => p === "Y" || x.said.has(p) || begins(x, p) || (!!x.date && dateSaid(p, true) === x.date));
     if (kind && known.some((x) => x.kind === kind && (!m![2] || says(x, m![2])))) return true;
-    return known.some((x) => x.note.has(l.split(" · ")[0]!) && says(x, l));
+    return known.some((x) => noteAt(x, l) && says(x, l));
   };
+  const upTo = (l: string, ok: (end: number) => boolean): number | undefined => {
+    let best = 0;
+    /** The longest of these ends that may be one (a beginning as compared has no space at its end). */
+    const take = (from: number, to: number, over = 0) => {
+      for (let e = to; e >= from && e > best && e > over; e--) if (l[e - 1] !== " " && ok(e)) best = e;
+    };
+    // a detail: what it says is known, so where it would end is too ("Birth: Cause: …", "Cause: …")
+    const colon = l.indexOf(": ");
+    for (const at of left.size && colon > 0 ? [colon + 2, l.indexOf(": ", colon + 2) + 2] : [])
+      for (const [, v] of details) if (v && at > 1 && l.startsWith(v, at) && detail(l.slice(0, at + v.length))) take(at + v.length, at + v.length);
+    /** What the fact says, from `s` on: whole, or its parts joined by " · " — only the last part may end unfinished; `over`: no end before it. */
+    const fromHere = (x: (typeof known)[number], s: number, over = 0) => {
+      for (const v of x.said) if (l.startsWith(v, s)) take(s + v.length, s + v.length, over);
+      // the parts whole, as far as the fact says them: no beginning longer than the one after them is its
+      const all = starts(x, l, s);
+      // (that one, else the end of the one before it — and words with the join in them from wherever they begin)
+      for (const a of all.slice(0, DOTTED_STARTS))
+        for (const v of dottedAt(x, l, a)) {
+          if (l.startsWith(v, a)) take(a + v.length, a + v.length, over);
+          if (v.length >= NOTED_CUT) take(a + NOTED_CUT, a + common(l, a, v, l.length), over);
+        }
+      for (const a of [...all].sort((p, q) => p - q).slice(-2)) {
+        const b = l.indexOf(JOIN, a);
+        const end = b < 0 ? l.length : b + JOIN.length - 1;
+        if (l[a] === "Y") take(a + 1, a + 1, over);
+        for (const v of x.said) {
+          if (a + v.length <= end && l.startsWith(v, a)) take(a + v.length, a + v.length, over);
+          if (v.length < NOTED_CUT) continue;
+          take(a + NOTED_CUT, a + common(l, a, v, end), over);
+        }
+        if (x.date) dateEnds(l, a, end, x.date, (from, to) => take(from, to, over));
+      }
+    };
+    const m = /^([^:]{1,60}): ?/u.exec(l);
+    const kind = m ? NOTED_LABELS.get(fold(m[1])) : undefined;
+    const first = l.indexOf(JOIN);
+    for (const x of known) {
+      if (kind && x.kind === kind) fromHere(x, m![0].length);
+      // the last line of its note, and what else it says behind it
+      for (const v of x.note) if (l.startsWith(v) && (first < 0 || v.length < first + JOIN.length)) take(v.length, v.length);
+      for (const v of dottedAt(x, l, 0)) if (x.note.has(v) && l.startsWith(v)) take(v.length, v.length);
+      const its = first < 0 ? [] : [l.slice(0, first), ...dottedAt(x, l, 0).filter((v) => l.startsWith(v) && l.startsWith(JOIN, v.length))].filter((v) => x.note.has(v));
+      if (its.length) fromHere(x, 0, Math.min(...its.map((v) => v.length)) + JOIN.length);
+    }
+    return best || undefined;
+  };
+  return Object.assign(is, { upTo });
 }

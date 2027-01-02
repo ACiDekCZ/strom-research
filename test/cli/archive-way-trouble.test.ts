@@ -36,6 +36,12 @@ function extensionDir(home: string): string {
         : path.join(home, ".config", "google-chrome");
   return path.join(dir, "Default", "Extensions", "fcoeoabgfenejglbffodgkkbkcdhcgfn");
 }
+/** The question is older than every look for a browser strom takes by itself (core/archivewait.ts quietUntil): the person's now. */
+const looked = (w: World): void => {
+  const s = store(w);
+  for (const q of s.pending) q.at = new Date(Date.parse(q.at) - 32 * 3600_000).toISOString();
+  fs.writeFileSync(path.join(w.env.STROM_CONFIG_DIR!, "archives.json"), JSON.stringify(s));
+};
 const connectBrowser = (w: World) => fs.mkdirSync(extensionDir(w.env.HOME ?? w.home), { recursive: true });
 
 interface Portal {
@@ -157,7 +163,12 @@ test("K2.2 no browser connected: one question for the archive with both tasks, n
     s.answer = "check";
     const r = await fetchImages(w, "1-3");
     assert.deepEqual(images(s), ["/img/5359/1.jpg"]);
-    assert.match(r.out, /one question for Testovací archiv waits for the person in What waits: to connect a browser/);
+    // mostly there in a while: nothing for the person yet, anywhere (core/putaside.ts)
+    assert.match(r.out, /Testovací archiv lets its images out only through the agent's browser, and it has none now: nothing for the user yet/);
+    assert.deepEqual(items(w), []);
+    assert.match((await w.ok(["brief", "T1"], agent)).out, /no browser for the agent now — strom looks for it by itself/);
+    assert.match((await w.ok(["task", "next"], agent)).out, /2 more wait for the next try, .* \(T0001, T0002\): no browser of the agent's is connected — looked for once then, .*; nothing for the user/);
+    looked(w);
     // the brief says the same, and a run takes no task that stands on it
     const brief = (await w.ok(["brief", "T1"], agent)).out;
     assert.match(brief, /archive 127\.0\.0\.1: restricted[^\n]* · nothing of its images now · one question waits for the person since \d{4}-\d\d-\d\d: to connect a browser for the agent, or to save the images by hand/);
@@ -201,11 +212,13 @@ test("K2.2 no browser, by hand chosen: the question goes, each task waits for it
     s.answer = "check";
     await fetchImages(w, "1");
     await w.ok(["task", "wait", "T1", "--images", "B1:1", "--on", "snímek knihy Lhota"], agent);
-    assert.equal(items(w).length, 1);
+    assert.equal(taskState(w, "T1").state, "parked", "looked for by itself first");
+    assert.deepEqual(items(w), []);
     assert.deepEqual(taskState(w, "T1").awaitsPermission?.hosts, [HOST]);
-    assert.equal(fileRefused(taskState(w, "T1"), "T0001"), undefined, "its image saved by hand meanwhile is taken");
     await w.ok(["allow", "archive", HOST, "--way", "manual"], { tty: true });
     assert.equal(taskState(w, "T1").awaitsPermission, undefined, "decided: the images alone are waited for");
+    assert.deepEqual([taskState(w, "T1").awaits?.images, taskState(w, "T1").waitingOn, taskState(w, "T1").putOff, taskState(w, "T1").parkedUntil], ["1", "snímek knihy Lhota", undefined, undefined]);
+    assert.equal(fileRefused(taskState(w, "T1"), "T0001"), undefined, "its image saved by hand is taken");
     assert.deepEqual(asked(w), []);
     const left = items(w);
     assert.equal(left.length, 1);

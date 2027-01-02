@@ -316,7 +316,12 @@ příbuzný proti sdílení změnil. Co příbuzný nechal, jak dostal, se nepo�
   ([A8.5.2](#A8.5.2)).
 - **Ovládání:** průvodce **Přijaté změny**: kroky **Odkud a kam**, **Co platí** a **Shrnutí**; náhled balíčku změn.
 - **Platí od:** aplikace 3.38.0
+- **Od aplikace 3.44.0:** změna místa, kterou nejde s jistotou přiřadit k místu stromu (ve sdílení byla dvě místa
+  zapsaná stejně), se nehádá a strom si nechá své. Balíček změn ji ukáže v části „K rozhodnutí: N“: údaj osoby jde
+  vybrat v **Prohlédnout podrobně**, místo zůstane. U celého souboru je ve shrnutí ve skupině **Strom nepřevezme**
+  jako „místa ve sdílení zapsaná stejně“ nebo „místa a domy, které strom nechává“.
 
+<!-- zdroj 3.44.0: app:ad926be69, a79c8c270 · strings.ts (K rozhodnutí, Strom nepřevezme) -->
 <!-- zdroj 3.38.0: app:24a07080 src/merge/plan-rules.ts SHARE_ASKED, treeBacks (protectionOf, factStatusOf proven/probable, factSourceIds narození/úmrtí), resolveShareField (photo both, walk, isRefinement), changedSinceShare (zmenšená kopie není změna), shareDifferences · src/merge/plan.ts keepUnchangedSinceShare · src/merge/wizard-ui.ts freshChoices (scope s, pravidlo all precise při baseline) · src/merge/steps/step1-what.ts scopeHtml (dlaždice s, shareCounts, scopeLoses, scopeBFills, moreOptions) · index.html .merge-s1-scopes.has-share (Další možnosti jen na úzké obrazovce) · src/merge/steps/step5-plan.ts shareGroups (gFixes, gDecided, decidedSum, living jen název) · src/share-diff.ts keepBackedDetails · src/ui/share-ui.ts toDecide (sectionToDecide, toDecideNote, toDecideRow), appliedKept · strings.ts mergeWizard.scopeS, scopeSDesc, shareCounts, shareHeldWhat, scopeLoses, scopeBFills, shareRuleNote, gFixes, gDecided, decidedSum, moreOptions · dirigent:spec/179 K5.1, K5.2 · dirigent:prace/1210-app-179-poslat-rodine-2, 1210-app-179-opravy -->
 
 <a id="A8.6"></a>

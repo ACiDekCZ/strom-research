@@ -387,9 +387,9 @@ function attempt(opts: RunOptions, args: string[], input: string, timeoutMs: num
       }
       log.flush();
     });
-    child.stderr?.on("data", (d: Buffer) => {
-      a.stderr += d.toString("utf8");
-      appendLog(opts.logFile, d.toString("utf8"));
+    child.stderr?.setEncoding("utf8").on("data", (d: string) => {
+      a.stderr += d;
+      appendLog(opts.logFile, d);
     });
     const end = () => {
       over = true;

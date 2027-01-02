@@ -332,15 +332,25 @@ interface RelIndex {
 
 const relCache = new WeakMap<Tree, RelIndex>();
 
+/** (A new list each time: one given to a caller stays as it was.) */
+function takeIn(idx: RelIndex, f: Family): void {
+  if (f.retracted) return;
+  for (const c of f.children) idx.asChild.set(c.person, [...(idx.asChild.get(c.person) ?? []), f]);
+  for (const p of f.partners) idx.asPartner.set(p, [...(idx.asPartner.get(p) ?? []), f]);
+}
+
 function relIndex(tree: Tree): RelIndex {
   const cached = relCache.get(tree);
   if (cached && cached.version === tree.version) return cached;
-  const idx: RelIndex = { version: tree.version, asChild: new Map(), asPartner: new Map() };
-  for (const f of tree.list<Family>("family")) {
-    if (f.retracted) continue;
-    for (const c of f.children) idx.asChild.set(c.person, [...(idx.asChild.get(c.person) ?? []), f]);
-    for (const p of f.partners) idx.asPartner.set(p, [...(idx.asPartner.get(p) ?? []), f]);
+  // only families added since: taken in (the tree's own alone — a view of it may say other families)
+  const run = Object.hasOwn(tree, "addedFamilies") ? tree.addedFamilies : undefined;
+  if (cached && run && run.from + run.list.length === tree.version && cached.version >= run.from) {
+    for (const f of run.list.slice(cached.version - run.from)) takeIn(cached, f);
+    cached.version = tree.version;
+    return cached;
   }
+  const idx: RelIndex = { version: tree.version, asChild: new Map(), asPartner: new Map() };
+  for (const f of tree.list<Family>("family")) takeIn(idx, f);
   relCache.set(tree, idx);
   return idx;
 }

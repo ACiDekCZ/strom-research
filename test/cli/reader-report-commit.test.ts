@@ -2,7 +2,8 @@
 // one now and then ended 1 after its reader was done). Every commit of strom takes notes/ with it: git lists the folder,
 // then reads each file. A report's file aside was named .part, which no research's .gitignore leaves out — listed, then
 // renamed, "fatal: unable to stat '….part'"; and a report whose new text is shorter than the one git had just looked at,
-// "short read while indexing" (the last text is: the line its blocks were added at goes).
+// "short read while indexing" (the last text is: the line its blocks were added at goes). One replaced by a longer text
+// was staged cut off at the length git had looked at, with no word of git's.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +12,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 import { writeFresh } from "../../src/commands/readers.ts";
-import { commitAll, runGit } from "../../src/core/git.ts";
+import { commitAll, runGit, stageWhole } from "../../src/core/git.ts";
 
 const readersModule = path.join(import.meta.dirname, "..", "..", "src", "commands", "readers.ts");
 
@@ -39,6 +40,32 @@ test("a report being written is nothing git sees until it is in its place", { sk
     assert.deepEqual(fs.readdirSync(readings), [path.basename(report)]);
   } finally {
     fs.renameSync = rename;
+    w.cleanup();
+  }
+});
+
+test("a report replaced by a longer one while git add read it is staged whole", { skip: !hasGit }, async () => {
+  const w = new World();
+  try {
+    const root = await w.withTree();
+    const readings = path.join(root, "notes", "readings");
+    fs.mkdirSync(readings, { recursive: true });
+    const names = ["Žďár-1.md", "Ткач 2.md", "same.md", "gone.md"];
+    for (const n of names) fs.writeFileSync(path.join(readings, n), `# Reading ${n}\nend\n`);
+    runGit(root, ["add", "-A", "--", "notes"]);
+    // what git add leaves then: the beginning of the new text, under the stamp of the file before it
+    for (const n of names.slice(0, 2)) {
+      const whole = `# Reading ${n}\n${"ž".repeat(900)}\nend\n`;
+      const cut = runGit(root, ["hash-object", "-w", "--stdin"], whole.slice(0, 20)).stdout.trim();
+      runGit(root, ["update-index", "--cacheinfo", `100644,${cut},notes/readings/${n}`]);
+      fs.writeFileSync(path.join(readings, n), whole);
+    }
+    fs.rmSync(path.join(readings, "gone.md"));
+    stageWhole(root, ["notes"]);
+    for (const n of names.slice(0, 2)) assert.equal(runGit(root, ["show", `:notes/readings/${n}`]).stdout, fs.readFileSync(path.join(readings, n), "utf8"), n);
+    assert.equal(runGit(root, ["show", ":notes/readings/same.md"]).stdout, "# Reading same.md\nend\n");
+    assert.match(runGit(root, ["show", ":notes/readings/gone.md"]).stdout, /end/, "one removed meanwhile is the next commit's");
+  } finally {
     w.cleanup();
   }
 });

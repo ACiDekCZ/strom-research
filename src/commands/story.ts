@@ -14,6 +14,7 @@ import { displayName, lifespan, resolvePerson } from "../core/people.ts";
 import type { Event, Family, House, Person, Place } from "../core/model.ts";
 import type { Tree } from "../core/tree.ts";
 import { foldText } from "../core/text.ts";
+import { storyRev } from "../core/storyapp.ts";
 import { checkStoryHistory, historyEventLine } from "../core/pastevents.ts";
 import { factLine, leadsUnnamed, sourceLine, storySources, type StoryVersion } from "../core/storykeep.ts";
 import { houseFactRef, houseStoryFacts, setHouseStory } from "../core/housestory.ts";
@@ -93,6 +94,13 @@ function restsOn(tree: Tree, v: StoryVersion & { history?: string[] }, history: 
 function owner(tree: Tree, ref: string): string {
   if (/^A\d+$/i.test(ref.trim())) return normId(ref, "house");
   return /^F\d+$/i.test(ref.trim()) ? normId(ref, "family") : resolvePerson(tree, ref).id;
+}
+
+/** The story the person read (its mark, --expect): written anew meanwhile, nothing is approved or turned down. */
+function asRead(tree: Tree, id: string, expect: unknown): void {
+  if (typeof expect !== "string") return;
+  const st = tree.get<Person | Family | House>(id)?.story;
+  if (!st || storyRev(st) !== expect.trim()) throw new UsageError(`the story of ${id} is not the one that was read: it changed meanwhile`, { hint: `strom story show ${id}`, code: "story.changed", params: { id } });
 }
 
 /** The facts of a house's story (its items and the facts of its people), when the record is a house. */
@@ -188,10 +196,12 @@ register(
       "Only on the user's word (they read it and said it is right): the text stays, the draft becomes the story of the family book —\n" +
       "locked: written again, the new version waits beside it for the user. With a new version waiting, that one is approved in its place.",
     args: [{ name: "who", description: WHO, required: true }],
+    options: [{ name: "expect", type: "string", value: "<mark>", description: "only the story as it was read (the Strom app's mark of it) — changed meanwhile, nothing is written" }],
     examples: ["strom story approve P0001"],
-    run(ctx, { args }) {
+    run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const id = owner(tree, args[0]!);
+      asRead(tree, id, opts.expect);
       const was = tree.get<Person | Family | House>(id)?.story;
       const rec = approveStory(tree, id);
       return { text: was?.status === "final" && !was.draft ? `${id} story was approved already` : lines(...tree.written.map((o) => o.summary)), data: { story: rec.story } };
@@ -206,10 +216,13 @@ register(
     person: "Turning down the new version of an approved story is the user's own: the Strom app, or strom → What waits — never an agent",
     description: "Only on the user's word: the new version written beside the story they approved goes (the history keeps it).",
     args: [{ name: "who", description: WHO, required: true }],
+    options: [{ name: "expect", type: "string", value: "<mark>", description: "only the story as it was read (the Strom app's mark of it) — changed meanwhile, nothing is written" }],
     examples: ["strom story discard P0001"],
-    run(ctx, { args }) {
+    run(ctx, { args, opts }) {
       const tree = ctx.tree();
-      const rec = discardStoryDraft(tree, owner(tree, args[0]!));
+      const id = owner(tree, args[0]!);
+      asRead(tree, id, opts.expect);
+      const rec = discardStoryDraft(tree, id);
       return { text: lines(...tree.written.map((o) => o.summary)), data: { story: rec.story } };
     },
   },

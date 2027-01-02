@@ -33,6 +33,7 @@ import { stateOf } from "../core/state.ts";
 import { isEditConflict } from "../core/conflicts.ts";
 import { fixCheck, quietCheck } from "./fixchecks.ts";
 import { DevicePreview, fromDevice, fromDeviceEnv, newYes, sendYes, takeYes, yesHolds } from "../core/deviceagent.ts";
+import { coupleStory } from "../core/storyapp.ts";
 import { forPhone } from "../core/phone-watch.ts";
 import { isAgent } from "../core/which.ts";
 import { StromError, UsageError } from "../core/errors.ts";
@@ -473,7 +474,7 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       return { text: "", data: { done: (await run(["chat", ...(first ? [`--say=${first}`] : [])])) === 0, action: link.action, tree: root } };
     }
     case "story": {
-      const { approveStory, coupleStory } = await import("../cli/menu-links.ts");
+      const { approveStory } = await import("../cli/menu-links.ts");
       // the story of a house (spec 145 T4): said by its municipality and number
       if ("house" in link) {
         const h = tree.get<House>(link.house);
@@ -712,8 +713,9 @@ function takeDeviceYes(ctx: Context, link: TakenLink): void {
 /**
  * The links a device may ask for (spec 094 K3.15): those that start the agent in a terminal, as the app on the computer
  * opens them — a conversation, work on the queue or a line, a task's conversation, a conflict left to the agent, places
- * and a place's history looked up by the agent, a fix that reads again (paid), the history of a house searched for and
- * a conversation about a house (spec 157). Anything else stays the computer's.
+ * and a place's history looked up by the agent, one of strom's fixes, the history of a house searched for and a
+ * conversation about a house, a new direction, a review, a session or a run asked to finish (spec 157). Anything else
+ * stays the computer's.
  */
 function deviceMay(link: TakenLink): boolean {
   switch (link.action) {
@@ -734,7 +736,13 @@ function deviceMay(link: TakenLink): boolean {
       // — which of its sources is chosen on the computer (spec 210)
       return (link.do === "search" && !link.scope && !link.sources && !link.what) || link.do === "chat";
     case "fixes":
-      return link.id !== undefined && link.do === undefined && !!fixCheck(link.id)?.paid;
+      // one fix, set right or put back; all of them at once: the computer's
+      return link.id !== undefined;
+    // (spec 157 U4) a new direction of a person, a person reviewed, a session or a run asked to finish
+    case "research":
+    case "review":
+    case "finish":
+      return true;
     default:
       return false;
   }

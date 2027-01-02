@@ -18,7 +18,9 @@
 // of its own (the person can save them by hand, or talk about them, whatever the question): in the question's `tasks`
 // too, as what the decision touches, yet each task one item at most.
 
-import { asideFiles, inboxState, type AsideFile, type InboxState } from "./inboxwait.ts";
+import { asideFiles, awaitedMissing, inboxState, inboxWaitOf, type AsideFile, type InboxState } from "./inboxwait.ts";
+import { imagesAside } from "./putoff.ts";
+import { pageToSave } from "./imagepages.ts";
 import { bookOfTask } from "./books.ts";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,6 +29,7 @@ import type { Tree } from "./tree.ts";
 import { takeBackWait } from "./takeback.ts";
 import { handReasons, type HandWhy } from "./archivesview.ts";
 import { byHandOf, type ByHand } from "./signedwait.ts";
+import { ownSiteElsewhere } from "./catalogs.ts";
 import { SENDABLE, firstUrlIn, institutionGroup, sentDay, taskUrlOf, repoAtHost, waitGroupOf, waitKindOf, waitPhaseOf, type WaitGroup, type WaitKind, type WaitPhase } from "./waitkind.ts";
 import { archiveQuestions, archiveWaitingItems, levelWords } from "./archiveasks.ts";
 import type { PendingQuestion } from "./terms.ts";
@@ -56,7 +59,7 @@ import { UsageError } from "./errors.ts";
 import { auditOf, audited, bookIndex, type BookIndex } from "./taskaudit.ts";
 import { waitGains } from "./waitgain.ts";
 import { agentSaveWait, type AgentSaveWait } from "./ownsave.ts";
-import { loadSaves, savedNothing, type SaveRecord } from "./browser.ts";
+import { allSaves, savedNothing, type SaveRecord } from "./browser.ts";
 import { heldTasks } from "./holdsview.ts";
 import { retryOf, type RetryCache } from "./retry.ts";
 import { runs } from "../cli/format.ts";
@@ -66,6 +69,7 @@ import { importOffers, type ImportOffer } from "./sendimport.ts";
 import { idOrder } from "./idorder.ts";
 import { askedSame, liesThere, resultsLeft } from "./handleft.ts";
 import { handedGroups, handedLong, handedSaid, isHanded, type HandedSaid } from "./handover.ts";
+import { addAll } from "./longlists.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
 export type WaitingKind = WaitKind | "same" | "result-left" | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "missing" | "move" | "moved";
@@ -480,7 +484,51 @@ function inboxJson(tree: Tree, t: Task, st: InboxState): Record<string, unknown>
     ...(want ? { want } : { next }),
     missing: missing.slice(0, 50),
     ...(title.length ? { book: title.length > 120 ? `${title.slice(0, 119).join("")}…` : title.join("") } : {}),
-    ...(t.awaits?.images ? { images: t.awaits.images } : {}),
+    ...((images) => (images ? { images } : {}))(t.awaits?.images ?? imagesAside(t)?.images),
+  };
+}
+
+/** Why a wait is a person's work by hand: what the task itself says, else its site (each site looked at once: `hands`). */
+function byHandSaid(t: Task, kind: WaitKind, url: string | undefined, hands: () => ReturnType<typeof handReasons>): { byHand?: ByHandSaid } {
+  const own = byHandOf(t) ?? (t.awaitsBrowser && !t.awaitsBrowser.names ? ("browser" as const) : undefined);
+  const site = url && (own ? own !== "place" && own !== "browser" : kind === "images" || kind === "web" || kind === "check") ? hands()(url) : {};
+  // (signed for its images alone: whatever else waits there is by hand for the reason it had before)
+  const why = own ?? (kind === "images" ? undefined : site.beside) ?? site.why;
+  return why ? { byHand: { why, ...(site.archive ? { archive: site.archive } : {}) } } : {};
+}
+
+/**
+ * A task put aside over images its agent's browser did not save (Task.postponed), as an item of What waits for whoever
+ * saves them by hand meanwhile (feature waiting.later): the same shape as one that waits for its images, its page that
+ * of the first one missing. Asked for by its number alone: nothing waits for the person, so it is never among the items
+ * nor in their counts, and reading it changes nothing. Undefined: no such task, or its book is gone.
+ */
+export function laterItem(tree: Tree, t: Task, shared: string | undefined): Record<string, unknown> | undefined {
+  const wait = inboxWaitOf(tree, t);
+  if (!wait?.later) return undefined;
+  const p = imagesAside(t)!;
+  const as: Task = { ...t, state: "waiting", awaits: { recordset: p.recordset, images: p.images, folder: wait.folder } };
+  const inbox = inboxOf(tree, shared, t);
+  const first = inbox?.missing[0] ?? awaitedMissing(tree, t, wait.want ?? [])[0] ?? wait.want?.[0];
+  const url = first === undefined ? undefined : pageToSave(tree, p, first);
+  return {
+    id: t.id,
+    what: t.what,
+    on: t.parkedReason ?? "",
+    at: t.updated,
+    kind: "images",
+    section: sectionOf("images"),
+    group: waitGroupOf(tree, as, tree.lang),
+    phase: "todo",
+    priority: t.priority,
+    ...(url ? { url } : {}),
+    ...byHandSaid(t, "images", url, () => handReasons({ env: tree.env, tree, ...(shared ? { shared } : {}) })),
+    ...(inbox ? { inbox: inboxJson(tree, t, inbox) } : {}),
+    actions: inbox ? (["images", "folder"] satisfies WaitAction[]) : [],
+    ...personOf(t),
+    ...personsOf(tree, t),
+    book: wait.recordset,
+    ...detailOf(t),
   };
 }
 
@@ -514,73 +562,71 @@ function personsOf(tree: Tree, t: Task): { persons?: string[] } {
   return out.length ? { persons: out } : {};
 }
 
-/** The archive of a host: the research's own (its address, or a book's there), else the host itself. */
-function archiveGroup(tree: Tree, host: string, title: string | undefined): WaitGroup {
+/**
+ * The archive of a host: the research's own (its address, or a book's there), else the host itself. `ownOnly` (a level
+ * strom keeps of a site): never the archive of a book that only has its address there while the archive has a site of
+ * its own — the question is about that other site (B100).
+ */
+function archiveGroup(tree: Tree, host: string, title: string | undefined, ownOnly = false): WaitGroup {
   const hostOf = (u: string | undefined) => (u && URL.canParse(u) ? new URL(u).hostname.toLowerCase() : undefined);
   const repos = tree.list<Repository>("repository").filter((r) => !r.retracted && !r.mergedInto);
   const sets = tree.list<RecordSet>("recordset").filter((x) => !x.retracted && !x.mergedInto);
   // the research's archive at that site or another site of the same archive, else the archive strom knows of it
   const r = repoAtHost(repos, sets, host, hostOf, onHost);
   const bare = host.toLowerCase().replace(/^www\./u, "");
-  if (r) return { key: `repo:${r.id}`, name: r.name, kind: "archive", ...(r.url && /^https?:\/\//iu.test(r.url) ? { url: r.url } : {}) };
+  if (r && !(ownOnly && ownSiteElsewhere(r, bare))) return { key: `repo:${r.id}`, name: r.name, kind: "archive", ...(r.url && /^https?:\/\//iu.test(r.url) ? { url: r.url } : {}) };
   return institutionGroup(bare) ?? { key: `host:${bare}`, name: title ?? bare, kind: "web" };
 }
 
 /**
- * What a wait for images of the agent's own browser says to the person, as it is now (computed, so a wait written by an
- * older strom says it too): the browser held one back — to allow the downloads of its site, the person's; else no
- * session holds the task any more — the saving stopped at its first image missing, how it goes on.
+ * What a wait for images of the agent's own browser says, as it is now (computed, so a wait written by an older strom —
+ * "to be allowed in the browser" — says it too): its session saves them, or the saving stopped at its first image
+ * missing and goes on by itself. Never a thing for the person: that is written only once every try saved nothing
+ * (core/saveagain.ts), its saves gone then.
  */
-function ownSaveSaid(tree: Tree, own: AgentSaveWait): string {
+function ownSaveSaid(tree: Tree, own: AgentSaveWait, held: boolean): string {
   const b = tree.get<RecordSet>(own.recordset);
   const book = b ? `${b.id} ${b.title}` : own.recordset;
-  const first = own.held[0] ?? own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
-  if (own.held.length) return phrase(tree.lang, "browser.wait.held", { images: runs(own.missing), book, url: first.url, n: runs(own.held.map((r) => r.n)), host: first.host });
-  return phrase(tree.lang, "browser.wait.stopped", { images: runs(own.missing), book, url: first.url, n: String(own.missing[0]) });
+  const first = own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
+  return phrase(tree.lang, held ? "browser.wait" : "browser.wait.goes", { images: runs(own.missing), book, url: first.url, n: String(own.missing[0]) });
 }
 
 /**
  * What a waiting task says to the person (strom's terminal lines): a wait for images of the agent's own browser as it is
- * now (held back, stopped), else what was written.
+ * now, else what was written.
  */
 export function waitOnNow(tree: Tree, t: Task, saves?: SaveRecord[]): string {
   const own = t.awaits ? agentSaveWait(tree, t, saves) : undefined;
-  return own ? ownSaveSaid(tree, own) : (t.waitingOn ?? "");
+  return own ? ownSaveSaid(tree, own, heldTasks(tree).has(t.id)) : (t.waitingOn ?? "");
 }
 
 /**
  * A wait for images of the agent's own browser as strom task show says it (1130): computed as strom media add --inbox
- * --waiting decides it, never the text an older strom wrote ("to be allowed" for a save that saved nothing) — the
- * browser held one back (the person's), its session saves them now (the agent's; those whose script saved nothing it
- * saves once more), or no session holds it any more (stopped). Undefined: no such wait, the written text stays.
+ * --waiting decides it, never the text an older strom wrote ("to be allowed" for a save that saved nothing): the
+ * agent's own work, its session at it or the next one. Undefined: no such wait, the written text stays.
  */
 export function ownWaitNow(tree: Tree, t: Task): { on: string; agent: boolean; again: number[] } | undefined {
   const own = t.awaits ? agentSaveWait(tree, t) : undefined;
   if (!own) return undefined;
-  if (own.held.length || !heldTasks(tree).has(t.id)) return { on: ownSaveSaid(tree, own), agent: false, again: [] };
-  const b = tree.get<RecordSet>(own.recordset);
-  const first = own.saves.find((r) => r.n === own.missing[0]) ?? own.saves[0]!;
-  const every = loadSaves(tree.root);
-  const again = [...new Set(own.saves.filter((r) => savedNothing(r, every)).map((r) => r.n))].sort((x, y) => x - y);
-  return { on: phrase(tree.lang, "browser.wait", { images: runs(own.missing), book: b ? `${b.id} ${b.title}` : own.recordset, url: first.url }), agent: true, again };
+  const held = heldTasks(tree).has(t.id);
+  const every = allSaves(tree.root);
+  const again = held ? [...new Set(own.saves.filter((r) => savedNothing(r, every)).map((r) => r.n))].sort((x, y) => x - y) : [];
+  return { on: ownSaveSaid(tree, own, held), agent: true, again };
 }
 
 /**
- * The tasks whose images the agent's own browser saves now (strom media save) while an open session holds them — the
- * agent's work, none of them waiting for the person (not in waitingFor, nor in a count of what waits); one the browser
- * held an image of back waits for the person (allowing the downloads), one nobody holds any more as well.
+ * The tasks whose images the agent's own browser saves (strom media save) — the agent's work, none of them waiting for
+ * the person (not in waitingFor, nor in a count of what waits): an open session holds them, or the next one goes on
+ * (core/retry.ts resumeStoppedSaves). One the browser held back as well: tried again later, the person's only when
+ * every try saved nothing. In an archive no agent goes on: none.
  */
 export function savedByAgentNow(tree: Tree, tasks: Task[] = tree.list<Task>("task")): Set<string> {
   const out = new Set<string>();
   const waiting = tasks.filter((t) => t.state === "waiting" && t.awaits);
   if (!waiting.length) return out;
-  const saves = loadSaves(tree.root);
-  if (!saves.length) return out;
-  let holders: Map<string, unknown> | undefined;
-  for (const t of waiting) {
-    const own = agentSaveWait(tree, t, saves);
-    if (own && !own.held.length && (holders ??= heldTasks(tree)).has(t.id)) out.add(t.id);
-  }
+  const saves = allSaves(tree.root);
+  if (!saves.length || actsAsArchive(tree)) return out;
+  for (const t of waiting) if (agentSaveWait(tree, t, saves)) out.add(t.id);
   return out;
 }
 
@@ -598,7 +644,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
     const q = questions.find((p) => p.key === x.id);
     const kind = x.kind as "permission" | "takeover";
     const group: WaitGroup =
-      kind === "permission" ? archiveGroup(tree, String(x.host), typeof x.title === "string" ? x.title : undefined) : { key: "connectors", name: phrase(lang, "wait.group.connectors"), kind: "other" };
+      kind === "permission" ? archiveGroup(tree, String(x.host), typeof x.title === "string" ? x.title : undefined, String(x.id).startsWith("floor:")) : { key: "connectors", name: phrase(lang, "wait.group.connectors"), kind: "other" };
     if (kind === "permission" && Array.isArray(x.tasks)) for (const id of x.tasks) (standing.add(String(id)), q?.trouble && troubled.add(String(id)));
     out.push({ ...(q ? { question: q } : {}), item: { ...(x as { id: string; what: string; on: string; at: string }), kind, section: "decide", group, phase: "todo", actions: [] } });
   }
@@ -609,7 +655,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   const censusHide = censusHidden(new Settings(tree.env, {}).census(tree.config));
   // the history of the houses off: its tasks raised by themselves held, none of them waits for the person (spec 030 part 2)
   const houseHide = houseHidden(tree, new Settings(tree.env, {}).houses(tree.config));
-  const tasks = actsAsArchive(tree) ? [] : tree.list<Task>("task").filter((t) => t.state === "waiting" && !(t.awaitsPermission && !t.awaits && standing.has(t.id)) && !(t.awaits && !t.awaitsCheck && troubled.has(t.id)) && !censusHide(t) && !houseHide(t));
+  const asArchive = actsAsArchive(tree);
+  const tasks = asArchive ? [] : tree.list<Task>("task").filter((t) => t.state === "waiting" && !(t.awaitsPermission && !t.awaits && standing.has(t.id)) && !(t.awaits && !t.awaitsCheck && troubled.has(t.id)) && !censusHide(t) && !houseHide(t));
   let all = o.scopes;
   // where each stands among the lines, as the queue has it: worked out once for all of them (core/offline.ts)
   let stands: ReturnType<typeof waitStanding> | undefined;
@@ -623,13 +670,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   let holders: Map<string, unknown> | undefined;
   // why a site is by hand, each looked at once (spec 211 §5)
   let hands: ReturnType<typeof handReasons> | undefined;
-  const byHand = (t: Task, kind: WaitKind, url: string | undefined): { byHand?: ByHandSaid } => {
-    const own = byHandOf(t) ?? (t.awaitsBrowser && !t.awaitsBrowser.names ? ("browser" as const) : undefined);
-    const site = url && (own ? own !== "place" && own !== "browser" : kind === "images" || kind === "web" || kind === "check") ? (hands ??= handReasons({ env: tree.env, tree, ...(o.shared ? { shared: o.shared } : {}) }))(url) : {};
-    // (signed for its images alone: whatever else waits there is by hand for the reason it had before)
-    const why = own ?? (kind === "images" ? undefined : site.beside) ?? site.why;
-    return why ? { byHand: { why, ...(site.archive ? { archive: site.archive } : {}) } } : {};
-  };
+  const byHand = (t: Task, kind: WaitKind, url: string | undefined) => byHandSaid(t, kind, url, () => (hands ??= handReasons({ env: tree.env, tree, ...(o.shared ? { shared: o.shared } : {}) })));
   // what returning a task to the agent reads (spec 089), once for all
   const rc: RetryCache = { shared: o.shared };
   // the sample research (strom demo, spec 143 K2.2): an agent may work on it, but nothing offers one — no chat with the
@@ -670,9 +711,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
       });
       continue;
     }
-    // images its agent's browser saves while its session holds it: the agent's work, nothing for the person (1124)
-    const own = t.awaits ? agentSaveWait(tree, t, (saves ??= rc.saves ??= loadSaves(tree.root))) : undefined;
-    if (own && !own.held.length && (holders ??= heldTasks(tree)).has(t.id)) continue;
+    // images its agent's browser saves: the agent's work, nothing for the person (1124; core/saveagain.ts)
+    const own = t.awaits ? agentSaveWait(tree, t, (saves ??= rc.saves ??= allSaves(tree.root))) : undefined;
+    if (own && !asArchive) continue;
     const kind = waitKindOf(t);
     const group = waitGroupOf(tree, t, lang);
     const phase = SENDABLE.includes(kind) ? waitPhaseOf(t) : "todo";
@@ -689,7 +730,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
       item: {
         id: t.id,
         what: t.what,
-        on: own ? ownSaveSaid(tree, own) : (t.waitingOn ?? ""),
+        on: own ? ownSaveSaid(tree, own, false) : (t.waitingOn ?? ""),
         // since when it waits: its last change is the one that made it wait
         at: t.updated,
         kind,
@@ -884,11 +925,11 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   // a send of the Strom app that added many people as the person's own (an older app marked no import): did they come
   // of a family tree taken over — an import, a merge in the app? (1127; sync.importAsk) The person's data, no agent and
   // no network: asked in an archive too
-  out.push(...importItems(tree));
+  addAll(out, importItems(tree));
   // what was deleted in the app earlier and an older strom only noted (1222): the person's, never in an archive
-  out.push(...deletedItems(tree));
+  addAll(out, deletedItems(tree));
   // many people a send of the app lacks at once: one question of all of them, in an archive too (archiveWaiting)
-  out.push(...missingAskedItems(tree, o.missing));
+  addAll(out, missingAskedItems(tree, o.missing));
   // what the Strom app sent on its own, waiting to be written or thrown away: the person's own edits
   if (o.sends)
     for (const r of receivedPending(tree.root))
@@ -910,7 +951,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
       });
   // the open conflicts the person decides: their own edits against the research, every one where no agent works — one
   // decided by side shown in a Strom app that decides it (spec 174 U3: conflictsApp), with what it needs of it
-  if (o.conflicts || o.conflictsApp) out.push(...conflictItems(tree, o));
+  if (o.conflicts || o.conflictsApp) addAll(out, conflictItems(tree, o));
   // the hypotheses an agent proposes how to decide: only the person decides one (an archive says nothing of an agent) —
   // then, where the person decides them (hypotheses.decide person), the open ones with no proposal they did not leave
   // open: after the proposals (priority below theirs), until an agent proposes how to decide one

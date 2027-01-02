@@ -39,6 +39,35 @@ async function world(): Promise<World> {
   return w;
 }
 
+test("source add names a source the research has of the same book, kind, date and folio or image — and adds the new one all the same", opts, async () => {
+  const w = await world();
+  try {
+    const add = (title: string, ...more: string[]) => w.ok(["source", "add", title, "--recordset", "B0001", "--json", ...more]);
+    const alike = async (title: string, ...more: string[]) => ((await add(title, ...more)).json.alike as { id: string }[] | undefined)?.map((x) => x.id);
+    assert.equal(await alike("Křest Josefa Lhotáka", "--kind", "baptism", "--date", "3 MAR 1881", "--folio", "fol. 45"), undefined); // S3: the first
+    // the same entry again, its folio with another word, its image now known: named, and a source of its own all the same
+    const again = await w.ok(["source", "add", "Křest Josefa", "--recordset", "B0001", "--kind", "baptism", "--date", "3 MAR 1881", "--folio", "pag. 45", "--image", "60"]); // S4
+    assert.match(again.out, /here already, of the same book, kind, date and page: S0003 "Křest Josefa Lhotáka" — when it is the same entry, cite that one/u);
+    assert.equal(source(w, "S0004").title, "Křest Josefa");
+    // by the image alone; by the folio its locator names (decomposed, as another system writes it)
+    assert.deepEqual(await alike("Křest J.", "--kind", "baptism", "--date", "3 MAR 1881", "--image", "60"), ["S0004"]); // S5
+    assert.deepEqual(await alike("Křest J. L.", "--kind", "baptism", "--date", "3 MAR 1881", "--locator", "fol. 45, č. 2, řádek".normalize("NFD")), ["S0003", "S0004"]); // S6
+    // another side, kind, day or book, no date, no page: nothing said
+    for (const more of [
+      ["--kind", "baptism", "--date", "3 MAR 1881", "--folio", "fol. 45v"],
+      ["--kind", "burial", "--date", "3 MAR 1881", "--folio", "fol. 45"],
+      ["--kind", "baptism", "--date", "4 MAR 1881", "--folio", "fol. 45"],
+      ["--kind", "baptism", "--folio", "fol. 45"],
+      ["--kind", "baptism", "--date", "3 MAR 1881"],
+    ])
+      assert.equal(await alike("Jiný zápis", ...more), undefined, more.join(" "));
+    await w.ok(["recordset", "add", "Матрика Лгота", "--kinds", "baptism"]); // B2
+    assert.equal((await w.ok(["source", "add", "Хрещення", "--recordset", "B0002", "--kind", "baptism", "--date", "3 MAR 1881", "--folio", "fol. 45", "--json"])).json.alike, undefined);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("source add/edit/show/list: folio, image and call number given, shown with the archive and the book's call number; changing one needs a reason; a locator's folio and image only proposed", opts, async () => {
   const w = await world();
   try {
@@ -479,7 +508,10 @@ test("B (N1): a short call number removed in the app is removed though the PAGE 
     // a line under its label: kept (an app that read CALN into its note), any of its languages, decomposed too
     for (const [i, note] of ["Signatura: 2", "Call number: 2", "Zápis přepsán\nSignatur: 2", "Sygnatura: 2".normalize("NFD")].entries()) {
       const file = sent(`štítek-${i}.ged`, note);
-      assert.match((await w.ok(["sync", file])).out, /nic nového/, note);
+      const out = (await w.ok(["sync", file])).out;
+      // (what the user wrote beside it comes in as their note of the source, and nothing else)
+      if (note.startsWith("Zápis přepsán")) assert.match(out, /: 1 změna [^]*nová poznámka — „Zápis přepsán“/, note);
+      else assert.match(out, /nic nového/, note);
       await w.ok(["sync", file, "--apply"]);
       assert.equal(source(w, made.id).callNumber, "2", note);
     }

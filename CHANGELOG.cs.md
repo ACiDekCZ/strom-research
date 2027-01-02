@@ -5,6 +5,64 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.49.0
+
+*2. 1. 2027 · patří k aplikaci Strom 3.44.0.*
+
+- **Telefon, tablet nebo další počítač umí víc:** spárované zařízení v domácí síti nově umí skoro vše, co aplikace Strom
+  dělá s výzkumem na tomto počítači: odpovědět na otázky k odeslaným změnám, přidat soubor k čekajícímu úkolu nebo
+  originál k osobě, nechat přečíst stránky dokumentu, schválit vyprávění, znovu otevřít hypotézu nebo k ní přidat
+  námitku, založit novou linii výzkumu, zadat agentovi úkol a vrátit, co změnil. Požadavek poslaný znovu po výpadku
+  spojení se nezapíše dvakrát. Výzkum založený na počítači později se na zařízení objeví sám, bez nového párování.
+  Souhlasy, nastavení archivů a párování zůstávají na počítači. Aplikace Strom to nabízí od 3.44.0. Obrázek domu vybraný
+  v aplikaci ručně se i s výřezem, zdrojem a autorem dostane také na další zařízení téhož výzkumu; soukromý nejde nikam
+  jinam.
+- **Linie výzkumu bere jen to, co k ní patří:** linie potomků a linie jedné otázky braly úkoly o komkoli z rodokmenu;
+  nově berou jen úkoly svých osob a stejně jde podle nich i kontrola stromu a hromadné ověření linie. Úkoly o domech,
+  knihách, pramenech a místech dostane linie, jejímž osobám slouží; ostatní zůstávají ve společné frontě a linie, které
+  úkoly dojdou, řekne, kolik jich tam je. Linie potomků nově také sama navrhuje hledání chybějících sňatků, dalších dětí
+  a úmrtí, nejvýš deset úkolů naráz; nikdy u nikoho, kdo může žít, ani v letech, jejichž zápisy archivy obvykle ještě
+  nezpřístupňují. Úkoly, které starší verze takové linii přidělila omylem, se od ní odpojí a nic se nemaže.
+- **Co zrovna nejde, zkusí se znovu samo:** snímek, který prohlížeč agenta neuložil, nepřipojený prohlížeč a archiv
+  nebo katalog, který neodpovídá, už nejdou hned za člověkem. Strom pokračuje jinými úkoly a zkusí to znovu po hodině,
+  šesti hodinách a dni (`browser.again` v nastavení). Prohlížeč hledá nebo mlčící archiv zkouší jeden úkol za všechny
+  ostatní, a jakmile to jde, vrátí se všechny; jediná otázka přijde až po čtyřech pokusech a víc než dni. Seznam úkolů
+  ukazuje, co čeká a kdy bude další pokus. Na přihlášení, kontrolu, zda je u počítače člověk, placený přístup a
+  odmítnutí se strom ptá dál hned. Snímky jde mezitím uložit i ručně: `strom task show` řekne, ze které stránky a do
+  které složky.
+- **Rodokmen z jiného programu přinese i to, co má u citací:** poznámka a přepis u citace se stanou pramenem u téhož
+  údaje, s označením, že jsou z cizího rodokmenu a neověřené. Obrázky a PDF, které soubor uvádí, se převezmou až po
+  souhlasu člověka s vypsanými složkami; co chybí nebo není jisté, strom vypíše. U dříve převzatého rodokmenu: `strom
+  input files I0001 --notes`, jeho snímky `strom input files I0001 --take`, s `--folder`, když jsou v počítači jinde.
+- **Snímky ve WebP, TIFF, GIF a BMP:** agent a čtenáři je nově také přečtou, vícestránkový TIFF po stránkách; originál
+  zůstává beze změny. Uříznutý nebo poškozený snímek se nečte a strom řekne proč. Výřezy pramenů se dělají i z těchto
+  formátů, z HEIC a z PDF, a jeden nečitelný snímek už nezastaví rodokmen pro aplikaci Strom: vynechá se jen jeho výřez
+  a strom jmenuje pramen i snímek.
+- **Knihy pod webem, na kterém opravdu jsou:** otázka na web stojí nově pod tímto webem, ne pod archivem, kterému
+  některá z jeho knih patří. Kde web knihy jen eviduje a snímky nemá, nabídne *Co čeká* místo toho úkol pro agenta:
+  najít adresu každé knihy u jejího archivu (`strom recordset catalog <web>`). Nic se tím nepovolí.
+- **Prohlížeč Codexu a vlastní hooky strom hlídá důsledněji:** po kliknutí v Codexu pokračuje agent jen přes celé
+  adresy, dokud strom nepřečte adresu stránky, na kterou kliknutí vedlo; na stránce archivu dělá jeden krok po druhém.
+  Codex si jednou vyžádá potvrzení nového hooku stromu (`/hooks` v Codexu); do té doby agent po každém kliknutí
+  pokračuje jen přes adresy a `strom doctor` řekne, zda hook čeká. Vlastní hook, jehož soubory se změnily, se nespustí,
+  dokud ho člověk znovu nezapne příkazem `strom hook on <jméno>`; už zapnuté hooky běží dál tak, jak jsou, a hook, který
+  zapnutý není, může vyzkoušet jen člověk.
+- **Menší změny a opravy:** fotky rodokmenu, které připojený telefon ještě nestihl načíst, se po aktualizaci stromu
+  načítají dál a telefon je nehlásí jako chybějící. Poznámka pramene upravená v aplikaci Strom se přenese do výzkumu a
+  `strom sync undo` ji vrátí. Rodokmen s desítkami tisíc osob se načte celý; import dřív skončil chybou a nic se
+  natrvalo neuložilo. Opakované načtení téhož souboru se porovná během sekund. Při předání takového stromu z aplikace
+  Strom je poznat, jak daleko převzetí je a jak skončilo; nepovedené po sobě nic rozdělaného nenechá a jde zopakovat do
+  téhož výzkumu. Velmi dlouhá poznámka už nezdrží odeslání změn z aplikace, událost s tečkou mezi slovy („vysoký · modré
+  oči“) nepřidá k osobě poznámku navíc a text připsaný za řádek s příčinou narození se neztratí. K linii výzkumu jde
+  napsat poznámku jen pro sebe (`strom research edit <G…> --own-note "<text>"`): agent ji nečte a nikam se nepředává.
+  Opětovné čtení pramene z fotky ležící na boku ukazuje správné místo stránky. `strom source add` připomene pramen,
+  který výzkum už má ze stejné knihy, druhu, data a strany. `strom house request` bere nové i nedokončené prameny
+  najednou. Chybová hlášení na spárovaném zařízení neukazují složky počítače. Složka uvnitř výzkumu nahrazená odkazem,
+  který vede ven, se odmítne s vysvětlením. `strom doctor` je u velkého výzkumu rychlejší. Velký rodokmen načítaný do
+  výzkumu, kde už lidé jsou (z aplikace i přes `strom sync --apply`), se po přerušení uprostřed (vypnutý počítač,
+  ukončený program) při dalším spuštění celý vrátí a opakované načtení nikoho nezaloží dvakrát; do té doby to řekne
+  `strom status` i `strom doctor`. Výzkum, který se stěhoval z počítače na počítač víckrát, už po druhém převzetí
+  nehlásí při kontrole trvale chybu a jeho balíček jde rozbalit i na počítači, kde výzkum kdysi byl.
 ## 1.48.0
 
 *30. 12. 2026 · patří k aplikaci Strom 3.43.0.*

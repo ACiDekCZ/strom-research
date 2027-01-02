@@ -20,6 +20,7 @@ import http from "node:http";
 import { spawn } from "node:child_process";
 import { newerTree, SEAL_FOREIGN, Tree } from "./tree.ts";
 import { actsAsArchive } from "./state.ts";
+import { unfitBody } from "./nul.ts";
 import { forApp, refusal } from "./receive.ts";
 import { stromLauncher } from "./self.ts";
 import { StromError } from "./errors.ts";
@@ -165,9 +166,10 @@ export class AppSorts {
   private body(req: http.IncomingMessage, then: (body: Record<string, unknown> | undefined) => void): void {
     let text = "";
     let over = false;
-    req.on("data", (c: Buffer) => {
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
       if (text.length + c.length > BODY_MAX) over = true;
-      else text += c.toString("utf8");
+      else text += c;
     });
     req.on("end", () => {
       if (over) return then(undefined);
@@ -196,6 +198,8 @@ export class AppSorts {
         if (!accepts || (!accepts.ready && NO_AGENT.has(String(accepts.why)))) return this.json(res, 404, refusal("this research sorts no material", "sort.none", accepts ? { why: String(accepts.why) } : {}));
         if (!accepts.ready) return this.json(res, 503, { ...refusal(`no reader can start now (${accepts.why})`, "sort.not-ready", { why: String(accepts.why) }), ...(accepts.resets ? { resets: accepts.resets } : {}), retry: RETRY });
         if (!body) return this.json(res, 400, refusal(`the body: a JSON object of at most ${BODY_MAX / 1024} KB`, "material.body"));
+        const unfit = unfitBody(body);
+        if (unfit) return this.json(res, 400, refusal(unfit, "material.body"));
         let ask: ReturnType<typeof checkSortAsk>;
         try {
           ask = checkSortAsk(tree, { ids: body.ids, text: body.text, what: body.what }, SORT_RUN_MOST_FILES);

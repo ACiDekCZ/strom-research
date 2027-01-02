@@ -9,13 +9,14 @@ import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { counted, lines, runs, runsArg } from "../cli/format.ts";
 import { UsageError } from "../core/errors.ts";
+import { kindOfPicture, readableFile } from "../core/readable.ts";
 import { DEFAULT_READ_PARALLEL, READ_PARALLEL_MAX } from "../core/config.ts";
 import type { Media, RecordSet, Task } from "../core/model.ts";
 import { normId, requireRecord } from "../core/records.ts";
 import { bookRoute } from "../core/samebook.ts";
 import { pageOf } from "../core/calibration.ts";
 import { coveringPart, findImage, framedApart, IMAGE_RANGE_MAX, imageOfRef, imageRange, onlyParts, regionText, sharperCover, wholeSizeOf } from "../core/media.ts";
-import { cropOf, freshViews, halves, makeView, mediaOrient, parseCrop, readInHalves, tiles, type ViewMeta } from "../core/views.ts";
+import { cropOf, freshViews, halves, makeView, mediaOrient, parseCrop, readInHalves, shownMediaSize, tiles, type ViewMeta } from "../core/views.ts";
 import { IMAGE_MAX, IMAGE_MAX_LARGE } from "../agents/images.ts";
 import { viewSizesFor } from "../core/viewsizes.ts";
 import { currentSession } from "../core/session.ts";
@@ -49,6 +50,7 @@ import { comparedLines, comparedNow } from "../core/readcompare.ts";
 import { readingsSeen } from "../core/secondowed.ts";
 import { alsoOutcomes, readAlso, recordAlso, togetherOffer, togetherSearches, togetherTasks, type AlsoOutcome } from "../core/together.ts";
 import { heldSaid, readerSaid, secondHeld, secondReader, type ReaderChoice, type SecondHeld } from "../core/secondreader.ts";
+import { writeInto } from "../core/inside.ts";
 
 /**
  * Of an image registered only in parts, the part a crop of the whole image (fractions or pixels of it) is on, and the
@@ -92,6 +94,14 @@ function sharperForReader(ctx: Context, all: Media[], m: Media, crop: string, pa
       (s.cut ? `, cut to it: ${regionText(fileToShown(s.cut, o))} of the crop${rest.length ? ` — the rest (the whole image, less sharp): ${rest.join(" · ")}` : ""}` : ""),
   );
   return s.part;
+}
+
+/** The pages of a registered image that is a document of more than one (a TIFF of several pages, a PDF); none of another. */
+function otherPages(tree: Tree, shared: string | undefined, m: Media): number | undefined {
+  const file = shared && m.file ? path.join(shared, m.file) : undefined;
+  if (!file || !["tiff", "pdf"].includes(kindOfPicture(file))) return undefined;
+  const { pages } = readableFile(tree.root, file, { env: tree.env });
+  return pages > 1 ? pages : undefined;
 }
 
 /** Who reads of strom read: the agent, its runner, model, effort and the views it takes. */
@@ -320,6 +330,9 @@ register({
     "A blind reading, a reading in a verify task and an image a reader found unclear before get a double page as its\n" +
     "two halves, overlapping at the gutter — each page sharper (two views: a reader takes fewer images). Otherwise a\n" +
     "spread is read whole. --half both for halves anyway, --whole for one view.\n" +
+    "A HEIC, WebP, TIFF, GIF, BMP or PDF is read from a JPEG made of it, as it is shown (told by its content, not its name;\n" +
+    "the file stays as it is). One that cannot be read here (damaged, cut short, nothing to convert it) is left out and said\n" +
+    "with why; none that can: no reader starts. Of a TIFF or PDF of several pages only the first: strom document read.\n" +
     "A book strom fetch is fetching now can be read at once: readers begin on the images registered (a batch of\n" +
     "10 at a time) and the rest is waited for; images the fetch ended before are said exactly, never read. Images\n" +
     "that come only after the archive's limit (the fetch waits for it more than 15 min) are never waited for: read\n" +
@@ -546,6 +559,12 @@ register({
       madeFor.set(m.id, by);
       return prepareFor(m);
     };
+    // of a picture whose record says no size (a HEIC, PDF, WebP, TIFF, GIF or BMP): that of the JPEG made of it for reading
+    const shownSizes = new Map<string, { width: number; height: number } | undefined>();
+    const sizeFor = (m: Media) => {
+      if (!shownSizes.has(m.id)) shownSizes.set(m.id, shownMediaSize(tree, ctx.settings.shared()?.value, m));
+      return shownSizes.get(m.id);
+    };
     const prepareFor = (m: Media): ReaderImage => {
       // this image's book: bigger where strom tuned it
       const max = capOf(m).cap;
@@ -555,13 +574,18 @@ register({
       const contrast = Boolean(opts.contrast);
       // the image as a reader sees it: upright (a photo turned by its EXIF has its sides swapped)
       const across = fs.existsSync(file) && turnsAcross(exifOrientation(file));
-      const W = across ? m.height : m.width;
-      const H = across ? m.width : m.height;
+      const W = m.width && m.height ? (across ? m.height : m.width) : sizeFor(m)?.width;
+      const H = m.width && m.height ? (across ? m.width : m.height) : sizeFor(m)?.height;
       if (typeof opts.crop === "string" && W && H) {
         // a crop is read at full resolution — in overlapping parts when it is bigger than one look
         const all = tiles(parseCrop(partCrops.get(m.id) ?? opts.crop, W, H), max);
         const parts = all.map((t) => ({ label: t.label, view: view(file, m, { crop: t.crop, max, contrast }, all.length > 1 ? "split" : "crop").file }));
         return { id: m.id, image: m.image, page, view: parts[0]!.view, ...(parts.length > 1 ? { parts } : {}) };
+      }
+      if (typeof opts.crop === "string") {
+        // its size not known, so its file cannot be read here: the view says why — never the whole image read instead
+        view(file, m, { max, contrast });
+        throw new StromError(`${m.id}: its size cannot be told, so --crop cannot be cut out of it — the original stays as it is`, { code: "read.convert", params: { file: m.id }, hint: `the whole image: strom read ${m.id} without --crop` });
       }
       const size = !opts.whole && fs.existsSync(file) ? (W && H ? { width: W, height: H } : shownSize(new Uint8Array(fs.readFileSync(file)))) : undefined;
       if (size && half) {
@@ -581,7 +605,44 @@ register({
       const v = view(file, m, { half, max, contrast });
       return { id: m.id, image: m.image, page, view: v.file };
     };
-    const prepared: ReaderImage[] = images.map(prepare);
+    // an image that cannot be made readable here (damaged, nothing converts it): named with why, never given to a
+    // reader; the others are read. None to read: its reason is the answer, and no reader starts.
+    const unreadable = new Map<string, { m: Media; error: StromError }>();
+    const prepareOr = (m: Media): ReaderImage[] => {
+      try {
+        const got = prepare(m);
+        const pages = otherPages(tree, ctx.settings.shared()?.value, m);
+        if (pages) more.push(`${m.id} is a document of ${pages} pages: only its first is read here — all of them: strom document read ${m.id}`);
+        return [got];
+      } catch (e) {
+        if (!(e instanceof StromError) || !e.code?.startsWith("read.")) throw e;
+        unreadable.set(m.id, { m, error: e });
+        return [];
+      }
+    };
+    const more: string[] = [];
+    const prepared: ReaderImage[] = images.flatMap(prepareOr);
+    // what the task does then: it waits for whole files, it does not come round to the same images again
+    const waitsFor = () => {
+      const task = currentSession(tree, ctx.env)?.task;
+      return task ? `strom task wait ${task} --on "<which image, what is wrong with its file — impersonal, in the research language>"` : undefined;
+    };
+    const noneReadable = (): StromError => {
+      const all = [...unreadable.values()];
+      const e = all[0]!.error;
+      const alike = all.every((x) => x.error.code === e.code && x.error.textCode === e.textCode);
+      const names = all.slice(0, 3).map((x) => x.error.params?.file ?? x.m.id).join(", ") + (all.length > 3 ? ` +${all.length - 3}` : "");
+      const wait = waitsFor();
+      return new StromError(all.length === 1 ? e.message : `none of these ${all.length} images can be read here: ${all.slice(0, 3).map((x) => x.error.message).join("; ")}${all.length > 3 ? `; and ${all.length - 3} more` : ""}`, {
+        exitCode: e.exitCode,
+        code: e.code!,
+        params: { ...e.params, file: alike ? names : (e.params?.file ?? names) },
+        ...(e.textCode ? { textCode: e.textCode } : {}),
+        ...(e.hintCode ? { hintCode: e.hintCode } : {}),
+        hint: [e.hint, wait ? `reading again ends the same until then: ${wait}` : undefined].filter(Boolean).join("\n"),
+      });
+    };
+    if (!prepared.length && !fetching && unreadable.size) throw noneReadable();
     // what each reader read, for the head of its report: the image whole as the crop was asked of it, the sharper copy
     // it was read from
     const readOf = (g: ReaderImage) => {
@@ -592,7 +653,8 @@ register({
       const whole = f?.whole ?? m;
       const size = whole.part ? wholeSizeOf(whole) : whole.width && whole.height ? { width: whole.width, height: whole.height } : undefined;
       const across = turnsAcross(mediaOrient(ctx.settings.shared()?.value, whole));
-      const [W, H] = size ? (across ? [size.height, size.width] : [size.width, size.height]) : [0, 0];
+      const shown = size ? undefined : sizeFor(whole);
+      const [W, H] = size ? (across ? [size.height, size.width] : [size.width, size.height]) : shown ? [shown.width, shown.height] : [0, 0];
       const crop = W && H ? cropFractions(opts.crop, W, H) : opts.crop;
       return { id: whole.id, ...(ref ? { ref } : {}), crop, ...(f ? { from: { id: m.id, crop: partCrops.get(m.id) ?? "", gain: f.gain } } : {}) };
     };
@@ -613,7 +675,7 @@ register({
     let taken = 0;
     const nextGroup = async (): Promise<ReaderImage[] | undefined> => {
       const f = fetching!;
-      const isPrepared = (n: number) => prepared.some((p) => p.image === n);
+      const isPrepared = (n: number) => prepared.some((p) => p.image === n) || [...unreadable.values()].some((x) => x.m.image === n);
       let seen = -1;
       let ended = false;
       for (;;) {
@@ -638,7 +700,7 @@ register({
             if (!m || m.part) continue;
             images.push(m);
             byMedia.set(m.id, m);
-            prepared.push(prepare(m));
+            prepared.push(...prepareOr(m));
           }
         }
         // the session asked to finish, or a reader found it (--until-found): no new reader, what is not read is said
@@ -741,14 +803,14 @@ register({
       const settingsFile = path.join(own, "reader-settings.json");
       const seen = group.flatMap((g) => [g.view, ...(g.parts ?? []).map((p) => p.view)]);
       freshViews(seen);
-      fs.writeFileSync(settingsFile, JSON.stringify(readerSettings(seen, draft, permissionPath), null, 2));
+      writeInto(settingsFile, JSON.stringify(readerSettings(seen, draft, permissionPath), null, 2));
       // a reading again of an earlier one (strom fixes run): its stem, one line
       const again = typeof opts.again === "string" ? opts.again.replace(/[\p{Cc}\s]+/gu, " ").trim() : "";
       const context = contextSaid?.trim() ? `Context: ${contextSaid.trim()}\n` : "";
       // a blind reading says so in its head: its "unclear" over a place the researcher looked at before is a check
       const head = `# Reading ${label} · batch ${k + 1}${fetching ? "" : ` of ${groups.length}`}\nQuestion: ${question}\n${alsoHead(also)}${context}${opts.blind ? "Blind: yes\n" : ""}${again ? `Again: ${again}\n` : ""}${readHead({ agent: agentId, model, effort, instead: secondSet && instead && who !== second ? insteadHead(secondSet, instead) : undefined, images: group.map(readOf) })}\n${NEXT_BLOCK}\n`;
       writeFresh(tree.root, report, head);
-      fs.writeFileSync(draft, head);
+      writeInto(draft, head);
       const mirror = mirrorDraft(tree.root, draft, report);
       if (untilFound) atWork.set(k, draft);
       const prompt = readerPrompt({ question, images: group, report: draft, lang: tree.lang, context: contextSaid, blind: Boolean(opts.blind), ...(also.length ? { also } : {}) });
@@ -871,7 +933,11 @@ register({
     const readNow = new Set((fetching ? prepared.slice(0, taken) : prepared).map((p) => p.image));
     // the images that come only after the archive's limit (lateImages): not read, said with the time — never waited for
     const lateLeft = (afterLimit?.images ?? []).filter((n) => !readNow.has(n));
-    const notRead = fetching ? [...new Set([...fetching.coming, ...prepared.map((p) => p.image ?? 0), ...lateLeft])].filter((n) => !readNow.has(n)).sort((x, y) => x - y) : [...skipped, ...lateLeft].sort((x, y) => x - y);
+    // what cannot be read here is said apart, with its reason: reading it again would end the same
+    const cannot = [...unreadable.values()];
+    const cannotNums = new Set(cannot.map((x) => x.m.image));
+    const cannotSaid = cannot.map((x) => `NOT read: ${x.m.image === undefined ? "" : `image ${x.m.image} — `}${x.error.message}${x.error.hint ? ` (${x.error.hint})` : ""}; no negative of it, and reading it again ends the same until then`);
+    const notRead = fetching ? [...new Set([...fetching.coming, ...prepared.map((p) => p.image ?? 0), ...lateLeft])].filter((n) => !readNow.has(n) && !cannotNums.has(n)).sort((x, y) => x - y) : [...skipped, ...lateLeft].sort((x, y) => x - y);
     const notPrepared = fetching ? notRead.filter((n) => !prepared.some((p) => p.image === n)) : [];
     // registered after the last reader began (no reader takes them once one found it): here, only not read — never
     // said as not fetched, never fetched again
@@ -906,6 +972,7 @@ register({
       : undefined;
     // nothing read, and what is not read comes only after the archive's limit: exit 7, as at once
     if (fetching && !prepared.length && afterLimit && notRead.every((n) => lateLeft.includes(n))) throw lateError(fetching.book.id, { images: lateLeft, until: afterLimit.until }, isRunWorker(ctx.env.STROM_WORKER));
+    if (fetching && !prepared.length && cannot.length && !notRead.length) throw noneReadable();
     if (fetching && !prepared.length) throw new UsageError(`no images ${runs(fetching.asked)} of ${fetching.book.id} read: ${notReadSaid ?? "none came"}`, { hint: route ? `strom fetch ${route.connector} ${route.book} --images ${runsArg(fetching.asked)} --recordset ${fetching.book.id}` : `strom media list --recordset ${fetching.book.id}` });
 
     // refused by the sandbox: the reports never begun go, the agent hears what it does instead
@@ -957,6 +1024,9 @@ register({
         ? `unclear on: ${runs(unclear.map(numberOf))} — look at that place closer yourself (strom media view ${b ?? "B…"}:${numberOf(unclear[0]!)} --half both, --crop) or read again (a double page then comes in halves): no negative of the range before`
         : undefined,
       notReadSaid,
+      ...cannotSaid,
+      cannot.length && waitsFor() ? `if the task needs ${cannot.length === 1 ? "that image" : "those images"}: ${waitsFor()}` : undefined,
+      ...more,
       missing.length ? `NOT reported: ${runs(missing.map((m) => m.image ?? 0))} — read these again` : undefined,
       failed.length ? ui(readersLang(ctx, tree), "ui.read.failed", { list: failed.map((r) => `${runs(r.group.map((g) => g.image ?? 0))} (${"busy" in r && r.busy ? r.busy : r.stalled ? ui(readersLang(ctx, tree), "ui.read.stalled") : r.outcome === "timeout" ? ui(readersLang(ctx, tree), "ui.read.failed.timeout", { minutes: r.minutes }) : r.outcome})`).join(", ") }) : undefined,
       // not logged in: what to do, never only "auth" (K040)
@@ -991,6 +1061,7 @@ register({
         unclear: unclear.map(numberOf),
         missing: missing.map((m) => m.id),
         notRead: notRead.length ? notRead : undefined,
+        unreadable: cannot.length ? cannot.map((x) => ({ media: x.m.id, image: x.m.image, code: x.error.code, why: x.error.message })) : undefined,
         notFetched: unregistered.length ? unregistered : undefined,
         // --until-found: the reader that found it stopped the reading (its batch), the images left unread
         stoppedAtFind: atFind ? { batch: foundBy! + 1, notRead } : undefined,

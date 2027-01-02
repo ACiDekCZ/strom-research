@@ -417,8 +417,8 @@ export function noteOnList(tree: Tree, ref: string, person: string, text: string
 function newListId(tree: Tree): string {
   const taken = new Set(readAppLists(tree).items.map((x) => x.id));
   for (;;) {
-    const id = `pl-${crypto.randomBytes(6).toString("base64url").replace(/[^A-Za-z0-9]/gu, "").toLowerCase().slice(0, 8)}`;
-    if (id.length >= 7 && !taken.has(id)) return id;
+    const id = `pl-${crypto.randomBytes(12).toString("base64url").replace(/[^A-Za-z0-9]/gu, "").toLowerCase().slice(0, 8)}`;
+    if (id.length === 11 && !taken.has(id)) return id;
   }
 }
 

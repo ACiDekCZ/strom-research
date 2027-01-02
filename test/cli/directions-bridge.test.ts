@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
-import { World, hasGit, until } from "../helpers.ts";
+import { World, hasGit, notBusy, until } from "../helpers.ts";
 import { decodeQr, svgModules } from "../qr-decode.ts";
 
 const skip = !hasGit || process.platform === "win32";
@@ -192,6 +192,95 @@ test("bridge: the lines written by the app — new (a note as material), edited 
     assert.deepEqual([refused.status, refused.body.code], [409, "directions.archive"]);
     assert.deepEqual([(await request(`${again.url}/directions/order`, "POST", { order: ["G0001"] })).body.code, (await request(`${again.url}/directions/G0001/state`, "POST", { do: "pause" })).body.code], ["directions.archive", "directions.archive"]);
     assert.deepEqual((await request(`${again.url}/directions/people`)).body.people, {});
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+test("a text with a NUL in any field of a line is refused as its body (400 directions.body), never an error of the bridge — nothing written; the two characters \\0 written out are a text as any other", opts, async () => {
+  const w = await world();
+  try {
+    const { url } = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    const NUL = "Лгота\0příště";
+    const line = { person: "P0003", direction: "ancestors" };
+    for (const [where, body] of [
+      ["directions", { ...line, name: NUL }],
+      ["directions", { ...line, note: NUL }],
+      ["directions", { ...line, ownNote: NUL }],
+      ["directions", { person: "P0003", direction: "question", question: NUL }],
+      ["directions/G0001", { name: NUL }],
+      ["directions/G0001", { ownNote: NUL }],
+      ["directions/G0001/state", { state: "paused", reason: NUL }],
+    ] as const) {
+      const r = await notBusy(() => request(`${url}/${where}`, "POST", body));
+      assert.deepEqual([r.status, r.body.code], [400, "directions.body"], `${where} ${JSON.stringify(body)}: ${JSON.stringify(r.body)}`);
+    }
+    // …and so the writes of other kinds, each with its own code
+    const task = await notBusy(() => request(`${url}/tasks`, "POST", { instruction: NUL }));
+    assert.deepEqual([task.status, task.body.code], [400, "task.body"], JSON.stringify(task.body));
+    const lines = (await w.ok(["research", "list", "--json"])).json.researches as { id: string }[];
+    assert.deepEqual(lines.map((l) => l.id), ["G0001"], "no line made");
+    assert.equal((await w.ok(["input", "list", "--json"])).json.inputs.length, 0);
+    const said = await notBusy(() => request(`${url}/directions/G0001`, "POST", { ownNote: "C:\\0 a \\u0000" }));
+    assert.deepEqual([said.status, said.body.direction?.ownNote], [200, "C:\\0 a \\u0000"], JSON.stringify(said.body));
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+test("the person's own note of a line: written, changed and taken off from the app and in their terminal; in no output of an agent, nor its brief, a search, the family tree's file or the history of commands", opts, async () => {
+  const w = await world();
+  const NOTE = "Založeno kvůli dědovu vyprávění o Лготе.\nDruhý řádek";
+  const agent = { env: { CLAUDECODE: "1" } };
+  try {
+    const { url } = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    const line = async (id: string) => ((await notBusy(() => request(`${url}/status?app=3.22.0`))).body.researches as { id: string; ownNote?: string }[]).find((r) => r.id === id)!;
+    assert.ok((await request(`${url}/status?app=3.22.0`)).body.features.includes("directions.ownNote"));
+    assert.equal("ownNote" in (await line("G0001")), false, "none: not said");
+
+    // a new line with it (decomposed, its lines of Windows), another one's changed and taken off; what is no note refused
+    const made = await notBusy(() => request(`${url}/directions`, "POST", { person: "P0003", direction: "ancestors", ownNote: `  ${NOTE.replace("\n", "\r\n")}  `.normalize("NFD") }));
+    assert.deepEqual([made.status, made.body.direction?.id, made.body.direction?.ownNote], [200, "G0002", NOTE], JSON.stringify(made.body));
+    assert.equal((await w.ok(["input", "list", "--json"])).json.inputs.length, 0, "no material for the agent");
+    const set = await notBusy(() => request(`${url}/directions/G0001`, "POST", { ownNote: "Zkusit -- příště" }));
+    assert.deepEqual([set.status, set.body.direction?.ownNote], [200, "Zkusit -- příště"], JSON.stringify(set.body));
+    const off = await notBusy(() => request(`${url}/directions/G0001`, "POST", { ownNote: null }));
+    assert.deepEqual([off.status, "ownNote" in off.body.direction], [200, false], JSON.stringify(off.body));
+    for (const ownNote of ["", "  ", 1, "ž".repeat(2001)])
+      for (const [where, body] of [["directions/G0001", { ownNote }], ["directions", { person: "P0002", direction: "ancestors", ownNote }]] as const)
+        assert.deepEqual([(await notBusy(() => request(`${url}/${where}`, "POST", body))).body.code], ["directions.body"], `${where} ${JSON.stringify(ownNote).slice(0, 20)}`);
+    assert.equal((await line("G0002")).ownNote, NOTE);
+    await w.ok(["live", "stop"]);
+
+    // the person in their terminal: shown, set, the same again changes nothing, taken off; pausing keeps it
+    assert.match((await w.ok(["research", "show", "G0002"])).out, /own note[^\n]*Založeno kvůli dědovu vyprávění o Лготе\.\n +Druhý řádek/u);
+    assert.equal((await w.ok(["research", "edit", "G0002", "--own-note", NOTE, "--json"])).json.changed, false);
+    await w.ok(["research", "edit", "G0001", "--own-note", "Moje"]);
+    assert.equal((await w.ok(["research", "show", "G0001", "--json"])).json.research.ownNote, "Moje");
+    await w.ok(["research", "edit", "G0001", "--own-note="]);
+    assert.equal((await w.ok(["research", "show", "G0001", "--json"])).json.research.ownNote, undefined);
+
+    // an agent: in no output — the lines, the brief, a search, the record any command gives back — and it writes none
+    const said: string[] = [];
+    for (const args of [["research", "show", "G0002"], ["research", "list"], ["show", "G0002"], ["find", "vyprávění"], ["research", "pause", "G0002"], ["research", "resume", "G0002"], ["research", "edit", "G0002", "--name", "Předci Václava"], ["session", "start", "--research", "G0002"], ["brief"], ["log"]])
+      for (const json of [[], ["--json"]]) {
+        const r = await w.run([...args, ...json], agent);
+        said.push(`${args.join(" ")}: ${r.out}${r.err}`);
+      }
+    assert.deepEqual(said.filter((x) => /Založeno|Druhý řádek|ownNote|own note[^:]/u.test(x)), []);
+    assert.ok(said[0]!.includes("Předci"), said[0]);
+    for (const args of [["research", "edit", "G0002", "--own-note", "od agenta"], ["research", "edit", "G0002", "--own-note="], ["research", "new", "Další", "--person", "P0002", "--own-note", "od agenta"]]) assert.notEqual((await w.run(args, agent)).code, 0, args.join(" "));
+    const kept = (await w.ok(["research", "show", "G0002", "--json"])).json.research;
+    assert.deepEqual([kept.ownNote, kept.name], [NOTE, "Předci Václava"], "what an agent changed of the line keeps it");
+
+    // out of the research: no family tree has it
+    const ged = path.join(w.cwd, "ven.ged");
+    await w.ok(["export", "gedcom", "--out", ged]);
+    for (const f of [ged, ...fs.readdirSync(path.join(w.cwd, "output"), { recursive: true }).map((x) => path.join(w.cwd, "output", String(x)))])
+      if (fs.statSync(f).isFile()) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /Založeno kvůli/u, f);
+    assert.match((await w.ok(["check"])).out, /^ok/);
   } finally {
     await w.run(["live", "stop"]);
     w.cleanup();

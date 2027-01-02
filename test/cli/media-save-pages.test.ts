@@ -147,10 +147,11 @@ test("several images: at most ten a call, the pages one each (or {n}), one site,
   }
 });
 
-test("an image of the list whose page was not opened yet is not held back by the browser; once its tab shows it, or an image after it came, it is", opts, async () => {
+test("an image of the list whose page was not opened yet is not held back by the browser; once its tab shows it, or an image after it came, it is — where no hook keeps the answers of the scripts; where one does, its script never ran", opts, async () => {
   const { w, downloads } = await research();
   try {
-    const r = await w.ok(["media", "save", "T1", "--image", "9-12", "--at", PAGE("{n}"), "--json"], { env: CLAUDE });
+    // an agent whose browser tool has no hook of the tree: what came is told by the files alone
+    const r = await w.ok(["media", "save", "T1", "--image", "9-12", "--at", PAGE("{n}"), "--json"]);
     assert.deepEqual(records(w).map((x) => [x.n, x.paged, x.order]), [[9, true, 0], [10, true, 1], [11, true, 2], [12, true, 3]]);
     // a minute on, nothing opened yet: nothing held back
     older(w, 60_000);
@@ -166,6 +167,10 @@ test("an image of the list whose page was not opened yet is not held back by the
     assert.match(await tab(r.json.script, PAGE(11), downloads), /^strom-result 11:200:/);
     await w.ok(["media", "add", "--inbox", "--waiting"], { env: { STROM_DOWNLOAD_WAIT_MS: "0" } });
     assert.deepEqual(records(w).filter((x) => x.held && x.taken === undefined).map((x) => x.n).sort((a, b) => a - b), [9, 10]);
+    // given to Claude Code's browser (the hook keeps what each script answers): no answer, no script — nothing held back
+    fs.writeFileSync(recordsFile(w), JSON.stringify(records(w).map(({ held: _, ...x }) => ({ ...x, keeps: true }))));
+    await w.ok(["media", "add", "--inbox", "--waiting"], { env: { STROM_DOWNLOAD_WAIT_MS: "0" } });
+    assert.deepEqual(records(w).filter((x) => x.held).map((x) => x.n), []);
   } finally {
     w.cleanup();
   }

@@ -270,7 +270,8 @@ version are on the tree at once.
     work.”;
   - a change at which the old link stays is stopped first: “The old link stays in the tree: the new one is not
     written, only the decision is.” with **Decide anyway**;
-  - **Reopen** is still confirmed by the research's terminal, only on the computer with the research;
+  - **Reopen** is still confirmed by the research's terminal, only on the computer with the research. On a device,
+    from app 3.44.0 (research 1.49.0), the dialog **Reopen the hypothesis?** confirms it, with an optional reason;
   - several hypotheses at once: [R5.6.4](R5-conflicts.md#R5.6.4); on a device the same
     ([S5.12](S5-phone.md#S5.12)).
 

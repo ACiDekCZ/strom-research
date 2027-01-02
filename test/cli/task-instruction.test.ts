@@ -431,7 +431,7 @@ const ask = (url: string, method = "GET", body?: unknown): Promise<{ status: num
     req.end(body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body));
   });
 
-test("bridge: POST /tasks gives the person's instruction (features task.instruction, task.undo), refusals in the research's language; the list, one, the queue and the material show it; what it changed; the undo previewed and done on the computer, a device reads only", bridgeOpts, async () => {
+test("bridge: POST /tasks gives the person's instruction (features task.instruction, task.undo), refusals in the research's language; the list, one, the queue and the material show it; what it changed; the undo previewed and done, from a device too (spec 157)", bridgeOpts, async () => {
   const w = await setUp();
   try {
     const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
@@ -511,11 +511,11 @@ test("bridge: POST /tasks gives the person's instruction (features task.instruct
     assert.equal(again.body.text, "Změny tohoto úkolu už byly vráceny.");
     assert.ok((await ask(url)).body.tasks.some((t: { id: string; undone?: unknown }) => t.id === id && t.undone), "an undone one still listed");
 
-    // a device of the home network reads the tasks; giving and undoing are the computer's
+    // a device of the home network reads the tasks, gives one and undoes it (spec 157)
     assert.deepEqual(deviceAllows("GET", `tasks/${id}/undo`), { ok: true, path: `tasks/${id}/undo` });
     assert.deepEqual(deviceAllows("GET", "tasks"), { ok: true, path: "tasks" });
-    assert.deepEqual(deviceAllows("POST", "tasks", { instruction: "x" }), { ok: false, action: "tasks" });
-    assert.deepEqual(deviceAllows("POST", `tasks/${id}/undo`, { confirm: true }), { ok: false, action: "tasks.undo" });
+    assert.deepEqual(deviceAllows("POST", "tasks", { instruction: "x" }), { ok: true, path: "tasks" });
+    assert.deepEqual(deviceAllows("POST", `tasks/${id}/undo`, { confirm: true }), { ok: true, path: `tasks/${id}/undo` });
   } finally {
     await w.run(["live", "stop"]);
     w.cleanup();

@@ -28,7 +28,7 @@ import { IMAGE_SAVER_FROM } from "../agents/profiles.ts";
  * archive only a person's browser goes to, the bridge): Claude Code's Claude in Chrome; Codex's browser in the terminal
  * (its REPLs' js) only in a tree whose hooks the person confirmed in Codex (codexHookState "trusted", strom doc R12.5)
  * — else Codex does not run them — and with its browser plugin's skill (codexBrowserSkill "skill" — else Codex has no
- * browser there), never the ChatGPT app's (codexInChatgptApp). Any other agent's browser, and every agent's computer use, goes unseen: strom does not
+ * browser there), not as a way to an archive's images in the ChatGPT app (codexInChatgptApp: its pages are watched, it saves none). Any other agent's browser, and every agent's computer use, goes unseen: strom does not
  * recommend it — never of the agent's own accord to such an archive; only the person's explicit request makes it the
  * person's choice (ON_REQUEST). Nothing of it is switched off.
  */
@@ -47,9 +47,9 @@ const KEPT_WHEN_CONFIRMED: readonly string[] = ["codex"];
 /**
  * The person talks with Codex in the ChatGPT app (agent.where app, or only its app here), and this is no agent strom
  * started itself (strom chat in a terminal, strom run: STROM_WORKER, STROM_SESSION — Codex's CLI, its hooks run). The
- * ChatGPT app runs its turns through ChatGPT's cloud since 26.1103 and calls no hook of the tree (found live 8 November
- * 2026; before, 26.1021, its browser was cua_repl's): strom does not keep its browser, whatever Codex says of the hooks
- * — ChatGPT decides on the sites itself (its "cloud browser" dialog). Spec 062 P6.
+ * ChatGPT app working in the tree's folder on this computer calls strom's hooks once confirmed (found live 30 December
+ * 2026, spec 213): its pages are watched as the terminal's. A conversation in ChatGPT's cloud calls none (8 November
+ * 2026), and in neither does the browser save an image yet (213 P2) — so an archive's images there stay the person's.
  */
 export function codexInChatgptApp(env: Env): boolean {
   if (env.STROM_WORKER || env.STROM_SESSION) return false;
@@ -60,7 +60,11 @@ export function codexInChatgptApp(env: Env): boolean {
   }
 }
 
-/** Whether strom keeps this agent's browser (its hooks before each page) — in the tree at root (Codex: its hooks confirmed there, never the ChatGPT app's). */
+/** Why strom does not keep an agent's browser as a way to an archive's images, in brackets after "does not keep …". */
+const notKept = (agent: string | undefined, env: Env): string =>
+  agent === "codex" && codexInChatgptApp(env) ? "in the ChatGPT app strom's hook only watches the pages your code names, and no image is saved through it" : "no hook of strom's before a page";
+
+/** Whether strom keeps this agent's browser (its hooks before each page) — in the tree at root (Codex: its hooks confirmed there, never in the ChatGPT app, where it saves no image). */
 export function browserKept(agent: string | undefined, root?: string, env?: Env): boolean {
   if (!agent || !GUARDED_BROWSER_AGENTS.includes(agent)) return false;
   if (!KEPT_WHEN_CONFIRMED.includes(agent)) return true;
@@ -178,7 +182,7 @@ export function agentBrowserAdvice(env: Env, agent: string | undefined, a: Brows
   const wait = withWait ? `: strom task wait ${task} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>"` : "";
   const s = browserState(env, agent, root);
   if (s.state === "agent-without-browser")
-    return `strom does not keep your browser or computer use (no hook of strom's before a page) and does not recommend them: not of your own accord for ${a.title ?? a.host} — the person saves the images by hand${wait}. ${ON_REQUEST}${tellClaudeFor(agent)}`;
+    return `strom does not keep your browser or computer use (${notKept(agent, env)}) and does not recommend them: not of your own accord for ${a.title ?? a.host} — the person saves the images by hand${wait}. ${ON_REQUEST}${tellClaudeFor(agent)}`;
   if (s.state === "no-extension")
     return `the Claude in Chrome extension is in no browser here — the person saves the images by hand${wait}. Tell the user once: with the extension (${s.url})${a.permitted ? "" : ' and the permission "through the browser"'} the agent would save them itself.`;
   if (!a.permitted)
@@ -252,11 +256,11 @@ export function browserAdviceFor(env: Env, agent: string | undefined, a: Archive
  * The refusal an agent whose browser strom does not keep gets at an archive only a person's browser goes to — its web
  * fetch and its browser alike, whatever the person allowed: the person saves the images by hand.
  */
-export function withoutBrowserReason(a: ArchiveLevel, name: string, task: string | undefined, book: string, otherWay: string, agent?: string): string {
+export function withoutBrowserReason(a: ArchiveLevel, name: string, task: string | undefined, book: string, otherWay: string, agent: string | undefined, env: Env): string {
   const hand = ownHandSaid(a);
   if (hand) return handOnlyReason(hand, name, task, book, otherWay);
   return (
-    `strom: ${name} lets automated tools in only through a person's browser, and strom does not keep your browser or computer use (no hook of strom's before a page) and does not recommend them: not of your own accord for it, nor your web fetch. ${ON_REQUEST} ` +
+    `strom: ${name} lets automated tools in only through a person's browser, and strom does not keep your browser or computer use (${notKept(agent, env)}) and does not recommend them: not of your own accord for it, nor your web fetch. ${ON_REQUEST} ` +
     `The person saves what is needed by hand: strom task wait ${task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>" (strom makes the inbox folder they go into; saved there, they bring the task back by themselves). ` +
     `${browserHelps(a) && tellClaudeFor(agent) ? `${tellClaude} ` : ""}${otherWay}`
   );

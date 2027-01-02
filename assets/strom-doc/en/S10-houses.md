@@ -295,7 +295,11 @@ towns by the number of houses, then by name; within a town the houses in the lis
   with its tile, **All towns**); **For the family › Family pages** › **Index of houses** › **House gallery ›**; a
   house's bubble on the map.
 - **Since:** app 3.40.0
+- **From app 3.44.0:** a picture kept only in the research is shown by the gallery in the app, but not printed or
+  saved: in print a little house stands in its place. When the gallery has no other picture, the file is not saved:
+  “The gallery has no picture that goes into the file. Pictures kept only in the research are just shown in the app.”
 
+<!-- zdroj 3.44.0: app:2a9c0b0be · strings.ts houses.gallery -->
 <!-- zdroj: app:6b7c7a19 src/houses-gallery.ts galleryModel (pořadí seznamu Domy, pod prahem za, pohled shora O1, restTowns), galleryZoomSource (vlastní 1600 px, náhled výzkumu 512 px, capTwice), galleryOutputModel (jen domy se stránkou ve výstupu, obrázek houseFilePortrait) · 72e6e9b7 src/ui/houses-gallery-ui.ts (Galerie v hlavičce a u obce, Galerie domů › na stránce domu, zvětšení ‹ › šipky přejetí, Stránka domu ›, walk jen editable, Tisk, Uložit HTML s gallery-private), houses-gallery-html.ts · 5f1cd82a src/family-pages*.ts (PageKind housesGallery, galerie-domu, řádek rejstříku, Galerie domů › na stránce domu, zvětšení v souboru, zoomFamilyPagesGallery) · e24983d1 (telefon: ⋯ obce) · e35425c3 galleryFileModel (outputHouses, protectedHouseIds; prázdná galerie bez restTowns) · 551d27a8 mapa: galleryItemOf, pruh v bublině domu · strings.ts houses.gallery.* (action, title, lede, ledeTown, missing, restTowns, empty, openList, houseLink, saveTitle, saveFile, indexLine), houses.street.walk, houses.portrait.privateOut, familyPages.galleryTitle, townAll · CHANGELOG.cs.md 3.40.0 „Galerie domů“, „Portrét domu na mapě“ · dirigent:spec/145 T29 -->
 <!-- zdroj jméno domu: app:cc1a7c21 src/ui/houses-gallery-ui.ts housesGalleryOpenPage (pageScroll, pageFromName), housesGalleryReturn (stejné místo, vybraná dlaždice, fokus na jméno), .hg-page; src/houses-gallery-html.ts (aplikace odkaz, uložený soubor text, rodinné stránky číslo) · strings.ts houses.gallery.pageOf · dirigent:prace/_drobnosti/app.md ř. 528 -->
 
@@ -655,7 +659,17 @@ The house page has a square house portrait at the top, cut out like a person's p
   portrait as a strip under the heading ([S10.2.3](#S10.2.3)). A new house portrait is saved with as many pixels as
   the crop covers in the source, at most 1200 and at least 256 (a person's portrait stays 256 px), so the enlargement
   shows it sharp.
+- **From app 3.44.0:**
+  - **Picture from the research:** a house without a portrait shows the picture of the house from the research, in
+    a tree followed live too. It is only shown: it is not stored in the tree and does not go into print and outputs.
+    After a portrait is removed by hand it is not shown;
+  - **View from above beside a street snapshot:** when a street snapshot replaces a portrait that was a view from
+    above, the view stays under the portrait as a smaller picture **View from above** with its source, in the saved
+    house page and after opening again too. A click enlarges it. After the snapshot is removed it is the portrait
+    again;
+  - **On every device** a portrait chosen by hand is the same ([S10.3.12](#S10.3.12)).
 
+<!-- zdroj 3.44.0: app:a24d0a9c4, d85391a6d src/ui/house-portrait-ui.ts housePortraitAfterPick, housePortraitAfterRemove · house-page.ts topViewHtml · dirigent:spec/145 T38 -->
 <!-- zdroj 3.40.0: app:7d76b417 src/photo.ts (HOUSE_PORTRAIT_MAX_SIDE 1200, PHOTO_SIZE 256 nejméně, bez zvětšení), src/ui/portrait-editor.ts, src/houses-gallery.ts (zvětšení: portrét od 512 px sám) · src/__tests__/house-portrait-size.test.ts · CHANGELOG.cs.md 3.40.0 Drobné opravy -->
 <!-- zdroj: app:e6b1954a (verze dat 31, portrét, zdroj, vlastní fotka, automatický portrét, POST /houses/picture) · 267b716d src/ui/portrait-picker-ui.ts, portrait-editor.ts, house-portrait-ui.ts (jeden krok zpět) · a6078140 hlavička, zvětšení, automatické portréty (po jednom, nejvýš 5 za minutu, ne ve stromu, který nejde měnit) · 5eb616d9 seznam Domy · 0ce14a33 výstupy (800 px, náhled 512, Fotky z webu ve výstupech) · d9352eb2 · strings.ts houses.portrait.*, portrait.fromComputer, fromDevice · CHANGELOG.cs.md 3.39.0 „Portrét domu“ · dirigent:spec/145 T14 -->
 
@@ -713,7 +727,12 @@ the picture waits for it ([S10.6.3](#S10.6.3)).
   `strom house picture <house> --find`, `strom house picture --find --town <town>`,
   `strom house manual <house> --panorama` (`--done`: the snapshot is in, the task closes).
 - **Since:** app 3.39.0, research 1.44.0
+- **From app 3.44.0:** the links to the panorama and the map are at a house in a tree followed live and in a tree that
+  cannot be changed too. At a followed one it says: “The tree is followed live and is read-only. A snapshot can be
+  pasted after following ends.” With research 1.49.0 the snapshot does not stay only in the tree: it goes to one's own
+  devices of the same research ([S10.3.12](#S10.3.12)).
 
+<!-- zdroj 3.44.0: app:d85391a6d streetFollowed · app:3ffef0473 · research:b3693090 -->
 <!-- zdroj: app:849ade8b src/ui/house-page-ui.ts housePageFindOffered (house.findPicture, upravitelný, bez portrétu, bez hledání), housePageManualOffered (house.manualTask), houseLookFind (stav z lookState.find, actionsHtml paste-panorama, manual-task) · src/house-page.ts portraitFindHtml (pictureSearch.found false a bez portrétu; notFoundWhy; Panorama u domu, data-pano), portraitFindSection (sekce look i bez jiných výsledků), housePanoramaLinks (streetview, mapy u bodu; bez bodu Mapa obce na Mapy.com; nic se nestahuje), houseShownPoint, housePortraitCredit (Pohled z mapy, licence neznámá · soukromé použití) · src/ui/house-portrait-ui.ts askHousePortraitFind (refs + points, findQueuedToast / findTownToast), askHouseManualTask (manualToast, manualNone), pasteHousePanorama (clipboardImage, pasteNone + výběr souboru, treeOnly, private, credit Google Street View / Mapy.com, manual done) · src/ui/houses-ui.ts houseTownMenuItems (most, ne housesReadOnly, ne prohlížení, domy bez portrétu všechny), askTownPortraitFind (findTownBody, odhad estimate.perPicture, findTownStart) · app:5b402529 (id výzkumu A… s body) · strings.ts houses.portrait.find* , notFound*, panorama*, mapyNote, paste*, manual*, mapView, privateUse · research:e859671f src/core/live.ts AGENT_FEATURES house.findPicture (ne house.manualTask) · strom help house picture, house manual · cs.json house.panorama.why · app:20d47d21 src/house-page.ts housePersonPoint · src/ui/house-portrait-ui.ts houseTaskRefs (jen bod člověka, pro askHousePortraitFind i askHouseManualTask) · dirigent:spec/145 T15, T17 -->
 
 <a id="S10.3.7"></a>
@@ -923,6 +942,28 @@ by itself.
 
 <!-- zdroj: app:03b0e1dd, f825f1c2 src/strings.ts houses reread, rereadState, settle, unsettle · research:cdc73f52, 2fc51ef3, eb089ff6 src/core/housereread.ts, src/commands/house.ts, assets/method/house.md (house-reread) · dirigent:spec/208 -->
 
+
+<a id="S10.3.12"></a>
+### S10.3.12 A house portrait on every device
+
+A house portrait chosen by hand is the same on every device of the same research, with its crop, source, author and
+view from above. The same holds for removing it.
+
+- **Two choices:** the later one holds. A choice whose time is not known does not replace a choice from another
+  device.
+- **Earlier portraits:** the choice of a portrait offers the group **Earlier portraits**, at most 5 for a house. The
+  one chosen from it holds on every device again.
+- **Limits:**
+  - a portrait the app cut by itself is not sent: each device finds it on its own;
+  - without a connection the choice is sent once the research answers again;
+  - on a device that received the portrait this is not an undo step; it can be taken back from **Earlier portraits**;
+  - a private portrait goes only to one's own devices of the same research and stays marked as private; it does not go
+    into outputs for others ([S10.7.4](#S10.7.4));
+  - portraits do not go to another research by themselves.
+- **Controls:** house page › **⋯** › **Change house portrait…** › **Earlier portraits**.
+- **Since:** app 3.44.0, research 1.49.0
+
+<!-- zdroj: app:3ffef0473, 89827f6a0 (společný portrét, dřívější portréty, soukromý) · research:b3693090, 24f0bffc house.portrait · strings.ts houses.portrait.groupEarlier · dirigent:spec/145 T38 -->
 
 <a id="S10.4"></a>
 ## S10.4 Researching a house
@@ -1788,7 +1829,10 @@ aside: only a link.
 - **Controls:** app: **Research → Other actions → Research for this tree… → Sources**; terminal:
   `strom config set houses.privatePictures on|off [--for-tree]`.
 - **Since:** research 1.44.0, app 3.39.0
+- **From app 3.44.0:** a private portrait is not printed in the family book either; the view from above stands there
+  instead, or nothing. A private view from above goes into no output.
 
+<!-- zdroj 3.44.0: app:89827f6a0 -->
 <!-- zdroj: research:e859671f src/core/config.ts houses.privatePictures (choice off|on, tree, env „“: jen soubory), privatePictures() · src/commands/setup.ts privatePicturesDecision (requireHuman, STROM_FOR_APP bez agenta, vypnout kdokoli; ui.consent.pictures(.tree)) · cs.json log.setting.name.houses.privatePictures, ui.consent.pictures.tree · assets/method/house.md (--private, web, který automatické nástroje odmítá: jen odkaz) · app:849ade8b src/ui/research-tree-settings-ui.ts researchPrivatePicturesHtml (settings.privatePictures, ne researchDeviceState, pod Historií domů, !up disabled), setResearchPrivatePictures (privateSettingErr, held, locked) · src/privacy.ts applyPrivatePictures (portrait i photo pryč, portraitSource zůstane) · src/house-page.ts privatePortraitLinkHtml, pictureCredit · src/ui/share-ui.ts (share-private, při každém otevření vypnuto), src/ui/gift-tree-ui.ts, src/ui/book-ui.ts (jen pages, volba souboru, nepamatuje se), houses.ts treeHasPrivatePictures · strings.ts houses.portrait.privateSetting*, privateOut*, privateOnlyLink, privateUse -->
 
 <a id="S10.8"></a>

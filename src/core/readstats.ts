@@ -53,6 +53,7 @@ import { claudeTranscript } from "./transcripts.ts";
 import { DEFAULT_READING_NUMBERS } from "../agents/profiles.ts";
 import type { Media, Search, Session, Source, TreeConfig } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { copyInto } from "./inside.ts";
 
 const DAY = 24 * 3600_000;
 /** The window of the figures and of the usual they are held against (B). */
@@ -1517,7 +1518,7 @@ export const BEFORE_KEYS = ".before-keys";
 export function keepBeforeKeys(file: string): void {
   try {
     if (!fs.existsSync(file) || fs.existsSync(file + BEFORE_KEYS)) return;
-    fs.copyFileSync(file, file + BEFORE_KEYS, fs.constants.COPYFILE_EXCL);
+    copyInto(file, file + BEFORE_KEYS, fs.constants.COPYFILE_EXCL);
   } catch {
     // kept by another strom at the same moment, or not to be kept: the names only change
   }

@@ -25,10 +25,14 @@ import { now, newerTree, Tree } from "./tree.ts";
 import { isArchive } from "./mode.ts";
 import { webDomain } from "./metrics.ts";
 import { collectFiles } from "./media.ts";
-import { loadArchives, pendingQuestions, questionHosts, type PendingQuestion } from "./terms.ts";
+import { archivesMode, browserOfAsked, loadArchives, pendingQuestions, questionHosts, troubleStands, updateArchives, type PendingQuestion } from "./terms.ts";
+import { Settings } from "./config.ts";
+import { allSaves, heldBack } from "./browser.ts";
+import { bare } from "./putoff.ts";
 import { writableUnasked } from "./integrity.ts";
 import { taskRecordsets } from "./frontier.ts";
 import { phrase } from "./phrases.ts";
+import { writeInto } from "./inside.ts";
 
 function urlHost(u: string | undefined): string | undefined {
   if (!u) return undefined;
@@ -84,6 +88,30 @@ export function stillAsked(env: Env, host: string, qs: PendingQuestion[] = permi
   return of.some((q) => q.trouble) || (of.length > 0 && undecided(env, host));
 }
 
+/**
+ * Until when a question about a missing browser is not the person's yet (ms) — as long as the tries of browser.again
+ * take, from the first time it was met (core/putaside.ts): strom looks for the browser itself meanwhile, most of it is
+ * over by then. Any other question, one whose time came, and one of an agent whose browser strom does not keep (none
+ * ever comes by itself: the person's at once): undefined.
+ */
+export function quietUntil(env: Env, q: PendingQuestion, now = Date.now()): number | undefined {
+  if (q.trouble?.kind !== "browser") return undefined;
+  const until = Date.parse(q.at) + new Settings(env, {}).saveAgainMinutes().reduce((sum, m) => sum + m, 0) * 60_000;
+  return until > now && browserOfAsked(env, q.trouble) !== "agent-without-browser" ? until : undefined;
+}
+
+/** Until when every question these hosts wait for is one the person is not asked yet (quietUntil): undefined when one is asked, or none waits. */
+export function askQuietUntil(env: Env, hosts: readonly string[], qs: PendingQuestion[], now = Date.now()): number | undefined {
+  const of = qs.filter((q) => questionHosts(q).some((h) => hosts.some((x) => onHost(x, h))));
+  const until = of.map((q) => quietUntil(env, q, now));
+  return of.length && until.every((u) => u !== undefined) ? Math.max(...(until as number[])) : undefined;
+}
+
+/** Does a question these hosts wait for stand before the person now? */
+export function askedYet(env: Env, hosts: readonly string[], qs: PendingQuestion[], now = Date.now()): boolean {
+  return qs.some((q) => questionHosts(q).some((h) => hosts.some((x) => onHost(x, h))) && quietUntil(env, q, now) === undefined);
+}
+
 /** Has the person decided nothing for the host yet (no way kept: slowly, browser, by hand)? */
 export function undecided(env: Env, host: string): boolean {
   try {
@@ -114,7 +142,7 @@ export function noteSessionWait(root: string, session: string, task: string, hos
     const file = waitsFile(root, session);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ task, hosts: all } satisfies SessionWait) + "\n");
+    writeInto(tmp, JSON.stringify({ task, hosts: all } satisfies SessionWait) + "\n");
     fs.renameSync(tmp, file);
   } catch {
     // nothing kept: the queue still holds the task back while the question waits
@@ -149,6 +177,16 @@ export function permissionWait(tree: Tree, t: Task, session: string | undefined,
   if (!o.queue) return undefined;
   const q = heldOn(tree, t, permissionQuestions(tree.env));
   return q ? { hosts: [q.host!], since: q.at, ...(q.title ? { title: q.title } : {}) } : undefined;
+}
+
+/**
+ * A task put aside under a question about a missing browser (core/putaside.ts underQuestion), now the person's: as it
+ * waits for the decision (`w`), or — "by hand" decided, none — for its images alone, by the words the agent gave them.
+ */
+export function underAsked(tree: Tree, t: Task, w?: NonNullable<Task["awaitsPermission"]>): Task {
+  if (!t.awaits) return w ? waitingForDecision(tree, bare(t) as Task, w) : ({ ...bare(t), state: "open" } as Task);
+  const title = w?.title ?? t.awaitsPermission?.title ?? t.putOff?.host ?? "";
+  return { ...bare(t), state: "waiting", awaits: t.awaits, ...(w ? { awaitsPermission: w } : {}), waitingOn: t.putOff?.on ?? phrase(tree.lang, "archive.wait", { title }) } as Task;
 }
 
 /** The task as it waits for the person's decision (the text the person reads, in the research language). */
@@ -230,7 +268,8 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
             // "by hand" answers the decision: what is left to wait for is the images alone
             const settled = r.kept.filter((id) => tree.get<Task>(id)?.awaitsPermission);
             for (const id of settled) {
-              const { awaitsPermission: _p, ...rest } = tree.get<Task>(id)!;
+              const t = tree.get<Task>(id)!;
+              const { awaitsPermission: _p, ...rest } = t.putOff ? underAsked(tree, t) : t;
               tree.put({ ...rest, updated: now() } as Task, { op: "task.wait", targets: [id], summary: `${id} wait: the images of ${host} by hand, the person decided` });
             }
             if (!r.woken.length) {
@@ -239,7 +278,7 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
             }
             for (const id of r.woken) {
               const t = tree.get<Task>(id)!;
-              const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, wait: _k, sent: _s, ...rest } = t;
+              const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, postponed: _pp, putOff: _po, wait: _k, sent: _s, ...rest } = t;
               tree.put({ ...rest, state: "open", updated: now() } as Task, { op: "task.wake", targets: [id], summary: `${id} wake: the person decided the images of ${host}` });
             }
             tree.commit(`Tasks back in the queue: the person decided the images of ${host} (${r.woken.join(", ")})`);
@@ -251,6 +290,51 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
     }
   }
   return out;
+}
+
+/** The tasks a question was asked for. */
+const tasksOf = (q: PendingQuestion): { tree: string; task: string }[] => q.tasks ?? (q.tree && q.task ? [{ tree: q.tree, task: q.task }] : []);
+
+/**
+ * Whether a question about files the browser holds back still has its reason, as this research sees it: another
+ * research's task asked it, or a task here waits for its answer — every try of its browser held back (core/saveagain.ts),
+ * or handed over by the agent. Asked by an older strom the first time a file did not come, or its tasks gone on since: none — shown nowhere, its question taken off at the next look
+ * (settleDownloadsAsked). Any other question: true.
+ */
+export function downloadsStand(tree: Tree, q: PendingQuestion): boolean {
+  if (q.trouble?.kind !== "downloads") return true;
+  const tasks = tasksOf(q);
+  if (!tasks.length || tasks.some((x) => x.tree !== tree.config.id)) return true;
+  // (a task the agent handed to the person over it waits for the answer, its saves no longer kept)
+  const waits = (id: string) => {
+    const t = tree.get<Task>(id);
+    return t?.state === "waiting" && !!t.awaitsPermission?.hosts.some((h) => h === (q.host ?? q.trouble!.host));
+  };
+  return tasks.some((x) => waits(x.task));
+}
+
+/** The questions about files held back by the browser with no reason left (downloadsStand): over, their hosts. */
+export function settleDownloadsAsked(tree: Tree): string[] {
+  if (tree.dryRun || isArchive(tree)) return [];
+  const over = (q: PendingQuestion) => q.kind === "permission" && q.trouble?.kind === "downloads" && !downloadsStand(tree, q);
+  const gone = loadArchives(tree.env).pending.filter(over);
+  if (!gone.length) return [];
+  return updateArchives(tree.env, (s) => {
+    s.pending = s.pending.filter((q) => !over(q));
+  })
+    ? gone.map((q) => q.host ?? q.trouble!.host)
+    : [];
+}
+
+/** The questions about a missing browser that is there now: over, so that one missing again is counted anew (quietUntil). */
+function settleBrowserAsked(tree: Tree): void {
+  const store = loadArchives(tree.env);
+  const over = (q: PendingQuestion) => q.kind === "permission" && q.trouble?.kind === "browser" && !!q.host && !store.archives[q.host]?.way && !troubleStands(tree.env, store, q);
+  if (archivesMode(tree.env) === "manual" || !store.pending.some(over)) return;
+  const gone = new Set(store.pending.filter(over).map((q) => q.key));
+  updateArchives(tree.env, (s) => {
+    s.pending = s.pending.filter((q) => !(gone.has(q.key) && q.trouble?.kind === "browser"));
+  });
 }
 
 // ── a wait nobody asks any more ──────────────────────────────────────────────
@@ -288,6 +372,8 @@ export function settledWaits(tree: Tree, shared?: string): string[] {
  */
 export function wakeSettled(tree: Tree, shared?: string): string[] {
   if (tree.dryRun || !tree.key || isArchive(tree)) return [];
+  settleDownloadsAsked(tree);
+  settleBrowserAsked(tree);
   if (!settledWaits(tree, shared).length) return [];
   const back: string[] = [];
   try {
@@ -296,7 +382,7 @@ export function wakeSettled(tree: Tree, shared?: string): string[] {
       for (const id of settledWaits(tree, shared)) {
         const t = tree.get<Task>(id)!;
         const hosts = t.awaitsPermission!.hosts.join(", ");
-        const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, wait: _k, sent: _s, ...rest } = t;
+        const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, postponed: _pp, putOff: _po, wait: _k, sent: _s, ...rest } = t;
         tree.put({ ...rest, state: "open", updated: now() } as Task, { op: "task.wake", targets: [id], summary: `${id} wake: no question about the images of ${hosts} waits for the person any more` });
         back.push(id);
       }

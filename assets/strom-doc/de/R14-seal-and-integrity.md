@@ -47,7 +47,11 @@ Was `strom verify` findet, bestimmt, welcher Weg weiterführt. Jeden startet ein
     `.git` der Forschung. Eine Forschung, deren Einstellungen von git ein Programm starten oder eine andere Datei lesen
     würden, lehnt strom ab, bevor git startet, mit dem Pfad zur Datei und dem Befehl, der die Einstellung entfernt
     (das `.git` der Forschung kann die Sandbox des Agenten beschreiben).
+- **Ab Forschung 1.49.0:** eine Forschung lässt sich wiederholt umziehen. Nach der Übernahme auf einem zweiten, dritten oder
+  weiteren Computer besteht sie die vollständige Prüfung, und frühere Übernahmen werden nicht als Fehler gemeldet; eine
+  Änderung außerhalb von strom wird weiter gemeldet.
 
+<!-- zdroj 1.49.0: research:8d1fd88f, 76f51541 -->
 <!-- zdroj: research:efd3e123 src/core/git.ts (zámek indexu: 10 min, nikdo nepracuje; zápis znovu, zapečetěná práce commitnuta), src/commands/checks.ts repair (nejdřív jen zámek) · research:02097734 src/core/git.ts unsafeGitSettings, refuseUnsafeGit (git.unsafe-settings, hint git config --file … --unset-all), bez hooků, fsmonitor a podpisu -->
 
 <!-- zdroj: research:39c56a89 src/core/accept.ts ACCEPT_HINT, acceptWay (jen bez .git nebo s git.damaged; čitelná historie → nic, strom repair vrátí logy), GIT_DAMAGED, guardOrDamaged · src/commands/checks.ts check a verify (acceptWay nad verifyFull) · src/core/integrity.ts assertIntact, gitDamagedError (tree.git-damaged) · de.json ui.check.accept.hint, ui.error.tree.git-damaged(.hint) · strom help repair, strom help seal adopt · CHANGELOG.de.md 1.30.1 -->
@@ -230,3 +234,37 @@ zurück.
 - **Gilt seit:** Forschung 1.31.0; legt auch Kopien aus `strom repair` der Forschung 1.30 zurück
 
 <!-- zdroj: research:0c6f2205 src/core/repair.ts REPAIR_ASKS_ABOVE = 3, repairAsks, historyLost, applyRepair (MANIFEST repair.json vedle kopií), sameRepair · src/commands/checks.ts repair (planRepair → repairAsks → requireHuman window false → confirm(ui.repair.ask, false); pod zámkem planRepair znovu, repair.changed; ui.repair.undo.how), repairSaid, repairQuestion · src/cli/context.ts requireHuman (NeedsConsentError) · src/core/errors.ts EXIT.needsConsent 4 · de.json ui.repair.ask.*, ui.repair.ask, ui.repair.person, ui.error.repair.changed · strom help repair · CHANGELOG.cs.md 1.31.0 -->1
+
+<a id="R14.4"></a>
+## R14.4 Unterbrochenes Schreiben eines großen Stammbaums
+
+Endet das Schreiben eines großen Stammbaums in die Forschung unterwegs (Computer ausgeschaltet, Programm beendet), bleibt
+davon keine Hälfte in der Forschung. Der nächste Befehl, der in die Forschung schreibt, nimmt es zuerst ganz zurück.
+
+- **Welches Schreiben es betrifft:** `strom sync <Datei> --apply`, die Übernahme des Stammbaums aus der App und Daten, die
+  die App gesendet hat.
+- **Prüft der Code:**
+  - nach dem Zurücknehmen sagt strom „Der unterwegs beendete Schreibvorgang (…) wurde zurückgenommen: nichts davon bleibt,
+    alles andere ist unverändert.“ und fügt bei einer Datei den Befehl hinzu, der das Schreiben wiederholt. So wird niemand
+    doppelt angelegt;
+  - `strom status` und `strom doctor` zeigen, dass gerade geschrieben wird oder dass ein Schreibvorgang unterwegs endete und
+    der nächste Befehl ihn zurücknimmt;
+  - baut auf einem Teil davon schon spätere Arbeit auf, wird nichts zurückgenommen, und strom sagt es. Vor dem erneuten
+    Schreiben derselben Datei helfen dann `strom check` und `strom recent`.
+- **Wenn es sich nicht zurücknehmen lässt:** der Befehl endet mit „ein früherer großer Schreibvorgang endete unterwegs und
+  ließ sich nicht zurücknehmen: nichts geschrieben“ und rät je nach Ursache:
+
+  | Ursache | Was hilft |
+  |---|---|
+  | der Verlauf (git) der Forschung ist jetzt nicht lesbar | `strom doctor`; sobald er lesbar ist, nimmt der nächste Befehl den Schreibvorgang zurück |
+  | der Verlauf gibt den früheren Inhalt einiger Einträge nicht her | den Ordner `.git` aus einer Sicherung zurückholen; der nächste Befehl nimmt den Schreibvorgang dann zurück |
+  | die Notiz des Schreibvorgangs ist beschädigt | `strom repair`, danach `strom check` |
+  | die Notiz schrieb eine neuere Version von strom | `strom update` |
+
+  Führt der erste Weg nicht zum Ziel, lässt `strom repair` die Einträge, wie sie sind, und in die Forschung lässt sich
+  wieder schreiben.
+- **Bedienung:** Terminal: `strom status`, `strom doctor`, `strom repair`. Bei einer solchen Forschung sagt die Strom-App,
+  dass das neue Schreiben nicht begonnen hat, und verweist auf `strom status`.
+- **Gilt seit:** Forschung 1.49.0
+
+<!-- zdroj: research:3dad273e, b5262537 src/core/unfinished.ts (takeBack, heldError sync.unfinished), src/cli/takenback.ts · cs.json ui.cut.*, ui.error.sync.unfinished* · app:c44d241ac -->

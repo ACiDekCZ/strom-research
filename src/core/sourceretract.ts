@@ -280,7 +280,7 @@ function plan(tree: Tree, sources: Source[], at: string, how: { via?: "bridge" |
         tasks.push({ id: t.id, state: t.state, becomes: "dropped", ...(held ? { heldBy: held } : {}) });
         copy.state = "dropped";
         copy.result = phrase(tree.lang, "source.retracted.task", { id });
-        for (const k of ["parkedFor", "parkedUntil", "parkedReason", "awaitsPermission", "waitingOn", "awaits", "awaitsCheck", "wait", "sent", "heldBy", "heldFrom"] as const) delete copy[k];
+        for (const k of ["parkedFor", "parkedUntil", "parkedReason", "postponed", "putOff", "tried", "awaitsPermission", "waitingOn", "awaits", "awaitsCheck", "wait", "sent", "heldBy", "heldFrom"] as const) delete copy[k];
       } else {
         tasks.push({ id: t.id, state: t.state, becomes: "narrowed", ...(held ? { heldBy: held } : {}) });
         copy.where = where;

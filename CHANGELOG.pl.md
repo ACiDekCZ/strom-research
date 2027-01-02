@@ -5,6 +5,70 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.49.0
+
+*2.01.2027 · współpracuje z aplikacją Strom 3.44.0.*
+
+- **Telefon, tablet lub inny komputer potrafi więcej:** sparowane urządzenie w sieci domowej potrafi teraz prawie
+  wszystko, co aplikacja Strom robi z badaniem na tym komputerze: odpowiedzieć na pytania o wysłane zmiany, dodać plik
+  do czekającego zadania lub oryginał do osoby, zlecić przeczytanie stron dokumentu, zatwierdzić opowieść, ponownie
+  otworzyć hipotezę lub dodać do niej zastrzeżenie, założyć nową linię badania, zlecić agentowi zadanie i cofnąć to, co
+  zmienił. Żądanie wysłane ponownie po utracie połączenia nie zostaje zapisane dwa razy. Badanie założone później na tym
+  komputerze pojawia się na urządzeniu samo, bez ponownego parowania. Zgody, ustawienia archiwów i parowanie zostają na
+  komputerze. Aplikacja Strom oferuje to od 3.44.0. Obraz domu wybrany w aplikacji ręcznie trafia wraz z kadrem, źródłem
+  i autorem także na inne urządzenia tego samego badania; prywatny nie trafia nigdzie indziej.
+- **Linia badania bierze tylko to, co do niej należy:** linia potomków i linia jednego pytania brały zadania o
+  kimkolwiek z drzewa; teraz biorą tylko zadania swoich osób, a według nich idzie też kontrola drzewa i zbiorcza
+  weryfikacja linii. Zadania o domach, księgach, źródłach i miejscach dostaje linia, której osobom służą; pozostałe
+  zostają we wspólnej kolejce, a linia, której zabraknie zadań, podaje, ile ich tam jest. Linia potomków sama też
+  proponuje teraz szukanie brakujących ślubów, dalszych dzieci i zgonów, najwyżej dziesięć zadań naraz; nigdy u nikogo,
+  kto może żyć, ani w latach, których wpisów archiwa zwykle jeszcze nie udostępniają. Zadania, które starsza wersja
+  omyłkowo przydzieliła takiej linii, zostają od niej odłączone i nic nie jest usuwane.
+- **To, co akurat się nie udaje, jest ponawiane samo:** obraz, którego przeglądarka agenta nie zapisała, niepodłączona
+  przeglądarka oraz archiwum lub katalog, który nie odpowiada, nie trafiają już od razu do człowieka. Strom zajmuje
+  się innymi zadaniami i próbuje ponownie po godzinie, sześciu godzinach i dniu (`browser.again` w ustawieniach).
+  Przeglądarki szuka albo milczące archiwum sprawdza jedno zadanie za wszystkie pozostałe, a gdy tylko się uda,
+  wracają wszystkie; jedyne pytanie pojawia się dopiero po czterech próbach i ponad dobie. Lista zadań pokazuje, co
+  czeka i kiedy będzie następna próba. O logowanie, sprawdzenie, czy przy komputerze jest człowiek, płatny dostęp i
+  odmowę strom nadal pyta od razu. Obrazy można tymczasem zapisać też ręcznie: `strom task show` podaje, z której
+  strony i do którego folderu.
+- **Drzewo z innego programu przynosi także to, co ma przy cytatach:** notatka i transkrypcja przy cytacie stają się
+  źródłem przy tym samym fakcie, z oznaczeniem, że pochodzą z cudzego drzewa i są niezweryfikowane. Obrazy i pliki PDF,
+  które podaje plik, zostają przejęte dopiero po zgodzie człowieka na pokazane foldery; czego brakuje lub co nie jest
+  pewne, strom wypisuje. Dla drzewa zaimportowanego wcześniej: `strom input files I0001 --notes`, jego obrazy `strom
+  input files I0001 --take`, z `--folder`, gdy są w innym miejscu na komputerze.
+- **Obrazy w formatach WebP, TIFF, GIF i BMP:** agent i czytelnicy teraz też je odczytują, wielostronicowy TIFF strona
+  po stronie; oryginał pozostaje bez zmian. Ucięty lub uszkodzony obraz nie jest czytany, a strom podaje dlaczego.
+  Wycinki źródeł powstają także z tych formatów, z HEIC i z PDF, a jeden nieczytelny obraz nie zatrzymuje już drzewa dla
+  aplikacji Strom: pominięty zostaje tylko jego wycinek, a strom podaje źródło i obraz.
+- **Księgi pod stroną, na której naprawdę są:** pytanie o stronę internetową stoi teraz pod tą stroną, a nie pod
+  archiwum, do którego należy któraś z jej ksiąg. Gdzie strona tylko wykazuje księgi i nie ma skanów, *Co czeka*
+  proponuje zamiast tego zadanie dla agenta: znaleźć adres każdej księgi w jej archiwum (`strom recordset catalog
+  <strona>`). Niczego to nie zezwala.
+- **Przeglądarka Codexa i własne hooki są pilnowane dokładniej:** po kliknięciu w Codexie agent idzie dalej tylko przez
+  pełne adresy, dopóki strom nie odczyta adresu strony, do której prowadziło kliknięcie; na stronie archiwum wykonuje
+  jeden krok naraz. Codex raz poprosi o potwierdzenie nowego hooka stroma (`/hooks` w Codexie); do tego czasu po każdym
+  kliknięciu agent idzie dalej tylko przez adresy, a `strom doctor` mówi, czy hook czeka. Własny hook, którego pliki się
+  zmieniły, nie uruchomi się, dopóki człowiek nie włączy go ponownie poleceniem `strom hook on <nazwa>`; już włączone
+  hooki działają dalej w obecnej postaci, a hook, który nie jest włączony, może wypróbować tylko człowiek.
+- **Mniejsze zmiany i poprawki:** zdjęcia drzewa, których połączony telefon nie zdążył jeszcze wczytać, wczytują się
+  dalej po aktualizacji stroma i telefon nie zgłasza ich jako brakujących. Notatka źródła zmieniona w aplikacji Strom
+  trafia do badania, a `strom sync undo` ją cofa. Drzewo z dziesiątkami tysięcy osób wczytuje się w całości; wcześniej
+  import kończył się błędem i nic nie zostawało zapisane na stałe. Ten sam plik wczytany ponownie porównuje się w kilka
+  sekund. Gdy aplikacja Strom przekazuje takie drzewo, wiadomo, jak daleko jest przejmowanie i jak się skończyło;
+  nieudane nie zostawia niczego w połowie i można je powtórzyć do tego samego badania. Bardzo długa notatka nie
+  wstrzymuje już wysyłania zmian z aplikacji, wydarzenie z kropką między słowami („wysoki · niebieskie oczy”) nie dodaje
+  osobie dodatkowej notatki, a tekst dopisany za wierszem z przyczyną urodzenia się nie gubi. Do linii badania można
+  dopisać notatkę tylko dla siebie (`strom research edit <G…> --own-note "<tekst>"`): agent jej nie czyta i nie jest
+  nigdzie przekazywana. Ponowne czytanie źródła ze zdjęcia leżącego na boku pokazuje właściwe miejsce strony. `strom
+  source add` wskazuje źródło, które badanie już ma z tej samej księgi, tego samego rodzaju, daty i strony. `strom house
+  request` bierze nowe i niedokończone źródła naraz. Komunikaty o błędach na sparowanym urządzeniu nie pokazują folderów
+  komputera. Folder wewnątrz badania zastąpiony dowiązaniem prowadzącym na zewnątrz zostaje odrzucony z wyjaśnieniem.
+  `strom doctor` jest w dużym badaniu szybszy. Duże drzewo wczytywane do badania, w którym są już osoby (z aplikacji lub
+  przez `strom sync --apply`), po przerwaniu w połowie (wyłączony komputer, zakończony program) zostaje przy następnym
+  uruchomieniu w całości cofnięte, a wczytane ponownie nikogo nie zakłada dwa razy; do tego czasu mówią o tym `strom
+  status` i `strom doctor`. Badanie przenoszone z komputera na komputer więcej niż raz nie zgłasza już po drugim
+  przejęciu stałego błędu przy sprawdzaniu, a jego paczkę można rozpakować także na komputerze, na którym kiedyś było.
 ## 1.48.0
 
 *30.12.2026 · współpracuje z aplikacją Strom 3.43.0.*

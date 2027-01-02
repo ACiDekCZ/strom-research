@@ -10,12 +10,18 @@
 // task set waiting meanwhile, a watch a system lost (a network drive, a folder made again), a change the system did not
 // report — the research read for it only once it changed (`commit`: the stamp of its commit) or a folder's quiet time
 // may have run out (K063: read whole every 30 s on a quiet computer).
+//
+// A file the agent's browser saved only after its task was put aside over it (core/saveagain.ts) lies in the downloads
+// folder with nobody to take it until the next try, up to a day later: while such a task is there, each look reads the
+// names in that folder, and strom's own file of one of its images is taken at once. No such task: never looked into.
 
 import fs from "node:fs";
 import path from "node:path";
 import type { Env } from "./paths.ts";
 import { Tree } from "./tree.ts";
 import { bookFolders, folderBusy, folderFiles, inboxWaits, SETTLE_MS } from "./inboxwait.ts";
+import { savedImageOf } from "./savednames.ts";
+import { loadSaves } from "./browser.ts";
 import { zipsIn } from "./inboxzip.ts";
 import { dueAfterQuiet, quietMs } from "./inboxsettle.ts";
 import { forgetScan, scanCounts, statOf } from "./inboxscan.ts";
@@ -40,6 +46,8 @@ export interface InboxWatchOptions {
   root: string;
   env: Env;
   shared: () => string | undefined;
+  /** Where the agent's browser saves: looked into only for the images of tasks put aside over them. */
+  downloads?: () => string | undefined;
   /** The bridge writes something now: taken a moment later. */
   busy: () => boolean;
   /** Take the folders' files (a strom of the bridge's), `done` with whether it ran. */
@@ -76,6 +84,9 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
   let failedAt: number | undefined;
   const againMs = Number(o.env.STROM_INBOX_TAKE_AGAIN_MS ?? TAKE_AGAIN_MS);
   let wantedKept: { key: string; dirs: string[] } | undefined;
+  // the images tasks were put aside over, by the names their files have; the files of them last tried
+  let late: ((name: string) => boolean)[] = [];
+  let lateTried = "";
   let settledKept: { key: string; at: number; due: Set<string> } | undefined;
 
   const schedule = (ms: number) => {
@@ -113,13 +124,39 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     if (key !== undefined && wantedKept?.key === key) return wantedKept.dirs;
     try {
       const tree = opened();
-      const dirs = [...new Set([...inboxWaits(tree), ...bookFolders(tree)].map((w) => path.join(shared, "inbox", w.folder)))];
+      const waits = inboxWaits(tree);
+      const dirs = [...new Set([...waits, ...bookFolders(tree)].map((w) => path.join(shared, "inbox", w.folder)))];
+      const put = o.downloads ? waits.filter((w) => w.later) : [];
+      const saves = put.length ? loadSaves(tree.root) : [];
+      late = put.map((w) => {
+        const numberOf = savedImageOf(tree.config.id, w.task, saves);
+        return (name) => ((n) => n !== undefined && !!w.want?.includes(n))(numberOf(name));
+      });
       wantedKept = key === undefined ? undefined : { key, dirs };
       return dirs;
     } catch {
       return [...watchers.keys()];
     }
   };
+
+  /** strom's own files of those images in the downloads folder now. */
+  const cameLate = (): string[] => {
+    const dir = late.length ? o.downloads?.() : undefined;
+    if (!dir) return [];
+    try {
+      return fs.readdirSync(dir).filter((name) => late.some((is) => is(name))).sort().map((name) => path.join(dir, name));
+    } catch {
+      return [];
+    }
+  };
+  /** Files with their size and time now (the downloads folder is no inbox folder: its scan is never kept). */
+  const stamps = (files: string[]): string =>
+    files
+      .map((f) => {
+        const st = fs.statSync(f, { throwIfNoEntry: false });
+        return st ? `${f}\u0000${st.size}\u0000${st.mtimeMs}` : f;
+      })
+      .join("\n");
 
   // (the same commit, the same folders and files, within a quiet time of the last look: what settled is as it was —
   // a folder settles at most a quiet time after its last change, its tasks' wait or its book's last image)
@@ -194,6 +231,12 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
       if (tried.get(dir) === signature(files)) continue;
       due = true;
     }
+    const came = cameLate();
+    const lateNow = stamps(came);
+    if (came.length && lateNow !== lateTried) {
+      if (came.some((f) => Math.abs(Date.now() - (fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0)) < SETTLE_MS)) wait = settleMs;
+      else due = true;
+    }
     if (!due) {
       if (wait) schedule(wait + 250);
       return;
@@ -207,6 +250,7 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
       if (ok) {
         failedAt = undefined;
         for (const [dir, sig] of before) tried.set(dir, sig);
+        lateTried = lateNow;
       } else {
         // tried again once TAKE_AGAIN_MS went by (the poll), not at each look
         failedAt = Date.now();

@@ -69,6 +69,27 @@ test("a save whose page was refused: never said held back; the session closed by
   }
 });
 
+test("a page refused in two sessions in a row: put aside for an hour, no try of the browser's counted — never session after session", opts, async () => {
+  const w = new World();
+  try {
+    const { records } = await setup(w);
+    await w.ok(["session", "close", "--summary", "nic", "--next", "snímek 3 B0001"]);
+    assert.equal((await task(w)).state, "open");
+    const s = (await w.ok(["session", "start", "T1", "--json"])).json;
+    await w.ok(["media", "save", "T1", "--image", "3", "--at", LHOTA.page(11, 3)], { env: CLAUDE });
+    fs.writeFileSync(records, JSON.stringify((readJsonFile(records) as unknown as { at: number }[]).map((r) => ({ ...r, at: r.at - 60_000 }))));
+    const refused = { at: new Date(Date.now() - 30_000).toISOString(), by: s.session?.id ?? s.id, via: "web", host: LHOTA.host, domain: "archiv-lhota.example", session: s.session?.id ?? s.id, tool: "mcp__claude-in-chrome__navigate", from: "hook", toolUse: "u2", decision: "deny", why: "many", n: 30 };
+    fs.appendFileSync(path.join(w.cwd, ".strom", "metrics", "fetch.jsonl"), JSON.stringify(refused) + "\n");
+    await w.ok(["session", "close", "--summary", "nic", "--next", "snímek 3 B0001"]);
+    const t = await task(w);
+    assert.equal(t.state, "parked");
+    assert.equal(t.postponed?.tries, 0);
+    assert.ok(Math.abs(Date.parse(t.postponed!.until!) - Date.now() - 3600_000) < 60_000);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("the same, the session interrupted (the user stopped the run): back in the queue; a file on its way keeps the wait", opts, async () => {
   const w = new World();
   try {

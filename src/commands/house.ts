@@ -39,6 +39,8 @@ import {
   type Task,
 } from "../core/model.ts";
 import { appHouseKey } from "../core/streets.ts";
+import { foldText } from "../core/text.ts";
+import { manualLeft } from "../core/housemanual.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
 import { houseSourceStates, scopeShare, sourceRef, sourcesGoneThrough, type HouseScopeAsk, type HouseSourceState } from "../core/housescope.ts";
 import { askRegions, regionEstimate, regionsNow } from "../core/houseregions.ts";
@@ -46,7 +48,7 @@ import { addressWrong, assertNew, assertRev } from "../core/regionsourcesview.ts
 import { settleRegion } from "../core/sourceregion.ts";
 import { assertNotLiving, yearsIn } from "../core/houseliving.ts";
 import { listsApart, addRegionGap, addRegionSource, assertListMade, FAILED_DAYS, findRegion, gapSaid, isOfRegion, joinedInto, joinRegions, kindsLacking, listOf, editRegionSource, markRegionSource, removeRegionSource, type RegionSourceChange, nameRegion, REGION_KIND_SAID, regionListLines, regionName, refusalSaid, regionRows, regionsOfPlace, shippedSources, wayOfRow } from "../core/regionsources.ts";
-import { waySaid } from "../core/sourceroute.ts";
+import { sourceWay, WAITS_DECISION, waySaid } from "../core/sourceroute.ts";
 import { siteRefusedSince, webDomain, webRequestsOf } from "../core/metrics.ts";
 import { MEASURED_AGENTS } from "../core/houseauto.ts";
 import {
@@ -192,7 +194,7 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>, person 
       : undefined,
     part("ui.house.maps", (h?.maps ?? []).map((m) => `${m.id} ${m.kind}${m.label ? ` ${m.label}` : ""}${m.sheet ? ` (${m.sheet})` : ""}${m.url ? ` ${m.url}` : ""}${m.manual ? ` · ${ui(lang, "ui.house.byhand")}` : ""}`)),
     part("ui.house.passed", (h?.passed ?? []).map((p) => `${p.id} ${p.what}${p.source ? ` ${p.source}` : ""}${p.url ? ` ${p.url}` : ""}${p.found === true ? ` · ${ui(lang, "ui.house.found")}` : p.found === false && !p.range ? ` · ${ui(lang, "ui.house.notfound")}` : ""}${by(p.origin)}`)),
-    part("ui.house.manual", (h?.manual ?? []).map((m) => `${m.id} ${m.what}${m.url ? ` ${m.url}` : ""}${m.why ? ` (${m.why})` : ""}${by(m.origin)}`)),
+    part("ui.house.manual", manualLeft(tree, h).map((m) => `${m.id} ${m.what}${m.url ? ` ${m.url}` : ""}${m.why ? ` (${m.why})` : ""}${by(m.origin)}`)),
     part("ui.house.unknown", (h?.unknown ?? []).flatMap((u) => [`${u.id} ${u.text}${u.question ? ` (${u.question})` : ""}${u.settled ? ` · ${ui(lang, "ui.house.reread.settled", { date: u.settled.at })}` : ""}`, ...(u.reads ?? []).map((r) => `  ${ui(lang, "ui.house.reread.read", { years: yearSpan(r), result: ui(lang, r.found ? "ui.house.found" : "ui.house.notfound"), text: r.text })}${src([r])}`), ...again(u.id)])),
     part("ui.house.archiveOnly", (h?.archiveOnly ?? []).map((a) => `${a.id} ${[a.archive, a.fond, a.signature].filter(Boolean).join(", ")}${a.what ? ` — ${a.what}` : ""}${a.url ? ` ${a.url}` : ""}`)),
     part("ui.house.materials", ((v.materials as { id: string; title: string; kind: string }[]) ?? []).map((m) => `${m.id} ${m.title}${m.kind === "own-research" ? ` (${ui(lang, "ui.house.ownresearch")})` : ""}`)),
@@ -326,8 +328,8 @@ register(
       `neighbouring houses of one family in a municipality together (at most ${HOUSE_GROUP_MAX} a session) —, each municipality's skeleton`,
       "before its houses; --next: on top of the queue in the order asked, else in the queue's own order.",
       "What of its sources (one house; strom house sources A0001 says how each stands): with nothing said by the state of the",
-      "house — not researched yet: all of them, the house and its people; researched: only those that came onto the list since,",
-      "else only those left, read in part or not opened; all of them gone through: nothing is asked for and it says so",
+      "house — not researched yet: all of them, the house and its people; researched: those that came onto the list since and",
+      "those left, read in part or not opened, both at once; all of them gone through: nothing is asked for and it says so",
       "(house.complete), some or all again are --source and --scope all. What is written of the house stays with every one of",
       "them; a finding that contradicts it is written beside it. A house researched is asked for alone, without its people,",
       "unless --with-people.",
@@ -801,6 +803,19 @@ function originOf(ctx: Context, tree: Tree, opts: Record<string, unknown>): { or
     return { origin: "import", material: id };
   }
   return { origin: isAgent(ctx.env) ? "research" : "user" };
+}
+
+/**
+ * Whose a look is once it is written anew: a text is one, with one origin. The research's own only added to from a
+ * material (--from; every sentence of it still there) stays the research's — a sentence more never makes all of it the
+ * person's own research, as the app would say. Written in other words, it is the material's.
+ */
+function lookOrigin(was: House["look"], opts: Record<string, unknown>, said: HouseOrigin): HouseOrigin {
+  if (said !== "import" || was?.origin !== "research") return said;
+  const flat = (s: string) => foldText(s).replace(/\s+/gu, " ").trim();
+  const now = flat(String(opts.text ?? ""));
+  const sentences = flat(was.text).split(/(?<=[.!?…;。])\s*/u).map((s) => s.replace(/[.!?…;。\s]+$/u, "")).filter(Boolean);
+  return sentences.length > 0 && sentences.every((s) => now.includes(s)) ? "research" : said;
 }
 
 /** Material given to a house (its inputs, not retracted nor hidden). */
@@ -1648,6 +1663,12 @@ register(
     ],
     ['strom house add manual A0001 --what "<cadastral map sheet>" --url https://example.org/sheet --why "<the site refuses automated reading>"'],
     (ctx, tree, h, opts) => {
+      // a source whose archive only lacks the person's decision is none by hand: left, and taken once they decide
+      if (isAgent(ctx.env) && !opt(opts.from) && opt(opts.url) && sourceWay(tree, { by: "agent", url: opt(opts.url)! }).route === "ask")
+        throw new UsageError(`${opt(opts.url)}: not by hand — it ${WAITS_DECISION}, which is only missing yet`, {
+          code: "house.manual.waits",
+          hint: `go through the other sources; at the end: strom house add passed ${h.town ? `--town ${h.place}` : h.id} --checklist --left "<its ID on the list>" --what "<gone through: …>" — and say in your last words that it waits for the person's decision`,
+        });
       const { id } = addHouseItem(tree, h.id, "manual", { what: text(opts.what, "what", 1000), ...(opt(opts.url) ? { url: opt(opts.url)! } : {}), ...(opt(opts.why) ? { why: opt(opts.why)! } : {}), origin: originOf(ctx, tree, opts).origin }, "by hand");
       return { id, what: "by hand" };
     },
@@ -1686,7 +1707,7 @@ register(
     ['strom house add unknown A0001 --text "<who held the house from 1856 to 1858?>"', 'strom house add unknown A0001 --look --text "<no picture of the house; the indication sketch only by hand>"', 'strom house add unknown A0001 --against p3 --source S0002 --text "<the land register has the family here in 1795>"'],
     (ctx, tree, h, opts) => {
       if (opt(opts.against)) return addAgainst(ctx, tree, h, opts);
-      if (opt(opts.source) || opt(opts.years)) throw new UsageError("--source and --years go with --against", { code: "house.body", hint: "strom help house add unknown" });
+      if (opt(opts.source) || opt(opts.years)) throw new UsageError("--source and --years go with --against", { code: "house.body", hint: "a question without --against: --text alone, the source's ID (S…) in its words — or what was gone through and is contradicted: --against <p…>" });
       const q = opt(opts.question) ? normId(opt(opts.question)!, "task") : undefined;
       if (q && !tree.get<Task>(q)) throw new UsageError(`no task ${q}`, { code: "house.body" });
       const { id } = addHouseItem(tree, h.id, "unknown", { text: text(opts.text, "text", 1000), ...(q ? { question: q } : {}), ...(opts.look === true ? { about: "look" as const } : {}), origin: originOf(ctx, tree, opts).origin }, "not known");
@@ -1726,7 +1747,7 @@ register(
       { name: "image", type: "string", multiple: true, value: "<address|I…>", description: "a picture of it: its address, or the material (repeatable)" },
       { name: "license", type: "string", value: "<licence>", description: "the licence of the pictures by address (CC BY 4.0)", max: 200 },
       { name: "credit", type: "string", value: "<text>", description: "whose they are", max: 300 },
-      { name: "from", type: "string", value: "<I…>", description: "the material that says so (origin import)" },
+      { name: "from", type: "string", value: "<I…>", description: "the material that says so (origin import; a look of the research's only added to stays the research's)" },
     ],
     ['strom house add look A0001 --text "<a ground-floor house, its gable to the green>" --certainty guess --image https://example.org/photo --license "CC BY 4.0"'],
     (ctx, tree, h, opts) => {
@@ -1747,7 +1768,7 @@ register(
           // the pictures taken in and the overviews (look-picture, spec 145 T14) stay: a new text never loses them
           const kept = (x.look?.images ?? []).filter((i) => i.house !== undefined);
           const all = [...kept, ...images.filter((i) => !("url" in i) || !kept.some((k) => k.url === i.url))];
-          x.look = { text: text(opts.text, "text", 2000), certainty: certainty(opts), ...(all.length ? { images: all } : {}), origin: originOf(ctx, tree, opts).origin };
+          x.look = { text: text(opts.text, "text", 2000), certainty: certainty(opts), ...(all.length ? { images: all } : {}), origin: lookOrigin(x.look, opts, originOf(ctx, tree, opts).origin) };
         },
         "look",
       );

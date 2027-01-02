@@ -19,7 +19,7 @@ import { register, type CommandDef, type Input } from "../cli/registry.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import type { Context } from "../cli/context.ts";
 import { addressesPerson } from "../core/impersonal.ts";
-import { waitsForPerson } from "../core/ownsave.ts";
+import { agentSaveWait, waitsForPerson } from "../core/ownsave.ts";
 import { counted, lines, shellArg, table, truncate } from "../cli/format.ts";
 import { humanTask } from "../cli/human.ts";
 import { ArchiveHeld, Cancelled, InputEnded, LockedError, NeedsConsentError, NeedsInputError, TaskTaken, UsageError, StromError } from "../core/errors.ts";
@@ -41,18 +41,23 @@ import { houseHidden } from "../core/houses.ts";
 import { censusHeld, censusProposal, forCensus } from "../core/census.ts";
 import { keepPlacesTask, PLACES_IDENTIFY_ORIGIN } from "../core/placeid.ts";
 import { appendLog, deniedStrom, prependPath, type AgentLimit } from "../runners/runner.ts";
-import { frontier } from "../core/frontier.ts";
+import { DESCEND_OPEN_MAX, descendants, descendOpen, descendProposals } from "../core/descend.ts";
+import { frontier, type FrontierItem } from "../core/frontier.ts";
 import { treeEdges, type Edge, type Island } from "../core/edge.ts";
 import { label, parentsOf, resolvePerson } from "../core/people.ts";
 import { storyProposals } from "../core/stories.ts";
 import { OFF_MAP_HOW, offMapLine, placesOffMap } from "../core/places.ts";
 import { create, csvOpt, normId, requireRecord, update } from "../core/records.ts";
-import { finishTask, nextAwake, offTreeLine, taskQueue, waitingLines, wakesBy } from "./tasks.ts";
+import { againSaid, finishTask, nextAgain, nextAwake, offTreeLine, taskQueue, waitingLines, wakesBy } from "./tasks.ts";
 import { heldSaves, takenLines, takeWaiting, type TakenFolder } from "./media.ts";
 import { clockUp } from "../core/net.ts";
+import { retryAt } from "../core/putoff.ts";
+import { endedOutside, endedSessions, idleParkReason, idleSessions, MAX_IDLE_SESSIONS, sessionWrites, stillUnsaved } from "../core/idlesessions.ts";
+import { afterIdle } from "../core/saveagain.ts";
+import { afterSilence, knownSilent, settlePutOff, silentArchive, silentInRow, underQuestion } from "../core/putaside.ts";
 import { fullWebSites, webFullInputs, webFullOfTask, type WebFull } from "../core/webfull.ts";
 import { resolveResearch } from "./research.ts";
-import { AFTER_SESSION_MS, gedFile, writeGedcoms, writeTreeGed } from "./output.ts";
+import { AFTER_SESSION_MS, gedFile, unreadableLines, writeGedcoms, writeTreeGed } from "./output.ts";
 import { head as gitHead } from "../core/git.ts";
 import { AfterRun, appGedOwed, oweAppGed } from "./afterrun.ts";
 import { auditLine, auditOf, audited, WAIT_CHECKLIST } from "../core/taskaudit.ts";
@@ -76,7 +81,7 @@ import { openUnclear } from "./readings.ts";
 import { OWN_GROUP } from "../runners/runner.ts";
 import { stromLauncher, unpinShim, writeShim } from "../core/self.ts";
 import { phrase } from "../core/phrases.ts";
-import { permissionWait, wakeSettled } from "../core/archivewait.ts";
+import { askQuietUntil, permissionQuestions, permissionWait, wakeSettled } from "../core/archivewait.ts";
 import { followSigned } from "../core/signedwait.ts";
 import { markPaused, runAlive, runsAtWork } from "../core/workers.ts";
 import { activeFetches, type ActiveFetch } from "../core/fetching.ts";
@@ -99,7 +104,7 @@ import { refuseInArchive, settleWaiting } from "../core/state.ts";
 import { resumeStoppedSaves } from "../core/retry.ts";
 import { settleConsentSaves } from "../core/signedsave.ts";
 import { isArchive } from "../core/mode.ts";
-import { afterDeathProposals, settleAfterDeath } from "../core/afterdeath.ts";
+import { afterDeathProposals, releaseAfterDeath, settleAfterDeath } from "../core/afterdeath.ts";
 import { usageOpt, webOpt } from "../core/metrics.ts";
 import { calibrationKey, viewModel } from "../core/viewsizes.ts";
 import { claudeLoggedIn, claudeLoginCommand } from "../core/claudedir.ts";
@@ -109,6 +114,7 @@ import { idOrder } from "../core/idorder.ts";
 import { assertNotHanded } from "../core/handover.ts";
 import { handedName, isSmall, refuseInSmall } from "../core/smalltree.ts";
 import { sessionFindingLines, sessionFindings } from "../core/sessioncheck.ts";
+import { appendInto, writeInto } from "../core/inside.ts";
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => o.summary));
@@ -153,9 +159,26 @@ export function researchProposals(tree: Tree, research: Research): { proposal: P
   if (isSmall(tree)) return out;
   if (!isArchive(tree)) for (const proposal of afterDeathProposals(tree, research)) out.push({ proposal, kind: "after-death" });
   for (const item of frontier(tree, research)) if (item.proposal) out.push({ proposal: { ...item.proposal, origin: "frontier" }, kind: "frontier" });
+  for (const proposal of descendProposals(tree, research)) out.push({ proposal, kind: "frontier" });
   for (const proposal of reviewProposals(tree, research)) out.push({ proposal, kind: "review" });
   if (new Settings(tree.env, {}).stories(tree.config).on) for (const proposal of storyProposals(tree, research)) out.push({ proposal: { ...proposal, origin: proposal.origin ?? "frontier" }, kind: "story" });
   return out;
+}
+
+const NOTHING_BELOW = "nothing to look for by itself — every descendant in scope has a marriage, children and a death recorded or sought, may be alive, or no year and place is known";
+
+/** Why `strom frontier --apply` made no task: of a line of descendants its tasks open at once and what waits for them. */
+function nothingAdded(tree: Tree, r: Research): { text: string; data?: { open: number; waiting: number } } {
+  if (r.state !== "active") return { text: `nothing added — ${r.id} is ${r.state} → strom research resume ${r.id}` };
+  if (r.direction !== "descendants") return { text: "nothing to add — every frontier person has a task" };
+  const items = descendants(tree, r);
+  const open = descendOpen(tree, r);
+  const waiting = items.filter((i) => i.proposal).length;
+  const data = { open, waiting };
+  const list = `strom frontier --research ${r.id}`;
+  if (waiting) return { text: `nothing added — ${open} searches of this line are open, at most ${DESCEND_OPEN_MAX} at once; ${waiting} more wait until some are finished → ${list}`, data };
+  if (items.length) return { text: `nothing to add — every search of this line has a task or was made already → ${list}`, data };
+  return { text: NOTHING_BELOW, data };
 }
 
 /** Create the tasks strom proposes for a research; returns their IDs. */
@@ -164,6 +187,8 @@ export function applyFrontier(tree: Tree, research: Research, opts: { verify?: b
   if (research.state !== "active" || isSmall(tree)) return [];
   // what the person marked no error since, or a date corrected: its task waiting is done first
   settleAfterDeath(tree);
+  // …and what an older strom raised in a line for people outside it goes off that line
+  releaseAfterDeath(tree);
   const ids = researchProposals(tree, research).map(({ proposal, kind }) => create<Task>(tree, "task", { ...proposal, state: "open" }, (id) => `+${id} task "${truncate(proposal.what, 60)}" (${kind})`).id);
   // the facts with their original cited, not yet verified against it: queued after the lines' work (core/verify.ts)
   if (opts.verify !== false) queueVerify(tree);
@@ -224,13 +249,14 @@ function censusCloseLine(tree: Tree, s: Session, settings: Settings): string | u
 /** Commit behind the same gate as every write. */
 /**
  * Images the person saved by hand into the folders of waiting tasks, taken (commands/media.ts takeWaiting): at a
- * session's start and each turn of strom run, where no bridge took them as they came. Never stops the work: a folder
- * strom cannot read is left for the next look.
+ * session's start and each turn of strom run, where no bridge took them as they came. So is a file the agent's browser
+ * saved only after its task was put aside over it (`downloads`), never one of a task still at its save. Never stops the
+ * work: a folder strom cannot read is left for the next look.
  */
-function takeSaved(tree: Tree, shared: string | undefined): TakenFolder[] {
+function takeSaved(tree: Tree, shared: string | undefined, downloads: string): TakenFolder[] {
   if (!shared || tree.dryRun) return [];
   try {
-    return takeWaiting(tree, shared).filter((t) => t.added.length || t.problem || t.aside?.length || t.back?.length || t.later !== undefined || t.sheets?.length || t.zips?.length);
+    return takeWaiting(tree, shared, { late: downloads }).filter((t) => t.added.length || t.problem || t.aside?.length || t.back?.length || t.later !== undefined || t.sheets?.length || t.zips?.length);
   } catch {
     return [];
   }
@@ -278,11 +304,15 @@ register(
       resumeStopped(ctx, tree);
       // a task that waited for a decision about an archive's images no question asks any more: back in the queue
       wakeSettled(tree, ctx.settings.shared()?.value);
+      // …and what waits for the person only because it did not go just then (no browser, an archive that did not answer)
+      settlePutOff(tree);
       // …and what the person let the agent do at an archive by hand, or lets no more, since (core/signedwait.ts)
       followSigned(tree, ctx.settings.shared()?.value);
+      // a task an older strom raised in a line for a person outside it: off the line before its next task is taken
+      releaseAfterDeath(tree);
       const research = researchOf(tree, opts.research);
       // images the person saved for waiting tasks while no bridge ran: taken first, a task they complete back in the queue
-      const taken = takeSaved(tree, ctx.settings.shared()?.value);
+      const taken = takeSaved(tree, ctx.settings.shared()?.value, ctx.settings.downloads());
       // The next task nobody else is working on (other agents may be at work in this tree): the sessions whose holder
       // gave no sign of life for task.hold taken over first (core/session.ts claimTask).
       const asked = args[0] ? requireRecord<Task>(tree, args[0], "task") : undefined;
@@ -408,7 +438,7 @@ register(
           if (t.state === "done" || t.state === "dropped") throw new UsageError(`${id} is ${t.state} already`, { hint: "leave it out of --also-done" });
           // what only the person ends is not ended by the way (spec 211 U4)
           if (waitsForPerson(tree, t))
-            throw new UsageError(`${id} waits for the user (${truncate(t.waitingOn ?? "", 120)}) — a session's close does not end it`, {
+            throw new UsageError(agentSaveWait(tree, t) ? `${id} waits for its images, tried again through the browser by themselves — a session's close does not end it` : `${id} waits for the user (${truncate(t.waitingOn ?? "", 120)}) — a session's close does not end it`, {
               hint: `leave it out of --also-done; its aim met without what it waits for: strom task done ${id} --result "<what met it>"`,
               code: "session.waiting",
             });
@@ -422,7 +452,7 @@ register(
       const said = path.join(tree.root, ".strom", "clock", `${s.id}.close`);
       if (early && !(typeof opts.reason === "string" && opts.reason.trim()) && !fs.existsSync(said)) {
         fs.mkdirSync(path.dirname(said), { recursive: true });
-        fs.writeFileSync(said, new Date().toISOString() + "\n");
+        writeInto(said, new Date().toISOString() + "\n");
         // the task done over a place still open: said by what is open — the time is no reason here (N0287)
         if (unverified.length) {
           const first = unverified[0]!;
@@ -449,7 +479,7 @@ register(
         const state = fs.existsSync(asked) ? undefined : owedReadings(tree, { settings: ctx.settings, env: ctx.env, shared: ctx.settings.shared()?.value, session: s.id });
         if (state?.owed.length && !state.held) {
           fs.mkdirSync(path.dirname(asked), { recursive: true });
-          fs.writeFileSync(asked, new Date().toISOString() + "\n");
+          writeInto(asked, new Date().toISOString() + "\n");
           throw new UsageError(`not closed — ${counted(state.owed.length, "image")} this session wrote facts from ${state.owed.length === 1 ? "waits" : "wait"} for the second reader`, {
             hint: lines(...state.owed.slice(0, 5).map(owedLine), state.owed.length > 5 ? `… ${state.owed.length - 5} more: strom brief` : undefined, `compare, then close again — or the same command again closes it as it is (--reason "…")`),
             code: "session.second-owed",
@@ -457,14 +487,15 @@ register(
         }
       }
       let finished: { task: Task; said: string[] } | undefined;
-      // its task waits for the person: it stays so, --done says what the session did (spec 211 U4)
+      // its task waits for the person, or for images the browser held back, or lies put aside over what did not go just
+      // now (core/putaside.ts): it stays so, --done says what the session did (spec 211 U4)
       let stays: Task | undefined;
       if (done) {
         if (!s.task) throw new UsageError(`${s.id} has no task to close`, { hint: 'strom session close --summary "…" --next "…"' });
         // checked before anything is written: a close that needs more fails whole
         if (!String(opts.next ?? "").trim()) throw new UsageError("closing needs --next", { hint: 'e.g. --next "marriage of Josef ~1898 in B0002"' });
         const t = requireRecord<Task>(tree, s.task, "task");
-        if (waitsForPerson(tree, t)) stays = t;
+        if (waitsForPerson(tree, t) || (t.state === "parked" && t.putOff)) stays = t;
         else if (t.state !== "done") finished = finishTask(tree, t.id, done, csvOpt(opts.produced));
       }
       const alsoDone = also.map((id) => finishTask(tree, id, `fulfilled in ${s.id}${s.task ? ` (${s.task})` : ""}: ${alsoResult}`, csvOpt(opts.produced)));
@@ -505,7 +536,9 @@ register(
         text: lines(
           wrote,
           ...(finished?.said ?? []),
-          stays ? `${stays.id} is not done: it waits for the user (${truncate(stays.waitingOn ?? "", 120)}) and stays so — the session is closed, its --done is the session's summary; the task's aim met without what it waits for: strom task done ${stays.id} --result "<what met it>"` : undefined,
+          // what became of images the browser did not save (core/saveagain.ts): later, now, or the person's
+          ...saveAgainLines(s.task ? tree.get<Task>(s.task) : undefined, !!stays),
+          stays && tree.get<Task>(stays.id)?.state === "waiting" ? `${stays.id} is not done: it waits for the user (${truncate(tree.get<Task>(stays.id)!.waitingOn ?? "", 120)}) and stays so — the session is closed, its --done is the session's summary; the task's aim met without what it waits for: strom task done ${stays.id} --result "<what met it>"` : undefined,
           ...alsoDone.flatMap((a) => a.said),
           ...sessionFindingLines(unfit),
           ...coverage.map(coverageLine),
@@ -516,8 +549,10 @@ register(
           censusCloseLine(tree, s, ctx.settings),
           audits.length ? `check of each wait: ${WAIT_CHECKLIST}` : undefined,
           ged ? `GEDCOM ${geds.map((g) => ctx.display(g.file)).join(" · ")}: ${ged.stats.persons} persons, ${ged.stats.families} families` : byRun ? "GEDCOM: exported by strom run when the session ends" : undefined,
+          unreadableLines(geds.flatMap((g) => g.images?.unreadable ?? [])),
           newTasks.length ? `${counted(newTasks.length, "new task")} from the research frontier` : undefined,
-          isSmall(tree) ? undefined : offMap(tree),
+          // nothing a session of strom run does: the places have their own task (their list: strom place list --off-map)
+          isSmall(tree) || byRun ? undefined : offMap(tree),
           // its result leaves this computer by the person alone
           isSmall(tree) && !tree.dryRun ? `the result of ${handedName(tree.config.handover!)} goes back once the user writes it (strom task return, theirs): say so, with what came of it` : undefined,
           // In a conversation, the next task is best begun in a fresh context: all of this one is in strom.
@@ -605,7 +640,7 @@ register(
   },
   {
     path: ["frontier"],
-    summary: "The research frontier: who still lacks proven parents, and the tasks that would find them",
+    summary: "The research frontier: who still lacks proven parents — of a line of descendants whose marriage, further children or death is not recorded — and the tasks that would find them",
     group: "tasks",
     tree: true,
     writes: true,
@@ -620,16 +655,19 @@ register(
       if (opts.apply) {
         refuseInSmall(tree, "strom frontier --apply");
         const ids = applyFrontier(tree, r);
-        const text = ids.length ? written(tree) : "nothing to add — every frontier person has a task";
+        const none = ids.length ? undefined : nothingAdded(tree, r);
+        const text = none?.text ?? written(tree);
         // the tasks of history too (the experiment): strom run's, not said here
         raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
         raiseHouseTasks(tree, ctx.settings);
         keepPlacesTask(tree);
-        return { text, data: { created: ids } };
+        return { text, data: { created: ids, ...none?.data } };
       }
       if (isSmall(tree))
         return { text: `no tasks are proposed here: the small research of a task handed over (${handedName(tree.config.handover!)}) — what is to be looked into as well: strom task add …`, data: { frontier: [], stories: [] } };
-      const items = frontier(tree, r);
+      // a line of descendants: what its people lack (core/descend.ts), of which --apply makes the nearest few at a time
+      const down = r.direction === "descendants";
+      const items: FrontierItem[] = down ? descendants(tree, r) : frontier(tree, r);
       const stories = ctx.settings.stories(tree.config).on ? storyProposals(tree, r) : [];
       const storyLine = stories.length ? `\nstories to write: ${stories.length} (${stories.map((p) => p.subject[0]).join(" ")}) → strom frontier --apply` : undefined;
       return {
@@ -649,10 +687,15 @@ register(
                         : "needs a birth year or place first",
                 ]),
               ),
-              items.some((i) => i.proposal) ? "\ncreate the proposed tasks: strom frontier --apply" : undefined,
+              items.some((i) => i.proposal) ? `\ncreate the proposed tasks: strom frontier --apply${down ? ` (at most ${DESCEND_OPEN_MAX} open at once, one for a person)` : ""}` : undefined,
               storyLine,
             )
-          : lines("the frontier is empty — every ancestor in scope has proven parents (or the research has no limits reached)", storyLine),
+          : lines(
+              down
+                ? NOTHING_BELOW
+                : "the frontier is empty — every ancestor in scope has proven parents (or the research has no limits reached)",
+              storyLine,
+            ),
         data: { frontier: items.map((i) => ({ person: i.person.id, generation: i.generation, reason: i.reason, coveredBy: i.coveredBy, proposal: i.proposal, exhausted: i.exhausted })), stories },
       };
     },
@@ -1066,7 +1109,7 @@ function keepDenied(root: string, session: string, denied: string[], whole: Set<
   try {
     const dir = path.join(root, ".strom", "runs");
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, `${session}.denied.json`), JSON.stringify(kept, null, 2) + "\n", "utf8");
+    writeInto(path.join(dir, `${session}.denied.json`), JSON.stringify(kept, null, 2) + "\n", "utf8");
   } catch {
     // (diagnostics only)
   }
@@ -1080,9 +1123,6 @@ const MAX_UNPREPARED = 3;
 
 /** What is the person's to answer, or a passing lock of the tree: never a fault of one task's brief. */
 const notOfTask = (e: unknown): boolean => e instanceof NeedsConsentError || e instanceof NeedsInputError || e instanceof Cancelled || e instanceof InputEnded || e instanceof LockedError;
-
-/** Sessions in a row that worked on a task without writing anything to the research before it is parked. */
-const MAX_IDLE_SESSIONS = 2;
 
 /** strom run --tasks: the most tasks one run settles. */
 export const TASKS_MAX = 100;
@@ -1116,47 +1156,6 @@ function touchedWaits(tree: Tree, s: Session, also: string[], shared: string | u
   return out;
 }
 
-/** How many research writes a session made (bookkeeping of sessions and tasks does not count). */
-function sessionWrites(tree: Tree, sessionId: string): number {
-  let n = 0;
-  for (const line of opsLogsOf(tree.dataDir, sessionId).flatMap((file) => fs.readFileSync(file, "utf8").split("\n"))) {
-    const op = /"op":"([^"]+)"/.exec(line)?.[1];
-    if (op && !op.startsWith("session.") && !op.startsWith("task.")) n++;
-  }
-  return n;
-}
-
-/** Sessions ended from outside: not the agent's failure to make progress. */
-const BY_USER = "stopped by the user";
-const RUN_GONE = "the run stopped before the session ended (interrupted, or the computer went down)";
-
-/** The last sessions on a task that ended without a single research write, newest first. */
-function idleSessions(tree: Tree, taskId: string): number {
-  // the sessions whose fetch in the background is at work: their images come — nothing recorded yet is no failure (1207)
-  const fetching = new Set(activeFetches(tree.root).filter((f) => f.background && f.session).map((f) => f.session!));
-  const handed = Object.values(browserNext(tree.root, taskId)?.hosts ?? {}).map((h) => h.by);
-  const sessions = tree
-    .list<Session>("session")
-    .filter((x) => x.task === taskId && x.state !== "open")
-    .sort((a, b) => (b.ended ?? b.updated).localeCompare(a.ended ?? a.updated));
-  let n = 0;
-  for (const x of sessions) {
-    if (sessionWrites(tree, x.id) > 0) break;
-    // Ended from outside (the user, the run gone) is no failure of the agent; the English summaries are of older sessions.
-    if (x.endedBy === "user" || x.endedBy === "run" || x.endedBy === "chat" || x.summary === BY_USER || x.summary === RUN_GONE) continue;
-    // strom itself kept from the agent (its permissions, its sandbox): the run's stop says it, the task waits as it was
-    if ((x.metrics?.stromDenied ?? 0) > 0) continue;
-    // cut off by the plan's limit: no failure of the agent (a run under a gate waits for it, K036)
-    if (x.metrics?.limit) continue;
-    // it started a fetch in the background that is at work: its images still come (an archive's limit, 1207)
-    if (fetching.has(x.id)) continue;
-    // it had no browser and handed the task over to one that has it (core/browsernext.ts)
-    if (handed.includes(x.id)) continue;
-    n++;
-  }
-  return n;
-}
-
 /**
  * Sessions in a row on a task in which strom was refused to the agent (its permissions, its sandbox) and nothing was
  * recorded, before the task is parked and the run goes on with the next one (K031: Codex's sandbox on Windows kept
@@ -1172,13 +1171,9 @@ const MAX_DENIED_SESSIONS = 3;
  * its count again, one passing refusal never parks it at once (K031).
  */
 function deniedSessions(tree: Tree, taskId: string): number {
-  const sessions = tree
-    .list<Session>("session")
-    .filter((x) => x.task === taskId && x.state !== "open")
-    .sort((a, b) => (b.ended ?? b.updated).localeCompare(a.ended ?? a.updated));
   const row: Session[] = [];
-  for (const x of sessions) {
-    if (x.endedBy === "user" || x.endedBy === "run" || x.endedBy === "chat" || x.summary === BY_USER || x.summary === RUN_GONE) continue;
+  for (const x of endedSessions(tree, taskId)) {
+    if (endedOutside(x)) continue;
     if ((x.metrics?.stromDenied ?? 0) === 0 || sessionWrites(tree, x.id) > 0) break;
     row.push(x);
   }
@@ -1285,8 +1280,9 @@ register(
     "Runs of lines (--research G…): each line has at most one run — a second run of the same line is refused at once\n" +
     "(code run.line.held). A run of a line takes the tasks whose main line is its own (the line of the task, else the\n" +
     "narrowest active line of its people) and shared tasks (a common ancestor, help to another line) whose main line\n" +
-    "has no run; a run of the whole queue leaves every task of a line with a run of its own and keeps the work off the\n" +
-    "lines, history and places. At most run.parallel runs (default 3; conversations not counted) work in one tree:\n" +
+    "has no run; of the tasks about nobody (a house, a book, a place, history) those that serve its people. A run of the\n" +
+    "whole queue leaves every task of a line with a run of its own and keeps the rest: the work off the lines, and what\n" +
+    "serves none. At most run.parallel runs (default 3; conversations not counted) work in one tree:\n" +
     "one more is refused saying which work and how to stop them (code run.parallel); raising it is the person's alone.\n" +
     "A run of a line does not start beside a run of strom before 1.25 (code run.line.older).\n" +
     "What runs share on this computer (every research with the same shared folder): a plan limit one run meets holds\n" +
@@ -1325,6 +1321,8 @@ register(
     // a task that waited for a decision about an archive's images no question asks any more (decided while the research
     // was busy, the question gone another way): back in the queue before a task is chosen
     if (!ctx.dryRun) wakeSettled(ctx.tree(), ctx.settings.shared()?.value);
+    // …and what waits for the person only because it did not go just then (no browser, an archive that did not answer)
+    if (!ctx.dryRun) settlePutOff(ctx.tree());
     // …and what the person let the agent do at an archive by hand, or lets no more, since (core/signedwait.ts)
     if (!ctx.dryRun) followSigned(ctx.tree(), ctx.settings.shared()?.value);
     // the agent's CLI not here (its desktop app alone): said before anything is asked (core/agentcli.ts)
@@ -1446,10 +1444,11 @@ register(
     // in its own (K071: tens of seconds to minutes on a big research, nothing said what).
     const between = new Stretch();
     let firstSession = true;
+    let laterSaid: number | undefined;
     // Why the run stopped: a code for the exit status and for data, words for the user (their language — the run's
     // --lang or STROM_LANG before the tree's own, as for every command)
     const lang = ctx.settings.lang(Tree.open(root, runEnv).config).value;
-    type Stop = "done" | "tasks" | "sessions" | "user" | "time" | "empty" | "asleep" | "web" | "archive" | "problems" | "denied" | "denied.codex" | "limit" | "auth" | "model" | "failed" | "gate" | "gate.error" | "gate.declined" | "gate.cap" | "brief";
+    type Stop = "done" | "tasks" | "sessions" | "user" | "time" | "empty" | "asleep" | "web" | "later" | "archive" | "problems" | "denied" | "denied.codex" | "limit" | "auth" | "model" | "failed" | "gate" | "gate.error" | "gate.declined" | "gate.cap" | "brief";
     // The plan's limits as the agent said them last (Claude Code), for the gate; and the window a cap of the gate holds.
     let lastLimits: AgentLimit[] | undefined;
     let watch: GateAnswer["watch"];
@@ -1479,7 +1478,7 @@ register(
     let preparing: string | undefined;
     // Why the run stopped in the user's words.
     const reasonOf = (): string =>
-      historyOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.history") : placesOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.places") : ui(lang, (stopCode === "model" && stopValues.agent === "codex" ? "ui.run.stop.model.codex" : `ui.run.stop.${stopCode}`) as UIKey, stopValues);
+      historyOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.history") : placesOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.places") : stopCode === "empty" && stopValues.common ? ui(lang, "ui.run.stop.empty.line", stopValues) : ui(lang, (stopCode === "model" && stopValues.agent === "codex" ? "ui.run.stop.model.codex" : `ui.run.stop.${stopCode}`) as UIKey, stopValues);
     // the task picked and not yet started when the run ends (a gate, the time, a limit): its end says it (A2)
     let nextUp: string | undefined;
     // The first Ctrl-C while a session works: it is asked to finish (the agent writes down what it found and closes
@@ -1671,7 +1670,16 @@ register(
         // (and the places another research on this computer maps so, taken: core/placeadopt.ts)
         // images the person saved for waiting tasks (the bridge not running): registered, the tasks they complete back
         between.step("saved images");
-        if (takeSaved(tree, ctx.settings.shared()?.value).length && tree.uncommitted().length) commitNow(tree, "Images saved for waiting tasks");
+        if (takeSaved(tree, ctx.settings.shared()?.value, ctx.settings.downloads()).length && tree.uncommitted().length) commitNow(tree, "Images saved for waiting tasks");
+        // a download its session left running that stopped since: a try that saved nothing (core/saveagain.ts)
+        if (!firstSession) resumeStoppedSaves(tree, Date.now(), { taken: true });
+        // the agent's browser there since (or the time to ask the person for one come): its tasks back (core/putaside.ts)
+        if (!firstSession) {
+          wakeSettled(tree, ctx.settings.shared()?.value);
+          settlePutOff(tree);
+        }
+        // tasks an older strom raised in a line for people outside it: off the line before its next task is taken
+        if (releaseAfterDeath(tree).length && tree.uncommitted().length) commitNow(tree, "Tasks about people outside their line taken off it");
         between.step("history tasks");
         raiseHistoryTasks(tree, ctx.settings.shared()?.value, ctx.settings);
         between.step("house tasks");
@@ -1878,7 +1886,41 @@ register(
             stopValues = values;
             break;
           }
+          // Nothing now but tasks put aside until their images are tried again through the browser (core/saveagain.ts): a
+          // run that goes on by itself waits for the first of them, looking at the queue meanwhile (what the user or a
+          // closing session adds goes first); one the user started for a session or a few ends and says when.
+          const later = i < picked.length || historyOnly || placesOnly ? undefined : nextAgain(tree, research ? { research: research.id } : {}, others);
+          if (later !== undefined) {
+            const values = { at: clockUp(later) };
+            if (gateHolds && !(until && later > until)) {
+              if (laterSaid !== later) out(ui(lang, "ui.run.later.wait", values));
+              laterSaid = later;
+              stopAwake(); // nothing to do meanwhile: the computer may sleep
+              markPaused(root, worker, { until: new Date(later).toISOString(), reason: ui(lang, "ui.run.later.why", values) });
+              try {
+                await pause(Math.min(later + 1000 - Date.now(), LATER_LOOK_MS), stopWaits);
+              } finally {
+                markPaused(root, worker, undefined);
+              }
+              stopAwake = keepAwake(ctx.env);
+              if (stop.signal.aborted || finishing || stopAsked) {
+                stopCode = "user";
+                break;
+              }
+              i--; // this was no session: the queue again, as it is then
+              continue;
+            }
+            stopCode = "later";
+            stopValues = values;
+            break;
+          }
           stopCode = "empty";
+          // a line's tasks are done: how many there are of no line or of another one, for a run of the whole queue
+          if (research) {
+            const rest = lineRunFilter(tree, undefined, worker);
+            const common = taskQueue(tree, { strategy: ctx.settings.strategy(tree.config), ...RUN_TURNS }).filter((t) => !others.has(t.id) && rest(t)).length;
+            if (common) stopValues = { line: research.id, common };
+          }
           break;
         }
         // a task whose fetch in the background (this run's) is at work (taken up again, or named by the user): its
@@ -2076,7 +2118,7 @@ register(
         if (gateTrail.length) {
           try {
             fs.mkdirSync(path.join(root, ".strom", "runs"), { recursive: true });
-            fs.appendFileSync(path.join(root, ".strom", "runs", `${session.id}.log`), gateTrail.map(gateLogLine).join(""));
+            appendInto(path.join(root, ".strom", "runs", `${session.id}.log`), gateTrail.map(gateLogLine).join(""));
           } catch {
             // a log is no reason to stop the run
           }
@@ -2114,7 +2156,7 @@ register(
           brief = buildBrief(tree, { task, session, budget, shared: ctx.settings.shared()?.value, deadline, browser: sites });
           const briefFile = path.join(root, ".strom", "briefs", `${session.id}.md`);
           fs.mkdirSync(path.dirname(briefFile), { recursive: true });
-          fs.writeFileSync(briefFile, brief.text);
+          writeInto(briefFile, brief.text);
           // the tree's scan reader, a subagent with the shell and the file reader only
           if (runnerId === "claude" && !opts.interactive) agentsFile = claudeAgentsFile(tree, session.started);
         } catch (e) {
@@ -2169,7 +2211,7 @@ register(
         if (runsWith) {
           const log = path.join(root, ".strom", "runs", `${session.id}.log`);
           fs.mkdirSync(path.dirname(log), { recursive: true });
-          fs.appendFileSync(log, `strom: ${runsWith}\n`);
+          appendInto(log, `strom: ${runsWith}\n`);
         }
         between.end();
         try {
@@ -2346,7 +2388,10 @@ register(
             (codexSandbox
               ? ". Codex's sandbox lets strom out only as a command of its own (the research's rules in .codex/rules/strom.rules, renewed by strom agents sync); on Windows .git stays closed inside it. Codex at the level without the sandbox, or another agent, is a choice in strom's settings"
               : "");
-          update<Task>(after, task.id, "task", (t) => ({ ...t, state: "parked", parkedReason: why, parkedFor: "denied" }), {
+          // its images still to be saved through the browser: back by itself at their next time, until those are gone
+          const images = stillUnsaved(after, back!);
+          const again = images ? afterIdle(after, back!, images, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() }) : undefined;
+          update<Task>(after, task.id, "task", (t) => ({ ...t, state: "parked", parkedReason: why, parkedFor: "denied", ...(again?.how === "later" ? { parkedUntil: again.task.parkedUntil, postponed: again.task.postponed } : {}) }), {
             op: "task.park",
             summary: `${task.id} park: ${refusedRow} sessions strom was refused in`,
             reason: why,
@@ -2355,11 +2400,40 @@ register(
           if (codexSandbox) out(ui(lang, "ui.run.parked.denied.codex"));
         }
         const idle = back && back.state === "open" && !parkDenied ? idleSessions(after, task.id) : 0;
-        if (idle >= MAX_IDLE_SESSIONS) {
-          const why = `${idle} sessions in a row recorded nothing for it — needs a look (strom task show ${task.id})`;
-          // its images wait for the person's decision about an archive: said, so the decision wakes it
-          const decision = permissionWait(after, back!, undefined, { queue: true });
-          update<Task>(after, task.id, "task", ({ parkedFor: _f, ...t }) => ({ ...t, state: "parked", parkedReason: why, ...(decision ? { awaitsPermission: decision } : {}) }), {
+        // an archive that did not answer, known already to be down or met so by the session before: no second session for it
+        const met = idle >= 1 ? silentArchive(after, task.id) : undefined;
+        const early = !!met && idle < MAX_IDLE_SESSIONS && (knownSilent(after.list<Task>("task"), met.host) || silentInRow(after, met.host) >= MAX_IDLE_SESSIONS) && !permissionWait(after, back!, undefined, { queue: true }) && !stillUnsaved(after, back!);
+        // its images wait for the person's decision about an archive: said, so the decision wakes it
+        const decision = idle >= MAX_IDLE_SESSIONS ? permissionWait(after, back!, undefined, { queue: true }) : undefined;
+        // images its browser did not save are still to come: put aside by their times alone, back by itself (core/saveagain.ts)
+        const images = idle >= MAX_IDLE_SESSIONS && !decision ? stillUnsaved(after, back!) : undefined;
+        const quiet = decision && askQuietUntil(after.env, decision.hosts, permissionQuestions(after.env)) !== undefined;
+        const silent = early || (idle >= MAX_IDLE_SESSIONS && !decision && !images) ? met : undefined;
+        const down = silent ? afterSilence(after, back!, { host: silent.host }, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() }) : undefined;
+        if (images) {
+          const x = afterIdle(after, back!, images, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() });
+          const why = x.how === "hand" ? x.task.waitingOn! : x.task.parkedReason!;
+          update<Task>(after, task.id, "task", () => x.task, {
+            op: x.how === "hand" ? "task.wait" : "task.park",
+            summary: x.how === "hand" ? `${task.id} wait: images ${images.images} of ${images.recordset} not saved through the browser in ${x.tries} tries` : `${task.id} put aside until ${x.until}: images ${images.images} of ${images.recordset} not saved through the browser (tries: ${x.tries})`,
+            reason: `${idle} sessions in a row recorded nothing for it`,
+          });
+          out(`  · ${task.id}: ${why}`);
+        } else if (down) {
+          // the archive did not answer, its fetches say so: tried again by itself, one task for all of its (core/putaside.ts)
+          const asks = down.x.how === "hand";
+          update<Task>(after, task.id, "task", () => down.task, {
+            op: asks ? "task.wait" : "task.park",
+            summary: asks ? `${task.id} wait: ${silent!.host} did not answer, every try gone` : `${task.id} put aside until ${down.x.until}: ${silent!.host} did not answer (tries: ${down.x.tries})`,
+            reason: `${idle === 1 ? "a session" : `${idle} sessions in a row`} recorded nothing for it`,
+          });
+          out(`  · ${task.id}: ${down.task.waitingOn ?? down.task.parkedReason!}`);
+        } else if (idle >= MAX_IDLE_SESSIONS && quiet) {
+          update<Task>(after, task.id, "task", (t) => underQuestion(after, t, decision!), { op: "task.park", summary: `${task.id} put aside: no browser for the agent at ${decision!.hosts.join(", ")}` });
+          out(`  · ${task.id}: ${after.get<Task>(task.id)!.parkedReason!}`);
+        } else if (idle >= MAX_IDLE_SESSIONS) {
+          const why = idleParkReason(idle, task.id);
+          update<Task>(after, task.id, "task", ({ parkedFor: _f, parkedUntil: _u, putOff: _p, ...t }) => ({ ...t, state: "parked", parkedReason: why, ...(decision ? { awaitsPermission: decision } : {}) }), {
             op: "task.park",
             summary: `${task.id} park: ${idle} sessions without a result`,
             reason: why,
@@ -2598,9 +2672,10 @@ register(
         ui(lang, "ui.run.summary", { n: report.length, reason }),
         fetchGaveUp ? ui(lang, "ui.run.end.fetch", { task: fetchGaveUp, n: FETCH_RESUMES_MAX }) : undefined,
         parkedIdle.length ? ui(lang, "ui.run.end.idle", { tasks: parkedIdle.join(", "), n: MAX_IDLE_SESSIONS }) : undefined,
+        unreadableLines(afterRun.unreadable, lang),
         waiting ? `\n${waiting}` : undefined,
       ),
-      data: { sessions: report, stopped: reason, stop: stopCode, ...(fetchGaveUp ? { fetchGaveUp } : {}), ...(parkedIdle.length ? { parkedIdle } : {}), ...(unprepared.length ? { unprepared } : {}), ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
+      data: { sessions: report, stopped: reason, stop: stopCode, ...(fetchGaveUp ? { fetchGaveUp } : {}), ...(parkedIdle.length ? { parkedIdle } : {}), ...(afterRun.unreadable.length ? { unreadable: afterRun.unreadable } : {}), ...(unprepared.length ? { unprepared } : {}), ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
       exitCode: ["failed", "problems", "auth", "model", "denied", "denied.codex", "gate.error", "brief"].includes(stopCode) ? 1 : 0,
     };
   },
@@ -2759,6 +2834,8 @@ async function startAnyway(ctx: Context, name: string, reason: string, lang: str
 
 /** How often a run waiting for a restricted archive looks whether it is free (a file read, nothing asked of the archive). */
 const ARCHIVE_POLL_MS = 1000;
+/** A run waiting for images to be tried again looks at the queue so often: another task may have come. */
+const LATER_LOOK_MS = 5 * 60_000;
 /** How often a run looks whether it was asked to stop (a file read: core/runstate.ts). */
 const STOP_POLL_MS = 1000;
 /** How often a run waiting for a fetch in the background of its own looks whether it ended (a file read). */
@@ -2835,11 +2912,20 @@ function freshContext(ctx: Context, tree: Tree, s: Session): string {
   );
 }
 
+/** A closed session's task put aside or back in the queue over images the browser did not save: when it goes on. */
+function saveAgainLines(t: Task | undefined, asked: boolean): string[] {
+  const at = t && t.state === "parked" ? retryAt(t) : undefined;
+  const done = asked ? " — not done; the session's --done is its summary" : "";
+  if (t?.putOff && at !== undefined) return [`${t.id}: ${t.parkedReason} — put aside, tried again by itself from ${againSaid(at)}${done}. Nothing for the user to do`];
+  if (t && at !== undefined) return [`${t.id}: images ${t.postponed!.images} of ${t.postponed!.recordset} did not come through the browser — put aside, tried again by itself from ${againSaid(at)}${done}. Nothing for the user to do`];
+  return t?.state === "open" && t.postponed ? [`${t.id}: images ${t.postponed.images} of ${t.postponed.recordset} did not come through the browser — back in the queue, the next session tries them again${done}`] : [];
+}
+
 /**
  * The tasks whose images the agent's browser was saving when its session ended, back in the queue for the agent
- * starting now (core/retry.ts resumeStoppedSaves). What the browser held back is looked at first, as strom media add
- * --inbox --waiting does: such a task waits for the person to allow the downloads, never given to the archive again.
- * No shared folder or downloads folder known: nothing to tell held from stopped — nothing returned.
+ * starting now, or put aside until they are tried again (core/retry.ts resumeStoppedSaves). What the browser held back
+ * is looked at first, as strom media add --inbox --waiting does. No shared folder or downloads folder known: nothing to
+ * tell held from stopped — nothing returned.
  */
 function resumeStopped(ctx: Context, tree: Tree): void {
   const shared = ctx.settings.shared()?.value;

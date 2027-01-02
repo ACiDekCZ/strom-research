@@ -97,6 +97,11 @@
 //                          (strom-research://…&handoff=<uuid>) taken in the last minute — a terminal came up for it, or
 //                          what needs none was done (core/handoffs.ts) — newest first, [] with none; read at each ask,
 //                          with parts=1 too, never part of a state kept.
+//                          adoption (feature adopt.state, an archive too; none where no tree was handed over): how the
+//                          handing over of the app's tree stands — {state: running, since, step: read|write|save, done?,
+//                          total? (write: how many of its changes)} | {state: done, at} | {state: failed, at, reason?,
+//                          code?} (until it is handed over again); read at each ask, in a 503 research.busy of /status too.
+//                          A bridge started while it runs follows it to its end.
 //                          theirs (spec 201 U6; no feature, none where nobody else's result was taken in): [{ids, from,
 //                          task}] — which items of queue and waiting are, or hold words that are, somebody else's: the
 //                          records' numbers (of W-X0001: X0001), the name given when the task was handed over, the task.
@@ -176,6 +181,9 @@
 //                          3 _ROLE the person's role as written), under a fact of a person or a family a role at
 //                          another's event (2 _STROM_ROLE <role>, 3 _STROM_AT @…@ only of this file, 4 TYPE its tag) —
 //                          feature event.share: read by strom intake and strom sync, kept and given back as they came
+//                          While the app's own tree is being taken in (POST /adopt, also after its 202): 503
+//                          research.busy, holding adoption, Retry-After — never the research with nobody in it yet. It
+//                          went wrong and nobody is in the research: 409 adopt.failed, until it is handed over again.
 //   GET <token>/ged.state  whether a tree for the app is being made (feature ged.building, K071: a large research takes
 //                          minutes): {building: false} or {building: true, phase: waiting (an ask waits for the commits
 //                          to stop) | making, since (ISO), ms (so far), head?, images? (ref | data), media?} — and the last
@@ -184,14 +192,23 @@
 //                          event ged on /events says the same as a making starts and ends ({building, …}).
 //   GET <token>/image/<sha256>   one image the file names by reference: the JPEG (a file of the app's tree, media=app:
 //                          its working copy from the shared store, of its type), Cache-Control private, a year, immutable,
-//                          ETag its hash (If-None-Match: 304); never made because it is asked for — 404 image.unknown
-//                          (the app takes the file with its images in it), 400 image.sha
+//                          ETag its hash (If-None-Match: 304); 404 image.unknown: no file for the app names it (the app
+//                          takes the file with its images in it), 503 image.making (+ Retry-After): one not here though a
+//                          file may name it, the tree's file made again for it (once for all who ask), 400 image.sha.
+//                          ?thumb=128|256|512 (feature ged.imageThumbs, spec 160): its small preview, a JPEG whose longer
+//                          side is that (core/thumbs.ts, made at the first ask on a thread, kept in .strom/thumbs), with
+//                          X-Strom-Thumb: <px> and an ETag of its own. An image no larger than that, or one no preview can
+//                          be made of here, comes whole as without it — no X-Strom-Thumb; never an error for that. 400
+//                          thumb.size, 503 thumb.busy (too many waiting, + Retry-After)
 //   POST <token>/images    several: {"images": [sha256…]} (1–IMAGES_AT_ONCE) → {images: [{sha, mime, bytes, data (base64)}],
-//                          missing: [not here], more: [not in this answer, its size reached: asked again]}; read only,
+//                          missing: [not here], more: [not in this answer, its size reached, or not here and the
+//                          tree's file made again for them now (waited for a few seconds): asked again]}; read only,
 //                          with its Content-Length (one cut short is no answer), never packed (base64 of JPEGs packs
 //                          little and slowly: the app waits longer for a packed one); 400 images.body. Of the files of
 //                          the app's tree only the working copies of records in the tree — never another file of the
-//                          shared store (missing)
+//                          shared store (missing). With "thumb": 128|256|512 (feature ged.imageThumbs) each as its small
+//                          preview, `thumb` at it saying so (none: the image whole, as ?thumb= above); those not made
+//                          within a few seconds in `more` (made meanwhile: asked again); 400 thumb.size
 //   GET <token>/images.ged the same as tree.ged (the address an older strom gave)
 //   GET <token>/log        what the research saved, newest first (each commit: when, what, for which task;
 //                          text: its lines as the user reads them, kinds: what each is about, sources: the S… each
@@ -544,6 +561,14 @@
 //                          app), no answer written; only an item whose /status `retry` says can → {task, state: "open",
 //                          head, parent}; 409 retry.not {id} (none offered), 409 retry.limit {id, until}, 409
 //                          waiting.changed {id, at}, 404 waiting.none {id}
+//   GET <token>/waiting/<T…>   a task put aside over images its agent's browser did not save (queue[].later), for the
+//                          person who saves them by hand meanwhile (feature waiting.later; not in an archive): {item, rev:
+//                          head} — item as one of /status waiting of kind "images" (url: the page of the first image
+//                          missing; on: why it is put aside and when it is tried again; actions: images, folder) + later as
+//                          in the queue. Never among waiting nor counted, nothing written. Its images then as a waiting
+//                          task's: PUT /media with X-Strom-Task, or into its folder — all there: back in the queue; a part:
+//                          it stays put aside ({woken: false, state: "parked"}), its next try as it was. 404 waiting.none
+//                          {id} (not put aside now), 409 task.handed
 //   GET <token>/waiting/<T…>/fix   the task's wait checked now (as strom task audit T… --json): {task, at, findings:
 //                          [{kind, books?, unknown?, url?}], fix: {can, stamp, changes: [{op: wait-images | wait-book |
 //                          split | folder, …}], left}, kept, fixed}; 404 waiting.none {id}, 409 audit.none {id}
@@ -585,7 +610,8 @@
 //                          kind, pairedAt, lastSeenAt}} while its key holds (taken back: 401 device.unpaired)
 //   GET <token>/adopt      a new research waits for a tree of the app: its mark, name, until when; transfer: true when
 //                          the tree comes from a browser the app cannot reach strom from; existing: true when it goes
-//                          into a research made before, its tree never came (POST /adopt hands it over)
+//                          into a research made before, its tree never came (POST /adopt hands it over). One that went
+//                          wrong can be handed over again with the same mark, an hour from then
 //   GET <token>/transfer   that tree's file as it came (strom-prenos-….json), only while the research waits for it
 //   POST <token>/read      a document read at once ({files: [sha256], readers, lang, person, note, region}; its files sent
 //                          first: PUT /media with X-Strom-Read: 1): queued, read one at a time (live-read.ts) — 202
@@ -946,8 +972,9 @@
 //                          [{id, person, via {person, rel}, nearest?, line?, mode?}]; rev its fingerprint, /status
 //                          directions.rev (feature directions.places). An archive: all empty, no rev
 //   POST <token>/directions  {person, direction: ancestors|descendants|question, name?, question?, limits?:
-//                          {generations?, before?}, note?, branch?}: strom research new (+ strom intake --text … --research
-//                          G… for note) — {direction, head, parent}, the line last in the order of work; its tasks come
+//                          {generations?, before?}, note?, ownNote?, branch?}: strom research new (+ strom intake --text … --research
+//                          G… for note; ownNote: the person's own, no agent is told it — feature directions.ownNote) —
+//                          {direction, head, parent}, the line last in the order of work; its tasks come
 //                          with the next run. name missing: made in the research's language. branch (B-P…): strom research
 //                          new --branch — the branch goes with the new line, its proposal answered (404 offline.none: no
 //                          such branch now, nothing made). suggestion (S-…; feature directions.suggest): the suggestion it
@@ -969,13 +996,13 @@
 //   POST <token>/directions/suggest/<S-…>  {do: close|reopen}: strom research suggest S-… --close|--reopen — {suggest,
 //                          head, parent}; a branch closed is its answer keep (W-B-P… goes too), reopen forgets the closing.
 //                          400 suggest.body, 404 suggest.none (close: not suggested now; reopen: not closed, or not valid
-//                          now). Never a device's (403 device.computer-only)
+//                          now). A device's too (spec 157)
 //   POST <token>/directions/preview  the same body: nothing written — {ok, inside: [the wider lines it would be inside],
 //                          move: how many of their tasks would move} (move 0: nothing to ask; feature directions.move)
 //   POST <token>/directions/<G…>/gather/undo  strom research gather G… --undo: the line's last taking given back —
 //                          {ok, back: n, head, parent}; 409 gather.none (nothing taken), 404 directions.none
-//   POST <token>/directions/<G…>  {name?, question?, limits?: {generations?: n|null, before?: y|null}, reason?}: strom
-//                          research edit (null: no limit; reason: why a paused line waits) — {direction, effect?: {said,
+//   POST <token>/directions/<G…>  {name?, question?, limits?: {generations?: n|null, before?: y|null}, reason?, ownNote?: text|null}:
+//                          strom research edit (null: no limit, no note of one's own; reason: why a paused line waits) — {direction, effect?: {said,
 //                          outside, back?}, head, parent}; effect only when a limit moved tasks (none deleted: they wait
 //                          outside the line). 400 directions.body, 404 directions.none (feature directions.edit)
 //   POST <token>/directions/<G…>/state  {do: pause|done|resume, reason?}: strom research pause|done|resume — {direction,
@@ -985,7 +1012,7 @@
 //                          order until now. 400 directions.body (feature directions.order)
 //                          Every write of the lines: 409 directions.archive (an archive, a research waiting for its
 //                          agent), 503 research.busy (+ Retry-After), 423 locked, 507 disk.full. /status: researches[] in
-//                          the order of work with order, limits, question?, review?, created, parent?, found? {days,
+//                          the order of work with order, limits, question?, ownNote?, review?, created, parent?, found? {days,
 //                          sessions, persons, sources, people} (the line's sessions of the last 7 days; missing when
 //                          they added nobody and no source; feature directions.found); caps {directionsWrite, directionsOrder, orderMode: weight|strict,
 //                          directionKinds, duplicateDirections: false, offLineBranches: true} — not in an archive
@@ -1384,6 +1411,25 @@
 //                          draft? (a new version beside an approved one: title?, text, facts, sources?, at, people),
 //                          task? {id, state}} — none when the house has neither a story nor its task. It comes by itself
 //                          (the setting stories on) after a house's last research step when the house tells enough.
+//   POST <token>/houses/portrait  the picture of a house the person chose by hand, for their other devices (spec 145
+//                          T38, feature house.portrait): {house: <key|A…>, portrait: data:image/jpeg;base64,… (at most 1600
+//                          px, 1 MB), source: <the app's portraitSource, by user>, photo? (2400 px, 2 MB), top?: {image,
+//                          source}, at?: when it was chosen, base?: the rev it was chosen knowing of}, {house, remove: true,
+//                          at?, base?} (taken off) or {house, restore: <a rev of earlier>}. Kept under .strom/portraits/
+//                          sealed by a key of the research's seal (core/houseportraits.ts): nothing of the research — no
+//                          commit, the head as it was, never in the GEDCOM, a package, a task handed over nor anything an
+//                          agent is shown. base the rev that holds: it holds now; else the newer by at, the older kept in
+//                          earlier; without at (nobody knows when): only where nothing was ever chosen. → {applied: current |
+//                          earlier | same, entry, rev}. 400 house.body | portrait.auto (an automatic one) | portrait.image
+//                          (no JPEG), 404 house.unknown | portrait.unknown (restore: not kept any more), 409 portrait.no-key
+//                          | research.link, 413 portrait.large, 423 locked, 503 research.busy (+ Retry-After), 507 disk.full.
+//                          In an archive too.
+//   GET <token>/houses/portraits  {rev, portraits: [{house (its key now), id?, rev, at | null, source, private?: true,
+//                          portrait {sha, bytes, width, height}, photo?, top?, earlier: [the same, at most 5]}]}; taken off:
+//                          removed: true in place of its picture. /status houses.portraits {rev, count} (none while none was
+//                          given): read again when rev changes. A house that is not in it says nothing: no picture is
+//                          ever taken away for it. private: for private use alone, or nobody can be sure it is not. 503
+//                          research.busy. GET <token>/houses/portraits/<sha>: the JPEG (404 portrait.unknown).
 //   POST <token>/houses/story  {house: <key|A…>}: the story of a house asked for — strom house story --yes (the person's
 //                          word in the app): its task on top of the queue, never an agent started — {house (as GET
 //                          /houses/<ref>), task, made, head, parent}. 404 house.unknown, 400 house.body (+ reasonCode
@@ -1686,7 +1732,8 @@ import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
 import { placeOfWork } from "./workplace.ts";
-import { notDownloaded, settleNotesBack } from "./integrity.ts";
+import { notDownloaded, settleCut, settleNotesBack } from "./integrity.ts";
+import { takenBackHere, unfinishedFile, unfinishedState } from "./unfinished.ts";
 import fs from "node:fs";
 import zlib from "node:zlib";
 import os from "node:os";
@@ -1707,6 +1754,7 @@ import { effectiveDirection, scopes, type Scope } from "./directions.ts";
 import { gatherPreview, lastGather } from "./gather.ts";
 import { linePeople } from "./frontier.ts";
 import { BRANCH_MODES, branchJson, branchKey, branchModeOf, branchOf, lineOf, OFFLINE_FILE, offLineJson, offLineView, placer, readOffline, severalLines, standingOf, type BranchView, type OfflineFile, type OffLineView, type Placed, type Standing } from "./offline.ts";
+import { OWN_NOTE_MAX } from "./ownnote.ts";
 import { closedSuggestions, suggestKey, suggestNow, type SuggestNow } from "./suggest.ts";
 import { directionsOf, directionsRev, placesJson } from "./tablemarks.ts";
 import { ancestorGenerations, displayName, peopleFound, primaryName } from "./people.ts";
@@ -1734,7 +1782,7 @@ import { archivesMade, archivesSaid, archivesSum, archivesView } from "./archive
 import { keyFile } from "./seal.ts";
 import { claudeInChromeWatch } from "./browser.ts";
 import { HeadWatch } from "./headwatch.ts";
-import { withSendClient, writtenCount, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, PLAN_PARTS, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type NotWritten, type SyncRemoved, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
+import { withSendClient, writtenCount, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, adoptAlive, adoptState, adoptTaking, nobodyIn, noteAdoptTaking, settleTaken, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, PLAN_PARTS, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type NotWritten, type SyncRemoved, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
 import { mainPerson } from "./kin.ts";
 import { isArchive, isDemo, modeOf, settleArchive } from "./mode.ts";
 import { actsAsArchive, kindOf, settleWaiting, stateOf } from "./state.ts";
@@ -1744,6 +1792,8 @@ import { censusHeldCount, censusHidden } from "./census.ts";
 import { kindCounts, kindMatches, parseKnownKinds, parseTaskKind, TASK_KINDS, taskKind, type TaskKind } from "./taskkind.ts";
 import { findAsk } from "./find.ts";
 import { Finder } from "./livefind.ts";
+import { imageSize } from "../image/index.ts";
+import { LiveThumbs } from "./livethumbs.ts";
 import { archiveRow, forHouse, houseByRef, houseIndex, houseKeyOfTask, houseRows, housesRev, houseView, listRow, researchHouses, type HouseIndex, type HouseRow } from "./houses.ts";
 import { liveReread, noContradiction, rereadRefusal, yearsOk } from "./housereread.ts";
 import { regionsBridge, regionsNow, regionSourcesOf, REGIONS_MAX } from "./houseregions.ts";
@@ -1766,7 +1816,8 @@ import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { answeredOf, answerWhole, fileAnswerable, sessionStarts, type Answered, type SessionStarts } from "./answered.ts";
-import { DISK_FULL, diskFull, EXIT, isDiskFull, StromError, UsageError } from "./errors.ts";
+import { errorSaid, pathless } from "./errorsaid.ts";
+import { DISK_FULL, diskFull, EXIT, isDiskFull, LockedError, StromError, UsageError } from "./errors.ts";
 import { acquireLock, liveHolder, type LockInfo } from "./lock.ts";
 import { checkAsked, checkEdit, material, MATERIAL_MOST_EDIT, MATERIAL_MOST_FILES, MATERIAL_MOST_PEOPLE, materialUses, peopleOf, workingCopyBySha, workingCopyOf } from "./material.ts";
 import { findPlan, photoAsked, regionsOf, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES } from "./regions.ts";
@@ -1788,6 +1839,14 @@ const GEDS_KEPT = 2;
 export const IMAGES_AT_ONCE = 500;
 /** …and an answer holds at most so many bytes of them (the rest asked again: `more`). */
 export const IMAGES_ANSWER_BYTES = 8 * 1024 * 1024;
+/** The previews asked at once (POST /images {"thumb"}) are waited for so long, one at least; the rest is `more`. */
+const IMAGE_THUMBS_MS = 3000;
+/** Images asked for that are not here are waited for so long while the tree's file is made again (the app itself waits a minute); then `more`. */
+const IMAGES_AGAIN_MS = 5000;
+/** The tree's file made again for its images: after one that failed, or that brought all it names, not sooner than this. */
+const IMAGES_AGAIN_REST_MS = 30_000;
+/** So many previews of images asked one by one may wait. */
+const IMAGE_THUMBS_WAITING = 1000;
 /** An image by its hash never changes: the browser keeps it a year (it is private: the bridge's address is secret). */
 const IMAGE_CACHE = "private, max-age=31536000, immutable";
 /**
@@ -1805,8 +1864,8 @@ import { lifeOf, monthSpend, openSessions } from "./session.ts";
 import type { Life } from "./holds.ts";
 import { archiveHeldOf, directAtWork, heldArchives, heldTasks, holdsStamp, holdView, waitsView, whoDirect, type ArchiveHeldView, type HeldByView, type HoldView, type WaitsView } from "./holdsview.ts";
 import { busyIn, workingNow } from "./busy.ts";
-import { effectiveState, ownTurn, restoredTurn, runOrder, turnWas, type Ranked } from "./queue.ts";
-import { humanTask } from "../cli/human.ts";
+import { effectiveState, ownTurn, restoredTurn, runOrder, turnWas, type Aside, type Ranked } from "./queue.ts";
+import { humanTask, humanWhen } from "../cli/human.ts";
 import { INSTRUCTION_DAYS, instructionListed, isInstruction } from "./instruction.ts";
 import { taskChanges, taskSessions } from "./taskchanges.ts";
 import { planTaskUndo } from "./taskundo.ts";
@@ -1831,6 +1890,11 @@ import { builtin as healthBuiltin, healthStatus, type FixSeen } from "./health.t
 import { decidedAsk, decidedPage } from "./decidedlist.ts";
 import { allDecidedByAgent, decidedItem, decidedStatus, DECIDED_MAX, LIST_MAX as REVIEW_LIST_MAX, markedTasks, queueMark, reviewItem, reviewRev, reviewStatus, waitingForReview } from "./taskreview.ts";
 import { AUDIT_TYPES, REPORTS_LISTED, decisionsOf, findingView, healthRev, isAuditType, isFindingId, isReportId, listReports, readReport, runInfo, scopeOf, type HealthScope } from "./audit.ts";
+import { wakeSettled } from "./archivewait.ts";
+import { imagesAside, retryAt } from "./putoff.ts";
+import { settlePutOff } from "./putaside.ts";
+import { resumeStoppedSaves } from "./retry.ts";
+import { settleConsentSaves } from "./signedsave.ts";
 import { BOOKS_MIN_TASKS, BOOKS_MIN_TASKS_MAX, configFile, DEFAULT_RUN_MINUTES, RUN_PARALLEL_MAX, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES, loadUserConfig, readStored, Settings } from "./config.ts";
 import { asideFiles, folderFiles } from "./inboxwait.ts";
 import { zipsIn } from "./inboxzip.ts";
@@ -1843,6 +1907,7 @@ import { autoTidy } from "./tidy.ts";
 import { askPhoneOn, endPhoneLater, pairCode, pairUrl, phoneConfig, phoneProbe, phoneRunning, phoneState, phoneSummary, phoneTestPortRefused, phoneTestYesHint, removePhone, restorePhone, revivePhone, stopPhone, type PairedPhone } from "./phone.ts";
 import { qrSvg } from "./qr.ts";
 import { handoverRoutes } from "./live-handover.ts";
+import { ownPortraits, PORTRAIT_BODY_MAX, portraitBytes, portraitList, takePortrait } from "./houseportraits.ts";
 import { hereRoutes } from "./live-here.ts";
 import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow, devicePairShown, devicePairUrl, deviceRows, devicesList, devicesOn, hostOf, removeDevice, renameDevice, restoreDevice, type Device, type DeviceRow } from "./devices.ts";
 import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionKnown, noteDeviceAppVersion } from "./deviceapp.ts";
@@ -1862,7 +1927,7 @@ import { normId } from "./records.ts";
 import { confirmCheck, type ConfirmRefusal } from "./confirm.ts";
 import { deletionsNoted, deletionsUntold } from "./deletions.ts";
 import { MISSING_LISTED, missingAsked, missingItems } from "./missing.ts";
-import { answersInApp, archiveWaiting, DELETED_ITEM, importWaiting, requestTexts, savedByAgentNow, waitingCounts, waitingFor } from "./waiting.ts";
+import { answersInApp, archiveWaiting, DELETED_ITEM, importWaiting, laterItem, requestTexts, savedByAgentNow, waitingCounts, waitingFor } from "./waiting.ts";
 import { sendInput, sendPlan } from "./sendimport.ts";
 import { RETRY_MAX, retryOf, type RetryView } from "./retry.ts";
 import { savingView, type SavingView } from "./ownsave.ts";
@@ -1894,12 +1959,15 @@ import { EVENT_KINDS, kindsAdded, kindsNamed, kindsOf, kindsSetting, type EventK
 import { factsByRecord, placeEstimate, placeKeyOf, placeLabel, placeRecord } from "./placehistory.ts";
 import { PLACE_FLAGS, PLACE_TAKES, REQUEST_MAX } from "./placeid.ts";
 import { placesView, placeView, queueView } from "./placesview.ts";
+import { unfitBody } from "./nul.ts";
 import { decodeGedcom, looksLikeGedcom } from "../gedcom/encoding.ts";
 import { utf8Env } from "./utf8env.ts";
 import { WRITE_PHASES } from "./writeclock.ts";
 import { ofFolder, ofOne } from "./remembered.ts";
 import { handedError, isHanded, leftByResult } from "./handover.ts";
 import { theirsBeside } from "./theirs.ts";
+import { appendInto, writeInto } from "./inside.ts";
+import { greatestOf } from "./longlists.ts";
 
 export interface LiveInfo {
   port: number;
@@ -1920,6 +1988,7 @@ export interface LiveInfo {
  * language (found on Windows: a Czech sentence inside the English app).
  */
 const CODES = {
+  "ui.error.research.link": "research.link",
   "ui.sync.bridge.failed": "send.failed",
   "ui.sync.bridge.adopt": "adopt.failed",
   "ui.sync.bridge.large": "tree.large",
@@ -1973,6 +2042,7 @@ const REFUSED: Record<string, keyof typeof CODES> = {
   "tree.no-ids": "ui.sync.bridge.noids",
   "tree.empty": "ui.sync.bridge.empty",
   "tree.unreadable": "ui.sync.bridge.empty",
+  "research.link": "ui.error.research.link",
 };
 function said(lang: string, key: keyof typeof CODES, params: Record<string, string> = {}): { error: string; code: string; text: string; params?: Record<string, string> } {
   return { error: ui(lang, key, params), code: CODES[key], text: ui("en", key, params), ...(Object.keys(params).length ? { params } : {}) };
@@ -2137,7 +2207,8 @@ function listTaskView(tree: Tree, t: Task, pos?: number): Record<string, unknown
  *   (these two: `error` in the research's language, `text` English — said() above)
  * - `disk.full` 507 {where} — no room left on the disk as a write met it (any write of the app: a send, an adoption, an
  *   original, a batch, the material, a waiting task): `error` in the research's language, `text` English, `where` the
- *   folder (feature `disk.full`); nothing was lost
+ *   folder (feature `disk.full`); nothing was lost (a device of the home network
+ *   is told the research's name in its place: device-gateway.ts refusalForDevice)
  * - `tree.not-downloaded` 409 {n, first} — files of the research not downloaded from iCloud yet (only their placeholder
  *   here): nothing written until they are (/status `notDownloaded`, feature `tree.notDownloaded`)
  * - `media.sha-differs` 409 {sha} — the file is not the one its address names
@@ -2197,7 +2268,9 @@ function listTaskView(tree: Tree, t: Task, pos?: number): Record<string, unknown
  *   app of that id; `read.not-ready` 503 {why} (and `resets`) — accepts.read.why
  * - `read.bad-body` 400; `read.lang` 400 {lang}; `read.region` 400; `read.no-person` 404 {person}
  * - `read.no-file` 404 / 410 {sha} — no such file in the research / not on this computer; `read.type` 415 {sha, mime};
- *   `read.large` 413 {sha, mb}; `read.pages` 413 {pages}
+ *   `read.convert` 415 {file, …} — a picture this computer cannot convert, or cut short; the sentence says what to do;
+ *   `read.large` 413 {sha, mb}; `read.pages` 413 {pages}. What can be sent to be read: accepts.read.types (WebP, TIFF, GIF
+ *   and BMP too, where this computer reads them); a TIFF of several pages is read whole, as a PDF
  * - `read.limit` 429 {per: queue | hour | day, most} (and Retry-After, `retry`); `read.busy` 409 {id} — again while read
  * - `read.no-page` 404, `read.page-gone` 410 {id, page}; `research.busy` 503 (`retry`); `read.failed` 500
  * - `read.with` 400 {at, field: agent | model | effort} — a reader not offered; `read.agent` 409 {at, agent, why, resets}
@@ -2331,7 +2404,7 @@ function readLast(root: string): LiveLast | undefined {
 function writeLast(root: string, last: LiveLast): void {
   try {
     const file = lastFile(root);
-    fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ ...last, root: realRoot(root) }, null, 2));
+    writeInto(`${file}.${process.pid}`, JSON.stringify({ ...last, root: realRoot(root) }, null, 2));
     fs.renameSync(`${file}.${process.pid}`, file);
   } catch {
     // the next start takes a new address
@@ -2374,12 +2447,12 @@ export function noteLive(root: string, text: string): void {
     if (!fs.existsSync(path.join(root, "strom.json"))) return;
     const file = liveLogFile(root);
     if (!fs.existsSync(path.dirname(file))) return;
-    fs.appendFileSync(file, `${new Date().toISOString()} [${process.pid}] ${text}\n`);
+    appendInto(file, `${new Date().toISOString()} [${process.pid}] ${text}\n`);
     const size = fs.statSync(file).size;
     if (size > LIVE_LOG_BYTES) {
       const kept = fs.readFileSync(file).subarray(size - LIVE_LOG_BYTES / 2);
       const from = kept.indexOf(10) + 1;
-      fs.writeFileSync(file, kept.subarray(from));
+      writeInto(file, kept.subarray(from));
     }
   } catch {
     // a log that cannot be written stops nothing
@@ -2533,7 +2606,7 @@ function writeOwner(root: string, starting = false): void {
   if (!fs.existsSync(path.join(root, TREE_FILE))) return;
   const file = liveOwnerFile(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ pid: process.pid, root: realRoot(root), at: new Date().toISOString(), ...(starting ? { starting } : {}) }));
+  writeInto(`${file}.${process.pid}`, JSON.stringify({ pid: process.pid, root: realRoot(root), at: new Date().toISOString(), ...(starting ? { starting } : {}) }));
   fs.renameSync(`${file}.${process.pid}`, file);
 }
 
@@ -2680,7 +2753,7 @@ export function notStartedWhy(root: string, since: number): { full: true } | { f
     const probe = path.join(root, ".strom", `.room-${process.pid}`);
     try {
       fs.mkdirSync(path.dirname(probe), { recursive: true });
-      fs.writeFileSync(probe, Buffer.alloc(64 * 1024));
+      writeInto(probe, Buffer.alloc(64 * 1024));
     } catch (e) {
       full = isDiskFull(e);
     } finally {
@@ -2943,7 +3016,7 @@ export function endBridge(pid: number, root: string, opts: { waitMs?: number; as
     let asked = false;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ pid, why: opts.why ?? "asked to end", ...(opts.back === undefined ? {} : { back: opts.back }) }));
+      writeInto(`${file}.${process.pid}`, JSON.stringify({ pid, why: opts.why ?? "asked to end", ...(opts.back === undefined ? {} : { back: opts.back }) }));
       fs.renameSync(`${file}.${process.pid}`, file);
       asked = true;
     } catch {
@@ -3110,7 +3183,7 @@ export function masked(url: string | undefined): string {
 function writeLive(root: string, info: LiveInfo): void {
   const file = liveFile(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ ...info, root: realRoot(root) }, null, 2));
+  writeInto(`${file}.${process.pid}`, JSON.stringify({ ...info, root: realRoot(root) }, null, 2));
   fs.renameSync(`${file}.${process.pid}`, file);
 }
 
@@ -3232,6 +3305,10 @@ function gzipped(bytes: Uint8Array, level: number): Promise<Buffer> {
   return new Promise((resolve, reject) => zlib.gzip(bytes, { level }, (e, out) => (e ? reject(e) : resolve(out))));
 }
 
+/** A size a small preview is made in (core/thumbs.ts). */
+const isThumbSize = (px: unknown): px is number => (THUMB_SIZES as readonly unknown[]).includes(px);
+const THUMB_SIZE_SAID = `thumb: ${THUMB_SIZES.join("|")} (the longer side in pixels)`;
+
 /** How the tree's file is asked to carry its images: ?images=ref by reference (spec 071), anything else in it as always. */
 function imagesAsked(req: Pick<http.IncomingMessage, "url">): GedImages {
   return new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("images") === "ref" ? "ref" : "data";
@@ -3263,19 +3340,25 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
+/** The refusals of POST /houses/portrait (spec 145 T38), each with its status. */
+const PORTRAIT_REFUSED: Record<string, number> = { "house.body": 400, "house.ambiguous": 400, "portrait.auto": 400, "portrait.image": 400, "house.unknown": 404, "portrait.unknown": 404, "portrait.no-key": 409, "portrait.large": 413, "research.link": 409 };
+
 /** So many deletions one answer names (POST /waiting/W-D). */
 const DELETED_MAX = 2000;
+
+/** How long the bridge leaves a write that ended on the way and cannot be taken back now before it tries again. */
+const ENDED_AGAIN_MS = 30_000;
 
 /** The most of a body of POST /material/save: 500 files with their titles and people. */
 export const MATERIAL_SAVE_BODY_MAX = 4 * 1024 * 1024;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "task.review.decided", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.lookTask", "house.researched", "house.reread", "house.regions", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "archives.sign.scope", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device", "decide.app", "house.sources", "house.request.scope", "house.request.scope.link"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.ownNote", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "task.review.decided", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.portrait", "house.lookTask", "house.researched", "house.reread", "house.regions", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "archives.sign.scope", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device", "decide.app", "house.sources", "house.request.scope", "house.request.scope.link", "ged.imageThumbs", "waiting.later", "adopt.state"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "agent.login", "material.sort", "material.sort.what", "batch.what", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.reread", "house.sources", "house.request.scope", "house.request.scope.link", "house.regions", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run", "task.review.agent", "task.review.decided", "archives.app", "archives.device", "archives.sign.scope", "decide.app"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["waiting.later", "work.gateOff", "run.limitLink", "settings.secondReader", "settings.readTogether", "agent.login", "material.sort", "material.sort.what", "batch.what", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.reread", "house.sources", "house.request.scope", "house.request.scope.link", "house.regions", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run", "task.review.agent", "task.review.decided", "archives.app", "archives.device", "archives.sign.scope", "decide.app"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -3338,9 +3421,10 @@ export function bridgeFeatures(
  * /status with the links of the app taken in the last minute (feature handoffs, core/handoffs.ts): read at each ask,
  * never kept with what is made for a state — a link taken changes nothing of the research.
  */
-export function withHandoffs(made: string, ids: readonly string[], runs?: { runs: RunView[]; runsEnded: EndedRun[] }): string {
+export function withHandoffs(made: string, ids: readonly string[], runs?: { runs: RunView[]; runsEnded: EndedRun[] }, adoption?: Record<string, unknown>): string {
   const more = runs ? `,"runs":${JSON.stringify(runs.runs)},"runsEnded":${JSON.stringify(runs.runsEnded)}` : "";
-  return `${made.slice(0, made.lastIndexOf("}"))},"handoffs":${JSON.stringify(ids)}${more}}`;
+  const adopted = adoption ? `,"adoption":${JSON.stringify(adoption)}` : "";
+  return `${made.slice(0, made.lastIndexOf("}"))},"handoffs":${JSON.stringify(ids)}${more}${adopted}}`;
 }
 
 /** A task's text as the queue says it, for runs[].taskText (spec 157 K3.3): the tree opened once, at the first ask. */
@@ -3826,7 +3910,7 @@ function directions(tree: Tree, all: Scope[], queued: Task[], workingOn: (string
     let generations: number[] | undefined;
     if (r.direction === "ancestors" && tree.get(r.focus)) {
       const gens = ancestorGenerations(tree, r.focus, DIRECTION_GENERATIONS + 1);
-      const deepest = Math.min(Math.max(2, ...gens.values()), DIRECTION_GENERATIONS + 1);
+      const deepest = Math.min(Math.max(2, greatestOf(gens.values())), DIRECTION_GENERATIONS + 1);
       generations = [];
       for (let g = 2; g <= deepest; g++) generations.push([...gens.values()].filter((n) => n === g).length);
     }
@@ -3846,6 +3930,8 @@ function directions(tree: Tree, all: Scope[], queued: Task[], workingOn: (string
       order: places.get(r.id)!,
       limits: { ...(r.limits?.generations ? { generations: r.limits.generations } : {}), ...(r.limits?.before ? { before: r.limits.before } : {}) },
       ...(r.question ? { question: r.question } : {}),
+      // the person's own note, for their eyes only (feature directions.ownNote)
+      ...(r.ownNote ? { ownNote: r.ownNote } : {}),
       ...(r.review ? { review: { scope: r.review.scope } } : {}),
       created: r.created,
       ...(r.parent ? { parent: r.parent } : {}),
@@ -4048,6 +4134,15 @@ interface QueueItem {
   review?: { count: number };
   /** Somebody else's result was taken in and the task goes on here (spec 201): how many, from whom, when, what they said is left. */
   result?: NonNullable<ReturnType<typeof leftByResult>>;
+  /**
+   * Put aside until its images are tried again through the agent's browser (core/saveagain.ts): when (ISO), how many
+   * tries saved nothing so far and since when, the book's images, and the same as a sentence in the research's language.
+   * Put aside over what did not go just then otherwise (no browser connected, an archive that did not answer —
+   * core/putaside.ts): no images, `says` says what. It comes back by itself; nothing for the person. Also a task only
+   * held out of the queue beside one put aside so (state parked too, its own state open): one of them looks for all;
+   * no `since` where the limiter alone leaves its archive be.
+   */
+  later?: { at: string; tries: number; since?: string; recordset?: string; images?: string; says: string };
   /** Its place in the whole queue (1: the next one, the one at work first): none for a task put aside (feature queue.page). */
   pos?: number;
   person?: string;
@@ -4118,8 +4213,30 @@ function whereInQueue(place: (t: Task) => Placed, offLine: OffLine, file: Offlin
 }
 
 /** One task as the queue has it: ranked (in the queue: its place, its why, its own turn), else as it stands among the lines alone. */
-function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, file: OfflineFile, state: "next" | "parked", t: Task, r?: Ranked, pos?: number, holds?: QueueHolds): QueueItem {
-  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t), ...((m) => (m ? { review: m } : {}))(queueMark(t)), ...((x) => (x ? { result: x } : {}))(leftByResult(t)) };
+function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, file: OfflineFile, state: "next" | "parked", t: Task, r?: Ranked, pos?: number, holds?: QueueHolds, aside?: Aside): QueueItem {
+  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...(state === "parked" ? laterPart(tree, t, aside) : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t), ...((m) => (m ? { review: m } : {}))(queueMark(t)), ...((x) => (x ? { result: x } : {}))(leftByResult(t)) };
+}
+
+/**
+ * When a task put aside over its images, or over what did not go just then, is tried again (core/putoff.ts): none of any
+ * other put aside. `a`: one only held out of the queue beside them (core/queue.ts Aside) — what it waits for, in the
+ * same words.
+ */
+function laterPart(tree: Tree, t: Task, a?: Aside): Pick<QueueItem, "later"> {
+  if (a) {
+    const says = {
+      browser: () => phrase(tree.lang, "browser.none.later", { time: humanWhen(new Date(a.until).toISOString(), tree.lang), n: a.tries, since: humanWhen(a.since ?? "", tree.lang) }),
+      asked: () => phrase(tree.lang, "browser.none.archive", { title: a.title ?? "", time: humanWhen(new Date(a.until).toISOString(), tree.lang) }),
+      archive: () => phrase(tree.lang, "archive.silent.later", { host: a.host ?? "", n: a.tries, time: humanWhen(new Date(a.until).toISOString(), tree.lang) }),
+      asleep: () => phrase(tree.lang, "archive.asleep.later", { host: a.host ?? "", time: humanWhen(new Date(a.until).toISOString(), tree.lang) }),
+    }[a.why]();
+    return { later: { at: new Date(a.until).toISOString(), tries: a.tries, ...(a.since ? { since: a.since } : {}), says } };
+  }
+  const at = retryAt(t);
+  const p = t.postponed ?? t.putOff;
+  const aside = imagesAside(t);
+  const images = aside ? { recordset: aside.recordset, images: aside.images } : {};
+  return at === undefined || !p ? {} : { later: { at: new Date(at).toISOString(), tries: p.tries, since: p.since, ...images, says: t.parkedReason ?? "" } };
 }
 
 /** The latest session on each task, read once for a tree's state (the items' `answered`). */
@@ -4238,10 +4355,10 @@ function bookPart(tree: Tree, t: Task): { book?: string } {
   return book ? { book } : {};
 }
 
-/** The tasks put aside (parked, not back by their date): after the queue, by their IDs — no place in it. */
-function parkedTasks(tree: Tree): Task[] {
+/** The tasks put aside (parked, not back by their date) and those only held out of the queue beside them: after the queue, by their IDs — no place in it. */
+function parkedTasks(tree: Tree, aside: ReadonlyMap<string, Aside>): Task[] {
   const today = now().slice(0, 10);
-  return tree.list<Task>("task").filter((t) => effectiveState(t, today) === "parked");
+  return tree.list<Task>("task").filter((t) => aside.has(t.id) || effectiveState(t, today) === "parked");
 }
 
 /**
@@ -4251,8 +4368,8 @@ function parkedTasks(tree: Tree): Task[] {
  * the lines — and after STROM_LIVE_QUEUE_MS (10 s) for what changes beside them (an archive left alone for a while).
  * rev: the fingerprint of the queue's order and of the research (the app keeps its pages while it stays).
  */
-const rankedCache = ofFolder(new Map<string, { at: number; key: string; ranked: Ranked[]; parked: Task[]; rev: string }>());
-function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[]; parked: Task[]; rev: string; key: string } {
+const rankedCache = ofFolder(new Map<string, { at: number; key: string; ranked: Ranked[]; parked: Task[]; aside: Map<string, Aside>; rev: string }>());
+function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[]; parked: Task[]; aside: Map<string, Aside>; rev: string; key: string } {
   const mtime = (file: string) => {
     try {
       return String(fs.statSync(file).mtimeMs);
@@ -4266,11 +4383,12 @@ function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[
   const had = rankedCache.get(tree.root);
   if (had && had.key === key && Date.now() - had.at < Number(tree.env.STROM_LIVE_QUEUE_MS ?? 10_000)) return had;
   // the order strom run takes them (core/queue.ts runOrder): a story at its turn, the tasks of history by their pace
-  const ranked = runOrder(tree, tree.list<Task>("task"), settings.strategy(tree.config));
+  const aside = new Map<string, Aside>();
+  const ranked = runOrder(tree, tree.list<Task>("task"), settings.strategy(tree.config), aside);
   // what a page needs, kept with the order: a page asked again reads no task of the research (thousands of files)
-  const parked = parkedTasks(tree);
-  const rev = crypto.createHash("sha256").update([h, ranked.map((r) => r.task.id).join(","), parked.map((t) => t.id).join(",")].join("|")).digest("hex").slice(0, 16);
-  const made = { at: Date.now(), key, ranked, parked, rev };
+  const parked = parkedTasks(tree, aside);
+  const rev = crypto.createHash("sha256").update([h, ranked.map((r) => r.task.id).join(","), parked.map((t) => `${t.id}${aside.has(t.id) ? `@${aside.get(t.id)!.until}` : ""}`).join(",")].join("|")).digest("hex").slice(0, 16);
+  const made = { at: Date.now(), key, ranked, parked, aside, rev };
   rankedCache.set(tree.root, made);
   return made;
 }
@@ -4287,10 +4405,10 @@ function recordFolders(root: string): string {
 }
 
 /** The agent's queue in its order, for the user (records by their names), and how many more there are. */
-function queue(tree: Tree, ranked: Ranked[], parked: Task[], all: Scope[], offLine: OffLine, holds?: QueueHolds): { queue: QueueItem[]; queueMore: number } {
+function queue(tree: Tree, ranked: Ranked[], parked: Task[], all: Scope[], offLine: OffLine, holds?: QueueHolds, aside?: ReadonlyMap<string, Aside>): { queue: QueueItem[]; queueMore: number } {
   const place = placer(tree, all);
   const file = readOffline(tree);
-  const shown = [...ranked.slice(0, QUEUE_NEXT).map((r, i) => queueItem(tree, place, offLine, file, "next", r.task, r, i + 1, holds)), ...parked.slice(0, QUEUE_PARKED).map((t) => queueItem(tree, place, offLine, file, "parked", t, undefined, undefined, holds))];
+  const shown = [...ranked.slice(0, QUEUE_NEXT).map((r, i) => queueItem(tree, place, offLine, file, "next", r.task, r, i + 1, holds)), ...parked.slice(0, QUEUE_PARKED).map((t) => queueItem(tree, place, offLine, file, "parked", t, undefined, undefined, holds, aside?.get(t.id)))];
   return { queue: shown, queueMore: ranked.length + parked.length - shown.length };
 }
 
@@ -4465,7 +4583,7 @@ export function queuePage(
   const counts: QueuePageCounts = { kind: kindCounts(base.filter((e) => inLines(e) && mine(e)).map((e) => e.t)), research };
   const page = rows.slice(ask.from, ask.from + ask.count);
   const holds = page.length ? queueHolds(tree, settings) : undefined;
-  const items = page.map((e) => queueItem(tree, place, offLine, file, e.r ? "next" : "parked", e.t, e.r, e.pos, holds));
+  const items = page.map((e) => queueItem(tree, place, offLine, file, e.r ? "next" : "parked", e.t, e.r, e.pos, holds, e.r ? undefined : order.aside.get(e.t.id)));
   const end = ask.from + page.length;
   const answer = { items, total: rows.length, from: ask.from, ...(end < rows.length ? { next: end } : {}), rev: order.rev, counts, ...theirsBeside(tree, items) };
   if (!found) return answer;
@@ -4631,9 +4749,9 @@ function queueTask(tree: Tree, settings: Settings, id: string): QueueItem | unde
   const t = tree.get<Task>(id);
   if (!t) return undefined;
   const all = scopes(tree);
-  const { ranked } = rankedNow(tree, settings, head(tree.root));
+  const { ranked, aside } = rankedNow(tree, settings, head(tree.root));
   const at = ranked.findIndex((x) => x.task.id === id);
-  return queueItem(tree, placer(tree, all), settings.offLine(tree.config), readOffline(tree), t.state === "parked" ? "parked" : "next", t, ranked[at], at < 0 ? undefined : at + 1, queueHolds(tree, settings));
+  return queueItem(tree, placer(tree, all), settings.offLine(tree.config), readOffline(tree), t.state === "parked" || aside.has(id) ? "parked" : "next", t, ranked[at], at < 0 ? undefined : at + 1, queueHolds(tree, settings), aside.get(id));
 }
 
 /** At most this many books in /status books (the rest counted in `more`). */
@@ -5018,7 +5136,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // the fingerprint of every person's places among the lines (GET /directions/people places): none in an archive
     ...(archive ? {} : { directions: { rev: timed("directions rev", () => directionsRevAt(tree, last.head)) } }),
     // an archive: nobody works on it — its tasks put aside are no queue, nothing spent (Milan's decision, 2026-10-03)
-    ...(archive ? { queue: [], queueMore: 0 } : timed("queue", () => queue(tree, ranked, order?.parked ?? [], all, settings.offLine(tree.config), queueHolds(tree, settings, takers ?? (() => undefined))))),
+    ...(archive ? { queue: [], queueMore: 0 } : timed("queue", () => queue(tree, ranked, order?.parked ?? [], all, settings.offLine(tree.config), queueHolds(tree, settings, takers ?? (() => undefined)), order?.aside))),
     // how many tasks of the queue each line and branch has (the labels; the tasks themselves: GET /queue)
     // review: the tasks marked to look at again that wait outside the queue (spec 194 V2; the person's own stay in it)
     queueCounts: { ...queueCounts(ranked, order?.parked.length ?? 0, order?.rev, takers), ...(archive ? {} : { review: waitingForReview(tree.list<Task>("task")) }) },
@@ -5252,6 +5370,31 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   } catch (e) {
     noteLive(root, `the tasks put aside while the research waited not back now: ${errorText(e)}`);
   }
+  // what nobody asks any more (the person asked to allow downloads no browser held back, 1.1.2027): over, its tasks back
+  try {
+    const back = wakeSettled(Tree.open(root, env), new Settings(env, {}).shared()?.value);
+    if (back.length) noteLive(root, `a question about an archive nobody asks any more: ${counted(back.length, "task")} back in the queue (${back.join(", ")})`);
+  } catch (e) {
+    noteLive(root, `the questions about archives not settled now: ${errorText(e)}`);
+  }
+  // images the agent's browser did not save, made the person's by an older strom at once: tried again by themselves
+  // now, put aside between the tries (core/saveagain.ts)
+  try {
+    const tree = Tree.open(root, env);
+    settleConsentSaves(tree);
+    const back = resumeStoppedSaves(tree);
+    if (back.length) noteLive(root, `saving through the agent's browser goes on: ${counted(back.length, "task")} back in the queue (${back.join(", ")})`);
+  } catch (e) {
+    noteLive(root, `the tasks whose images the agent's browser did not save not settled now: ${errorText(e)}`);
+  }
+  // what waits for the person only because it did not go just then — no browser connected, an archive that did not
+  // answer —, made theirs by an older strom at once: tried again by itself (core/putaside.ts)
+  try {
+    const moved = settlePutOff(Tree.open(root, env));
+    if (moved.length) noteLive(root, `what did not go just then is tried again by itself: ${counted(moved.length, "task")} (${moved.join(", ")})`);
+  } catch (e) {
+    noteLive(root, `the tasks over what did not go just then not settled now: ${errorText(e)}`);
+  }
   // the tasks an older strom made to say those links: first in the queue (once)
   try {
     const raised = raiseHypothesisLinkTasks(Tree.open(root, env));
@@ -5350,6 +5493,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   } catch (e) {
     noteLive(root, `the crops a send of the app took off not put back now: ${errorText(e)}`);
   }
+  // the folders of the houses' pictures made open to the other accounts of this computer (1.49.0-beta): closed
+  try {
+    ownPortraits(root);
+  } catch (e) {
+    noteLive(root, `the folders of the houses' pictures not closed to other accounts now: ${errorText(e)}`);
+  }
   // the phone connection on and its server gone (the computer started again): started again beside the bridge
   try {
     if (phoneConfig(env).on && !phoneRunning(env)) {
@@ -5447,11 +5596,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const unsaid = (req: http.IncomingMessage): boolean => /\/archives\/(?:sign|revoke)(?:[/?]|$)/u.test(req.url ?? "");
 
   /** A request that failed: said to the app, written into the log — the bridge goes on. */
-  const failed = (req: http.IncomingMessage, res: http.ServerResponse, e: unknown) => {
+  const failed = (req: http.IncomingMessage, res: http.ServerResponse, e: unknown, adoption?: Record<string, unknown>) => {
     // /status not made in time (core/livestatus.ts, said in the log once by the keeper): busy, asked again in a while —
     // the app takes it as busy, never as a research that does not answer
     if (e instanceof StatusBusy) {
-      if (!res.headersSent && !req.destroyed) res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": String(e.retry) }).end(JSON.stringify({ ...refusal(e.message, "research.busy"), retry: e.retry }));
+      if (!res.headersSent && !req.destroyed) res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": String(e.retry) }).end(JSON.stringify({ ...refusal(e.message, "research.busy"), retry: e.retry, ...(adoption ? { adoption } : {}) }));
       return;
     }
     noteLive(root, `${req.method} ${unsaid(req) ? "/…/archives" : masked(req.url)} failed: ${errorText(e)}`);
@@ -5466,7 +5615,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return;
         }
         const code = what === "sync" ? CODES["ui.sync.bridge.failed"] : what === "adopt" ? CODES["ui.sync.bridge.adopt"] : undefined;
-        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify({ error: (e as Error)?.message ?? String(e), ...(code ? { code } : {}) }));
+        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify({ error: errorSaid(e), ...(code ? { code } : {}) }));
       }
     } catch {
       res.destroy();
@@ -5548,6 +5697,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   onRecentWorkedOut(root, () => keeper.keepAgain());
   // GET /find on a thread of its own, its index kept while the app searches (core/livefind.ts)
   const finder = new Finder({ root, env, note: (text) => noteLive(root, text) });
+  // the small previews of the tree's photos (GET /image/<sha>?thumb=, POST /images), made on threads (core/livethumbs.ts)
+  const thumbMaker = new LiveThumbs({ root, env, note: (text) => noteLive(root, text) });
   // What /status says that moves by itself and no file of the research tells (K063: never made again for it): set anew
   // at each ask — the phone's server, the links, the room left for originals (once it moved by more than FREE_SLACK),
   // the last 24 hours (worked out here in the background, git alone) — the text made again only when one says otherwise.
@@ -5676,7 +5827,24 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 
   // what the app sends now (its body still coming, its answer not given): a bridge asked to end waits for it
   let incoming = 0;
+  /** A write ended by force (this bridge's own writer, a command in a terminal) taken back before anything of it is given. */
+  const settleEnded = (asked = false) => {
+    if (!fs.existsSync(unfinishedFile(root))) return void (waits = undefined);
+    // (one that cannot be taken back now: looked at again a while later, never at each thing the app asks)
+    if (asked && waits && Date.now() - waits.at < ENDED_AGAIN_MS) return;
+    let tree: Tree | undefined;
+    settleCut(() => (tree = Tree.open(root, env)));
+    const cut = takenBackHere(root);
+    const file = path.basename(cut?.file ?? "its file not known");
+    if (cut) noteLive(root, cut.back ? `a write that ended on the way taken back (${file})` : cut.unread ? `the note of a write that ended on the way cannot be read, nothing of it waits: put by (${file})` : `a write that ended on the way left as it is, later work stands on it (${file})`);
+    const held = tree && unfinishedState(root, () => tree!.key)?.held;
+    if (held && held.why !== waits?.why) noteLive(root, `a write that ended on the way cannot be taken back now (${held.why}${held.records ? `: ${held.records.slice(0, 20).join(", ")}` : ""})`);
+    waits = held && { at: Date.now(), why: held.why };
+  };
+  let waits: { at: number; why: string } | undefined;
+  settleEnded();
   const server = http.createServer((req, res) => {
+    settleEnded(true);
     if (req.method === "POST" || req.method === "PUT") {
       told(req, res);
       incoming++;
@@ -5824,13 +5992,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   // the time new images are made for (STROM_LIVE_IMAGES_MS: tests, a file with its images left for later)
   const imagesMs = Number(env.STROM_LIVE_IMAGES_MS ?? LIVE_IMAGES_MS);
-  const makeGed = async (version: string | undefined, images: GedImages = "data", media = false): Promise<GedMade> => {
+  // `again`: that one is made anew though the research did not change (images it names, or left for later, are asked for)
+  const makeGed = async (version: string | undefined, images: GedImages = "data", media = false, again?: GedMade): Promise<GedMade> => {
     for (;;) {
       const h = headHere();
       const { offered, variant } = variantOf(version, images, media);
       // made again for another version of the app (two windows, two versions: each gets what it reads)
       const kept = geds.get(variant);
-      if (kept && kept.head === h) {
+      if (kept && kept.head === h && kept !== again) {
         madeFor.set(kept, variant);
         return kept;
       }
@@ -5842,7 +6011,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       }
       if (!making) {
         const job = async () => {
-          const stored = await storedGed(root, env, variant, h);
+          const stored = again?.head === h ? undefined : await storedGed(root, env, variant, h);
           if (stored) {
             madeFor.set(stored, variant);
             return stored;
@@ -5863,7 +6032,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           sayGed?.({ building: false, ...gedLast });
           madeFor.set(made, variant);
           // how long it took, said in the log (K071: minutes on a large research, nothing said of it)
-          if (made.made) noteLive(root, `the tree's file for app ${version ?? "?"} (images ${images}${media ? ", the app's files" : ""}) made in ${secs(performance.now() - asked)} (built ${secs(made.made.ms)}${made.made.imagesMs !== undefined ? `, its images ${secs(made.made.imagesMs)}` : ""}): ${made.made.records} records, ${made.made.images} images${made.made.later ? `, ${made.made.later} sources' images left for later` : ""}, ${(made.bytes.length / 1048576).toFixed(1)} MB`);
+          if (made.made) noteLive(root, `the tree's file for app ${version ?? "?"} (images ${images}${media ? ", the app's files" : ""}) made in ${secs(performance.now() - asked)} (built ${secs(made.made.ms)}${made.made.imagesMs !== undefined ? `, its images ${secs(made.made.imagesMs)}` : ""}): ${made.made.records} records, ${made.made.images} images${made.made.later ? `, ${made.made.later} sources' images left for later` : ""}${made.made.unreadable ? `, without the images that cannot be read here: ${made.made.unreadable.slice(0, 8).join(", ")}${made.made.unreadable.length > 8 ? ` … (${made.made.unreadable.length})` : ""}` : ""}, ${(made.bytes.length / 1048576).toFixed(1)} MB`);
           // kept on disk with its images left for later too (K071: a large research made again at each start of the
           // bridge, half a minute, for the same head): given again without an ETag, its images made the next time the
           // tree changes or as the app asks for them (/excerpt) — never all of them meanwhile, unasked
@@ -5885,6 +6054,59 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       }
       return making.done;
     }
+  };
+  // the tree's files made again for their images: when, and whether it brought more of those left for later
+  const madeAgain = new WeakMap<GedMade, { at: number; more: boolean }>();
+  let againFailed = 0;
+  const imageGone = (sha: string): boolean => !fs.existsSync(imageFile(root, sha));
+  const leftForLater = (made: GedMade): number => made.left.sources.filter((x) => x.omitted.why === "later").length;
+  /**
+   * Images the app asks for that are not here, brought back: the tree's file for that app made when none is of the head
+   * now, or made again when the one there is names them (.strom/cache removed) or left some for later — on its thread,
+   * once for all who ask, only while `wanted` says somebody waits. It ends when they are here or the file has them not.
+   */
+  const bringImages = async (shas: readonly string[], version: string | undefined, wanted: () => boolean): Promise<void> => {
+    // the file as the app follows it; not known (a bridge just started): with the tree's files, as the app asks for it
+    const follows = gedFollow ? !!gedFollow.media : true;
+    const h = headHere();
+    const media = [follows, !follows].find((m) => geds.get(variantOf(version, "ref", m).variant)?.head === h) ?? follows;
+    let made = await makeGed(version, "ref", media);
+    while (wanted()) {
+      const gone = shas.filter(imageGone);
+      if (!gone.length) return;
+      const was = madeAgain.get(made);
+      const names = made.images?.length ? new Set(made.images) : undefined;
+      const rested = !was || Date.now() - was.at >= IMAGES_AGAIN_REST_MS;
+      const left = leftForLater(made);
+      if (!(rested && gone.some((sha) => names?.has(sha))) && !(left && (rested || was.more))) return;
+      const now = await makeGed(version, "ref", media, made);
+      if (now !== made && !madeAgain.has(now)) madeAgain.set(now, { at: Date.now(), more: leftForLater(now) < left });
+      made = now;
+    }
+  };
+  /**
+   * Of the images asked for, those to ask for again: not here now, the tree's file being made for them (bringImages).
+   * Waited for a few seconds, not at all when the answer has others to give (`some`). None: what is not here now is
+   * not to be had (found 2026-12-31: an app loading the photos of a file from before an update was told they were
+   * missing for good).
+   */
+  const imagesAgain = async (shas: readonly string[], version: string | undefined, some: boolean, gone: () => boolean): Promise<Set<string>> => {
+    if (!shas.length || Date.now() - againFailed < IMAGES_AGAIN_REST_MS) return new Set();
+    let waits = true;
+    let timer: NodeJS.Timeout | undefined;
+    const patience = new Promise<"later">((r) => (timer = setTimeout(() => r("later"), some ? 0 : Number(env.STROM_LIVE_IMAGES_WAIT_MS ?? IMAGES_AGAIN_MS))));
+    const brought = bringImages(shas, version, () => waits && !gone()).then(
+      () => "done" as const,
+      (e) => {
+        if (Date.now() - againFailed >= IMAGES_AGAIN_REST_MS) noteLive(root, `the tree's file not made for its images: ${errorText(e)}`);
+        againFailed = Date.now();
+        return "done" as const;
+      },
+    );
+    const how = await Promise.race([brought, patience]);
+    waits = false;
+    clearTimeout(timer);
+    return new Set(how === "later" ? shas.filter(imageGone) : []);
   };
   /**
    * The tree asked with ?stale=1 (feature ged.stale): the last one made of its variant at once, though the research
@@ -5915,24 +6137,63 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 
   /**
    * One image of the tree's file by its hash (GET /image/<sha256>, spec 071): its JPEG as kept when a file was made
-   * with it (core/liveimages.ts) — never made because it is asked for — or a file of the app's tree (spec 108, media=app):
+   * with it (core/liveimages.ts), the file made again for one that is gone (imagesAgain), or a file of the app's tree (spec 108, media=app):
    * the working copy of a record in the tree from the shared store, of its own type (core/treemedia.ts). Unchanging (its content is its name): kept by
    * the browser for a year, ETag its hash (If-None-Match: 304). Refused: 400 image.sha, 404 image.unknown (not here:
-   * the app takes the whole file instead).
+   * the app takes the whole file instead), 503 image.making (the file being made for it: asked again).
    */
-  const giveImage = async (req: http.IncomingMessage, res: http.ServerResponse, sha: string): Promise<void> => {
-    const json = (code: number, body: unknown) => void res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
+  const giveImage = async (req: http.IncomingMessage, res: http.ServerResponse, sha: string, version: string | undefined): Promise<void> => {
+    const json = (code: number, body: unknown) => void res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(code === 503 ? { "Retry-After": "2" } : {}) }).end(JSON.stringify(body));
     if (!IMAGE_SHA.test(sha)) return json(400, refusal("/image/<sha256>: the 64 hex of an image the tree's file names (2 FILE strom-image:…)", "image.sha", { sha: sha.slice(0, 64) }));
     const tag = `"${sha}"`;
-    const headers = { "Cache-Control": IMAGE_CACHE, ETag: tag, "Access-Control-Expose-Headers": "ETag" };
+    const headers: Record<string, string> = { "Cache-Control": IMAGE_CACHE, ETag: tag, "Access-Control-Expose-Headers": "ETag" };
+    const asked = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("thumb");
+    if (asked !== null && !isThumbSize(Number(asked))) return json(400, refusal(THUMB_SIZE_SAID, "thumb.size"));
     // a file of the app's tree (spec 108): its working copy in the shared store, only of a record in the tree
     const own = treeMediaFile(root, new Settings(env, {}).shared()?.value, sha);
+    if (!own && imageGone(sha)) {
+      const again = await imagesAgain([sha], version, false, () => res.destroyed);
+      if (res.destroyed) return;
+      if (again.size) return json(503, { ...refusal("the tree's file is being made for this image — ask again in a moment", "image.making"), retry: 2 });
+    }
+    if (asked !== null) {
+      const px = Number(asked);
+      const file = imageHere(sha, own);
+      if (file) {
+        const small = { ...headers, ETag: `"${sha}-${px}"`, "X-Strom-Thumb": asked, "Access-Control-Expose-Headers": "ETag, X-Strom-Thumb" };
+        if (tagMatches(req, small.ETag)) return void res.writeHead(304, small).end();
+        let bytes = await smallImage(sha, px);
+        if (!bytes) {
+          if (thumbMaker.waiting >= IMAGE_THUMBS_WAITING) return json(503, { ...refusal("too many previews asked at once — ask again in a moment", "thumb.busy"), retry: 2 });
+          if (await thumbMaker.ask({ file, sha, px }, { now: true, gone: () => res.destroyed })) bytes = await smallImage(sha, px);
+          if (res.destroyed) return;
+        }
+        if (bytes) return void res.writeHead(200, { "Content-Type": IMAGE_MIME, "Content-Length": String(bytes.length), ...small }).end(bytes);
+      }
+      // given whole: it is no larger, or none can be made of it here (one may be later: not kept a year under this address)
+      headers["Cache-Control"] = "private, max-age=86400";
+    }
     // the browser has it (its name is its content): nothing read
     if (tagMatches(req, tag) && (own || fs.existsSync(imageFile(root, sha)))) return void res.writeHead(304, headers).end();
     const got = (await readImage(root, sha)) ?? (own ? await readTreeMedia(own.file, sha) : undefined);
     if (!got) return json(404, refusal(`no image ${sha} here: the tree's file with its images in it (/tree.ged without ?images=ref) has them all`, "image.unknown", { sha }));
     const mime = own && !fs.existsSync(imageFile(root, sha)) ? own.mime : IMAGE_MIME;
     res.writeHead(200, { "Content-Type": mime, "Content-Length": String(got.length), ...headers }).end(got);
+  };
+  /** The file of an image the bridge gives by its hash: an excerpt's kept, else one of the app's tree. */
+  const imageHere = (sha: string, own: { file: string } | undefined): string | undefined => {
+    const excerpt = imageFile(root, sha);
+    return fs.existsSync(excerpt) ? excerpt : own?.file;
+  };
+  /**
+   * The small preview of an image kept already — none when it is smaller than asked for: the image is as small itself (a
+   * preview the list of the material had made of it).
+   */
+  const smallImage = async (sha: string, px: number): Promise<Buffer | undefined> => {
+    const file = cachedThumb(root, sha, px);
+    const bytes = file ? await fs.promises.readFile(file).catch(() => undefined) : undefined;
+    const size = bytes && imageSize(bytes);
+    return size && Math.max(size.width, size.height) >= px ? bytes : undefined;
   };
   /** The bytes of a file of the app's tree, only when they still give its hash. */
   const readTreeMedia = async (file: string, sha: string): Promise<Buffer | undefined> => {
@@ -5944,11 +6205,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * Several images of the tree's file by their hashes (POST /images {"images": [sha256…]}, spec 071): read only. Each
    * given whole as base64 with its hash, kind and size, in the order asked, until the answer holds IMAGES_ANSWER_BYTES
    * of them (one at least); those beyond in `more` (asked again), those not here in `missing` (the app takes the whole
-   * file for them). The answer has its length: one cut short is never taken as whole; it is never packed (gzip). Refused: 400 images.body (not
+   * file for them) — or in `more` too while the tree's file is made for them (imagesAgain). The answer has its length:
+   * one cut short is never taken as whole; it is never packed (gzip). Refused: 400 images.body (not
    * {"images": [64 hex…]}, none, more than IMAGES_AT_ONCE). The files of the app's tree (spec 108) too, each of its own
    * type: only the working copies of records in the tree, never another file of the shared store.
    */
-  const giveImages = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+  const giveImages = async (req: http.IncomingMessage, res: http.ServerResponse, version: string | undefined) => {
     const json = (code: number, body: unknown) => {
       if (res.headersSent) return;
       const text = JSON.stringify(body);
@@ -5964,17 +6226,27 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const bad = () => json(400, refusal(`the body: {"images": ["<sha256>", …]}, 1 to ${IMAGES_AT_ONCE} of them`, "images.body", { max: String(IMAGES_AT_ONCE) }));
     if (size > max) return bad();
     let asked: unknown;
+    let thumb: unknown;
     try {
-      asked = (JSON.parse(Buffer.concat(chunks).toString("utf8")) as { images?: unknown } | null)?.images;
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { images?: unknown; thumb?: unknown } | null;
+      asked = body?.images;
+      thumb = body?.thumb;
     } catch {
       return bad();
     }
     if (!Array.isArray(asked) || !asked.length || asked.length > IMAGES_AT_ONCE || asked.some((x) => typeof x !== "string" || !IMAGE_SHA.test(x.toLowerCase()))) return bad();
+    if (thumb !== undefined && !isThumbSize(thumb)) return json(400, refusal(THUMB_SIZE_SAID, "thumb.size"));
     const shas = [...new Set((asked as string[]).map((x) => x.toLowerCase()))];
     const cap = Number(env.STROM_LIVE_IMAGES_BYTES ?? IMAGES_ANSWER_BYTES);
     const shared = new Settings(env, {}).shared()?.value;
-    const images: { sha: string; mime: string; bytes: number; data: string }[] = [];
+    const images: { sha: string; mime: string; bytes: number; data: string; thumb?: number }[] = [];
     const missing: string[] = [];
+    // those not here: brought back when a file of the tree has them
+    const lost = shas.filter((sha) => imageGone(sha) && !treeMediaFile(root, shared, sha));
+    const again = await imagesAgain(lost, version, lost.length < shas.length, () => res.destroyed);
+    // their small previews (spec 160): those not kept yet made on the threads, waited for a few seconds (one at least)
+    const here = again.size ? shas.filter((sha) => !again.has(sha)) : shas;
+    const later = thumb === undefined || !here.length ? undefined : await thumbsOf(here, shared, thumb, () => res.destroyed && !res.writableEnded);
     const more: string[] = [];
     let held = 0;
     for (const sha of shas) {
@@ -5982,13 +6254,18 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (res.destroyed) return;
       // a file of the app's tree (spec 108): its working copy in the shared store, only of a record in the tree
       const own = treeMediaFile(root, shared, sha);
+      if (again.has(sha) || later?.has(sha)) {
+        more.push(sha);
+        continue;
+      }
       if (images.length && held >= cap) {
         // the answer full: only whether it is here (the next answer reads it whole, and says missing one gone since)
         if (own || (await fs.promises.stat(imageFile(root, sha)).then(() => true, () => false))) more.push(sha);
         else missing.push(sha);
         continue;
       }
-      const excerpt = await readImage(root, sha);
+      const small = thumb !== undefined && (own || fs.existsSync(imageFile(root, sha))) ? await smallImage(sha, thumb) : undefined;
+      const excerpt = small ?? (await readImage(root, sha));
       const bytes = excerpt ?? (own ? await readTreeMedia(own.file, sha) : undefined);
       if (!bytes) {
         missing.push(sha);
@@ -6001,11 +6278,32 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         continue;
       }
       held += bytes.length;
-      images.push({ sha, mime: excerpt || !own ? IMAGE_MIME : own.mime, bytes: bytes.length, data: bytes.toString("base64") });
+      images.push({ sha, mime: excerpt || !own ? IMAGE_MIME : own.mime, bytes: bytes.length, data: bytes.toString("base64"), ...(small ? { thumb: thumb as number } : {}) });
     }
     // never packed, though the app takes it: base64 of JPEGs packs about a quarter, slower to pack than to send
     // (the app waited for its answers; the slim tree.ged is packed still)
     json(200, { images, missing, more });
+  };
+
+  /**
+   * The previews of several images made (those kept already, or not here, not waited for): the hashes of those not made
+   * yet after IMAGE_THUMBS_MS (one at least made, so an ask always brings something) — made meanwhile, asked again.
+   */
+  const thumbsOf = async (shas: readonly string[], shared: string | undefined, px: number, gone: () => boolean): Promise<Set<string>> => {
+    const later = new Set<string>();
+    const jobs: { file: string; sha: string; px: number }[] = [];
+    for (const sha of shas) {
+      const file = imageHere(sha, treeMediaFile(root, shared, sha));
+      if (file && !cachedThumb(root, sha, px)) jobs.push({ file, sha, px });
+    }
+    if (!jobs.length) return later;
+    for (const j of jobs) later.add(j.sha);
+    const waits = jobs.map((j) => thumbMaker.ask(j, { gone }).then(() => void later.delete(j.sha)));
+    let timer: NodeJS.Timeout | undefined;
+    const patience = new Promise<void>((r) => (timer = setTimeout(r, Number(env.STROM_LIVE_IMAGE_THUMBS_MS ?? IMAGE_THUMBS_MS))));
+    await Promise.race([Promise.all(waits), Promise.all([patience, later.size === shas.length ? Promise.race(waits) : undefined])]);
+    clearTimeout(timer);
+    return later;
   };
 
   /**
@@ -6435,8 +6733,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return;
     }
     // census records as a source (spec 106)
-    if (req.method === "POST" && t === token && what === "houses" && (sub === "confirm" || sub === "material" || sub === "request" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "reread" || sub === "regions" || sub === "sources" || sub === "family" || sub === "resident") && !act) {
-      writeFor(req, res, origin, sub === "family" ? houseFamilyWrite() : sub === "resident" ? houseResidentWrite() : sub === "confirm" ? houseConfirmWrite() : sub === "material" ? houseMaterialWrite() : sub === "story" ? houseStoryWrite() : sub === "picture" ? housePictureWrite() : sub === "manual" ? houseManualWrite() : sub === "locate" ? houseLocateWrite() : sub === "extend" ? houseExtendWrite() : sub === "reread" ? houseRereadWrite() : sub === "regions" ? houseRegionsWrite() : sub === "sources" ? houseSourcesWrite() : houseRequestWrite());
+    if (req.method === "POST" && t === token && what === "houses" && (sub === "confirm" || sub === "material" || sub === "request" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "reread" || sub === "regions" || sub === "sources" || sub === "family" || sub === "resident" || sub === "portrait") && !act) {
+      writeFor(req, res, origin, sub === "portrait" ? housePortraitWrite() : sub === "family" ? houseFamilyWrite() : sub === "resident" ? houseResidentWrite() : sub === "confirm" ? houseConfirmWrite() : sub === "material" ? houseMaterialWrite() : sub === "story" ? houseStoryWrite() : sub === "picture" ? housePictureWrite() : sub === "manual" ? houseManualWrite() : sub === "locate" ? houseLocateWrite() : sub === "extend" ? houseExtendWrite() : sub === "reread" ? houseRereadWrite() : sub === "regions" ? houseRegionsWrite() : sub === "sources" ? houseSourcesWrite() : houseRequestWrite());
       return;
     }
     // the history of the houses by itself (spec 030 part 2, feature house.auto)
@@ -6627,7 +6925,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, placesUndo());
       return;
     }
-    // the person's own instruction as a task (spec 173), its changes undone as a whole — the person's, the computer's
+    // the person's own instruction as a task (spec 173), its changes undone as a whole — the person's
     if (req.method === "POST" && t === token && what === "tasks" && !sub) {
       writeFor(req, res, origin, instructionAdd());
       return;
@@ -6682,9 +6980,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, experimentsWrite());
       return;
     }
-    // the images of the tree's file by their hashes, several at once (read only: nothing written, nothing made)
+    // the images of the tree's file by their hashes, several at once (read only: nothing of the research written)
     if (req.method === "POST" && t === token && what === "images" && !sub) {
-      giveImages(req, res).catch((e) => failed(req, res, e));
+      giveImages(req, res, version).catch((e) => failed(req, res, e));
       return;
     }
     if ((req.method === "GET" || req.method === "POST" || ((req.method === "DELETE" || req.method === "PUT") && sub === "devices" && devicesOn(env))) && t === token && what === "phone") {
@@ -6737,7 +7035,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const known = tree ? (knownOriginal(tree, shared, sha) ?? workingCopyOf(tree, shared, sha)) : undefined;
         const json = (code: number, body: Record<string, unknown>) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
         const thumb = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("thumb");
-        if (thumb !== null && !(THUMB_SIZES as readonly number[]).includes(Number(thumb))) json(400, refusal(`?thumb=${THUMB_SIZES.join("|")} (the longer side in pixels)`, "thumb.size"));
+        if (thumb !== null && !isThumbSize(Number(thumb))) json(400, refusal(THUMB_SIZE_SAID, "thumb.size"));
         // queued (PUT with Prefer: respond-async), not written yet: the research has it in a moment
         else if (!known) json(404, { known: null, ...(tree && queuedShas(root).has(sha) ? { queued: true } : {}) });
         else if (thumb !== null) giveThumb(req, res, known, sha, Number(thumb));
@@ -6991,12 +7289,19 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             else json(200, { report: runInfo(tree, r, { builtin: true, decisions }), findings: (r.findings ?? []).map((f) => findingView(tree, r, f, decisions)) });
           }
         }
+      } else if (what === "houses" && sub === "portraits" && act && !rest) {
+        // a picture of a house the person chose by hand (spec 145 T38), by its hash: read even while the research is
+        // written (it is none of its data)
+        const bytes = portraitBytes(Tree.open(root, env), act.toLowerCase());
+        if (!bytes) res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(refusal("no such picture of a house here", "portrait.unknown")));
+        else res.writeHead(200, { "Content-Type": "image/jpeg", "Content-Length": String(bytes.length), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).end(bytes);
       } else if (what === "houses" && (!sub || !act)) {
         // the research's houses (spec 030 §4.2, feature house): the list, or one house whole by its key (| as %7C) or A…
         // — read in an archive too, never while the research is written
         const json = (code: number, body: unknown, retry?: number) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(retry ? { "Retry-After": String(retry) } : {}) }).end(JSON.stringify(body));
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
+        else if (sub === "portraits") json(200, portraitList(Tree.open(root, env)));
         else if (sub === "sources") {
           // the sources of the history of houses in one region (spec 210 K2.1, feature house.sources)
           const tree = Tree.open(root, env);
@@ -7065,6 +7370,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // how a waiting task's wait is written, checked now, and the fix strom proposes (feature tasks.audit): read only
         const got = auditPreview(decoded(sub));
         res.writeHead(got.code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(got.body));
+      } else if (what === "waiting" && sub && !act) {
+        // a task put aside over its images, as a person saves them by hand meanwhile (feature waiting.later): read only
+        const got = laterAsked(decoded(sub));
+        res.writeHead(got.code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(got.body));
       } else if (what === "group" && act === "note") {
         // the request texts of one place, for one e-mail: read only
         const got = groupNote(decoded(sub));
@@ -7076,8 +7385,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         statusVersion = version;
         keeper.get(version).then(
           // the runs (spec 126): read now, never kept with what was made (a run's step changes every few seconds)
-          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(statusNow(made, lite, signSaid(req), jobsNow(), reviewsNow()), handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined)),
-          (e) => failed(req, res, e),
+          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(statusNow(made, lite, signSaid(req), jobsNow(), reviewsNow()), handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined, adoptionNow())),
+          (e) => failed(req, res, e, adoptionNow()),
         );
       } else if (what === "status" && sub && !act) {
         // one part of /status that weighs (feature status.parts): {part, rev, head, …its fields as /status carries them}
@@ -7204,6 +7513,19 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         else if (log?.head === h) answer(log.text);
         else logs.ask(h).then(answer, (e) => failed(req, res, e));
       } else if (what === "tree.ged" || what === "images.ged") {
+        // the app's tree being taken in: nobody is in the research yet. The app told 202 (longer than it waits: a tree of
+        // tens of thousands) asks for it at once and would load the empty one over its own — busy, as elsewhere
+        if (adopting) {
+          res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" })
+            .end(JSON.stringify({ ...refusal("the app's tree is being taken in: ask again in a while", "research.busy"), retry: 5, holding: "adoption" }));
+          return;
+        }
+        // it went wrong and nobody is here: the empty research is no answer to a tree handed over (an app told 202 heard
+        // nothing of it) — refused until it is handed over again, or somebody is added
+        if (adoptionNow()?.state === "failed" && nobodyIn(Tree.open(root, env))) {
+          res.writeHead(409, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(said(langOf(root, env), "ui.sync.bridge.adopt")));
+          return;
+        }
         // the images by reference (?images=ref, feature ged.imagesByHash), else in the file as always
         const images = imagesAsked(req);
         // the files of the app's tree with it (?media=app, feature media.app), else the file as before
@@ -7221,7 +7543,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // a tree for the app being made (feature ged.building): at once, nothing made or waited for
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(gedState()));
       } else if (what === "image" && sub && !act) {
-        giveImage(req, res, decoded(sub).toLowerCase()).catch((e) => failed(req, res, e));
+        giveImage(req, res, decoded(sub).toLowerCase(), version).catch((e) => failed(req, res, e));
       } else if (what === "events") {
         statusVersion = version;
         // its hello waited for whatever it takes (nothing to say meanwhile; the stream has no patience of its own)
@@ -7374,9 +7696,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       }, WRITE_ANSWER_MS);
     };
     if (count !== undefined) wait();
-    child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
-    child.stderr.on("data", (d: Buffer) => {
-      err += d.toString("utf8");
+    child.stdout.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    child.stdout.on("data", (d: string) => (out += d));
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (d: string) => {
+      err += d;
       if (count !== undefined && reading) return;
       for (const line of err.split("\n")) {
         if (line === "strom-sync: reading") reading = true;
@@ -7401,7 +7725,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (data.phases) Object.assign(clock, { phases: data.phases, phaseParts: data.phaseParts, plans: data.plans, planParts: data.planParts });
       const why = data.message ?? err.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? "the send was not written";
       // the research busy: tried again a while later (the app keeps following it as pending)
-      const busy = code === EXIT.locked;
+      // — and so is a send whose writer was ended by force: nothing of it stays, it is written again from the start
+      const cut = code === null;
+      if (cut) settleEnded();
+      // — and one over a large write git does not let take back right now: taken back once git is there again
+      const noGit = data.code === "sync.unfinished" && data.params?.why === "git";
+      const busy = code === EXIT.locked || cut || noGit;
       const done = () => {
         clock.writing = false;
         noteSend(clock);
@@ -7420,7 +7749,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         let keptAs: string | undefined;
         try {
           // answered as it came (202): its record says why, the app finds it in /status `sends`
-          keptAs = refuseReceived(root, sent.intake, sent.told ? { reason: why, code: data.code, params: data.params } : undefined);
+          keptAs = refuseReceived(root, sent.intake, sent.told ? { reason: pathless(why, data.params?.name), code: data.code, params: data.params } : undefined);
         } catch (e) {
           noteLive(root, `the send ${sent.intake} refused was not kept aside: ${errorText(e)}`);
         }
@@ -7434,7 +7763,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           }
           const key = data.code ? REFUSED[data.code] : undefined;
           if (data.code === DISK_FULL || isDiskFull(why)) reply(507, { ...diskFullSaid(lang, root), ...(keptAs ? { keptAs } : {}) });
-          else reply(400, { ...(key ? said(lang, key) : { error: why, code: "tree.refused", text: why }), ...(keptAs ? { keptAs } : {}) });
+          else reply(400, { ...(key ? said(lang, key) : refusal(why, "tree.refused")), ...(keptAs ? { keptAs } : {}) });
         }
         return done();
       }
@@ -7445,12 +7774,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (!answered) reply(200, { ok: true, changes: 0, file: path.basename(sent.file), inbox: false, head: headHere(), conflicts: [], intake: sent.intake, ...(data.appNotWritten?.length ? { notWritten: data.appNotWritten } : {}), ...(data.waiting?.length ? { waiting: data.waiting } : {}), ...(data.keptByDecision?.length ? { keptByDecision: data.keptByDecision } : {}), ...(data.missing ? { missing: data.missing } : {}) });
         return done();
       }
-      if (code !== 0) noteLive(root, `the send ${sent.intake} was not written (exit ${code}${busy ? ", the research busy: tried again later" : ""}): ${why}`);
+      if (code !== 0) noteLive(root, `the send ${sent.intake} was not written (${cut ? "its strom ended by force" : `exit ${code}`}${busy ? `${cut ? "" : noGit ? ", git not answering" : ", the research busy"}: tried again later` : ""}): ${why}`);
       // the same file as a sync before (sent again unchanged): nothing new, the input it was then only named
       else noteLive(root, `the send ${sent.intake} ${data.input && data.changes?.length ? `written: ${data.input}` : `brought nothing new${data.input ? ` (the same as ${data.input})` : ""}`}${data.skipped?.length ? `, ${counted(data.skipped.length, "change")} left out` : ""}`);
       if (code !== 0) {
-        const r = failReceived(root, sent.intake, why, busy, { code: data.code, params: data.params });
-        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `the research was busy ${RETRIES} times: ${why}`, false);
+        const r = failReceived(root, sent.intake, pathless(why, data.params?.name), busy, { code: data.code, params: data.params });
+        if (busy && r && (r.tries ?? 0) >= RETRIES) failReceived(root, sent.intake, `${cut ? "its strom was ended" : noGit ? "git did not answer" : "the research was busy"} ${RETRIES} times: ${pathless(why, data.params?.name)}`, false, noGit ? { code: data.code, params: data.params } : undefined);
       }
       if (!answered) {
         if (code === 0) {
@@ -7539,7 +7868,64 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * log and for the terminal); longer than the app waits: 202, adopted when it is in.
    */
   let adopting = false;
+  /** How far the strom taking it in is (its words on stderr, STROM_SYNC_TELL=steps): written of how many, then saved. */
+  let adoptStep: { step: "read" | "write" | "save"; done?: number; total?: number } | undefined;
+  /** How it went wrong, said also where the disk took no note of it. */
+  let adoptWrong: { at: string; reason?: string; code?: string } | undefined;
   const ADOPT_ANSWER_MS = Number(env.STROM_ADOPT_ANSWER_MS ?? 90_000);
+  /** /status adoption (feature adopt.state): read at each ask, never kept with what is made for a state. */
+  const adoptionNow = (): Record<string, unknown> | undefined => {
+    const a = adoptState(root);
+    if (a?.state !== "running") return a;
+    if (!adopting) return { state: "failed", at: a.since, ...adoptWrong };
+    // another bridge's strom, this one started since: it writes once it holds the research
+    return { ...a, ...(adoptStep ?? { step: liveHolder(path.join(root, ".strom", "tree.lock"))?.pid === adoptTaking(root)?.pid ? "write" : "read" }) };
+  };
+  const adoptFailed = (e: unknown, code?: string): string => {
+    const why = errorSaid(e);
+    noteLive(root, `the app's tree was not taken in: ${errorText(e)}`);
+    adoptWrong = { at: new Date().toISOString(), reason: why, ...(code ? { code } : {}) };
+    try {
+      noteAdoptFailed(root, "other", why, code);
+    } catch (x) {
+      noteLive(root, `why the app's tree was not taken in not kept: ${errorText(x)}`);
+    }
+    return why;
+  };
+  /**
+   * How a taking in ended whose strom said nothing of it: saved, it is in; else what it left is taken back (core/sync.ts
+   * settleTaken) — undefined, and it can be handed over again.
+   */
+  const settled = (file: string): { input: string } | undefined => {
+    try {
+      return settleTaken(Tree.open(root, env), file);
+    } catch (e) {
+      noteLive(root, `what the taking in left not looked through: ${errorText(e)}`);
+      return undefined;
+    }
+  };
+  /** A taking in a bridge before this one started, its strom at work still or ended with nobody to hear it: followed to its end. */
+  const followAdoption = () => {
+    const taking = adoptTaking(root);
+    if (!taking) return;
+    adopting = true;
+    const look = () => {
+      if (adoptAlive(taking)) return void setTimeout(look, 1000).unref();
+      const got = settled(taking.file);
+      adopting = false;
+      try {
+        if (got) {
+          markAdopted(root, got.input, taking.app);
+          return noteLive(root, `the app's tree taken in (${got.input}), its bridge ended before it was`);
+        }
+      } catch (e) {
+        return void adoptFailed(e);
+      }
+      adoptFailed("its strom ended before the tree was in");
+    };
+    setTimeout(look, 200).unref();
+  };
+  followAdoption();
   const adopt = (file: string, reply: (code: number, body: Record<string, unknown>) => void, lang: string, app: string | undefined) => {
     const tree = Tree.open(root, env).config.id;
     // no people yet (C1: installed from the app's start screen): handed over with nothing to take in — the research
@@ -7549,7 +7935,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         markAdopted(root, undefined, app);
       } catch (e) {
         noteLive(root, `the app's tree was not taken in: ${errorText(e)}`);
-        reply(500, { ...said(lang, "ui.sync.bridge.adopt"), reason: errorText(e) });
+        reply(500, { ...said(lang, "ui.sync.bridge.adopt"), reason: errorSaid(e) });
         return;
       }
       noteLive(root, "the app's tree taken in: no people in it yet");
@@ -7557,26 +7943,48 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return;
     }
     adopting = true;
+    adoptStep = { step: "read" };
+    adoptWrong = undefined;
     const { command, args } = stromLauncher();
-    const child = spawn(command, [...args, "sync", file, "--apply", "--force", "--json"], {
+    // (--again: a tree taken in and taken back since — the very same file is no news to a sync)
+    const child = spawn(command, [...args, "sync", file, "--apply", "--force", "--again", "--json"], {
       cwd: root,
-      env: forApp(env, root),
+      env: { ...forApp(env, root), STROM_SYNC_TELL: "steps" },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
     track(child);
+    // on disk from here: a bridge started after this one goes on with it
+    try {
+      if (child.pid !== undefined) noteAdoptTaking(root, { at: new Date().toISOString(), pid: child.pid, file, ...(app ? { app } : {}) });
+    } catch (e) {
+      noteLive(root, `that the app's tree is being taken in not kept: ${errorText(e)}`);
+    }
     let out = "";
     let err = "";
-    child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
-    child.stderr.on("data", (d: Buffer) => (err += d.toString("utf8")));
+    child.stdout.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    child.stdout.on("data", (d: string) => (out += d));
+    child.stderr.setEncoding("utf8");
+    let line = "";
+    child.stderr.on("data", (d: string) => {
+      const lines = (line + d).split("\n");
+      line = lines.pop()!;
+      for (const l of lines) {
+        const said = /^strom-sync: (?:(reading)|planned (\d+)|written (\d+) of (\d+)|(saving))$/.exec(l);
+        if (!said) err += `${l}\n`;
+        else if (said[2]) adoptStep = { step: "write", done: 0, total: Number(said[2]) };
+        else if (said[3]) adoptStep = { step: "write", done: Math.min(Number(said[3]), Number(said[4])), total: Number(said[4]) };
+        else if (said[5]) adoptStep = { step: "save" };
+      }
+    });
     let answered = false;
     const timer = setTimeout(() => {
       answered = true;
       reply(202, { tree, pending: true });
     }, ADOPT_ANSWER_MS);
-    const failed = (why: string, full = false) => {
-      noteLive(root, `the app's tree was not taken in: ${why}`);
-      noteAdoptFailed(root, "other", why);
+    // (the log: all of it; the app and what it reads of it later: the sentence)
+    const failed = (e: unknown, full = false, code?: string) => {
+      const why = adoptFailed(e, full ? DISK_FULL : code);
       if (!answered) reply(full ? 507 : 500, full ? { ...diskFullSaid(lang, root), reason: why } : { ...said(lang, "ui.sync.bridge.adopt"), reason: why });
     };
     let gone = false;
@@ -7584,28 +7992,33 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       clearTimeout(timer);
       adopting = false;
       gone = true;
-      failed(errorText(e));
+      failed(e);
     });
     child.on("close", (code, signal) => {
       clearTimeout(timer);
-      adopting = false;
       if (gone) return; // the error said it
-      // ended by a signal (killed, the system short of memory): said, never left without a word
-      if (code === null) return failed(`its strom ended (${signal ?? "a signal"})`);
-      let data: { input?: string | null; message?: string; code?: string; applied?: { do: string; id: string; before?: string }[] } = {};
+      err += line;
+      let data: { input?: string | null; message?: string; code?: string; applied?: { do: string; id: string; before?: string }[] } | undefined;
       try {
         data = JSON.parse(out) as typeof data;
       } catch {
         // said by the exit code
       }
-      if (code !== 0) {
-        const why = data.message ?? err.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? `exit ${code}`;
-        return failed(why, data.code === DISK_FULL || isDiskFull(why));
+      // ended by force (killed, the system or node short of memory): no rollback of its own, no word of how it went
+      const got = data ? undefined : settled(file);
+      adopting = false;
+      if (got) data = got;
+      else if (code === null) return failed(`its strom ended (${signal ?? "a signal"})`);
+      else if (code !== 0 || !data) {
+        const why = data?.message ?? err.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? `exit ${code}`;
+        return failed(why, data?.code === DISK_FULL || isDiskFull(why), data?.code);
       }
       try {
+        // never an empty research as what the app handed over: its file had people (adoptedEmpty)
+        if (nobodyIn(Tree.open(root, env))) return failed("nobody of the tree is in the research");
         markAdopted(root, data.input ?? undefined, app);
       } catch (e) {
-        return failed(errorText(e));
+        return failed(e);
       }
       noteLive(root, `the app's tree taken in${data.input ? ` (${data.input})` : ""}`);
       // what each of the app's people and sources is in the research (its xref → P…, S…): the app keeps them as their
@@ -7764,14 +8177,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       } catch (e) {
         const m = (e as Error).message;
         const code = e instanceof StromError ? e.code : undefined;
-        // the new research in the terminal waits for it: told, it stops waiting
-        if (as === "adopt" && pendingAdoption(root)) noteAdoptFailed(root, code === "tree.empty" ? "empty" : "other");
+        // the new research in the terminal waits for it: told, it stops waiting (never of one being taken in meanwhile)
+        if (as === "adopt" && !adopting && pendingAdoption(root)) noteAdoptFailed(root, code === "tree.empty" ? "empty" : "other", errorSaid(e), code);
         const key = code ? REFUSED[code] : undefined;
         // what came, kept aside to be looked at (.strom/sync/kept/)
         const keptAs = e instanceof StromError ? (e.details as { kept?: string } | undefined)?.kept : undefined;
         // no room on the disk (found on Mac: "ENOSPC: no space left on device, mkdir …/.strom/sync" as tree.refused)
         if (isDiskFull(e)) reply(507, { ...diskFullSaid(lang(), root), ...(keptAs ? { keptAs } : {}) });
-        else reply(400, { ...(key ? said(lang(), key) : { error: m, code: "tree.refused", text: m }), ...(keptAs ? { keptAs } : {}) });
+        else reply(400, { ...(key ? said(lang(), key, code === "research.link" ? ((e as StromError).params as Record<string, string>) : {}) : { error: m, code: "tree.refused", text: m }), ...(keptAs ? { keptAs } : {}) });
       }
     }));
   };
@@ -7885,7 +8298,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // a file for a task (its "Add a file"): only for a task that waits for one — else refused before anything is kept
     // (the app offers the inbox folder then)
     if (forTask) {
-      const no = fileRefused(tree.get<Task>(forTask), forTask);
+      const no = fileRefused(tree.get<Task>(forTask), forTask, { images: true });
       if (no?.code === "task.handed") return refuse(409, handedOver(tree.get<Task>(forTask)!).body);
       if (no) return refuse(409, refusal(no.message, no.code === "task.no-file" ? "waiting.no-file" : "waiting.none", { id: forTask }));
     }
@@ -7929,6 +8342,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       } catch {
         body = undefined;
       }
+      const unfit = unfitBody(body);
+      if (unfit) return json(400, refusal(unfit, "list.bad-body"));
       const l = checkSentList(id, body);
       if ("code" in l) return json(l.code === "list.large" ? 413 : 400, refusal(l.why, l.code));
       keepSentList(root, l);
@@ -7960,9 +8375,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
     let body = "";
     let over = false;
-    req.on("data", (c: Buffer) => {
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
       if (over) return;
-      body += c.toString("utf8");
+      body += c;
       // 64 hex, quotes and a comma for each: more than the most it takes is refused as it comes
       if (body.length > MEDIA_KNOWN_MAX * 70 + 1024) over = true;
     });
@@ -8002,8 +8418,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return reply(404, { ...refusal(`no batch ${id.slice(0, 64)} here`, "batch.none", { batch: id.slice(0, 64) }), batch: id });
     }
     let body = "";
-    req.on("data", (c: Buffer) => {
-      if (body.length < 8192) body += c.toString("utf8");
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
+      if (body.length < 8192) body += c;
     });
     req.on("end", () => safely(req, res, () => {
       let said: { name?: unknown; files?: unknown; person?: unknown; note?: unknown; sort?: unknown; what?: unknown; house?: unknown } = {};
@@ -8013,6 +8430,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       } catch {
         return reply(400, { ...refusal("the body: JSON {name, files, person, note, sort, house}", "batch.bad-body"), batch: id });
       }
+      const unfit = unfitBody(said);
+      if (unfit) return reply(400, { ...refusal(unfit, "batch.bad-body"), batch: id });
       // the house its files are material of (spec 030 §4.2 question 7, feature house.material): known before anything
       // is closed — an unknown one, an archive's: the batch stays open, nothing written
       let house: string | undefined;
@@ -8177,7 +8596,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
     const codes = how.codes ?? { badBody: "waiting.bad-body", busy: "research.busy", failed: "waiting.failed" };
     const busy = (why: string) => reply(how.codes ? (how.busyStatus ?? 409) : 503, { ...refusal(why, codes.busy), retry: WRITE_RETRY_S, holding: holdingKind() });
-    const failure = (why: string): Record<string, unknown> => (how.failedSaid ? { ...refusal(ui("en", how.failedSaid), codes.failed), error: ui(Tree.open(root, env).lang, how.failedSaid), detail: why } : refusal(why, codes.failed));
+    const failure = (why: string): Record<string, unknown> => (how.failedSaid ? { ...refusal(ui("en", how.failedSaid), codes.failed), error: ui(Tree.open(root, env).lang, how.failedSaid), detail: pathless(why) } : refusal(why, codes.failed));
     const max = how.max ?? 8192;
     if (!origin) {
       req.resume();
@@ -8209,6 +8628,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // …and those of a task of the person's instruction (spec 173)
       const saidOf = (tree: Tree, b: Record<string, unknown>, params?: unknown) => taskSaid(tree, historySaid(tree, new Settings(env, {}).shared()?.value, b, params), params);
       if (over) return reply(400, saidOf(Tree.open(root, env), refusal(size > max ? `the body: at most ${max} bytes` : `the body: a JSON object {"do": …}`, codes.badBody)));
+      // a NUL in a text of it: no command takes it as an argument (the spawn threw, the app was told 500) — refused as
+      // what the body may not be, before anything is asked or written
+      // (and a body nested too deep to be gone through)
+      const unfit = unfitBody(body);
+      if (unfit) return reply(400, saidOf(Tree.open(root, env), refusal(unfit, codes.badBody)));
       let asked = how.ask(Tree.open(root, env), body);
       if ("code" in asked) return reply(asked.code, saidOf(Tree.open(root, env), asked.body));
       const reads = asked.reads === true;
@@ -8259,11 +8683,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           }
           let out = "";
           let err = "";
-          child.stdout!.on("data", (d: Buffer) => (out += d.toString("utf8")));
-          child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")));
+          child.stdout!.setEncoding("utf8"); // a letter cut between two chunks stays whole
+          child.stdout!.on("data", (d: string) => (out += d));
+          child.stderr!.setEncoding("utf8");
+          child.stderr!.on("data", (d: string) => (err += d));
           child.on("error", (e) => {
             letGo();
-            reply(500, failure(errorText(e)));
+            noteLive(root, `${how.what} was not written: ${errorText(e)}`);
+            reply(500, failure(errorSaid(e)));
           });
           child.on("close", (code, signal) => {
             letGo();
@@ -9275,7 +9702,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     track(child);
     let err = "";
-    child.stderr!.on("data", (d: Buffer) => (err += d.toString("utf8")).length > 4000 && (err = err.slice(-4000)));
+    child.stderr!.setEncoding("utf8");
+    child.stderr!.on("data", (d: string) => (err += d).length > 4000 && (err = err.slice(-4000)));
     child.on("error", (e) => noteLive(root, `${id}: its built-in part not kept: ${errorText(e)}`));
     child.on("close", (code, signal) =>
       noteLive(root, code === 0 ? `${id}: its built-in part kept (${Date.now() - started} ms)` : `${id}: its built-in part not kept (${code === null ? (signal ?? "a signal") : `exit ${code}`}${err.trim() ? `: ${err.trim().split("\n").at(-1)!.slice(0, 300)}` : ""})`),
@@ -10069,6 +10497,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const textOk = (v: unknown, most: number): v is string => typeof v === "string" && !!v.trim() && v.length <= most;
   /** A limit as the app sends it: a whole number from 1, null (none) — or not sent. */
   const limitOk = (v: unknown) => v === undefined || v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 9999);
+  /** The person's own note of a line: a text of a few paragraphs. */
+  const ownNoteOk = (v: unknown): v is string => typeof v === "string" && !!v.trim() && [...v].length <= OWN_NOTE_MAX;
   const limitsOf = (v: unknown, nulls: boolean): string | undefined => {
     if (v === undefined) return undefined;
     if (!v || typeof v !== "object" || Array.isArray(v)) return "limits: an object {generations?, before?}";
@@ -10087,7 +10517,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   /** The body of a new line checked (POST /directions and its preview): what is wrong as the answer, else the person. */
   const newLineOf = (tree: Tree, body: Record<string, unknown>): { code: number; body: Record<string, unknown> } | { p: Person; key?: string } => {
-    const known = ["person", "direction", "name", "question", "limits", "note", "branch", "moveTasks", "suggestion"];
+    const known = ["person", "direction", "name", "question", "limits", "note", "branch", "moveTasks", "suggestion", "ownNote"];
     if (Object.keys(body).some((k) => !known.includes(k))) return badDirection(`the body: ${known.join(", ")}`);
     const { person, direction, name, question, limits, note, branch, moveTasks } = body;
     if (typeof person !== "string" || !/^P\d{1,9}$/i.test(person)) return badDirection("person: the ID of a person (P…)");
@@ -10097,6 +10527,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const badLimits = limitsOf(limits, false);
     if (badLimits) return badDirection(badLimits);
     if (note !== undefined && !textOk(note, 20_000)) return badDirection("note: a text of at most 20000 characters");
+    if (body.ownNote !== undefined && !ownNoteOk(body.ownNote)) return badDirection(`ownNote: a text of at most ${OWN_NOTE_MAX} characters`);
     if (moveTasks !== undefined && typeof moveTasks !== "boolean") return badDirection("moveTasks: true or false");
     // the suggestion it came from (spec 183): into the record of the operation only — unknown or stale never refuses
     if (body.suggestion !== undefined && (typeof body.suggestion !== "string" || body.suggestion.length > 40)) return badDirection("suggestion: S-A-P… or S-B-P…");
@@ -10191,6 +10622,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             ...(l.before ? ["--before", String(l.before)] : []),
             ...(key ? ["--branch", key] : []),
             ...(suggestion ? ["--suggestion", suggestion] : []),
+            ...(typeof body.ownNote === "string" ? [`--own-note=${body.ownNote}`] : []),
             // the tasks of the wider lines it is inside about its people only (spec 126 K2.15): the app asked the person
             ...(moveTasks === true ? ["--move-tasks"] : moveTasks === false ? ["--keep-tasks"] : []),
             "--", title,
@@ -10255,9 +10687,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       codes: DIRECTION_CODES,
       busyStatus: 503,
       ask(tree, body) {
-        const known = ["name", "question", "limits", "reason"];
+        const known = ["name", "question", "limits", "reason", "ownNote"];
         if (!Object.keys(body).length || Object.keys(body).some((k) => !known.includes(k))) return badDirection(`the body: ${known.join(", ")} (at least one)`);
-        const { name, question, limits, reason } = body;
+        const { name, question, limits, reason, ownNote } = body;
+        if (ownNote !== undefined && ownNote !== null && !ownNoteOk(ownNote)) return badDirection(`ownNote: a text of at most ${OWN_NOTE_MAX} characters, or null for none`);
         if (name !== undefined && !textOk(name, 200)) return badDirection("name: a text of at most 200 characters");
         if (question !== undefined && !textOk(question, 1000)) return badDirection("question: a text of at most 1000 characters");
         const badLimits = limitsOf(limits, true);
@@ -10279,6 +10712,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             ...("generations" in l ? [`--generations=${limit(l.generations)}`] : []),
             ...("before" in l ? [`--before=${limit(l.before)}`] : []),
             ...(reason !== undefined ? [`--reason=${(reason as string).normalize("NFC").trim()}`] : []),
+            ...(ownNote !== undefined ? [`--own-note=${(ownNote as string | null) ?? ""}`] : []),
           ],
         };
       },
@@ -10525,7 +10959,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const code = e instanceof UsageError ? e.code : undefined;
       return code === "house.unknown" || !code
         ? { code: 404, body: refusal(`no house "${ref.slice(0, 80)}" in this research`, "house.unknown") }
-        : { code: 400, body: { ...refusal(errorText(e), "house.body"), reasonCode: code } };
+        : { code: 400, body: { ...refusal(errorSaid(e), "house.body"), reasonCode: code } };
     }
   };
   /** A house whole as GET /houses/<key> gives it (its rev with it), after a write. */
@@ -10658,7 +11092,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             if (plan?.none) return nothingLeft();
             share = scopeShare(tree, [row, ...others], plan?.scope);
           } catch (e) {
-            const no = e instanceof UsageError && e.code ? scopeRefused(e.code, errorText(e), e.details) : undefined;
+            const no = e instanceof UsageError && e.code ? scopeRefused(e.code, errorSaid(e), e.details) : undefined;
             if (no) return no;
             throw e;
           }
@@ -11451,6 +11885,36 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
 
   /**
+   * The picture of a house the person chose by hand, for their other devices (POST /houses/portrait; spec 145 T38):
+   * kept beside the research (core/houseportraits.ts), nothing of it written into it — no commit, its head as it was,
+   * in an archive too. {applied, entry, rev}. 400 house.body | portrait.auto | portrait.image, 404 house.unknown |
+   * portrait.unknown, 409 portrait.no-key, 413 portrait.large, 503 research.busy, 507 disk.full.
+   */
+  const housePortraitWrite = (): AppWrite => ({
+    what: "the picture of a house",
+    codes: HOUSE_WRITE_CODES,
+    busyStatus: 503,
+    max: PORTRAIT_BODY_MAX,
+    ask(tree, body) {
+      const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
+      if (writing || adopting || personWriting || heldByOther(holder)) return { code: 503, body: { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: WRITE_RETRY_S, holding: holdingKind(holder) } };
+      try {
+        return { code: 200, body: { ...takePortrait(tree, body) } };
+      } catch (e) {
+        if (isDiskFull(e)) return { code: 507, body: diskFullSaid(tree.lang, root) };
+        if (e instanceof LockedError) return { code: 503, body: { ...refusal(e.message, "research.busy"), retry: WRITE_RETRY_S } }; // another picture being kept just now
+        const code = (e as { code?: unknown }).code;
+        const status = typeof code === "string" ? PORTRAIT_REFUSED[code] : undefined;
+        if (!status) throw e;
+        noteLive(root, `the picture of a house not kept: ${errorText(e)}`);
+        return { code: status, body: refusal(errorSaid(e), code as string, (e as StromError).params ?? {}) };
+      }
+    },
+    done: () => ({}), // (never: it is answered above, no strom of its own writes it)
+    refused: () => undefined,
+  });
+
+  /**
    * What the person gives a house in the app (POST /houses/material {house, memory?: {text, witness?, witnessConsent},
    * name?, files?: [I…]}; spec 030 §2.7, §4.2 question 7): files the research has made the house's, a memory written
    * down as a material of it (its witness named only with witnessConsent true), the house's name after a family — the
@@ -12135,10 +12599,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         noteLive(root, "stop asked: in the Strom app (its address kept)");
         // taken by the stop's own watch: it waits for what the app sent being written, then ends (the answer goes first)
         try {
-          fs.writeFileSync(`${liveStopFile(root)}.${process.pid}`, JSON.stringify({ pid: process.pid, why: "stopped in the Strom app", back: false, by: "app" } satisfies StopAsk));
+          writeInto(`${liveStopFile(root)}.${process.pid}`, JSON.stringify({ pid: process.pid, why: "stopped in the Strom app", back: false, by: "app" } satisfies StopAsk));
           fs.renameSync(`${liveStopFile(root)}.${process.pid}`, liveStopFile(root));
         } catch (e) {
-          return { code: 500, body: refusal(`the bridge could not be asked to end: ${errorText(e)}`, "live.failed") };
+          noteLive(root, `the stop asked in the Strom app not written: ${errorText(e)}`);
+          return { code: 500, body: refusal(`the bridge could not be asked to end: ${errorSaid(e)}`, "live.failed") };
         }
         return { code: 202, body: { stopping: true } };
       }
@@ -12196,7 +12661,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           if (t.state === "doing") return { code: 409, body: refusal(`${id} is in progress: its session decides it`, "queue.doing", { task: id }) };
           if (isHanded(t)) return handedOver(t);
           const from: Task["state"][] = how === "park" ? ["open"] : how === "drop" ? ["open", "parked"] : ["parked", "dropped"];
-          if (!from.includes(t.state)) return { code: 409, body: { ...refusal(`${id} is ${t.state}: ${how} takes a task that is ${from.join(" or ")}`, "queue.state", { task: id, state: t.state }), task: id, state: t.state } };
+          // only held out of the queue beside those put aside (GET /queue: parked, with later): what holds it looked at anew
+          const held = how === "wake" && t.state === "open" ? rankedNow(tree, new Settings(env, {}), headHere()).aside.get(id) : undefined;
+          if (held?.why === "asked") return { code: 409, body: { ...refusal(`${id} waits for the decision about ${held.host}: only on the computer`, "queue.permission", { task: id }), hosts: [held.host] } };
+          if (!from.includes(t.state) && held?.why !== "browser" && held?.why !== "archive") return { code: 409, body: { ...refusal(`${id} is ${t.state}: ${how} takes a task that is ${from.join(" or ")}`, "queue.state", { task: id, state: t.state }), task: id, state: t.state } };
           // put aside for the person's decision about an archive: that decision brings it back (strom allow, the
           // computer's), never a wake from the app — it would forget what it waits for
           if (how === "wake" && t.awaitsPermission)
@@ -13054,7 +13522,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const child = spawn(command, [...args, "media", "thumb", sha, "--px", String(px), "--json"], { cwd: root, env: forApp(env, root), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       track(child);
       let out = "";
-      child.stdout.on("data", (d: Buffer) => (out += d.toString("utf8")));
+      child.stdout.setEncoding("utf8"); // a letter cut between two chunks stays whole
+      child.stdout.on("data", (d: string) => (out += d));
       child.stderr.on("data", () => {
         // said by its --json
       });
@@ -13066,7 +13535,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         clearTimeout(timer);
         done(r);
       };
-      child.on("error", (e) => end({ code: 500, body: refusal(errorText(e), "thumb.failed") }));
+      child.on("error", (e) => {
+        noteLive(root, `the preview of ${known.id} was not made: ${errorText(e)}`);
+        end({ code: 500, body: refusal(errorSaid(e), "thumb.failed") });
+      });
       child.on("close", (code) => {
         let data: Record<string, unknown> = {};
         try {
@@ -13199,8 +13671,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return phoneJson(res, 403, refusal("only the Strom app may ask this here", "app.only"));
     }
     let text = "";
-    req.on("data", (c: Buffer) => {
-      if (text.length < 4096) text += c.toString("utf8");
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
+      if (text.length < 4096) text += c;
     });
     req.on("end", () => safely(req, res, () => {
       phoneSummarySeen = undefined;
@@ -13582,6 +14055,21 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     return { code: 200, body: { task: a.task, at: a.at, findings: a.findings, fix: a.fix, kept: a.kept, fixed: a.fixed } };
   };
 
+  /**
+   * GET /waiting/<T…> (feature waiting.later): a task put aside over images its agent's browser did not save, in the
+   * shape of an item of What waits, with what the queue says of it (`later`) — {item, rev: the research's head}; 404
+   * waiting.none (not put aside over images now, an archive), 409 task.handed. Nothing written.
+   */
+  const laterAsked = (raw: string): { code: number; body: Record<string, unknown> } => {
+    const id = /^[Tt]\d{1,9}$/.test(raw) ? normId(raw, "task") : raw.slice(0, 32);
+    const tree = Tree.open(root, env);
+    const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
+    if (t?.type === "task" && !t.retracted && isHanded(t)) return handedOver(t);
+    const item = t?.type === "task" && !actsAsArchive(tree) ? laterItem(tree, t, new Settings(env, {}).shared()?.value) : undefined;
+    if (!item) return { code: 404, body: refusal(`${id} is not put aside over images now`, "waiting.none", { id }) };
+    return { code: 200, body: { item: { ...item, ...laterPart(tree, t!) }, rev: headHere() } };
+  };
+
   /** No such send asked about now: answered (here, in the terminal), or no longer asked. */
   const noImport = (id: string) => ({ code: 404, body: refusal(`${id} waits no more: answered, or no send asked about`, "waiting.none", { id }) });
 
@@ -13634,8 +14122,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return;
     }
     let body = "";
-    req.on("data", (c: Buffer) => {
-      if (body.length < 4096) body += c.toString("utf8");
+    req.setEncoding("utf8"); // a letter cut between two chunks stays whole
+    req.on("data", (c: string) => {
+      if (body.length < 4096) body += c;
     });
     req.on("end", () => safely(req, res, () => {
       let reason = "cancelled";
@@ -13927,8 +14416,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           return failed("?", errorText(e));
         }
         let err = "";
-        probe.stderr?.on("data", (d: Buffer) => {
-          if (err.length < 4096) err += d.toString("utf8");
+        probe.stderr?.setEncoding("utf8");
+        probe.stderr?.on("data", (d: string) => {
+          if (err.length < 4096) err += d;
         });
         const slow = setTimeout(() => {
           try {
@@ -13998,6 +14488,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         root,
         env,
         shared: () => new Settings(env, {}).shared()?.value,
+        downloads: () => new Settings(env, {}).downloads(),
         busy,
         note: (line) => noteLive(root, line),
         commit: () => headWatch.marks(),
@@ -14013,8 +14504,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           track(child);
           let out = "";
           let err = "";
-          child.stdout?.on("data", (d: Buffer) => (out += d.toString("utf8")));
-          child.stderr?.on("data", (d: Buffer) => (err += d.toString("utf8")));
+          child.stdout?.setEncoding("utf8");
+          child.stdout?.on("data", (d: string) => (out += d));
+          child.stderr?.setEncoding("utf8");
+          child.stderr?.on("data", (d: string) => (err += d));
           let gone = false;
           child.on("error", (e) => {
             gone = true;
@@ -14333,7 +14826,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           if (!stopWaits) noteLive(root, `asked to end (${ask.why}) while something the app sent is written: ends once it is written`);
           stopWaits = true;
           safe("the stop's wait", () => {
-            fs.writeFileSync(`${liveBusyFile(root)}.${process.pid}`, JSON.stringify({ pid: process.pid, at: Date.now() }));
+            writeInto(`${liveBusyFile(root)}.${process.pid}`, JSON.stringify({ pid: process.pid, at: Date.now() }));
             fs.renameSync(`${liveBusyFile(root)}.${process.pid}`, liveBusyFile(root));
           });
           return;
@@ -14360,6 +14853,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         endWork();
         keeper.end();
         finder.end();
+        thumbMaker.end();
         inbox.end();
         // the queue's files wait for the next bridge; the warm writer ends once what it writes is written
         media.end();

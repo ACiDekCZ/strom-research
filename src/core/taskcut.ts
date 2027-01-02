@@ -700,6 +700,8 @@ const ID = /^[A-Z]\d{4,}$/;
 const GONE = Symbol("gone");
 /** Not our numbers: another program's, an archive's. */
 const FOREIGN = new Set(["id", "refs", "fetched", "sha", "callNumber", "retractedNotes"]);
+/** What another program's family tree wrote, whatever it looks like (core/citedfiles.ts): the path of a file, the mark of a citation. */
+export const writtenElsewhere = (key: string, k: string): boolean => (k === "file" || k === "key") && (key === "cited" || key === "files");
 /** An item is nothing without these. */
 const NEEDED = new Set(["media", "input"]);
 /** What is nothing without a link of its own, by the field it is in: the check of a hypothesis of a house, whom it is about. */
@@ -723,7 +725,7 @@ export function within(r: AnyRecord, out: ReadonlyMap<string, AnyRecord>, nameOf
     const o: Obj = {};
     for (const [k, x] of Object.entries(v)) {
       if (outside(k)) continue; // a map by people
-      if (FOREIGN.has(k) && !(k === "id" && key === "task" && outside(x))) {
+      if (writtenElsewhere(key, k) || (FOREIGN.has(k) && !(k === "id" && key === "task" && outside(x)))) {
         o[k] = x;
         continue;
       }

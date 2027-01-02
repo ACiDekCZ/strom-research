@@ -16,10 +16,11 @@
 // review); full — --always-approve (only the deny rules count).
 //
 // Claude Code always gets the tree's allow and deny lists (--settings); Codex
-// works in its sandbox on the tree folder with its .git (strom commits) and the
-// shared folder writable and the network on (strom fetches) — and strom itself
-// runs outside it by the tree's rules (.codex/rules/strom.rules): on Windows its
-// sandbox keeps .git closed though it is named writable.
+// works in its sandbox on the tree folder with the shared folder writable and
+// the network on (strom fetches) — and strom itself runs outside it by the tree's
+// rules (.codex/rules/strom.rules) and commits there: .git is closed to the agent.
+// Only where those rules are not read (a folder Codex does not trust) is .git
+// writable too (runners/codex.ts codexWritable); on Windows it is closed even then.
 
 import { claudeArgs } from "../runners/claude.ts";
 import { codexTrust, codexWritable } from "../runners/codex.ts";
@@ -98,7 +99,7 @@ export function conversationArgs(agent: string, o: LaunchOptions): string[] {
       ? ["--sandbox", "read-only", "--ask-for-approval", "on-request"]
       : o.level === "full"
         ? ["--dangerously-bypass-approvals-and-sandbox"]
-        : [...(o.level === "auto" ? ["--approve-for-me"] : ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"]), "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(o.root, o.shared)];
+        : [...(o.level === "auto" ? ["--approve-for-me"] : ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"]), "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(o.root, o.shared, o.env)];
     return [...args, ...codexTrust(o.env ?? {}, o.root), "--search", ...(o.model ? ["--model", o.model] : []), ...effortArgs("codex", o.effort), o.kickoff];
   }
   if (agent === "antigravity") {

@@ -52,6 +52,14 @@ a rodinám. Co nepřevezme, spočítá a ukáže v souhrnu importu; nic se tiše
   - datum s otazníkem („1850?“) import GEDCOM dál jako datum nečte: zůstane zapsaný text v poznámce „Datum
     v záznamu: 1850?“ ([A2.4.1](A2-loading-a-family-tree.md#A2.4.1)). Jen pole data v aplikaci čte „1850?“ jako
     „kolem 1850“.
+- **Od aplikace 3.44.0 (výzkum 1.49.0):** z citací jiného programu se převezmou i poznámky a snímky:
+  - v aplikaci je poznámka u citace na konci poznámky pramene a snímek se nabídne k napojení
+    ([A2.1.1](A2-loading-a-family-tree.md#A2.1.1)). Tentýž pramen citovaný s jinou poznámkou, přepisem nebo snímkem je
+    samostatný pramen;
+  - přepisy u citací aplikace jen spočítá a vrátí je v exportu **Zpět do {program}**; do výzkumu se z ní nedostanou;
+  - výzkum, který rodokmen převezme sám, bere poznámky, přepisy i snímky ([R11.3](R11-material-from-the-user.md#R11.3)).
+
+<!-- zdroj 3.44.0: app:fc9a1655 docs/GEDCOM-IMPORT.md, src/ged-parser.ts · research:3dcfabf6 · app:docs/ZADANI_VYZKUM_214-ged-citace.md · dirigent:spec/214 -->
 
 <!-- zdroj 3.38.0: app:b199ef10, 7acdf0a5 src/ged-parser.ts (KNOWN_INDI_TAGS NICK, 1 NICK a 2 NICK → indi.nicks, TYPE nickname|nick → variantNameKinds, NAME_KIND_TAG → nameKindFromGedcom, convertToStromSteps: setNameForms, přezdívka z NICK i NAME jeden tvar), src/gedcom-names.ts NAME_KIND_TAG, nameKindFromGedcom, src/name-forms.ts nicknamesOfNick · app:edc722e4 src/dates.ts questionMarkDate (jen normalizeDateInput), src/__tests__/dates-written-forms.test.ts (parseGedcomDate('1850?') '' , gedcomDatePhrase '1850?') · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1211-app-178-p3, 1211-app-178-p3-opravy, 1210-app-178-p2 -->
 <!-- zdroj: app:1c9b2392 src/ged-parser.ts (původní ID, OBJE přes odkazy, _XXX úrovně 1, výřezy MyHeritage evidenční), docs/GEDCOM-IMPORT.md (kódování) · strings.ts gedcom.keptTags, encodingLabel, encodingSample, attachMedia · dirigent:prace/1108-app-066-u8/karta.md Výsledek (f9735c6a, d2551dbc, 281e19e1; FAM se podle ID nepárují; fotka rodiny přes OBJE jen spočítaná) · prace/1108-app-066-u1u2 · research:v1.30.0 src/core/import.ts candidates, notTaken · 3.30.0: app:68c232ad ged-parser.ts první obrázek rodiny → Partnership.photo, ExternalMediaRef.partnershipId -->

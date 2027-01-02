@@ -5,12 +5,16 @@
 // grandson). The queue, the menu and the Strom app go by the same answer.
 
 import type { Family, Hypothesis, HypothesisVariant, Person, Research, Task, VariantLink } from "./model.ts";
-import { researchPeople } from "./frontier.ts";
+import { linePeople, researchPeople } from "./frontier.ts";
+import { onlyLine, servesLine } from "./linework.ts";
 import { subjectPeople } from "./records.ts";
 import { typeOfId, type Tree } from "./tree.ts";
 import { idOrder } from "./idorder.ts";
 
-/** A research with the people it is about (its scope). */
+/**
+ * A research with the people strom proposes work for (researchPeople). None does not mean the whole tree: a line of
+ * descendants and a question have people all the same (linePeople), a review whose people are all proven has none left.
+ */
 export interface Scope {
   research: Research;
   people: Map<string, number>;
@@ -102,14 +106,21 @@ export function effectiveDirection(tree: Tree, t: Pick<Task, "subject"> & { rese
 }
 
 /**
- * Whether a task is work of a research (strom session start --research, strom
- * run --research): its own, or about the people it is about (a task added
- * elsewhere or before it began); a task about nobody and of no research, any
- * research's.
+ * Which tasks are work of a research (strom session start --research, strom
+ * run --research): its own, or about the people of its line (a task added
+ * elsewhere or before it began) — of a line of descendants the descendants, of
+ * a question its person; a task about nobody and of no research (a house, a
+ * book, a place) when it serves those people (core/linework.ts) or the tree has
+ * no other line that has not ended — else it is of no line, and the common
+ * queue has it. The line's people are worked out once, for all the tasks asked.
  */
-export function ofResearch(tree: Tree, t: Task, scope: Scope): boolean {
-  if (t.research === scope.research.id) return true;
-  const about = aboutPeople(tree, t.subject);
-  if (!about.length) return !t.research;
-  return about.some((p) => scope.people.has(p)) || (!t.research && !scope.people.size);
+export function ofResearch(tree: Tree, research: Research): (t: Task) => boolean {
+  const people = linePeople(tree, research);
+  const alone = onlyLine(tree) === research.id;
+  const serves = servesLine(tree, research);
+  return (t) => {
+    if (t.research === research.id) return true;
+    const about = aboutPeople(tree, t.subject);
+    return about.length ? about.some((p) => people.has(p)) : !t.research && (alone || serves(t));
+  };
 }

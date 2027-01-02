@@ -353,16 +353,13 @@ test("saving stopped mid-way (the run stopped by hand): an image of the list who
     const at = Date.now();
     fs.writeFileSync(file, JSON.stringify(savesOf(w).map((r) => (r.n === 400 || r.n === 402 ? { ...r, answer: { at, saved: true } } : r.n === 401 ? { ...r, held: true } : r))));
     const tree = Tree.open(w.cwd, w.env);
-    const item = waitingFor(tree).find((x) => x.task?.id === "T0001")?.item;
-    assert.ok(item, "nobody holds it: in What waits");
-    assert.doesNotMatch(String(item.on), /povolit stahování/u, "never the person's to allow downloads");
-    assert.match(String(item.on), /^ukládání přes prohlížeč agenta zastaveno/u, String(item.on));
+    assert.equal(waitingFor(tree).some((x) => x.task?.id === "T0001"), false, "nobody holds it: the agent's work still, never the person's");
     // the next agent's session: the task back first, its untaken saves given anew — nobody asked
     const s = await w.ok(["session", "start", "--json"], { env: { ...CLAUDE, CLAUDE_CODE_SESSION_ID: "lhotak-dal" } });
     assert.equal(s.json.session.task, "T0001", JSON.stringify(s.json.session));
     const t = Tree.open(w.cwd, w.env).get<Task>("T0001")!;
     assert.notEqual(t.state, "waiting");
-    assert.equal(t.retried?.times.length, 1, "counted: a cause that lasts never loops");
+    assert.equal(t.postponed?.tries, 0, "counted: a cause that lasts never loops (the next time put aside)");
     assert.match(t.notes.at(-1)!.text, /^zpět k agentovi: sezení, které ukládalo jeho snímky přes prohlížeč, skončilo uprostřed/u);
     assert.deepEqual(savesOf(w).filter((r) => r.task === "T0001" && r.taken === undefined), [], "given anew by the next save");
   } finally {

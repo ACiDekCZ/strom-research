@@ -105,7 +105,12 @@ eines Grades: `event add`, `cite`, `event edit` und auch bei Angaben, die aus de
   daraus nur Form und Information einer neuen Quelle (die Standard-Zuverlässigkeit der Quelle, sonst das `QUAY` ihrer
   ersten Zitation); das `QUAY` einer Zitation, die die Forschung selbst geschrieben hat, ändert sich auf dem Weg durch
   die App nicht.
+- **Ab Forschung 1.49.0:** `strom source add` erinnert an eine Quelle, die die Forschung schon hat: gleiches Buch,
+  gleiche Art und gleiches Datum sowie gleiches Folio oder Bild (höchstens 3). Es weist nur darauf hin und trägt die
+  neue Quelle ein, denn auf einer Seite können zwei Taufen eines Tages stehen. Ist es derselbe Eintrag, gehört das
+  Zitat zur schon vorhandenen Quelle.
 
+<!-- zdroj 1.49.0: research:42af7f07, 564f1bd2 src/commands/sources.ts alikeSources, src/core/sourcefields.ts -->
 <!-- zdroj: research:src/commands/sources.ts:197-198, :221, :837 · src/core/evidence.ts:40 quay · src/core/sync.ts:4660 QUAY_EVIDENCE · assets/method/recording.md:38-46 · app:strings.ts sources.quality1-3, src/ui/sources.ts:76 · 3.27.0: research:ff760309 src/core/sync.ts:1095 (zdroj aplikace a.quality), :963 citedDetails (s.quay z první citace), :4361 QUAY_EVIDENCE · app:5721b016 export QUAY citace · dirigent:test/vysledek-1111-app-spolehlivost-citace.md (round trip QUAY 2/3, sync --dry-run nic nového) -->
 
 <a id="R3.2.2"></a>

@@ -13,7 +13,7 @@ import { PROFILES } from "../agents/profiles.ts";
 import { hypothesisPeople, scopes } from "../core/directions.ts";
 import { lineOf } from "../core/offline.ts";
 import type { UIKey } from "./ui.ts";
-import type { Hypothesis, Research, Task } from "../core/model.ts";
+import type { Hypothesis, Input, Research, Task } from "../core/model.ts";
 import { sameDirection } from "../core/actions.ts";
 import { workOrder } from "../core/order.ts";
 import { displayName, lifespan } from "../core/people.ts";
@@ -30,6 +30,7 @@ import { actsAsArchive } from "../core/state.ts";
 import { appHasTree } from "../core/live.ts";
 import { isArchive } from "../core/mode.ts";
 import { BOOK_OF_SCANS, IMAGE_EXT } from "../commands/intake.ts";
+import { citedForMenu } from "../commands/inputfiles.ts";
 import { idOrder } from "../core/idorder.ts";
 
 export async function addToResearch(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
@@ -113,8 +114,11 @@ async function addMaterial(ctx: Context, run: Run, lang: string, root: string): 
     const tree = Tree.open(root, ctx.env);
     if (!quiet && !ctx.settings.intakeAuto(tree.config) && (await ctx.confirm(t("ui.intake.sort.ask"), false))) argv.push("--sort");
   }
-  const before = Tree.open(root, ctx.env).count("input");
+  const old = Tree.open(root, ctx.env);
+  const before = old.count("input");
+  const had = new Set(old.list<Input>("input").map((i) => i.id));
   if ((await run(argv, true)) !== 0) return;
+  if (how === 0) await citedFiles(ctx, run, lang, root, had);
   const added = Tree.open(root, ctx.env).count("input") - before;
   if (!added) return void out(t("ui.intake.known"));
   // an archive keeps it (its task put aside until research is switched on); waiting for its agent, for it once it is here
@@ -126,6 +130,32 @@ async function addMaterial(ctx: Context, run: Run, lang: string, root: string): 
   if (how === 0 && !argv.includes("--sort") && !ctx.settings.intakeAuto(kept.config)) return void out(t("ui.intake.done.waits", { n: added }) + app);
   out(t("ui.intake.done", { n: added }) + app);
   await offerChat(ctx, run, lang, root, t("ui.intake.chat"), t("ui.intake.say"));
+}
+
+/**
+ * The images and documents a family tree of another program names (spec 214): said what came of its citations, then
+ * offered — the command asks for the person's yes to the folders itself, before anything there is read.
+ */
+async function citedFiles(ctx: Context, run: Run, lang: string, root: string, had: Set<string>): Promise<void> {
+  const t = translator(lang);
+  const tree = Tree.open(root, ctx.env);
+  for (const input of tree.list<Input>("input").filter((i) => !had.has(i.id) && i.kind === "tree" && i.imported)) {
+    const cited = citedForMenu(ctx, tree, input);
+    if (!cited) continue;
+    for (const line of cited.said) ctx.io.stdout(line + "\n");
+    if (!cited.waiting || !(await ctx.confirm(t("ui.intake.files.ask", { n: cited.waiting }), true))) continue;
+    // a path of another computer: only the folder the person gives leads to its file
+    const folder = cited.here === cited.waiting ? "" : (await ctx.ask(t("ui.intake.files.folder"))).trim();
+    if (folder === "0") continue;
+    const whole = path.resolve(ctx.startedIn, expandHome(folder, ctx.env));
+    // one path with spaces, typed without quotes
+    const dirs = !folder ? [] : fs.existsSync(whole) ? [whole] : droppedPaths(folder).map((p) => path.resolve(ctx.startedIn, expandHome(p, ctx.env)));
+    if (!cited.here && !dirs.length) {
+      ctx.io.stdout(t("ui.intake.files.later", { id: input.id }) + "\n");
+      continue;
+    }
+    await run(["input", "files", input.id, "--take", ...dirs.map((d) => `--folder=${d}`)]);
+  }
 }
 
 /**
@@ -286,16 +316,18 @@ async function directions(ctx: Context, run: Run, lang: string, root: string): P
 /** A direction changed: its name, its question, a limit, why it waits — one at a time, Enter or 0 changes nothing. */
 async function editDirection(ctx: Context, run: Run, lang: string, root: string, r: Research): Promise<void> {
   const t = translator(lang);
-  type Field = "name" | "question" | "generations" | "before" | "reason";
+  type Field = "name" | "question" | "generations" | "before" | "reason" | "own-note";
   const fields: { key: string; field: Field }[] = [
     { key: "1", field: "name" },
     ...(r.direction === "question" ? [{ key: "2", field: "question" as const }] : []),
     ...(r.direction !== "person" ? [{ key: "3", field: "generations" as const }] : []),
     ...(r.direction === "ancestors" ? [{ key: "4", field: "before" as const }] : []),
     ...(r.state === "paused" ? [{ key: "5", field: "reason" as const }] : []),
+    { key: "6", field: "own-note" },
   ];
+  const noted = r.ownNote?.replace(/\s+/gu, " ") ?? "";
   const now = (f: Field): string =>
-    f === "name" ? r.name : f === "question" ? (r.question ?? "") : f === "generations" ? String(r.limits?.generations ?? t("ui.dirs.edit.nolimit")) : f === "before" ? String(r.limits?.before ?? t("ui.dirs.edit.nolimit")) : "";
+    f === "own-note" ? ([...noted].length > 60 ? `${[...noted].slice(0, 59).join("")}…` : noted) || t("ui.dirs.edit.own-note.no") : f === "name" ? r.name : f === "question" ? (r.question ?? "") : f === "generations" ? String(r.limits?.generations ?? t("ui.dirs.edit.nolimit")) : f === "before" ? String(r.limits?.before ?? t("ui.dirs.edit.nolimit")) : "";
   const f = await ctx.choose(t("ui.dirs.edit.what", { name: r.name }), fields.map((x) => ({ key: x.key, label: t(`ui.dirs.edit.${x.field}` as UIKey, { now: now(x.field) }) })), 0, { back: t("ui.browse.back") });
   if (f === undefined) return;
   const field = fields[f]!.field;
@@ -315,6 +347,16 @@ async function editDirection(ctx: Context, run: Run, lang: string, root: string,
       }
     }
   } else {
+    if (field === "own-note" && r.ownNote) {
+      // the whole of it, then another one or none
+      ctx.io.stdout(`${r.ownNote}\n`);
+      const how = await ctx.choose(t("ui.dirs.edit.own-note.how"), [{ label: t("ui.dirs.edit.own-note.write") }, { label: t("ui.dirs.edit.own-note.off") }], 0, { back: t("ui.browse.back") });
+      if (how === undefined) return;
+      if (how === 1) {
+        if ((await run(["research", "edit", r.id, "--own-note="], true)) === 0) ctx.io.stdout(t("ui.dirs.edited", { name: r.name }) + "\n");
+        return;
+      }
+    }
     value = (await ctx.ask(t(`ui.dirs.edit.${field}.ask` as UIKey))).trim().replace(/\s+/gu, " ");
     if (!value || value === "0") return;
   }

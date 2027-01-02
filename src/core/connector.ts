@@ -40,6 +40,7 @@ import { goesThroughSources, houseSourceHosts } from "./housesites.ts";
 import { archiveEntries, coversWork, signedOf } from "./signed.ts";
 import { browserNext, browserNextHosts } from "./browsernext.ts";
 import { bookBrowserArchive, signedImages, treeBrowserArchives } from "./browserhelp.ts";
+import { writeInto } from "./inside.ts";
 
 /** The newest version of the contract. */
 export const INTERFACE = 1;
@@ -193,7 +194,7 @@ export function ensurePluginsDir(shared: string): string {
     }
     if (old === text) continue;
     try {
-      fs.writeFileSync(file, text);
+      writeInto(file, text);
     } catch (err) {
       // strom's own copies are refreshed when it may write here; a read-only sandbox keeps the old ones
       if (!readOnly(err)) throw err;
@@ -291,13 +292,24 @@ export function readManifest(dir: string, env: Env = process.env): ConnectorMani
   return m;
 }
 
-/** Every folder in the plugins folder: the connectors that work, and those that do not (and why). */
+/**
+ * Every folder in the plugins folder: the connectors that work, and those that do not (and why). Reading writes nothing:
+ * strom's own files there are brought to this version by the setup, a new or added connector and the first run of a new
+ * version (src/cli/main.ts) — no folder yet: no connector.
+ */
 export function scanConnectors(shared: string | undefined, env: Env = process.env): { connectors: Connector[]; broken: BrokenConnector[] } {
   const connectors: Connector[] = [];
   const broken: BrokenConnector[] = [];
   if (!shared) return { connectors, broken };
-  const base = ensurePluginsDir(shared);
-  for (const e of fs.readdirSync(base, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  const base = connectorsDir(shared);
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(base, { withFileTypes: true });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    return { connectors, broken };
+  }
+  for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (!e.isDirectory() || e.name.startsWith(".") || e.name.startsWith("_")) continue;
     const dir = path.join(base, e.name);
     if (!NAME_RE.test(e.name)) {
@@ -899,7 +911,7 @@ export function assembleTiles(workDir: string, tiles: unknown, width: unknown, h
   const gap = covered.indexOf(0);
   if (gap >= 0)
     return `the tiles leave a gap near ${Math.min((gap % cols) * CELL + CELL / 2, W - 1)},${Math.min(Math.floor(gap / cols) * CELL + CELL / 2, H - 1)} px of ${W}×${H} — a tile is missing, or its x, y is wrong`;
-  fs.writeFileSync(out, encodeImage(canvas!, /\.png$/i.test(out) ? "png" : "jpeg", 90));
+  writeInto(out, encodeImage(canvas!, /\.png$/i.test(out) ? "png" : "jpeg", 90));
   for (const f of files) if (f !== out) fs.rmSync(f, { force: true });
   return undefined;
 }
@@ -967,6 +979,8 @@ export interface RunReport {
   laterDown?: string;
   /** It ended at an answer that did not come whole, asked twice (net.ts NetError.cut): the archive answers, slowly. */
   cut?: CutWhy;
+  /** It ended because the host did not answer, answered with an error of its own (5xx), or broke off: mostly over in a while. */
+  down?: "silent" | "error" | "cut";
   /**
    * It ended at a refusal: the host refused (401/403 — `now`), was left alone after one, or its robots.txt keeps
    * automated tools off the path (`robots`) — why, and what the agent is told to do (the limiter's hint).
@@ -1107,10 +1121,18 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
     opts.onLog?.(line);
     delete report.stopped;
     delete report.cut;
+    delete report.down;
   }
   // the others came: the run still ended with an image left, and says why
   if (aside.length && !report.stopped && why) report.stopped = why;
   return report;
+}
+
+/** Whether a request ended at a trouble of the host's own that mostly passes by itself (no refusal, no limit, nobody's stop). */
+function outage(err: NetError): RunReport["down"] {
+  if (err.cut) return err.cut === "stopped" ? undefined : "cut";
+  if (err.failure === "silent" || (err.failure === "blocked" && err.asSilent)) return "silent";
+  return err.failure === "http" && (err.status ?? 0) >= 500 ? "error" : undefined;
 }
 
 async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions, shared: Shared): Promise<RunReport> {
@@ -1139,7 +1161,7 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
   };
   child.stdin.on("error", () => undefined); // a connector that ended does not read its answers
   let stderr = "";
-  child.stderr.on("data", (d) => (stderr = (stderr + d).slice(-4000)));
+  child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr = (stderr + d).slice(-4000)));
   const exited = new Promise<number | null>((resolve) => {
     child.on("error", (err) => {
       report.stopped ??= `the connector could not start: ${err.message}`;
@@ -1160,7 +1182,10 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
   let queue = Promise.resolve();
   lines.on("line", (line) => {
     // one message at a time, in order: the limiter paces the requests anyway
-    queue = queue.then(() => (report.stopped ? undefined : handle(line))).catch((err) => stop(`strom failed: ${(err as Error).message}`));
+    queue = queue.then(() => (report.stopped ? undefined : handle(line))).catch((err) => {
+      if (/TimeoutError|timeout|fetch failed/u.test(`${(err as Error).name} ${(err as Error).message}`)) report.down ??= "silent";
+      stop(`strom failed: ${(err as Error).message}`);
+    });
   });
   const handle = async (line: string) => {
     if (!line.trim()) return;
@@ -1289,7 +1314,7 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
         const answer = { id, status: got.status, type: got.contentType, headers: got.headers, url: got.url };
         if (typeof h.save === "string" && h.save) {
           const file = path.join(workDir, safeName(h.save));
-          fs.writeFileSync(file, got.body);
+          writeInto(file, got.body);
           send({ ...answer, file, bytes: got.body.length, ...sizeOf(got.body) });
         } else if (got.body.length > TEXT_MAX) refuse("too-big", `an answer of ${got.body.length} bytes is too big as text — ask with "save"`);
         else send({ ...answer, text: got.body.toString("utf8") });
@@ -1344,7 +1369,7 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
         const answer = { id, status: res.status, type: res.contentType, headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, clean(v)])), url: clean(res.url) };
         if (typeof h.save === "string" && h.save) {
           const file = path.join(workDir, safeName(h.save));
-          fs.writeFileSync(file, res.body);
+          writeInto(file, res.body);
           // an image's size from its header: a connector sees a thumbnail or a placeholder before it gives it as the image
           send({ ...answer, file, bytes: res.body.length, ...sizeOf(res.body) });
         } else if (res.body.length > TEXT_MAX) {
@@ -1372,6 +1397,8 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
           };
         // an answer that did not come whole: the archive answers — the images after this one are still worth asking for
         if (err.cut && err.cut !== "stopped") report.cut = err.cut;
+        const down = outage(err);
+        if (down) report.down = down;
         // every refusal ends the run: nothing more goes to an archive that said no, or went silent
         refuse(err.failure, clean(err.message));
       }

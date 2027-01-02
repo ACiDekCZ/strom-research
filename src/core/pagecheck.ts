@@ -12,6 +12,7 @@ import zlib from "node:zlib";
 import { politeRequest, NetError } from "./net.ts";
 import { foldText } from "./text.ts";
 import { UsageError } from "./errors.ts";
+import { writeInto } from "./inside.ts";
 
 /** A page larger than this is no page of text strom reads. */
 export const PAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -87,7 +88,7 @@ function writeCache(shared: string, p: PageText): void {
     fs.mkdirSync(pagesDir(shared), { recursive: true });
     const file = cacheFile(shared, p.url);
     const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, zlib.gzipSync(Buffer.from(`${JSON.stringify(meta)}\n${text}`, "utf8")));
+    writeInto(tmp, zlib.gzipSync(Buffer.from(`${JSON.stringify(meta)}\n${text}`, "utf8")));
     fs.renameSync(tmp, file);
   } catch {
     // a cache not written: the page is asked again next time

@@ -16,7 +16,7 @@ import { phrase } from "./phrases.ts";
 import { update } from "./records.ts";
 import { isHanded } from "./handover.ts";
 import { countryName, isNamedRegion, labelOf, placeRegions, regionSlug, sameRegions, slugsOf, sourceUnits, stateSaid, type KnownRegion, type PlaceRegions, type RegionOf } from "./sourceregion.ts";
-import { sourceWay, type Way } from "./sourceroute.ts";
+import { sourceWay, wayLead, type Way } from "./sourceroute.ts";
 import { foldText } from "./text.ts";
 import * as git from "./git.ts";
 import { now, type Tree } from "./tree.ts";
@@ -393,7 +393,7 @@ export function regionListLines(tree: Lister, key: string): string[] {
         x.gone ? `gone ${x.gone}${x.why ? `: ${x.why}` : ""}` : x.failed ? `did not answer ${x.failed.join(", ")}` : undefined,
         x.off ? `left out by the person${x.off.why ? `: ${x.off.why}` : ""}` : undefined,
       ].filter(Boolean);
-      return `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${!way.agent ? "by hand: " : x.by === "strom" ? "asked by strom: " : way.route === "browser" || way.route === "signed" ? "through your browser: " : ""}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""}${marks.length ? ` [${marks.join(", ")}]` : ""}`;
+      return `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${wayLead(!way.agent ? "hand" : x.by === "strom" ? "strom" : "agent", way)}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""}${marks.length ? ` [${marks.join(", ")}]` : ""}`;
     }),
     ...none.map((n) => `  [${n.id}] ${n.kind}: not there${n.what ? ` — ${n.what}` : ""}`),
     ...(list?.gaps ?? []).map((g) => `  [${g.id}] not covered: ${gapSaid(tree, g)}${g.why ? ` — ${g.why}` : ""} [${g.seen ? `looked for ${g.seen}: what was found is above` : "not looked for yet"}]`),

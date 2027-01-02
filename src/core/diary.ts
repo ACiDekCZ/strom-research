@@ -17,6 +17,7 @@ import { eventName, humanDate, humanTask } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import { diaryHouse, houseFound, houseItemsOfOps, housesOfTaskRecords, houseWrites, type DiaryHouse, type DiaryHouseFact } from "./diaryhouses.ts";
 import { isHanded } from "./handover.ts";
+import { addAll } from "./longlists.ts";
 
 /** What came of a session: something found, looked for in vain, waiting for scans, or nothing to say (a conversation). */
 export type DiaryResult = "found" | "not-found" | "waiting-images" | "none";
@@ -211,7 +212,7 @@ class OpsReader {
     } catch {
       return;
     }
-    for (const n of names.sort()) if (n.endsWith(".jsonl")) this.ops.push(...opsOfFile(path.join(top, n)));
+    for (const n of names.sort()) if (n.endsWith(".jsonl")) addAll(this.ops, opsOfFile(path.join(top, n)));
   }
 
   span(from: number, to: number): void {
@@ -225,7 +226,7 @@ class OpsReader {
       } catch {
         continue;
       }
-      for (const f of files.sort()) if (f.endsWith(".jsonl")) this.ops.push(...opsOfFile(path.join(dir, f)));
+      for (const f of files.sort()) if (f.endsWith(".jsonl")) addAll(this.ops, opsOfFile(path.join(dir, f)));
     }
   }
 }

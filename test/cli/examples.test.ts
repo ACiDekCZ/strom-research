@@ -350,7 +350,10 @@ test("every example in the help runs", opts, async () => {
       // the readings read again by the second reader (readings again, spec 193): this world has none on — its answer says so
       // (run whole in test/cli/readings-again.test.ts)
       const noSecond = def.path.join(" ") === "readings again" && /the second reader is off/.test(r.err + r.out);
-      if (r.code !== 0 && !noList && !noReread && !noSecond && !notReturned && !notInstruction && !noAnswer && !noDeletion && !noMissing && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // books whose address is a catalogue's entry only (recordset catalog, B100): this world has none on that site — its
+      // answer says so (run whole in test/cli/book-catalog.test.ts)
+      const noCatalog = def.path.join(" ") === "recordset catalog" && /no book of the research has its address on catalogue\.example\.org/.test(r.err + r.out);
+      if (r.code !== 0 && !noCatalog && !noList && !noReread && !noSecond && !notReturned && !notInstruction && !noAnswer && !noDeletion && !noMissing && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

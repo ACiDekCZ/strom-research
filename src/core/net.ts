@@ -25,6 +25,7 @@ import { readJsonIfExists, writeJson } from "./json.ts";
 import { VERSION } from "./tree.ts";
 import { fetchH2, type H2Init } from "./http2.ts";
 import { keptByHand, knownDisallow, knownOpen, knownPaceMs, loopbackGuard } from "./knownterms.ts";
+import { writeInto } from "./inside.ts";
 import dns from "node:dns";
 import { isIP } from "node:net";
 
@@ -217,6 +218,8 @@ export class NetError extends StromError {
   robots?: { line: string; path: string; all: boolean };
   /** The host answered and its answer did not come whole (http): it stopped sending, broke off, or sends too slowly. */
   cut?: CutWhy;
+  /** blocked: left alone because it gave no answer (not a refusal, not "slow down"). */
+  asSilent?: true;
 
   constructor(failure: NetFailure, host: string, message: string, hint?: string, status?: number, until?: number) {
     super(message, hint ? { hint } : {});
@@ -499,7 +502,7 @@ function foregroundMark(file: string, pid = process.pid): string {
 function holdForeground(file: string): void {
   const mark = foregroundMark(file);
   try {
-    fs.writeFileSync(mark, "");
+    writeInto(mark, "");
     if (!foregroundMarks.size) process.once("exit", releaseForeground);
     foregroundMarks.add(mark);
   } catch {
@@ -1097,7 +1100,9 @@ function netError(failure: NetFailure, host: string, message: string, hint: stri
 /** A host left alone (a refusal, silence, "slow down"): what strom says of a request it does not send. */
 function blockedError(host: string, s: HostState): NetError {
   const until = s.blockedUntil!;
-  return netError("blocked", host, `${host}: ${s.reason ?? "refused us"} — left alone ${leftUntil(host, until)}`, until >= REFUSED_FOREVER ? `do not try it through your web tools or a browser either; only the person lifts it: strom allow host ${host} --unblock` : `do not retry before ${clockUp(until)}: strom sends ${host} nothing until then — go on with other work; the user can lift it early with strom allow host ${host} --unblock`, undefined, { refusedKind: s.refusedKind, until });
+  const e = netError("blocked", host, `${host}: ${s.reason ?? "refused us"} — left alone ${leftUntil(host, until)}`, until >= REFUSED_FOREVER ? `do not try it through your web tools or a browser either; only the person lifts it: strom allow host ${host} --unblock` : `do not retry before ${clockUp(until)}: strom sends ${host} nothing until then — go on with other work; the user can lift it early with strom allow host ${host} --unblock`, undefined, { refusedKind: s.refusedKind, until });
+  if (!s.refusedKind && s.reason?.startsWith("no answer at ")) e.asSilent = true;
+  return e;
 }
 
 /** A host left alone for a while without a refusal (it went silent, asked to slow down): waited for in the background. */
@@ -1654,7 +1659,7 @@ export function slotsUsedAt(stateDir: string, host: string, used: { slot: number
 
 /** What another program got from a host (the browser): a refusal leaves it alone as if strom had got it. */
 export function refusedBy(stateDir: string, host: string, status: number, now: () => number = Date.now): string | undefined {
-  const ms = status === 401 || status === 403 ? REFUSED_MS : status === 429 ? COOL_OFF_MS : undefined;
+  const ms = status === 401 || status === 403 || status === 451 ? REFUSED_MS : status === 429 ? COOL_OFF_MS : undefined;
   if (!ms) return undefined;
   fs.mkdirSync(stateDir, { recursive: true });
   const file = stateFile(stateDir, host);
@@ -1675,12 +1680,12 @@ export function refusedBy(stateDir: string, host: string, status: number, now: (
 
 /**
  * What stopped the agent's browser saving images from an archive's pages (strom media save, its batches): its check
- * whether a person is there, a login, a refusal (401/403), slow down (429), busy (503) — counted as a
- * refusal of strom: the host left alone as refusedBy leaves it (401/403 a day, the rest an hour), nothing goes there
+ * whether a person is there, a login, a refusal (401/403, 451), slow down (429), busy (503) — counted as a
+ * refusal of strom: the host left alone as refusedBy leaves it (401/403/451 a day, the rest an hour), nothing goes there
  * meanwhile, through the agent's browser either. What it says, with until when.
  */
 export function browserStopped(stateDir: string, host: string, what: number | "check" | "login", now: () => number = Date.now): string {
-  if (what === 401 || what === 403 || what === 429) return refusedBy(stateDir, host, what, now)!;
+  if (what === 401 || what === 403 || what === 429 || what === 451) return refusedBy(stateDir, host, what, now)!;
   fs.mkdirSync(stateDir, { recursive: true });
   const file = stateFile(stateDir, host);
   const release = acquireLock(`${file}.lock`, { owner: "strom net", waitMs: 10 * 60_000, staleMs: 10 * 60_000 });

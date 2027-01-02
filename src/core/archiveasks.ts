@@ -8,7 +8,7 @@ import type { Tree } from "./tree.ts";
 import type { Task } from "./model.ts";
 import type { Env } from "./paths.ts";
 import { actsAsArchive } from "./state.ts";
-import { waitsOnHost, type Woken } from "./archivewait.ts";
+import { downloadsStand, quietUntil, waitsOnHost, type Woken } from "./archivewait.ts";
 import { waitsForDecision } from "./queue.ts";
 export { savedInInbox } from "./archivewait.ts";
 import { claimOf, pendingQuestions, questionHosts, termsFor, type Claim, type PendingQuestion, type Trouble, type Way } from "./terms.ts";
@@ -16,15 +16,18 @@ import { bareHost, listConnectors, routesOf, type Connector } from "./connector.
 import { ui, type UIKey } from "../cli/ui.ts";
 import { CLAUDE_IN_CHROME_URL } from "./browser.ts";
 import { waysOf } from "./archivetrouble.ts";
-import { humanDate, humanDay } from "../cli/human.ts";
+import { humanDate, humanDay, humanWhen } from "../cli/human.ts";
 import { floorItem, floorNotes, floorSince } from "./floor.ts";
 
 const ORDER: Record<PendingQuestion["kind"], number> = { permission: 0, takeover: 1, milder: 2 };
 
-/** The questions shown with a research: the permissions first (they hold work up), then the takeover, then the rest. */
+/**
+ * The questions shown with a research: the permissions first (they hold work up), then the takeover, then the rest. One
+ * about a missing browser only once the tries for it are gone (core/archivewait.ts quietUntil).
+ */
 export function archiveQuestions(tree: Tree): PendingQuestion[] {
   if (actsAsArchive(tree)) return [];
-  return [...pendingQuestions(tree.env)].sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.at.localeCompare(b.at));
+  return pendingQuestions(tree.env).filter((q) => downloadsStand(tree, q) && quietUntil(tree.env, q) === undefined).sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.at.localeCompare(b.at));
 }
 
 /** Only the archives whose images wait for the person's decision (the one line of the orientation). */
@@ -139,7 +142,9 @@ export function troubleWhat(lang: string, q: PendingQuestion): string | undefine
 /** What happened there, and what the person does about it (where to log in, where to let the browser save the files). */
 export function troubleText(lang: string, x: Trouble, claude: boolean): string {
   if (x.kind === "browser") return claude ? ui(lang, "ui.archive.trouble.on.browser", { url: CLAUDE_IN_CHROME_URL }) : ui(lang, "ui.archive.trouble.on.browser.agent");
-  return ui(lang, `ui.archive.trouble.on.${x.kind}` as UIKey, { host: x.host });
+  const on = ui(lang, `ui.archive.trouble.on.${x.kind}` as UIKey, { host: x.host });
+  // held back in every try there was (core/saveagain.ts): how many, and since when
+  return x.tries && x.since ? `${on} ${ui(lang, "ui.archive.trouble.tried", { n: x.tries, since: humanWhen(x.since, lang) })}` : on;
 }
 
 /** What the person reads of the archive's terms: strom's quote with its address, else the connector's reading (said so). */
@@ -267,6 +272,6 @@ export function floorItems(tree: Tree, shared: string | undefined, qs: PendingQu
     host: n.host,
     title: n.title,
     tasks: tasksWaitingOn(tree, n.host).map((t) => t.id),
-    floor: { level: n.floor, list: n.list, ...(n.unknown ? { unknown: true } : {}), ...(n.connector ? { connector: n.connector } : {}) },
+    floor: { level: n.floor, list: n.list, ...(n.unknown ? { unknown: true } : {}), ...(n.connector ? { connector: n.connector } : {}), ...(n.books?.catalog ? { catalog: true, books: n.books.books } : {}) },
   }));
 }

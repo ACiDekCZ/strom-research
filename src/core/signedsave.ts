@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import type { Env } from "./paths.ts";
 import type { RecordSet, Task } from "./model.ts";
 import { now, type Tree } from "./tree.ts";
-import { loadPlans, loadSaves, storeSaves, type SaveRecord } from "./browser.ts";
+import { allSaves, loadPlans, loadSaves, storeSaves, type SaveRecord } from "./browser.ts";
 import { levelAt } from "./archivetrouble.ts";
 import { signedImages } from "./browserhelp.ts";
 import { Settings } from "./config.ts";
@@ -20,19 +20,17 @@ import { isArchive } from "./mode.ts";
 import { writableUnasked } from "./integrity.ts";
 import { pauseSigned } from "./terms.ts";
 import { phrase } from "./phrases.ts";
+import { codexDoes, plainCode } from "./codexcode.ts";
 
 /** The looks at a page that change nothing on it: Claude in Chrome's page tools, and the actions of its computer tool. */
 const LOOKS: readonly string[] = ["read_page", "get_page_text", "find", "read_console_messages", "read_network_requests"];
 const LOOK_ACTIONS: readonly string[] = ["screenshot", "zoom", "wait"];
 /** Of a browser driven by code (Codex): what acts on a page, or asks the archive for more than the page shown. */
-const ACTS = /\.(?:click|dblclick|tap|press|type|fill|check|hover|drag\w*|selectOption|setInputFiles|route|scroll\w*|wheel|reload|goBack|goForward)\s*\(|\bfetch\s*\(|XMLHttpRequest|WebSocket|\bimport\s*\(/u;
+const ACTS = /\.\s*(?:click|double_click|dblclick|tap|press|keypress|pressKey|pressSequentially|type|typeText|fill|clear|paste|setValue|performSecondaryAction|check|uncheck|setChecked|hover|move|drag\w*|selectOption|setInputFiles|dispatchEvent|submit|requestSubmit|downloadMedia|route|scroll\w*|wheel|reload|goBack|goForward|back|forward)\s*(?:\(|\.\s*(?:call|apply|bind)\s*\()|\b(?:cdp|capabilities|newCDPSession)\b|\bfetch\s*\(|XMLHttpRequest|WebSocket|\bimport\s*\(/u;
 const RUNS = /\bevaluate\w*\s*\(/u;
 
 /** …of those, what a consent to a person's whole work there never covers either: a request, a file, an answer changed. */
-const REQUESTS = /\.(?:setInputFiles|route)\s*\(|\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|\bimport\s*\(/u;
-/** …what goes on from a page (Codex): one a call, never in a loop. */
-const STEPS = /\.(?:click|double_click|dblclick|tap|press|keypress|check|selectOption|reload|goBack|goForward|drag\w*)\s*\(/gu;
-const LOOPS = /\b(?:for|while|do)\b|\.(?:forEach|map|reduce|flatMap)\s*\(|\bset(?:Interval|Timeout)\s*\(/u;
+const REQUESTS = /\.\s*(?:setInputFiles|route|downloadMedia)\s*(?:\(|\.\s*(?:call|apply|bind)\s*\()|\b(?:cdp|capabilities|newCDPSession)\b|\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|\bimport\s*\(/u;
 /** What a computer tool does without leading on from the page shown: a look, a scroll, the mouse over it, letters written. */
 const STILL_ACTIONS: readonly string[] = [...LOOK_ACTIONS, "scroll", "scroll_to", "hover", "type"];
 
@@ -41,7 +39,8 @@ export const isLook = (o: { name: string; action?: string; code?: string }): boo
 
 /** Whether a page tool's call may lead on from the page shown (a click, a key, a choice in a form, a line sent): a step at a person's pace. */
 export function isStep(o: { name: string; action?: string; sends?: boolean; code?: string }): boolean {
-  if (o.code !== undefined) return o.code.search(STEPS) >= 0;
+  // (code that goes on from a page, of itself or by an address strom cannot read: core/codexcode.ts)
+  if (o.code !== undefined) return codexDoes(o.code).leads;
   return o.name === "form_input" || (o.name === "computer" && (!!o.sends || !o.action || !STILL_ACTIONS.includes(o.action)));
 }
 
@@ -106,7 +105,8 @@ export function signedToolRefused(root: string, o: { name: string; action?: stri
   const how = `the next image: strom media save ${o.task ?? "T…"} --image <n> --at <its page>, then navigate to that page. What a person must do there (a login, a check, a button): tell the user`;
   if (o.code !== undefined) {
     const rest = around(o.code, given(root, o.task));
-    if (rest === undefined ? !RUNS.test(o.code) && !ACTS.test(o.code) : !RUNS.test(rest.replace(RUNS, "")) && !ACTS.test(rest)) return undefined;
+    const left = plainCode(rest === undefined ? o.code : rest.replace(RUNS, ""));
+    if (!RUNS.test(left) && !ACTS.test(left)) return undefined;
     return `${only}: no click, no request and no script of your own (strom's script exactly as given). ${how}.`;
   }
   if (LOOKS.includes(o.name)) return undefined;
@@ -122,10 +122,10 @@ function workRefused(root: string, o: { name: string; script?: string; code?: st
   if (o.code !== undefined) {
     // (the one evaluate that runs strom's script goes with it)
     const saved = around(o.code, given(root, o.task));
-    const rest = saved === undefined ? o.code : saved.replace(RUNS, "");
+    const rest = plainCode(saved === undefined ? o.code : saved.replace(RUNS, ""));
     if (RUNS.test(rest) || REQUESTS.test(rest)) return `${only}: no request and no script of your own on the page (strom's script exactly as given). ${how}.`;
-    const steps = rest.match(STEPS)?.length ?? 0;
-    if (steps + (o.opens ? 1 : 0) > 1 || (steps && LOOPS.test(rest))) return `${only}: one page opened, click, key or choice a call, never in a loop — the next in a call of its own (a person's pace).`;
+    const { steps, opens, loop } = codexDoes(rest);
+    if (steps + Math.max(opens, o.opens ? 1 : 0) > 1 || loop) return `${only}: one page opened, click, key or choice a call, never in a loop — the next in a call of its own (a person's pace).`;
     return undefined;
   }
   if (LOOKS.includes(o.name) || o.name === "computer" || o.name === "form_input") return undefined;
@@ -147,7 +147,7 @@ export function consentOver(tree: Tree, r: SaveRecord): boolean {
  */
 export function settleConsentSaves(tree: Tree): string[] {
   if (isArchive(tree) || tree.dryRun || !tree.key) return [];
-  if (!loadSaves(tree.root).some((r) => consentOver(tree, r))) return [];
+  if (!allSaves(tree.root).some((r) => consentOver(tree, r))) return [];
   let back: string[] = [];
   tree.atomically(() => {
     if (!writableUnasked(tree)) return;
@@ -160,7 +160,7 @@ export function settleConsentSaves(tree: Tree): string[] {
 /** The writes of settleConsentSaves alone, for a command at work (its lock, its commit). */
 export function consentSavesByHand(tree: Tree): string[] {
   const back: string[] = [];
-  const saves = loadSaves(tree.root);
+  const saves = allSaves(tree.root);
   const over = saves.filter((r) => consentOver(tree, r));
   if (!over.length || tree.dryRun) return back;
   for (const id of new Set(over.map((r) => r.task))) {

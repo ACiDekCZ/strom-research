@@ -281,7 +281,8 @@ w aplikacji nic się nie zmienia.
 - **Krawędź drzewa:** dymek „?” przy krawędzi z hipotezą ma przy wersjach także **Wybierz**.
 - **Granice:**
   - wybory są tylko z badaniem na tym komputerze, które je umie; na telefonie, tablecie i w przeglądarce gdzie indziej
-    karta tylko czyta („Rozstrzyga się na komputerze z badaniem.”), kopia tylko do odczytu także;
+    karta tylko czyta („Rozstrzyga się na komputerze z badaniem.”), kopia tylko do odczytu także. Na sparowanym
+    urządzeniu rozstrzyga się od aplikacji 3.37.0 ([S5.12](S5-phone.md#S5.12));
   - wersja, która scala osoby albo tworzy rodzeństwo: „O scaleniu osób rozstrzyga się w badaniu.”;
   - ze starszym badaniem karta zostaje jak dotąd, z **Rozstrzygnij w badaniu** ([S3.5](#S3.5)).
 - **Obsługa:** **Co wie badanie** → **Hipotezy**: **Wybierz**, **Przyjmij propozycję …**, **Żadna wersja nie

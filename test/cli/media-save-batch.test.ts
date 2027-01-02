@@ -211,6 +211,48 @@ for (const [what, answer, kind] of [
     }
   });
 
+for (const status of [401, 403, 429, 451] as const)
+  test(`the archive's answer ${status} to an image saved alone and to one of a batch: the same pause, the same question, the same words, the task left the same`, opts, async () => {
+    const seen: unknown[] = [];
+    for (const alone of [true, false]) {
+      const { w } = await research();
+      try {
+        let said: string | undefined;
+        if (alone) {
+          await w.ok(["media", "save", "T1", "--image", "3", "--at", PAGE(3)], { env: CLAUDE });
+          await hook(w, "navigate", { url: PAGE(3), tabId: 7 }, "n1");
+          const one = await hook(w, "javascript_tool", { action: "javascript_exec", text: saveCall("T0001", 3), tabId: 7 }, "j1");
+          said = await hookAfter(w, String(one.updatedInput?.text), `strom-result 3:${status}`, "j1");
+          // never told to go to that page once more
+          const look = await w.ok(["media", "add", "--inbox", "--waiting"], { env: CLAUDE });
+          assert.doesNotMatch(look.out, /Navigate to its page once more/u, look.out);
+        } else {
+          await begun(w);
+          const g = await call(w, "b0");
+          said = await hookAfter(w, String(g.updatedInput?.text), `strom-batch over 2:200:41234 3:${status} — the archive answered HTTP ${status}`, "b0");
+        }
+        const hours = ((netState(w).blockedUntil ?? 0) - Date.now()) / 3600_000;
+        const f = path.join(w.env.STROM_CONFIG_DIR!, "archives.json");
+        const asked = ((JSON.parse(fs.readFileSync(f, "utf8")) as { pending?: { trouble?: { kind: string; status?: number }; tasks?: { task: string }[]; choices?: string[] }[] }).pending ?? []).filter((p) => p.trouble);
+        await w.ok(["session", "close", "--summary", "x", "--next", "y"], { env: CLAUDE });
+        const t = (await w.ok(["task", "show", "T1", "--json"])).json.task;
+        seen.push({
+          said: String(said).replace(/\d{1,2}:\d{2}(?::\d{2})?/gu, "…"),
+          hours: Math.round(hours),
+          asked: asked.map((p) => [p.trouble!.kind, p.trouble!.status, p.choices, p.tasks?.map((x) => x.task)]),
+          task: [t.state, t.awaitsPermission?.hosts],
+        });
+      } finally {
+        w.cleanup();
+      }
+    }
+    assert.deepEqual(seen[0], seen[1]);
+    const one = seen[0] as { said: string; hours: number; asked: unknown[] };
+    assert.match(one.said, /^strom: genbaza\.pl stopped your browser at image 3 .*then tell the user, and go on with other work — never try another way$/u);
+    assert.equal(one.hours, status === 429 ? 1 : 24);
+    assert.equal(one.asked.length, status === 429 ? 0 : 1);
+  });
+
 test("K6.4: the archive's refusal in a batch (HTTP 429) stops everything — the host left alone (the browser too), the slots not used given back, the next call refused; never another way", opts, async () => {
   const { w } = await research();
   try {
@@ -252,7 +294,7 @@ test("K6.4: a file the batch's script said it saved that never came is held back
     const stopText = String(stop.updatedInput?.text);
     assert.match(stopText, /^\/\* strom-batch T0001 \*\/ await \(async \(\) => \{ const l = window\.__stromBatch; if \(l && !l\.done\) \{ l\.cancel = true;/u, "the script at work stopped by strom");
     const said = await hookAfter(w, stopText, "strom-batch over 2:200:41234 3:200:41234 4:200:41234 — stopped: strom stopped it, what next is said beside this answer", "b1");
-    assert.match(String(said), /^strom: Chrome held back the files of images 3 — strom media add --inbox --waiting says what the user allows \(once for genbaza\.pl\)/u, said);
+    assert.match(String(said), /^strom: Chrome held back the files of images 3 — strom media add --inbox --waiting says how they are tried once more; then go on with other work/u, said);
     const net = netState(w);
     for (const it of plan.items.filter((x) => x.n > 4)) assert.ok(!net.recent.includes(it.at), `the slot of image ${it.n} given back`);
     const next = await call(w, "b2");
@@ -271,7 +313,7 @@ test("K6.4: a batch whose last call says all saved, its earlier files never come
     // one call for the whole batch: each image's age as the script said it — only image 2's file came
     downloaded(w, downloads, [2]);
     const said = await hookAfter(w, String(g.updatedInput?.text), "strom-batch over 2:200:41234:24 3:200:41234:18 4:200:41234:12 5:200:41234:6 6:200:41234:0", "b0");
-    assert.match(String(said), /^strom: Chrome held back the files of images 3–5 — strom media add --inbox --waiting says what the user allows \(once for genbaza\.pl\)/u, said);
+    assert.match(String(said), /^strom: Chrome held back the files of images 3–5 — strom media add --inbox --waiting says how they are tried once more; then go on with other work/u, said);
     assert.equal(batchOf(w).over?.why, "held");
     const next = await call(w, "b1");
     assert.equal(next.permissionDecision, "deny");
@@ -286,7 +328,7 @@ test("K6.4: a batch whose last call says all saved, its earlier files never come
     const add = (await w.ok(["media", "add", "--inbox", "--waiting"], { env: CLAUDE })).out;
     const lines = add.split("\n").filter((l) => l.startsWith("⚠ image"));
     assert.equal(lines.length, 1, add);
-    assert.match(lines[0]!, /^⚠ images 3–6 of B0001 \(T0001\): .*Once allowed: strom media save T0001 --image 3-40 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=\{n\}", what it prints in that tab/u, add);
+    assert.match(lines[0]!, /^⚠ images 3–6 of B0001 \(T0001\): .*Once more now: strom media save T0001 --image 3-40 --at "https:\/\/genbaza\.pl\/skan\/4711\?n=\{n\}", what it prints in that tab/u, add);
     assert.doesNotMatch(add, /the script of [^)]*7[^)]* given at/u, add);
   } finally {
     w.cleanup();

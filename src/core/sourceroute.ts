@@ -43,6 +43,13 @@ export interface Way extends SourceWay {
   since?: string;
 }
 
+/** A source at an archive nobody decided about yet (the setting "ask"): neither open to the agent nor by hand. */
+export const WAITS_DECISION = "waits for the person's decision at its archive";
+
+/** How a source is gone through, as the start of its line in a list the agent reads. */
+export const wayLead = (by: "agent" | "hand" | "strom", way: Pick<Way, "route"> | undefined): string =>
+  by === "hand" ? "by hand: " : by === "strom" ? "asked by strom: " : way?.route === "ask" ? `${WAITS_DECISION}: ` : way?.route === "browser" || way?.route === "signed" ? "through your browser: " : "";
+
 type Env = Tree["env"];
 const kept = new WeakMap<object, { stamp: string; of: (url: string) => AddressRoute | undefined }>();
 

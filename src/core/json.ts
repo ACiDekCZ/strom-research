@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { appendInto, keepInside, openInto, writeInto } from "./inside.ts";
 
 /** Keys that come first, in this order; everything else is alphabetical. */
 const LEADING_KEYS = ["id", "type", "name", "names", "title", "status", "kind"];
@@ -106,7 +107,7 @@ export function removeRetrying(file: string, platform: NodeJS.Platform = process
  * never waited for a file another program holds (the widget's files: the bridge's tick is never held up by a reader).
  */
 export function writeFileAtomic(file: string, content: string, opts: { patient?: boolean } = {}): void {
-  putInPlace(file, (tmp) => fs.writeFileSync(tmp, content, "utf8"), opts);
+  putInPlace(file, (tmp) => writeInto(tmp, content, "utf8"), opts);
 }
 
 /** How many lines are written at once (writeLinesAtomic): a few megabytes of the longest. */
@@ -115,7 +116,7 @@ const LINES_AT_ONCE = 20_000;
 /** The same for a text given by its lines, each ended with a line break: never one text of all of them in the memory. */
 export function writeLinesAtomic(file: string, lines: readonly string[]): void {
   putInPlace(file, (tmp) => {
-    const fd = fs.openSync(tmp, "w");
+    const fd = openInto(tmp, "w");
     try {
       for (let i = 0; i < lines.length; i += LINES_AT_ONCE) fs.writeFileSync(fd, `${lines.slice(i, i + LINES_AT_ONCE).join("\n")}\n`, "utf8");
     } finally {
@@ -126,6 +127,7 @@ export function writeLinesAtomic(file: string, lines: readonly string[]): void {
 
 function putInPlace(file: string, write: (tmp: string) => void, opts: { patient?: boolean } = {}): void {
   const dir = path.dirname(file);
+  keepInside(file); // before a folder is made there: never through a link out of the research
   fs.mkdirSync(dir, { recursive: true });
   const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`);
   try {
@@ -269,8 +271,9 @@ export function readJsonIfExists<T = unknown>(file: string): T | undefined {
 
 /** Append one JSON line (append-only logs). */
 export function appendJsonLine(file: string, value: unknown): void {
+  keepInside(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, JSON.stringify(canonicalize(value)) + "\n", "utf8");
+  appendInto(file, JSON.stringify(canonicalize(value)) + "\n", "utf8");
 }
 
 export function readJsonLines<T = unknown>(file: string): T[] {

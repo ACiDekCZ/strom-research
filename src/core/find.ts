@@ -13,6 +13,7 @@ import { foldText, unfoldIndex } from "./text.ts";
 import { grepFiles, grepMatcher, grepTargets } from "./grep.ts";
 import { FIND_TEXT_MAX } from "./links.ts";
 import { isHanded } from "./handover.ts";
+import { addAll } from "./longlists.ts";
 
 /** The groups of a search, in this order: the people first, the research's own working records last. */
 export const FIND_ORDER: readonly RecordType[] = [
@@ -395,7 +396,7 @@ export function findRecords(tree: Tree, queries: readonly string[], types: reado
   for (const q of queries) {
     const sorted = peopleNamedFirst(tree, q, matchQuery(index, q, types, opts)).map((m) => findHit(tree, tree.get(m.entry.id)!, q, m.label, queries.length > 1));
     byQuery.set(q, sorted);
-    hits.push(...sorted);
+    addAll(hits, sorted);
     if (!sorted.length) missing.push(q);
   }
   return { hits, byQuery, missing };

@@ -19,7 +19,7 @@
 //     WAIT_CALL_MS (Claude in Chrome ends a call at 40 s), the next one goes on with it;
 //   - after each call the hook keeps every image's answer (K6.4): a refusal, slow down, a check or a login stops all
 //     (core/net.ts browserStopped: the host left alone, through the browser too); a file the script saved that never
-//     came is held back by the browser (the person allows downloads); an archive whose pages do not open in a frame
+//     came is held back by the browser (tried again later: core/saveagain.ts); an archive whose pages do not open in a frame
 //     goes one at a time from then on, with no error (K6.5); a page that goes to another site in its frame (a login, a
 //     check elsewhere — the frames' box lets it show only the archive's pages) is one at a time for now, never that.
 
@@ -28,7 +28,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
-import { answerSaid, captureJs, compactJs, findDownload, HELD_AFTER_MS, loadSaves, noteSave, storeSaves, VIEWER_WHOLE_PX, WAIT_CALL_MS, type SaveRecord } from "./browser.ts";
+import { answerSaid, captureJs, compactJs, findDownload, HELD_AFTER_MS, allSaves, loadSaves, noteSave, storeSaves, VIEWER_WHOLE_PX, WAIT_CALL_MS, type SaveRecord } from "./browser.ts";
 import { browserStopped, clockUp, hostState, NetError, releaseSlots, reserveSlots, slotsUsedAt, type Pace } from "./net.ts";
 import { samePage } from "./metrics.ts";
 import { atArgs, hasMark } from "./imageat.ts";
@@ -337,7 +337,17 @@ export function parseBatchAnswer(s: string): { kind?: "working" | "over" | "lost
 /** An answer that stops everything at the host (K6.4): its refusal, slow down, busy, its check, a login. */
 export function stopOf(r: BatchResult): number | "check" | "login" | undefined {
   if (r.stop) return r.stop;
-  return r.status !== undefined && [401, 403, 429, 503].includes(r.status) ? r.status : undefined;
+  return r.status !== undefined && [401, 403, 429, 451, 503].includes(r.status) ? r.status : undefined;
+}
+
+/**
+ * The archive stopped the agent's browser at an image (stopOf), in a batch or saved alone: the host left alone,
+ * `stopped` told (the one question for the person), and what the agent is told.
+ */
+export function hostStopped(c: { netDir: string | undefined; now: number; stopped?: (host: string, what: number | "check" | "login") => void }, host: string, n: number, what: number | "check" | "login", why: string): string {
+  const said = c.netDir ? browserStopped(c.netDir, host, what, () => c.now) : undefined;
+  c.stopped?.(host, what);
+  return `${host} stopped your browser at image ${n} (${why}) — ${said ? `${said}; ` : ""}nothing goes there meanwhile, through your browser either. strom media add --inbox --waiting takes what came; then tell the user, and go on with other work — never try another way`;
 }
 
 /**
@@ -813,7 +823,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   }
   const plan = st.plan;
   const a = parseBatchAnswer(answer);
-  const saves = loadSaves(c.root);
+  const saves = allSaves(c.root);
   const fresh = a.results.filter((r) => plan.items.some((i) => i.n === r.n) && !plan.seen.includes(r.n));
   // the tab keeps the batch's code once a plan answered there; a reload, a navigate elsewhere: gone
   const gone = a.kind === "lost" || answer.includes(KIT_GONE) || /^\s*["']?strom: this tab is not on /u.test(answer);
@@ -863,9 +873,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   // what stopped it at the archive, first of all (K6.4): a refusal, slow down, busy, its check, a login stop everything
   const stop = fresh.map((r) => ({ r, what: stopOf(r) })).find((x) => x.what !== undefined);
   if (stop) {
-    const said = browserStopped(c.netDir, st.host, stop.what!, () => c.now);
-    c.stopped?.(st.host, stop.what!);
-    return done("stop", `${st.host} stopped your browser at image ${stop.r.n} (${a.why ?? "its answer"}) — ${said}; nothing goes there meanwhile, through your browser either. strom media add --inbox --waiting takes what came; then tell the user, and go on with other work — never try another way`);
+    return done("stop", hostStopped(c, st.host, stop.r.n, stop.what!, a.why ?? "its answer"));
   }
   // strom's word came before the call (held back, refused): the plan stopped in the tab — what it saved kept, the rest said
   if (st.over && (a.kind === "over" || a.kind === "done")) return done(st.over.why, st.over.said);
@@ -937,7 +945,7 @@ function heldBack(st: BatchState, saves: SaveRecord[], registered: Set<number>, 
 }
 
 const heldSaid = (st: BatchState, held: SaveRecord[], c: Pick<BatchHookContext, "runs">) =>
-  `Chrome held back the files of images ${c.runs(held.map((r) => r.n))} — strom media add --inbox --waiting says what the user allows (once for ${st.host}); then go on with other work`;
+  `Chrome held back the files of images ${c.runs(held.map((r) => r.n))} — strom media add --inbox --waiting says how they are tried once more; then go on with other work, strom tries them again by itself`;
 
 /** When a batch's slots end: said to the agent in clock time. */
 export function batchUntil(st: BatchState): string {

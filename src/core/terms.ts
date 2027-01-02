@@ -45,7 +45,7 @@ import { spawnSync } from "node:child_process";
 import { configDir, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
-import { archiveOfPage, bare, browserDisallow, loopbackGuard, openByTerms, pageHosts, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
+import { archiveName, archiveOfPage, bare, browserDisallow, loopbackGuard, openByTerms, pageHosts, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
 import { webDomain } from "./metrics.ts";
 import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, robotsVerdict, type NetVerdict, type Pace, type RefusedKind, type RobotsState, type ServicePace } from "./net.ts";
 import { ARCHIVE_WAYS, loadUserConfig, Settings, type ArchiveWaySetting } from "./config.ts";
@@ -55,7 +55,7 @@ import { coversOf, shortAnswer, signedOf, signState, type Lapsed, type Paused, t
 import type { ConnectorManifest } from "./connector.ts";
 import type { RecordSet, Repository } from "./model.ts";
 import type { Tree } from "./tree.ts";
-import { browserState } from "./browserhelp.ts";
+import { browserState, type BrowserState } from "./browserhelp.ts";
 import { detectAgent } from "./which.ts";
 
 /** The levels, from the most strom does by itself to the least. */
@@ -293,6 +293,9 @@ export interface Trouble {
   status?: number;
   /** browser: the research whose agent has no browser. */
   root?: string;
+  /** downloads: how many times the agent's browser was tried, and since when (core/saveagain.ts). */
+  tries?: number;
+  since?: string;
 }
 
 /** A question for the person that waits (the menu's What waits for you shows them; core/terms.ts only keeps them). */
@@ -460,14 +463,18 @@ export function troubleStands(env: Env, store: ArchivesStore, q: PendingQuestion
   if (archivesMode(env) === "manual" && !rec.way) return false;
   // by hand for a reason of its own since (strom's list said more): no browser to connect nor to log in with there
   if (!rec.way && handByList(env, q.host)) return false;
-  if (x.kind !== "browser") return true;
+  return x.kind !== "browser" || browserOfAsked(env, x) !== "ready";
+}
+
+/** The browser of the agent that works in the research a question about a missing browser comes from, as it is now. */
+export function browserOfAsked(env: Env, x: Pick<Trouble, "root">): BrowserState {
   let config: Tree["config"] | undefined;
   try {
     config = x.root ? readJsonIfExists<Tree["config"]>(path.join(x.root, "strom.json")) : undefined;
   } catch {
     // the research cannot be read now: the person's own setting of the agent
   }
-  return browserState(env, detectAgent(env) ?? new Settings(env, {}).agent(config).value, x.root).state !== "ready";
+  return browserState(env, detectAgent(env) ?? new Settings(env, {}).agent(config).value, x.root).state;
 }
 
 /** Which refusal a question is about: the host, and until when strom leaves it alone. */
@@ -1056,7 +1063,7 @@ export function archiveLevel(env: Env, given: LevelInput): ArchiveLevel {
     ...(closedBy ? { closedBy } : {}),
     ...(!trust.verified ? { unverified: trust.why ?? "the settings are not verified as the person's" } : {}),
     // through a record set the archive is not the site's: never named by it (K051)
-    title: known?.name ?? (t && !t.recordset ? t.repo.name : undefined) ?? c?.manifest.title ?? host,
+    title: archiveName(known, knownTerms(env)) ?? (t && !t.recordset ? t.repo.name : undefined) ?? c?.manifest.title ?? host,
     // robots.txt said so (strom's list quotes it, or strom read it): said as robots.txt, never as the terms (with its address)
     ...(known?.terms ? { terms: known.terms } : robotsSaid ? { terms: `https://${rec.robots?.host ?? other.robots?.host ?? host}/robots.txt` } : c?.manifest.policy.terms ? { terms: c.manifest.policy.terms } : t?.repo.terms ? { terms: t.repo.terms } : {}),
     ...(known?.quote ? { quote: known.quote, quoteBy: known.quoteFrom === "robots" || known.quoteFrom === "reply" ? known.quoteFrom : ("strom" as const), ...(known.quoteFrom === "reply" && known.replied ? { replied: known.replied } : {}) } : robotsSaid ? { ...(browserOnly?.line ? { quote: browserOnly.line } : {}), quoteBy: "robots" as const } : summary ? { quote: summary, quoteBy: "connector" as const } : {}),

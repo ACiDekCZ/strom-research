@@ -5,6 +5,7 @@
 // in the research's terminal and done on the person's word, as the menu does.
 
 import fs from "node:fs";
+import { awaitsNextTry } from "../core/putoff.ts";
 import path from "node:path";
 import type { Context } from "./context.ts";
 import { droppedPaths, outOfAnswers, pause, translator, type Run } from "./menu-parts.ts";
@@ -23,7 +24,7 @@ import { lineRunFilter, runRefusal } from "../core/linerun.ts";
 import { runsAtWork } from "../core/workers.ts";
 import { choosePace } from "../commands/setup.ts";
 import type { AppClient, Conflict, Family, House, Hypothesis, HypothesisVariant, HypothesisWrote, Person, Research, Session, Source, Task, VariantLink } from "../core/model.ts";
-import { DevicePreview } from "../core/deviceagent.ts";
+import { DevicePreview, newYes, sendYes, takeYes } from "../core/deviceagent.ts";
 import { findHouse, forHouse, houseRows, housesOfTask, houseWork, townOfTask, type HouseRow } from "../core/houses.ts";
 import { houseAskEstimate, scopeAsked, scopeSaid, townOfFactsName } from "../core/houseauto.ts";
 import { scopeShare } from "../core/housescope.ts";
@@ -76,7 +77,7 @@ import { agentDecided, changeKeeps, leftToAgent, linkKey, moveCommand, moveOffer
 import { branchJoined } from "../core/kin.ts";
 import { fileRefused } from "../core/taskfiles.ts";
 import { placesPinned } from "../core/pastevents.ts";
-import { fixCheck, fixEnv, pendingFixes, quietCheck } from "../commands/fixchecks.ts";
+import { fixCheck, fixEnv, fixStates, pendingFixes, quietCheck } from "../commands/fixchecks.ts";
 import { historyRows } from "../commands/checks.ts";
 import { placeEstimate, placeLabel, placeRecord, placesWithCoords, placeTask } from "../core/placehistory.ts";
 import { BATCH_MAX, identifyEstimate, PLACES_IDENTIFY_ORIGIN } from "../core/placeid.ts";
@@ -84,6 +85,7 @@ import { placeView, queueView } from "../core/placesview.ts";
 import { kindsAdded, kindsOf, kindsSetting } from "../core/eventkinds.ts";
 import { alignEmpty, kindNames, planAlign } from "../core/historyalign.ts";
 import { handedTo, isHanded } from "../core/handover.ts";
+import { writeInto } from "../core/inside.ts";
 
 /** A note under a question as its lines (what a device's dialog shows). */
 const noteLines = (note: string | undefined): string[] => (note ?? "").split("\n").filter((l) => l.trim());
@@ -93,6 +95,12 @@ export async function asks(ctx: Context, lang: string, root: string, what: strin
   // a device's preview of the link (spec 094 K3.15): this is the question the device asks instead
   if (ctx.devicePreview) throw new DevicePreview({ kind: "ask", what, note: noteLines(note) });
   const name = Tree.open(root, ctx.env).config.name;
+  // …and its yes answers that question alone, once: whatever the terminal asks after it is asked here (spec 157 U4)
+  if (ctx.deviceYes && !ctx.deviceYesUsed) {
+    ctx.deviceYesUsed = true;
+    ctx.io.stdout(deviceYesLine(ctx.deviceYes, lang, what.trim().replace(/[.:]$/u, ""), name) + "\n");
+    return true;
+  }
   ctx.io.stdout(lines(translator(lang)("ui.link.asks", { what, name }), note, "") + "\n");
   return ctx.confirm(translator(lang)("ui.link.go"), suggested);
 }
@@ -112,6 +120,7 @@ export async function asksToStart(ctx: Context, lang: string, root: string, what
   if (!startsUnasked(ctx, priced) && !off) return asks(ctx, lang, root, what, note, suggested);
   const name = Tree.open(root, ctx.env).config.name;
   const said = what.trim().replace(/[.:]$/u, "");
+  ctx.deviceYesUsed = true;
   ctx.io.stdout((ctx.deviceYes ? deviceYesLine(ctx.deviceYes, lang, said, name) : translator(lang)(startsUnasked(ctx) ? "ui.link.noconfirm" : "ui.link.unwatched", { what: said, name })) + "\n");
   return true;
 }
@@ -243,7 +252,8 @@ export async function waitingDo(ctx: Context, run: Run, lang: string, root: stri
   const tree = Tree.open(root, ctx.env);
   const task = tree.get<Task>(id);
   if (!task || task.type !== "task" || task.retracted) return stop(ctx, t("ui.link.task.none", { task: id }));
-  if (task.state !== "waiting") return stop(ctx, t("ui.link.notask"));
+  // one put aside over its images has its folder too: saved there by hand meanwhile (feature waiting.later)
+  if (task.state !== "waiting" && !(what === "folder" && awaitsNextTry(task))) return stop(ctx, t("ui.link.notask"));
   if (isHanded(task)) return stopHanded(ctx, lang, task);
   const shown = humanTask(tree, task.what, lang);
   if (what === "chat") {
@@ -263,6 +273,7 @@ export async function waitingDo(ctx: Context, run: Run, lang: string, root: stri
   if (what === "folder") {
     const inbox = inboxOf(tree, ctx.settings.shared()?.value, task);
     if (!inbox) return stop(ctx, t("ui.link.folder.none", { task: task.id }));
+    fs.mkdirSync(inbox.dir, { recursive: true });
     openForUser(inbox.dir, ctx.env);
     out(ctx, t("ui.waiting.opened", { dir: ctx.display(inbox.dir) }));
     return true;
@@ -541,6 +552,7 @@ export async function houseSearch(ctx: Context, run: Run, lang: string, root: st
   const minutes = t("ui.house.minutes", { minutes: est.minutes });
   const usd = priced ? t("ui.house.usd", { usd: humanCost(est.usd!, lang) }) : undefined;
   const said = what.trim().replace(/[.:]$/u, "");
+  if (yes) ctx.deviceYesUsed = true;
   if (yes) out(ctx, deviceYesLine(ctx.deviceYes!, lang, said, tree.config.name));
   else if (unasked) {
     if (which) out(ctx, which);
@@ -634,6 +646,7 @@ export async function placeSearch(ctx: Context, run: Run, lang: string, root: st
   if (ctx.devicePreview && priced) throw new DevicePreview({ kind: "computer", why: "price" });
   const yes = !!ctx.deviceYes && !priced;
   const what = t("ui.link.what.history.place", { place });
+  if (yes) ctx.deviceYesUsed = true;
   if (yes) out(ctx, deviceYesLine(ctx.deviceYes!, lang, what.trim().replace(/[.:]$/u, ""), tree.config.name));
   else if (!(await asks(ctx, lang, root, what, placeCost(t, lang, tree), false))) return false;
   if ((await run(["history", "place", p.id], true)) !== 0) return false;
@@ -929,7 +942,10 @@ export async function fixesDo(ctx: Context, run: Run, lang: string, root: string
   // put back: only what rewrites keeps what it set right — shown first, then the person's question here (strom fixes
   // undo itself asks nothing more at a terminal); one that reads again is shown (nothing to put back)
   if (what === "undo") {
-    if ((await run(["fixes", "show", check.id])) !== 0 || check.remedy !== "rewrite" || !check.applied?.(tree)) return false;
+    // (a device's preview runs nothing: nothing to put back is what the terminal shows)
+    const back = check.remedy === "rewrite" && !!check.applied?.(tree);
+    if (!(ctx.devicePreview && back) && (await run(["fixes", "show", check.id])) !== 0) return false;
+    if (!back) return false;
     const t = translator(lang);
     if (!(await asks(ctx, lang, root, t("ui.link.what.fixes.undo", { name: t(`ui.fixes.${check.id}.name` as UIKey) }), undefined, false))) return false;
     return (await run(["fixes", "undo", check.id])) === 0;
@@ -937,6 +953,25 @@ export async function fixesDo(ctx: Context, run: Run, lang: string, root: string
   const waits = (pendingFixes(tree, fixEnv(ctx, tree)) ?? []).some((p) => p.check.id === check.id);
   // one that reads again (paid readings, strom's readers): the agent's CLI not here said before its estimate
   if (waits && !quietCheck(check) && !(await agentCliHere(ctx, run, lang, tree))) return false;
+  // from a device (spec 157 U4): the question of what is set right by rules asked there, its yes handed to strom fixes
+  // for that question alone (a number after a municipality, a record of either fact: asked here all the same)
+  if (waits && check.remedy === "rewrite" && (ctx.devicePreview || ctx.deviceYes)) {
+    const n = fixStates(tree, fixEnv(ctx, tree)).find((s) => s.check.id === check.id)?.found.rewrites?.length ?? 0;
+    if (n) {
+      if (!(await asks(ctx, lang, root, translator(lang)("ui.link.what.fixes.run", { name: translator(lang)(`ui.fixes.${check.id}.name` as UIKey), n })))) return false;
+      if (ctx.deviceYes) {
+        const { yes } = newYes(root, `fixes run ${check.id}`, ctx.deviceYes.id);
+        sendYes(root, yes);
+        ctx.env.STROM_DEVICE_YES = yes;
+        try {
+          return (await run(["fixes", "run", check.id])) === 0;
+        } finally {
+          delete ctx.env.STROM_DEVICE_YES;
+          takeYes(root, yes, `fixes run ${check.id}`, ctx.deviceYes.id);
+        }
+      }
+    }
+  }
   return (await run(waits ? ["fixes", "run", check.id] : ["fixes", "show", check.id])) === 0;
 }
 
@@ -1415,16 +1450,6 @@ export async function approveStory(ctx: Context, run: Run, lang: string, root: s
 }
 
 /**
- * The family whose story a link of the Strom app means by its two partners (the app knows no family IDs): of several,
- * the one with a new version waiting, then one with a story, then the first.
- */
-export function coupleStory(tree: Tree, a: string, b: string): Family | undefined {
-  if (a === b) return undefined;
-  const theirs = tree.list<Family>("family").filter((f) => !f.retracted && f.partners.includes(a) && f.partners.includes(b));
-  return theirs.find((f) => f.story?.draft) ?? theirs.find((f) => f.story) ?? theirs[0];
-}
-
-/**
  * What the research took from the Strom app, taken back on the person's word — asked by the app's link, or by the person
  * in the menu (then never "the Strom app asks": found on Mac).
  */
@@ -1469,7 +1494,7 @@ async function fromFile(ctx: Context, run: Run, root: string, name: string, file
   const dir = path.join(root, SYNC_INBOX);
   fs.mkdirSync(dir, { recursive: true });
   const kept = path.join(dir, `${safeFolderName(name)}.json`);
-  fs.writeFileSync(kept, withoutImages(fs.readFileSync(file, "utf8")));
+  writeInto(kept, withoutImages(fs.readFileSync(file, "utf8")));
   if ((await run(["sync", kept, "--apply", "--force"], true)) !== 0) return stop(ctx, t("ui.link.new.failed", { name }));
   const tree = Tree.open(root, ctx.env);
   const sources = tree.list<Source>("source").filter((s) => !s.retracted && s.kind !== "family-tree").length;

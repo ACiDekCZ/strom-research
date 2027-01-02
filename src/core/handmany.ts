@@ -1,11 +1,11 @@
 // Several tasks handed over as one file (spec 201 U7): which of them can go and why each other cannot, a whole line of
 // the research, how big each would be alone. One of them at most says why it stays; the others go without it.
 
-import { ofResearch, scopes } from "./directions.ts";
+import { ofResearch } from "./directions.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { assertHandable, assertHandsOver, beforeHanded, HAND_TASKS_MAX, tooManyTasks } from "./handover.ts";
 import { idOrder } from "./idorder.ts";
-import type { Task } from "./model.ts";
+import type { Research, Task } from "./model.ts";
 import type { Env } from "./paths.ts";
 import { heldError, othersAtWork } from "./session.ts";
 import { cutTasks, livingOfTree, whyNotCut, type TaskCut } from "./taskcut.ts";
@@ -36,9 +36,10 @@ export interface HandCut {
 
 /** The tasks of a line of the research that are ahead still: those that cannot go say why (cutHandable). */
 export function lineTasks(tree: Tree, research: string): string[] {
-  const scope = scopes(tree).find((s) => s.research.id === research);
+  const line = tree.get<Research>(research);
+  const mine = line?.type === "research" ? ofResearch(tree, line) : (t: Task) => t.research === research;
   return tree.list<Task>("task")
-    .filter((t) => !t.retracted && !["done", "dropped", "parked"].includes(t.state) && (scope ? ofResearch(tree, t, scope) : t.research === research))
+    .filter((t) => !t.retracted && !["done", "dropped", "parked"].includes(t.state) && mine(t))
     .map((t) => t.id).sort(idOrder);
 }
 

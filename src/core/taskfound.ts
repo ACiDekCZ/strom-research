@@ -31,6 +31,7 @@ import { TASK_PACK_MANIFEST, type TaskPackManifest } from "./taskpack.ts";
 import { clipText, oneLineName } from "./text.ts";
 import { knownTreesIn, Tree, type KnownTree } from "./tree.ts";
 import { settledRecord } from "./validate.ts";
+import { writeInto } from "./inside.ts";
 
 export type FoundHandover = NonNullable<TreeConfig["handover"]>;
 
@@ -80,7 +81,7 @@ export function handoverToken(env: Env, id: string): string | undefined {
 function writePrivate(file: string, value: unknown): void {
   const tmp = `${file}.tmp`;
   try {
-    fs.writeFileSync(tmp, `${JSON.stringify(value)}\n`, { mode: 0o600 });
+    writeInto(tmp, `${JSON.stringify(value)}\n`, { mode: 0o600 });
     renameRetrying(tmp, file);
   } catch (e) {
     fs.rmSync(tmp, { force: true });
@@ -343,7 +344,7 @@ export function foundTask(pack: OpenedPack, o: FoundOptions): FoundTask {
       for (const { f, file } of missing) {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         const tmp = coming(file, id);
-        fs.writeFileSync(tmp, pack.read(f));
+        writeInto(tmp, pack.read(f));
         if (fs.existsSync(file)) fs.rmSync(tmp, { force: true });
         else renameRetrying(tmp, file);
         at("image");
@@ -362,7 +363,7 @@ export function foundTask(pack: OpenedPack, o: FoundOptions): FoundTask {
         for (const n of notes) {
           const file = path.join(inside, "notes", ...n.name.split("/"));
           fs.mkdirSync(path.dirname(file), { recursive: true });
-          fs.writeFileSync(file, n.text);
+          writeInto(file, n.text);
         }
         at("written");
         tree.commit(`${m.tasks ? "Tasks" : "Task"} ${handedName(m)} handed over: ${pack.records.length} records`);

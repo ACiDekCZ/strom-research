@@ -19,6 +19,8 @@ import { gitRefusedWhere, gitRefusedWords, gitUnwritable, refusedCode, writeRefu
 import { gitAtWork } from "./gitprocs.ts";
 import { sleepSync } from "./lock.ts";
 import { ofFolder } from "./remembered.ts";
+import { appendInto } from "./inside.ts";
+import { sayable } from "./nul.ts";
 
 export interface GitResult {
   status: number;
@@ -28,9 +30,16 @@ export interface GitResult {
   signal?: NodeJS.Signals;
 }
 
+/**
+ * The history is read as it was written, never as a research's .git says it is to be read instead: another object in an
+ * object's place (refs/replace, git replace), other parents of a commit (info/grafts) — either would show a seal above
+ * what it does not cover (found 2027-01-02: a full check content with a made-up operation).
+ */
 const GIT_ENV = {
   GIT_TERMINAL_PROMPT: "0",
   GIT_OPTIONAL_LOCKS: "0",
+  GIT_NO_REPLACE_OBJECTS: "1",
+  GIT_GRAFT_FILE: "/dev/null",
   LC_ALL: "C",
 };
 
@@ -49,6 +58,8 @@ export const GIT_SAFE: ReadonlyArray<readonly [string, string]> = [
   ["commit.gpgSign", "false"],
   ["tag.gpgSign", "false"],
   ["log.showSignature", "false"],
+  // GIT_GRAFT_FILE names a file (an empty one): git's word about grafts is not for this
+  ["advice.graftFileDeprecated", "false"],
 ];
 
 /** The environment strom runs git with: its own (GIT_ENV) and GIT_SAFE after whatever the environment set on git's command line. */
@@ -416,7 +427,36 @@ export function runGitLater(cwd: string, args: string[], timeoutMs = 60_000): Pr
 /** A git that failed: interrupted, refused writing into the research (git.unwritable), or its own words. */
 function gitFailed(cwd: string, args: string[], r: GitResult, what = `git ${args[0]}`, kept?: LockKept): StromError {
   const said = r.stderr.trim() || r.stdout.trim();
-  return gitInterrupted(args, r) ?? (gitRefusedWords(said) ? gitUnwritable(gitRefusedWhere(cwd, said), said) : indexLocked(said) ? indexLockedError(what, said, kept) : new StromError(`${what} failed: ${said}`));
+  return gitInterrupted(args, r) ?? (gitRefusedWords(said) ? gitUnwritable(gitRefusedWhere(cwd, said), said) : indexLocked(said) ? indexLockedError(what, said, kept) : (damageSaid(cwd, said) ?? new StromError(`${what} failed: ${said}`)));
+}
+
+/** git's words of an object of the history it cannot read (never of a commit asked for that was never there: "bad object <hash>"). */
+const DAMAGE_WORDS = /corrupt loose object|\bis corrupt\b|object file \S+ is empty|bad (?:tree )?object HEAD\b|error: invalid object \d+|unable to unpack [0-9a-f]{40}|unable to read (?:tree|sha1 file|[0-9a-f]{40})/u;
+
+/** A git that failed over its own history, said as that with the person's way; undefined: it failed of something else. */
+function damageSaid(cwd: string, said: string): StromError | undefined {
+  if (!DAMAGE_WORDS.test(said)) return undefined;
+  const object = /\b([0-9a-f]{40}|[0-9a-f]{64})\b/u.exec(said)?.[1] ?? /objects\/([0-9a-f]{2}\/[0-9a-f]{38,62})\b/u.exec(said)?.[1]?.replace("/", "");
+  if (damaged(cwd)) return damagedError(undefined, [said]);
+  return object ? damagedError(object, [said]) : undefined;
+}
+
+/**
+ * The research's git history cannot be read. Its last state as a whole (damaged): strom repair has nothing to put back;
+ * the person, having looked the records over, accepts the research as it is (strom seal accept), in their terminal.
+ * One `object` of it alone: accepting would change nothing — that one file is put back (never the whole .git from a
+ * backup: what was written since would be gone from the history).
+ */
+export function damagedError(object?: string, details?: string[]): StromError {
+  const file = object && `.git/objects/${object.slice(0, 2)}/${object.slice(2)}`;
+  return new StromError("the history (git) of the research is damaged — nothing written", {
+    hint: file
+      ? `one file of it is missing or damaged: ${file}\nthe user puts that one file back from a backup of the computer (never the whole .git), then run the command again`
+      : "strom verify   (details)\nonce the user looked the records over, the user runs in their terminal: strom seal accept   (an agent never runs it)",
+    code: "tree.git-damaged",
+    ...(file ? { hintCode: "tree.git-damaged.object", params: { file } } : {}),
+    ...(details ? { details } : {}),
+  });
 }
 
 /** git refused because its index is locked ("Unable to create '…/index.lock': File exists"). */
@@ -539,17 +579,24 @@ export function isRepo(dir: string): boolean {
   return r.status === 0 && r.stdout.trim() === "true";
 }
 
+/** Whether git at work in this folder takes the folder's own history — never one of a folder above it (its .git gone for a while, or empty). */
+export function hasOwnRepo(dir: string): boolean {
+  if (!fs.existsSync(path.join(dir, ".git"))) return false;
+  const r = runGit(dir, ["rev-parse", "--show-prefix"]);
+  return r.status === 0 && r.stdout.trim() === "";
+}
+
 export function initRepo(dir: string): void {
   git(dir, ["init", "-q"]);
   // Stable behaviour on every platform and with non-ASCII file names — written at once, not a git each.
   const settings = ["[core]", "\tautocrlf = false", "\tquotepath = off", "[commit]", "\tgpgsign = false", ...identityLines(dir)];
-  fs.appendFileSync(path.join(dir, ".git", "config"), `${settings.join("\n")}\n`);
+  appendInto(path.join(dir, ".git", "config"), `${settings.join("\n")}\n`);
 }
 
 /** Non-technical users have no git identity; set a local one if needed. */
 export function ensureIdentity(dir: string): void {
   const lines = identityLines(dir);
-  if (lines.length) fs.appendFileSync(path.join(dir, ".git", "config"), `${lines.join("\n")}\n`);
+  if (lines.length) appendInto(path.join(dir, ".git", "config"), `${lines.join("\n")}\n`);
 }
 
 /** The identity git lacks here (none set globally or in the repository), as lines of its config. */
@@ -634,16 +681,14 @@ const COMMIT_MAX = 1024 * 1024;
 /**
  * A commit's object read from git's own files, no process started: its bytes whole ("commit <size>\0…"). Only where it is
  * sure to be what git itself would say: a folder of its own (no worktree), the object loose (what strom committed is,
- * until the history is packed), its bytes of the hash they are named by, no other object put in its place (refs/replace:
- * git's status and show would follow it, so the commit checked would not be the one compared with). Undefined: git is asked.
+ * until the history is packed), its bytes of the hash they are named by (an object put in its place by refs/replace is
+ * no matter: GIT_ENV, git itself is asked without them). Undefined: git is asked.
  */
 function looseCommit(dir: string, hash: string): Buffer | undefined {
   try {
     if (!COMMIT_HASH.test(hash)) return undefined;
     const gitDir = path.join(dir, ".git");
-    if (!fs.lstatSync(gitDir).isDirectory() || fs.existsSync(path.join(gitDir, "commondir")) || fs.existsSync(path.join(gitDir, "refs", "replace"))) return undefined;
-    const packed = path.join(gitDir, "packed-refs");
-    if (fs.existsSync(packed) && fs.readFileSync(packed, "latin1").includes("refs/replace/")) return undefined;
+    if (!fs.lstatSync(gitDir).isDirectory() || fs.existsSync(path.join(gitDir, "commondir"))) return undefined;
     const file = path.join(gitDir, "objects", hash.slice(0, 2), hash.slice(2));
     if (onlineOnly(file)) return undefined;
     const raw = zlib.inflateSync(fs.readFileSync(file), { maxOutputLength: COMMIT_MAX });
@@ -661,14 +706,18 @@ function looseCommit(dir: string, hash: string): Buffer | undefined {
 function headFromFiles(dir: string): HeadInfo | undefined {
   const hash = headInFiles(dir);
   const raw = hash ? looseCommit(dir, hash) : undefined;
-  if (!hash || !raw) return undefined;
-  const start = raw.indexOf(0) + 1;
-  const end = raw.indexOf("\n\n", start);
-  if (!start || end < 0) return undefined;
-  const headers = raw.toString("latin1", start, end);
+  const start = raw ? raw.indexOf(0) + 1 : 0;
+  return hash && raw && start ? commitOf(hash, raw.subarray(start)) : undefined;
+}
+
+/** A commit by its object's bytes; undefined: none strom reads (a message in another encoding). */
+function commitOf(hash: string, bytes: Buffer): HeadInfo | undefined {
+  const end = bytes.indexOf("\n\n");
+  if (end < 0) return undefined;
+  const headers = bytes.toString("latin1", 0, end);
   const tree = /^tree ([0-9a-f]+)\n/.exec(headers)?.[1];
   if (!tree || /^encoding /m.test(headers)) return undefined;
-  return { hash, tree, message: raw.toString("utf8", end + 2) };
+  return { hash, tree, message: bytes.toString("utf8", end + 2) };
 }
 
 /** Whether the history has this commit (a hash, whole or its beginning). */
@@ -837,7 +886,7 @@ function commitTree(dir: string, tree: string, parent: string | undefined, messa
  * What git add says of a file another process changed between git's look at it and git's reading of it: gone (renamed,
  * removed), or shorter than it was. Nothing is staged then.
  */
-const CHANGED_MEANWHILE = /short read while indexing|(?:unable to stat '.*'|open\(".*"\)): No such file or directory/u;
+const CHANGED_MEANWHILE = /short read while indexing|(?:unable to stat '.*'|open\(".*"\)|could not open '.*' for reading): No such file or directory/u;
 /** How many times git add looks at the paths before a file changing under it counts (a report is written in a moment). */
 const ADD_TRIES = 10;
 
@@ -850,12 +899,33 @@ function addAll(dir: string, paths: string[]): void {
   for (let n = 1; ; n++) {
     try {
       git(dir, ["add", "-A", "--", ...paths]);
+      stageWhole(dir, paths);
       return;
     } catch (e) {
       if (n >= ADD_TRIES || !(e instanceof StromError) || !CHANGED_MEANWHILE.test(e.message)) throw e;
       sleepSync(n * 5);
     }
   }
+}
+
+/**
+ * The files replaced while git add read them, staged whole. git add takes as many bytes of a file as it had when git
+ * looked at it: one replaced by a longer text before git opened it is staged cut off, and git says nothing. Such a file
+ * is no more the one the index has the stamp of (git diff-files); git hash-object measures the file it has open, and a
+ * file put in its place by a rename is whole whenever it is opened — so once is enough, however often it is written.
+ */
+export function stageWhole(dir: string, paths: string[]): void {
+  const fields = git(dir, ["diff-files", "-z", "--raw", "--no-renames", "--", ...paths]).split("\0");
+  const files: { mode: string; file: string }[] = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [, mode, , , status] = fields[i]!.split(" ");
+    const file = fields[i + 1]!;
+    // a name git reads no list of (a line end, a quote first) stays as git add has it
+    if (status === "M" && mode!.startsWith("100") && !/[\r\n]|^"/u.test(file)) files.push({ mode: mode!, file });
+  }
+  if (!files.length) return;
+  const hashes = git(dir, ["hash-object", "-w", "--stdin-paths"], files.map((f) => `${f.file}\n`).join("")).trim().split("\n");
+  git(dir, ["update-index", "-z", "--index-info"], files.map((f, i) => `${f.mode} ${hashes[i]}\t${f.file}\0`).join(""));
 }
 
 /**
@@ -882,7 +952,9 @@ export function commitAll(
   const tree = git(dir, ["write-tree"]).trim();
   const parent = headInfo(dir);
   if (parent && parent.tree === tree && !always) return undefined;
-  const full = seal ? `${message}\n\n${seal(tree)}\n` : `${message}\n`;
+  // git takes no NUL in a message: a value that holds one (a place of a file sent) is said with its picture, kept as it is in the data
+  const said = sayable(message);
+  const full = seal ? `${said}\n\n${seal(tree)}\n` : `${said}\n`;
   const r = commitTree(dir, tree, parent?.hash, full);
   if (r.status !== 0) throw gitFailed(dir, ["commit-tree"], r, "git commit");
   const hash = r.stdout.trim();
@@ -948,14 +1020,68 @@ export function blobsAt(dir: string, rev: string, folders: string[]): ReadonlyMa
   return out;
 }
 
+/** The first object of these files of a commit that is missing or not what its name says (its bytes are others); undefined: all as they were. */
+export function alteredAt(dir: string, rev: string, files: string[]): string | undefined {
+  const blobs = blobsAt(dir, rev, files);
+  if (!blobs) return undefined;
+  const texts = showFiles(dir, rev, [...blobs.keys()]);
+  for (const [file, blob] of blobs) {
+    const text = texts.get(file);
+    if (blob.length === 40 && (text === undefined || blobName(Buffer.from(text, "utf8")) !== blob)) return blob;
+  }
+  return undefined;
+}
+
+/**
+ * Every path a commit has in these folders, with its object — for what must know for sure that a file was not there:
+ * undefined where git cannot say all of it (no git, another repository above, the commit or a folder's tree missing).
+ */
+export function listedAt(dir: string, commit: string, folders: string[]): ReadonlyMap<string, string> | undefined {
+  if (!COMMIT_HASH.test(commit)) return undefined;
+  const r = runGit(dir, ["ls-tree", "-r", "-z", commit, "--", ...folders]);
+  if (r.status !== 0) return undefined;
+  const out = new Map<string, string>();
+  for (const line of r.stdout.split("\0")) {
+    if (!line) continue;
+    const m = /^\d{6} [a-z]+ ([0-9a-f]+)\t(.+)$/su.exec(line);
+    if (!m) return undefined;
+    out.set(m[2]!, m[1]!);
+  }
+  return out;
+}
+
+/** The name git gives a content, in a repository of SHA-1 or of SHA-256: by the length of a name of it. */
+export const objectName = (bytes: Buffer, like: string): string =>
+  crypto.createHash(like.length === 64 ? "sha256" : "sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+
+/** The texts of these objects; none for one git did not give, or gave otherwise than its name says (missing, damaged). */
+export function textsOf(dir: string, objects: readonly string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  let rest = [...new Set(objects)];
+  // (git ends at a damaged one, those after it not answered: asked again without it — so many times, then they are not given)
+  for (let round = 0; rest.length && round < 50; round++) {
+    const got = catBatch(dir, rest);
+    got.forEach((text, i) => {
+      if (text !== undefined && objectName(Buffer.from(text), rest[i]!) === rest[i]) out.set(rest[i]!, text);
+    });
+    rest = rest.slice(Math.max(1, got.length));
+  }
+  return out;
+}
+
 /** One file at each of these revisions (none where it is not), in one git process. */
 export function showAtRevs(dir: string, file: string, revs: string[]): (string | undefined)[] {
   return catBatch(dir, revs.map((rev) => `${rev}:${file.replace(/\\/g, "/")}`));
 }
 
-/** The objects named ("<rev>:<path>"), in their order; none where git has none. */
+/** The objects named ("<rev>:<path>"), in their order; none where git has none. Fewer than asked for: git ended on the way (a damaged object). */
 function catBatch(dir: string, specs: string[]): (string | undefined)[] {
-  const out: (string | undefined)[] = [];
+  return catObjects(dir, specs).map((o) => o?.bytes.toString("utf8"));
+}
+
+/** catBatch with each object's type, its bytes as they are. */
+function catObjects(dir: string, specs: string[]): ({ type: string; bytes: Buffer } | undefined)[] {
+  const out: ({ type: string; bytes: Buffer } | undefined)[] = [];
   if (specs.length === 0) return out;
   const args = ["cat-file", "--batch"];
   refuseUnsafeGit(dir);
@@ -975,14 +1101,16 @@ function catBatch(dir: string, specs: string[]): (string | undefined)[] {
   let pos = 0;
   for (let i = 0; i < specs.length; i++) {
     const nl = buf.indexOf(10, pos);
+    if (nl < 0) break;
     const header = buf.subarray(pos, nl).toString("utf8");
     pos = nl + 1;
     if (header.endsWith(" missing") || header.endsWith(" ambiguous")) {
       out.push(undefined);
       continue;
     }
-    const size = Number(header.split(" ")[2]);
-    out.push(buf.subarray(pos, pos + size).toString("utf8"));
+    const [, type = "", bytes] = header.split(" ");
+    const size = Number(bytes);
+    out.push({ type, bytes: buf.subarray(pos, pos + size) });
     pos += size + 1; // content is followed by a newline
   }
   return out;
@@ -1035,6 +1163,17 @@ export function unstage(dir: string, paths: string[]): string | undefined {
     }
   }
   return said;
+}
+
+/** Whether anything is staged against the last commit. */
+export function hasStaged(dir: string): boolean {
+  return hasHead(dir) && runGit(dir, ["diff", "--cached", "--quiet"]).status !== 0;
+}
+
+/** The files that differ between two commits. */
+export function changedBetween(dir: string, from: string, to: string, pathspec: string[]): string[] {
+  const r = runGit(dir, ["diff", "--name-only", "-z", "--no-renames", from, to, "--", ...pathspec]);
+  return r.status === 0 ? r.stdout.split("\0").filter(Boolean) : [];
 }
 
 /** The lock git keeps on its index while it writes it ('.git/index.lock'). */
@@ -1116,6 +1255,83 @@ export function findCommit(dir: string, ok: (tree: string, message: string) => b
     if (hash && tree && message !== undefined && ok(tree, message)) return hash;
   }
   return undefined;
+}
+
+/** The commits of this subject, newest first, each read from its own object (provenObjects); none where git cannot go through the history. */
+export function commitsNamed(dir: string, subject: string): HeadInfo[] {
+  const r = runGit(dir, ["log", "--format=%H", "--fixed-strings", `--grep=${subject}`]);
+  const hashes = r.status === 0 ? r.stdout.split("\n").filter(Boolean) : [];
+  const read = provenObjects(dir, hashes, "commit");
+  return hashes.flatMap((h) => {
+    const bytes = read.get(h);
+    const commit = bytes && commitOf(h, bytes);
+    return commit?.message.split("\n")[0] === subject ? [commit] : [];
+  });
+}
+
+/**
+ * These objects, each of this type and with the very bytes its name is the hash of — what a seal over a tree's hash
+ * proves reaches only so far (a file of .git/objects can be written by hand). One not so, or not there, is left out.
+ */
+function provenObjects(dir: string, names: string[], type: "commit" | "tree" | "blob"): Map<string, Buffer> {
+  const out = new Map<string, Buffer>();
+  catObjects(dir, names).forEach((o, i) => {
+    const name = names[i]!;
+    if (o?.type !== type) return;
+    const hash = crypto.createHash(name.length === 64 ? "sha256" : "sha1").update(`${type} ${o.bytes.length}\0`).update(o.bytes).digest("hex");
+    if (hash === name) out.set(name, o.bytes);
+  });
+  return out;
+}
+
+/** The folders and plain files of a tree's object (a link or a repository inside is neither); undefined: no tree's bytes. */
+function treeEntries(bytes: Buffer, hashBytes: number): { name: string; hash: string; dir: boolean }[] | undefined {
+  const out: { name: string; hash: string; dir: boolean }[] = [];
+  for (let at = 0; at < bytes.length; ) {
+    const space = bytes.indexOf(0x20, at);
+    const nul = bytes.indexOf(0, space);
+    if (space < 0 || nul < 0 || nul + 1 + hashBytes > bytes.length) return undefined;
+    const mode = bytes.toString("latin1", at, space);
+    at = nul + 1 + hashBytes;
+    if (mode === "40000" || mode.startsWith("100")) out.push({ name: bytes.toString("utf8", space + 1, nul), hash: bytes.toString("hex", nul + 1, at), dir: mode === "40000" });
+  }
+  return out;
+}
+
+/**
+ * The files a tree (by its hash) has under a folder, path → text, every object on the way there proven by its name
+ * (provenObjects); undefined where one is missing or not what its name says.
+ */
+export function provenFiles(dir: string, tree: string, folder: string): Map<string, string> | undefined {
+  const files = new Map<string, string>();
+  const steps = folder.split("/");
+  let level: { rel: string; hash: string }[] = [{ rel: "", hash: tree }];
+  const blobs: { rel: string; hash: string }[] = [];
+  for (let depth = 0; level.length; depth++) {
+    const read = provenObjects(dir, level.map((x) => x.hash), "tree");
+    const next: typeof level = [];
+    for (const { rel, hash } of level) {
+      const bytes = read.get(hash);
+      if (!bytes) return undefined;
+      // on the way to the folder only its own step is looked at (what else the tree holds is no matter here)
+      const step = steps[depth];
+      const entries = treeEntries(bytes, hash.length / 2);
+      if (!entries) return undefined;
+      for (const e of entries) {
+        if (step !== undefined && e.name !== step) continue;
+        if (e.dir) next.push({ rel: `${rel}${e.name}/`, hash: e.hash });
+        else if (step === undefined) blobs.push({ rel: `${rel}${e.name}`, hash: e.hash });
+      }
+    }
+    level = next;
+  }
+  const read = provenObjects(dir, blobs.map((b) => b.hash), "blob");
+  for (const { rel, hash } of blobs) {
+    const bytes = read.get(hash);
+    if (!bytes) return undefined;
+    files.set(rel, bytes.toString("utf8"));
+  }
+  return files;
 }
 
 export function log(dir: string, limit: number, pathspec: string[] = []): Commit[] {

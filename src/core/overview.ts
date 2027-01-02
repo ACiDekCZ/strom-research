@@ -11,6 +11,7 @@ import type { Tree } from "./tree.ts";
 import { imagesIndex } from "./mediaindex.ts";
 import { costPartial, sessionCost } from "./session.ts";
 import { isHanded } from "./handover.ts";
+import { greatestOf } from "./longlists.ts";
 
 /** A person in a line: who, and when they lived. */
 export interface Who {
@@ -87,7 +88,7 @@ export function treeStats(tree: Tree, from?: string): Stats {
   if (root) {
     stats.from = who(root);
     const gens = ancestorGenerations(tree, root.id);
-    const deepest = Math.max(...gens.values());
+    const deepest = greatestOf(gens.values());
     for (let g = 2; g <= deepest; g++) {
       const here = [...gens].filter(([, n]) => n === g).map(([id]) => tree.get<Person>(id)!);
       stats.generations.push({ generation: g, expected: 2 ** (g - 1), known: here.length, proven: here.filter(birthProven).length });
@@ -163,7 +164,7 @@ export function pedigree(tree: Tree, id: string, generations: number): PedigreeN
 
 /** How many generations of ancestors are known from a person (the person: 1). */
 export function knownGenerations(tree: Tree, id: string): number {
-  return Math.max(...ancestorGenerations(tree, id).values());
+  return greatestOf(ancestorGenerations(tree, id).values());
 }
 
 // ── one person ─────────────────────────────────────────────────────────────

@@ -14,13 +14,15 @@ import type { Tree } from "./tree.ts";
 import { clipText, inputPath, mediaById, sharperPart } from "./media.ts";
 import { kinship } from "./kin.ts";
 import { mediaRecords } from "./mediaindex.ts";
-import { convertedDir, readableFile } from "./readable.ts";
+import { converts, cuttableFile, kindOfPicture, NOT_NOW } from "./readable.ts";
+import { StromError } from "./errors.ts";
 import { Settings } from "./config.ts";
 import { scanPages } from "./imagepages.ts";
 import { crop, resize, toGrey, upright, type RawImage } from "../image/image.ts";
-import { decodeImage, encodeImage, exifOrientation, formatOf, imageSize } from "../image/index.ts";
+import { decodeImage, encodeImage, exifOrientation, exifOrientationOf, formatOf, imageSize } from "../image/index.ts";
 import { idOrder } from "./idorder.ts";
 import { writeJson } from "./json.ts";
+import { writeInto } from "./inside.ts";
 
 /** How an excerpt is made: its longest side, its pixels at most, JPEG quality, grey or in colour. */
 export interface ExcerptLevel {
@@ -93,6 +95,27 @@ export function turned(e: Excerpt): Excerpt {
 /** Not made yet, and there was no time for it now (an export with a time budget): the next export makes it. */
 export const LATER = Symbol("later");
 
+/** Why a picture that is here gives no excerpt: nothing on this computer converts its kind, it is damaged, or its conversion takes too long. */
+export type UnreadableWhy = "kind" | "damaged" | "slow";
+
+/** A picture on this computer no excerpt can be cut out of (K086): its excerpt alone is left out, never the whole file. */
+export class Unreadable {
+  readonly media: string;
+  readonly why: UnreadableWhy;
+  constructor(media: string, why: UnreadableWhy) {
+    this.media = media;
+    this.why = why;
+  }
+}
+
+/** Nothing on this computer reads or converts it: another computer, or a converter installed here, may. */
+const NO_WAY = new Set(["read.type", "read.heic", "read.pdf-render"]);
+
+const unreadable = (media: string, e: unknown): Unreadable => new Unreadable(media, e instanceof StromError && NO_WAY.has(e.code ?? "") ? "kind" : "damaged");
+
+/** What making an excerpt gives: it, no time for it now, a picture no excerpt can be cut out of, or no picture here (undefined). */
+type Rendered = Excerpt | typeof LATER | Unreadable | undefined;
+
 /** Where a clip's excerpt is cut from at a level: the sharpest image of that place, its region there, its file and the excerpt's place in the cache. */
 function clipPlace(tree: Tree, shared: string, clip: Clip, all: Media[], level: ExcerptLevel): { m: Media; src: Media; region: Region; file: string; cache: string } | undefined {
   const m = mediaById(all, clip.media);
@@ -114,7 +137,7 @@ function keep(cache: string, jpeg: Uint8Array): void {
   fs.mkdirSync(path.dirname(cache), { recursive: true });
   // a JPEG too by its name: one left by a strom that ended under it goes as old excerpts go (strom tidy)
   const part = `${cache}.${process.pid}-${threadId}.part.jpg`;
-  fs.writeFileSync(part, jpeg);
+  writeInto(part, jpeg);
   try {
     fs.renameSync(part, cache);
   } catch {
@@ -148,15 +171,19 @@ function kept(cache: string): { jpeg: Uint8Array; width: number; height: number 
   return size ? { jpeg, ...size } : undefined;
 }
 
-/** One clip cut out of its scan at a level (cached in .strom/excerpts); undefined when its image is not on this computer. */
+/**
+ * One clip cut out of its scan at a level (cached in .strom/excerpts); undefined when its image is not on this computer.
+ * An image that is no JPEG or PNG (by its content) is cut out of the JPEG made of it, turned upright as it is shown —
+ * the clip was marked so. `msLeft`: the time there is for it (none left: only the one made already).
+ */
 export function renderClip(
   tree: Tree,
   shared: string,
   clip: Clip,
   all: Media[] = tree.list<Media>("media"),
   level: ExcerptLevel = LEVELS[1]!,
-  cachedOnly = false,
-): Excerpt | typeof LATER | undefined {
+  msLeft?: number,
+): Rendered {
   const at = clipPlace(tree, shared, clip, all, level);
   if (!at || !fs.existsSync(at.file)) return undefined;
   const { m, src, region, file, cache } = at;
@@ -165,46 +192,48 @@ export function renderClip(
   const orient = o && o !== 1 ? { orient: o } : {};
   const have = kept(cache);
   if (have) return { media: m.id, from: src.id, ...have, url, clip: clipMark(clip), ...orient };
-  if (cachedOnly) return LATER;
-  const bytes = fs.readFileSync(file);
-  // a JPEG: only its part under the clip decoded (the same pixels, a fraction of the time: K071); else the whole cropped
-  const size = formatOf(bytes) === "jpeg" ? imageSize(bytes) : undefined;
-  const img = size ? undefined : decodeImage(bytes);
-  const { width, height } = size ?? img!;
-  const px = { x: Math.round(region.x * width), y: Math.round(region.y * height), w: Math.round(region.w * width), h: Math.round(region.h * height) };
-  const part = { x: px.x, y: px.y, w: Math.max(1, Math.min(px.w, width - px.x)), h: Math.max(1, Math.min(px.h, height - px.y)) };
-  const out = finish(img ? crop(img, part.x, part.y, part.w, part.h) : decodeImage(bytes, { region: part }), level);
+  if (msLeft !== undefined && msLeft <= 0) return LATER;
+  let out: ReturnType<typeof finish>;
+  try {
+    const cut = cutOut(tree, file, region, msLeft);
+    if (cut === LATER) return LATER;
+    out = finish(cut, level);
+  } catch (e) {
+    return unreadable(src.id, e);
+  }
   keep(cache, out.jpeg);
   return { media: m.id, from: src.id, ...out, url, clip: clipMark(clip), ...orient };
 }
 
+/** A region (fractions) cut out of a picture; one converted first, where it is no JPEG or PNG. Throws when it cannot be read. */
+function cutOut(tree: Tree, file: string, region: Region, ms?: number): RawImage | typeof LATER {
+  const from = cuttableFile(tree.root, file, { env: tree.env, ms });
+  if (from === NOT_NOW) return LATER;
+  const bytes = fs.readFileSync(from.file);
+  // a JPEG: only its part under the clip decoded (the same pixels, a fraction of the time: K071); else the whole cropped
+  const size = from.asIs && formatOf(bytes) === "jpeg" ? imageSize(bytes) : undefined;
+  const img = size ? undefined : from.asIs ? decodeImage(bytes) : upright(decodeImage(bytes), exifOrientationOf(bytes));
+  const { width, height } = size ?? img!;
+  const x = Math.round(region.x * width);
+  const y = Math.round(region.y * height);
+  const part = { x, y, w: Math.max(1, Math.min(Math.round(region.w * width), width - x)), h: Math.max(1, Math.min(Math.round(region.h * height), height - y)) };
+  return img ? crop(img, part.x, part.y, part.w, part.h) : decodeImage(bytes, { region: part });
+}
+
+/** A picture strom cuts or converts, by its content; a PDF is a document of pages, none of them its picture. */
+const PICTURES = new Set(["jpeg", "png", "heic", "webp", "tiff", "gif", "bmp"]);
+
 /**
- * The image of a document the user gave (an input), when it is one: JPEG or PNG on this computer, or a HEIC photo
- * this computer converts (the JPEG made of it; the original stays as it is).
+ * A document the user gave (an input) that is a picture on this computer — by its content; one that is nothing strom
+ * knows, by what it was given as (a damaged photo is a photo). Nothing is converted to say it.
  */
-function inputImage(tree: Tree, id: string | undefined, convert = true): { input: Input; file: string } | undefined {
+function inputHere(tree: Tree, id: string | undefined): { input: Input; file: string } | undefined {
   const input = id ? tree.get<Input>(id) : undefined;
   const file = input ? inputPath(tree, input) : undefined;
   if (!input || !file || !fs.existsSync(file)) return undefined;
-  if (/^image\/(jpeg|png)$/.test(input.mime ?? "") || /\.(jpe?g|png)$/i.test(file)) return { input, file };
-  if (!/^image\/hei[cf]$/.test(input.mime ?? "") && !/\.hei[cf]$/i.test(file)) return undefined;
-  if (!convert) {
-    // the JPEG made of it when there is one, else the photo itself (its excerpt's cache is told by its hash all the same)
-    const made = path.join(convertedDir(tree.root, file), "1.jpg");
-    return { input, file: fs.existsSync(made) ? made : file };
-  }
-  try {
-    return { input, file: readableFile(tree.root, file, { env: tree.env }).file };
-  } catch {
-    return undefined;
-  }
-}
-
-/** Whether a document the user gave is a picture on this computer (nothing converted to say it). */
-function inputHere(tree: Tree, id: string | undefined): boolean {
-  const input = id ? tree.get<Input>(id) : undefined;
-  const file = input ? inputPath(tree, input) : undefined;
-  return !!file && fs.existsSync(file) && (/^image\/(jpeg|png|hei[cf])$/.test(input!.mime ?? "") || /\.(jpe?g|png|hei[cf])$/i.test(file));
+  const kind = kindOfPicture(file);
+  const picture = kind === "unknown" ? /^image\/(jpeg|png|hei[cf]|webp|tiff|gif|bmp)$/.test(input.mime ?? "") || /\.(jpe?g|png|hei[cf]|webp|tiff?|gif|bmp)$/i.test(file) : PICTURES.has(kind);
+  return picture ? { input, file } : undefined;
 }
 
 /** Where the excerpt of a document the user gave is kept at a level. */
@@ -214,18 +243,26 @@ function inputCache(tree: Tree, found: { input: Input; file: string }, level: Ex
 }
 
 /** A document the user gave as a scan (the source's input): the whole image is its excerpt (cached in .strom/excerpts). */
-export function renderInput(tree: Tree, id: string, level: ExcerptLevel = LEVELS[1]!, cachedOnly = false): Excerpt | typeof LATER | undefined {
-  const found = inputImage(tree, id);
+export function renderInput(tree: Tree, id: string, level: ExcerptLevel = LEVELS[1]!, msLeft?: number): Rendered {
+  const found = inputHere(tree, id);
   if (!found) return undefined;
-  const cache = inputCache(tree, found, level);
-  const o = exifOrientation(found.file);
-  const orient = o && o !== 1 ? { orient: o } : {};
-  const have = kept(cache);
-  if (have) return { media: found.input.id, from: found.input.id, ...have, clip: INPUT_MARK, ...orient };
-  if (cachedOnly) return LATER;
-  const out = finish(decodeImage(fs.readFileSync(found.file)), level);
-  keep(cache, out.jpeg);
-  return { media: found.input.id, from: found.input.id, ...out, clip: INPUT_MARK, ...orient };
+  const none = msLeft !== undefined && msLeft <= 0;
+  try {
+    // (the orientation is that of the JPEG made of it: a HEIC photo stays as it lies)
+    const from = cuttableFile(tree.root, found.file, { env: tree.env, ms: msLeft, make: !none });
+    if (from === NOT_NOW) return LATER;
+    const cache = inputCache(tree, found, level);
+    const o = exifOrientation(from.file);
+    const orient = o && o !== 1 ? { orient: o } : {};
+    const have = kept(cache);
+    if (have) return { media: found.input.id, from: found.input.id, ...have, clip: INPUT_MARK, ...orient };
+    if (none) return LATER;
+    const out = finish(decodeImage(fs.readFileSync(from.file)), level);
+    keep(cache, out.jpeg);
+    return { media: found.input.id, from: found.input.id, ...out, clip: INPUT_MARK, ...orient };
+  } catch (e) {
+    return unreadable(found.input.id, e);
+  }
 }
 
 /** The same excerpt at a lower level, made from the excerpt itself (quick: no scan is opened again). */
@@ -239,6 +276,14 @@ function lower(tree: Tree, e: Excerpt, level: ExcerptLevel, cachedOnly = false):
   const out = finish(decodeImage(e.jpeg), level);
   keep(cache, out.jpeg);
   return { ...e, ...out };
+}
+
+/** A picture an export left out as it cannot be read: which one (M…, or the input I…), of which source, and why. */
+export interface UnreadableImage {
+  source: string;
+  title: string;
+  media: string;
+  why: UnreadableWhy;
 }
 
 /** What an export with images took in, and what it left out. */
@@ -258,6 +303,8 @@ export interface ExcerptReport {
   uncitedLeft: string[];
   /** Clips whose image is not on this computer. */
   missing: string[];
+  /** Excerpts left out as their picture, though here, cannot be read: which one, of which source, and why. */
+  unreadable: UnreadableImage[];
   /** Sources on images with no clip: nobody said where the entry is. */
   unclipped: string[];
   /** Sources whose excerpts there was no time to make now (an export with a time budget): the next one makes them. */
@@ -270,7 +317,7 @@ export type ExcerptLeft = "scope" | "limit" | "later" | "missing";
 /**
  * A source whose excerpts the export leaves out, though the research has them (1 _STROM_IMG_OMITTED for the Strom app):
  * why, and the marks of the excerpts not in it (2 _STROM_CLIP) — all of them, or, a source that has some, those whose
- * image is not on this computer ("missing", the one reason a source is ever left out in part).
+ * image is not on this computer or cannot be read ("missing", the one reason a source is ever left out in part).
  */
 export interface ExcerptOmitted {
   why: ExcerptLeft;
@@ -354,6 +401,87 @@ function keepLevel(tree: Tree, k: LevelKept): void {
   }
 }
 
+/** What the last file of the settings left out as unreadable (.strom/excerpts-unreadable.json): strom doctor says it. */
+const unreadableFile = (tree: Tree) => path.join(tree.root, ".strom", "excerpts-unreadable.json");
+
+function keepUnreadable(tree: Tree, list: UnreadableImage[]): void {
+  try {
+    if (list.length) writeJson(unreadableFile(tree), list.map(({ source, media, why }) => ({ source, media, why })));
+    else fs.rmSync(unreadableFile(tree), { force: true });
+  } catch {
+    // nowhere to write it: said by the export itself
+  }
+}
+
+/**
+ * The pictures of the sources' excerpts, here on this computer, no excerpt can be cut out of (strom doctor): what the last
+ * export left out, still so, and those of a kind nothing here converts. Read only, no picture converted for it.
+ */
+export function unreadableImages(tree: Tree, shared: string | undefined): UnreadableImage[] {
+  let last: { source: string; media: string; why: UnreadableWhy }[] = [];
+  try {
+    const kept = JSON.parse(fs.readFileSync(unreadableFile(tree), "utf8")) as typeof last;
+    if (Array.isArray(kept)) last = kept.filter((x) => typeof x?.source === "string" && typeof x.media === "string" && (x.why === "kind" || x.why === "damaged" || x.why === "slow"));
+  } catch {
+    // no export left any out
+  }
+  const before = new Map(last.map((x) => [`${x.source} ${x.media}`, x.why]));
+  const all = tree.list<Media>("media");
+  const seen = new Map<string, UnreadableWhy | undefined>();
+  const look = (source: string, media: string, file: string): UnreadableWhy | undefined => {
+    if (!seen.has(media)) seen.set(media, whyUnreadable(tree, file, before.get(`${source} ${media}`)));
+    return seen.get(media);
+  };
+  const out: UnreadableImage[] = [];
+  for (const s of tree.list<Source>("source")) {
+    if (s.retracted) continue;
+    const files = new Map<string, string>();
+    if (s.clips?.length) {
+      for (const c of shared ? s.clips : []) {
+        const at = clipPlace(tree, shared!, c, all, LEVELS[1]!);
+        if (at && fs.existsSync(at.file)) files.set(at.src.id, at.file);
+      }
+    } else {
+      const given = inputHere(tree, s.input);
+      if (given) files.set(given.input.id, given.file);
+    }
+    for (const [media, file] of files) {
+      const why = look(s.id, media, file);
+      if (why) out.push({ source: s.id, title: s.title, media, why });
+    }
+  }
+  return out;
+}
+
+/** Why no excerpt can be cut out of a picture, as far as it is told without converting it; `before`: why the last export could not. */
+function whyUnreadable(tree: Tree, file: string, before: UnreadableWhy | undefined): UnreadableWhy | undefined {
+  const kind = kindOfPicture(file);
+  if (kind === "unknown") return "damaged";
+  const asIs = kind === "jpeg" || kind === "png";
+  if (asIs && !before) return undefined;
+  if (!asIs && !converts(kind, tree.env)) return cuttableHere(tree, file) ? undefined : "kind";
+  if (!before) return undefined;
+  const from = cuttableHere(tree, file);
+  // not converted since: as the last export found it (nothing here converted it then, something does now: the next one makes it)
+  if (!from) return before === "kind" ? undefined : before;
+  try {
+    decodeImage(fs.readFileSync(from));
+    return undefined;
+  } catch {
+    return "damaged";
+  }
+}
+
+/** The file an excerpt can be cut out of as it is here now: the picture itself, or the JPEG made of it already. */
+function cuttableHere(tree: Tree, file: string): string | undefined {
+  try {
+    const from = cuttableFile(tree.root, file, { env: tree.env, make: false });
+    return from === NOT_NOW ? undefined : from.file;
+  } catch {
+    return undefined;
+  }
+}
+
 /** A lower quality once reached is raised again only when the images of the higher one take less than this part of the limit. */
 const RAISE_UNDER = 0.8;
 
@@ -391,13 +519,13 @@ export function planExcerpts(
 ): { of: (s: Source) => Excerpt[]; left: (s: Source) => ExcerptLeft | undefined; omitted: (s: Source) => ExcerptOmitted | undefined; report: ExcerptReport } {
   const all = mediaRecords(tree);
   const near = sourceNearness(tree, opts.persons);
-  const report: ExcerptReport = { sources: 0, excerpts: 0, bytes: 0, asked: opts.quality, level: opts.quality, dropped: [], outOfScope: 0, uncited: 0, uncitedLeft: [], missing: [], unclipped: [], later: [] };
+  const report: ExcerptReport = { sources: 0, excerpts: 0, bytes: 0, asked: opts.quality, level: opts.quality, dropped: [], outOfScope: 0, uncited: 0, uncitedLeft: [], missing: [], unreadable: [], unclipped: [], later: [] };
   const why = new Map<string, ExcerptLeft>();
-  // the excerpts of a source in the export whose image is not on this computer
+  // the excerpts of a source in the export whose image is not on this computer, or cannot be read
   const gone = new Map<string, string[]>();
   const sources = tree.list<Source>("source").filter((s) => !s.retracted);
   // a document the user gave as a scan is its own excerpt
-  const given = (s: Source) => !s.clips?.length && !!inputImage(tree, s.input);
+  const given = (s: Source) => !s.clips?.length && !!inputHere(tree, s.input);
   for (const s of sources) if (!s.clips?.length && s.media?.length && !given(s) && near.has(s.id)) report.unclipped.push(s.id);
   const clipped = sources.filter((s) => s.clips?.length || given(s));
   const rank = (s: Source) => near.get(s.id)!;
@@ -414,21 +542,26 @@ export function planExcerpts(
   // at the quality asked for, from the scans
   let at = Math.max(0, LEVELS.findIndex((l) => l.name === opts.quality));
   const started = opts.since ?? Date.now();
-  const late = () => opts.budgetMs !== undefined && Date.now() - started > opts.budgetMs;
+  const msLeft = () => (opts.budgetMs === undefined ? undefined : opts.budgetMs - (Date.now() - started));
+  const late = () => (msLeft() ?? 0) < 0;
   const render = (s: Source) => {
     const out: Excerpt[] = [];
     let later = false;
     const lost: string[] = [];
-    const take = (e: Excerpt | typeof LATER | undefined, what: string, mark: string) => {
+    const take = (e: Rendered, what: string, mark: string) => {
       if (e === LATER) later = true;
+      else if (e instanceof Unreadable) {
+        report.unreadable.push({ source: s.id, title: s.title, media: e.media, why: e.why });
+        lost.push(mark);
+      }
       else if (e) out.push(e);
       else {
         report.missing.push(`${s.id} ${what}`);
         lost.push(mark);
       }
     };
-    if (!s.clips?.length) take(renderInput(tree, s.input!, LEVELS[at], late()), s.input!, INPUT_MARK);
-    for (const c of s.clips ?? []) take(renderClip(tree, shared, c, all, LEVELS[at], late()), c.media, clipMark(c));
+    if (!s.clips?.length) take(renderInput(tree, s.input!, LEVELS[at], msLeft()), s.input!, INPUT_MARK);
+    for (const c of s.clips ?? []) take(renderClip(tree, shared, c, all, LEVELS[at], msLeft()), c.media, clipMark(c));
     if (lost.length) gone.set(s.id, lost);
     // a source goes in whole or not yet: never half its excerpts
     if (later) {
@@ -489,6 +622,7 @@ export function planExcerpts(
       report.excerpts += x.excerpts.length;
     }
   report.bytes = size(made);
+  if (opts.steady) keepUnreadable(tree, report.unreadable);
   const omitted = (s: Source): ExcerptOmitted | undefined => {
     const reason = why.get(s.id);
     if (!reason) {
@@ -498,7 +632,7 @@ export function planExcerpts(
     }
     const clips = excerptMarks(s);
     // left out by the setting or the limit, none of its images here: nothing the app could ask for
-    const here = reason === "missing" ? false : s.clips?.length ? s.clips.some((c) => clipHere(tree, shared, c, all)) : inputHere(tree, s.input);
+    const here = reason === "missing" ? false : s.clips?.length ? s.clips.some((c) => clipHere(tree, shared, c, all)) : !!inputHere(tree, s.input);
     return { why: here ? reason : "missing", clips };
   };
   return { of: (s: Source) => bySource.get(s.id) ?? [], left: (s: Source) => why.get(s.id), omitted, report };
@@ -509,37 +643,51 @@ export function excerptLevel(name: string | null | undefined): ExcerptLevel | un
   return LEVELS.find((l) => l.name === name);
 }
 
+/** A source's excerpts made for the app, and what became of the others. */
+export interface SourceExcerpts {
+  excerpts: { excerpt: Excerpt; region?: Region }[];
+  missing: string[];
+  unreadable: { clip: string; media: string; why: UnreadableWhy }[];
+  later: string[];
+}
+
 /**
  * One source's excerpts, for the Strom app asking for those its file left out (the bridge's /excerpt/<S>): each at the
  * level asked for, never made smaller for a limit (that is the file's); `clip`: that one alone. New ones are made for
  * `budgetMs` at most — one always, so each ask gets further — the rest `later` (made by the next ask: the made ones
- * come from the cache). `missing`: the marks whose image is not on this computer.
+ * come from the cache). `missing`: the marks whose image is not on this computer, or cannot be read (`unreadable`:
+ * which picture, and why).
  */
 export function sourceExcerpts(
   tree: Tree,
   shared: string,
   s: Source,
   opts: { level: ExcerptLevel; clip?: string | undefined; budgetMs?: number | undefined },
-): { excerpts: { excerpt: Excerpt; region?: Region }[]; missing: string[]; later: string[] } {
+): SourceExcerpts {
   const all = tree.list<Media>("media");
   const started = Date.now();
-  let made = 0;
-  const late = () => made > 0 && opts.budgetMs !== undefined && Date.now() - started > opts.budgetMs;
-  const out: { excerpts: { excerpt: Excerpt; region?: Region }[]; missing: string[]; later: string[] } = { excerpts: [], missing: [], later: [] };
-  const take = (e: Excerpt | typeof LATER | undefined, cached: boolean, mark: string, region?: Region) => {
-    if (e === LATER) out.later.push(mark);
-    else if (e) {
-      out.excerpts.push({ excerpt: e, ...(region ? { region } : {}) });
-      if (!cached) made++;
-    } else out.missing.push(mark);
+  // how many were tried anew: the first has the whole budget, the next ones what is left of it
+  let tried = 0;
+  const msLeft = () => (opts.budgetMs === undefined ? undefined : tried ? opts.budgetMs - (Date.now() - started) : Math.max(1, opts.budgetMs));
+  const out: SourceExcerpts = { excerpts: [], missing: [], unreadable: [], later: [] };
+  const take = (render: (ms: number | undefined) => Rendered, cached: boolean, mark: string, media: string, region?: Region) => {
+    const first = !tried;
+    const e = render(msLeft());
+    // no time enough though it had all of it: asked again it would be the same, over and over
+    const got = e === LATER && first ? new Unreadable(media, "slow") : e;
+    if (got === LATER) out.later.push(mark);
+    else if (got instanceof Unreadable) {
+      out.missing.push(mark);
+      out.unreadable.push({ clip: mark, media: got.media, why: got.why });
+    } else if (got) out.excerpts.push({ excerpt: got, ...(region ? { region } : {}) });
+    else out.missing.push(mark);
+    if (got && !cached) tried++;
   };
   if (!s.clips?.length) {
-    const found = s.input && (!opts.clip || opts.clip === INPUT_MARK) ? inputImage(tree, s.input) : undefined;
-    if (found) {
-      const cached = fs.existsSync(inputCache(tree, found, opts.level));
-      take(renderInput(tree, s.input!, opts.level, late()), cached, INPUT_MARK);
-    }
-    else if (s.input && (!opts.clip || opts.clip === INPUT_MARK)) out.missing.push(INPUT_MARK);
+    if (!s.input || (opts.clip && opts.clip !== INPUT_MARK)) return out;
+    const found = inputHere(tree, s.input);
+    const cached = !!found && fs.existsSync(inputCache(tree, found, opts.level));
+    take((ms) => renderInput(tree, s.input!, opts.level, ms), cached, INPUT_MARK, s.input);
     return out;
   }
   for (const c of s.clips) {
@@ -547,7 +695,7 @@ export function sourceExcerpts(
     if (opts.clip && opts.clip !== mark) continue;
     const cache = clipPlace(tree, shared, c, all, opts.level)?.cache;
     const cached = !!cache && fs.existsSync(cache); // before it is made
-    take(renderClip(tree, shared, c, all, opts.level, late()), cached, mark, c.region);
+    take((ms) => renderClip(tree, shared, c, all, opts.level, ms), cached, mark, c.media, c.region);
   }
   return out;
 }
@@ -579,7 +727,7 @@ export function excerptSizes(tree: Tree, shared: string, s: Source, level: Excer
   };
   if (!s.clips?.length) {
     // nothing converted to say it: a HEIC photo not converted yet is estimated
-    const found = inputImage(tree, s.input, false);
+    const found = inputHere(tree, s.input);
     if (found) count(inputCache(tree, found, level), INPUT_MARK, () => guess());
     return out;
   }
@@ -610,8 +758,14 @@ export type FullExcerpt = { file: string } | { url: string } | { missing: "clip"
  */
 export function fullExcerpt(tree: Tree, shared: string, s: Source, mark: string): FullExcerpt {
   if (mark === INPUT_MARK) {
-    const found = !s.clips?.length ? inputImage(tree, s.input) : undefined;
-    return found ? { file: found.file } : { missing: "clip" };
+    const found = !s.clips?.length ? inputHere(tree, s.input) : undefined;
+    if (!found) return { missing: "clip" };
+    try {
+      const from = cuttableFile(tree.root, found.file, { env: tree.env });
+      return from === NOT_NOW ? { missing: "scan" } : { file: from.file };
+    } catch {
+      return { missing: "scan" };
+    }
   }
   const clip = s.clips?.find((c) => clipMark(c) === mark);
   if (!clip) return { missing: "clip" };
@@ -634,9 +788,14 @@ export function fullExcerpt(tree: Tree, shared: string, s: Source, mark: string)
   const key = crypto.createHash("sha256").update(JSON.stringify({ sha: src.sha, region, full: 1 })).digest("hex").slice(0, 16);
   const cache = path.join(tree.root, ".strom", "excerpts", `full-${s.id}-${src.id}-${key}.jpg`);
   if (kept(cache)) return { file: cache };
-  const img = decodeImage(fs.readFileSync(file));
-  const px = { x: Math.round(region.x * img.width), y: Math.round(region.y * img.height), w: Math.round(region.w * img.width), h: Math.round(region.h * img.height) };
-  const cut = crop(img, px.x, px.y, Math.max(1, Math.min(px.w, img.width - px.x)), Math.max(1, Math.min(px.h, img.height - px.y)));
-  keep(cache, encodeImage(cut, "jpeg", 92));
+  try {
+    const cut = cutOut(tree, file, region);
+    if (cut === LATER) return { missing: "scan" };
+    keep(cache, encodeImage(cut, "jpeg", 92));
+  } catch {
+    // a picture that cannot be read here: the page in the online archive, when it has one
+    const url = scanPages(tree).excerpt(m.url ?? src.url, m.id, s);
+    return url ? { url } : { missing: "scan" };
+  }
   return { file: cache };
 }

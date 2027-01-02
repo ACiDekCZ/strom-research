@@ -5,6 +5,7 @@
 // The brief has a hard token budget; sections come in priority order and
 // what does not fit is cut to a pointer: the command that shows the rest.
 
+import { BOOK_ADDRESS_ORIGIN, addressSteps, saidCatalog } from "../core/catalogs.ts";
 import { handedSection, handedTask, materialLines, theirsSection } from "./handed.ts";
 import { quoteInline } from "../core/foreign.ts";
 import { theirsView } from "../core/theirs.ts";
@@ -49,7 +50,7 @@ import { clock, clockUp, hostAllowed, hostState, leftAloneFor, REFUSED_FOREVER }
 import { archiveLevel, archivesMode, autoReason, bookSiteTaken, browserPace, wayOf, type PendingQuestion } from "../core/terms.ts";
 import type { Env } from "../core/paths.ts";
 import { troubleAsks } from "../core/archivetrouble.ts";
-import { onHost, permissionQuestions, setHosts } from "../core/archivewait.ts";
+import { onHost, permissionQuestions, quietUntil, setHosts } from "../core/archivewait.ts";
 import { runs, runsArg, shellArg } from "../cli/format.ts";
 import { readingsLine, readingsOf } from "../core/readsync.ts";
 import { commandSheet, type SheetConnector } from "./sheet.ts";
@@ -1155,7 +1156,9 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
                   : "no decision of the person's yet: a fetch of its images asks them once, and the question then waits — never fetch there again until they decide")(qs.find((x) => onHost(a.host, x.host!))),
     );
   else if (a.permission === "manual" && !consented) parts.push("the person: images by hand only");
-  if (trouble) parts.push(`one question waits for the person since ${trouble.at.slice(0, 10)}: ${troubleAsks(trouble.trouble!)} — go on with other work until then`);
+  const quiet = trouble && quietUntil(tree.env, trouble) !== undefined;
+  if (quiet) parts.push("no browser for the agent now — strom looks for it by itself, the person is asked only after more than a day: go on with other work until then");
+  else if (trouble) parts.push(`one question waits for the person since ${trouble.at.slice(0, 10)}: ${troubleAsks(trouble.trouble!)} — go on with other work until then`);
   // a restricted archive's images allowed slowly: sparing (the method's "Fetch only what you read"); through the agent's
   // browser: the images the task needs, a range of them too, at a person's pace strom keeps (Milan, 29 November 2026)
   if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "slow" && !a.browserOnly && !trouble) parts.push("fetch sparingly: an index by halving, a page to its image by 1–2 images, an entry ±1");
@@ -1253,7 +1256,7 @@ export function browserRules(sites: readonly string[], alone: boolean, task?: st
   return [
     "## The browser (Claude in Chrome)",
     `Its sites: ${named || "none yet"} — no other.`,
-    "- strom watches it, and the built-in browser of Claude's desktop app the same way (the same hook before each page); Codex's browser in the terminal too (by the addresses its code names), once the person confirmed strom's hooks in Codex and its Chrome plugin has its skill there — that is strom's way as this one is. The built-in browser of Claude's desktop app, the ChatGPT app's browser (it runs through ChatGPT's cloud; strom does not watch it) and the desktop apps' computer use (strom does not watch it) strom does not recommend: never of your own accord (strom doc R12). Only when the person explicitly asks for them: the person's choice — say in one sentence whether strom watches that way and what the site's terms say; never a way round them, never a check whether a person is there.",
+    "- strom watches it, and the built-in browser of Claude's desktop app the same way (the same hook before each page); Codex's browser in the terminal too (by the addresses its code names), once the person confirmed strom's hooks in Codex and its Chrome plugin has its skill there — that is strom's way as this one is. The built-in browser of Claude's desktop app, the ChatGPT app's browser (strom watches it by the same hooks in the tree's folder on this computer, not in ChatGPT's cloud; it saves no images) and the desktop apps' computer use (strom does not watch it) strom does not recommend: never of your own accord (strom doc R12). Only when the person explicitly asks for them: the person's choice — say in one sentence whether strom watches that way and what the site's terms say; never a way round them, never a check whether a person is there.",
     `- Tabs: ${BROWSER_TABS}`,
     "- Use it without asking where a connector (strom fetch), WebFetch and WebSearch lead nowhere — never where they led nowhere because the site refused strom (401/403/429) or its terms forbid or restrict automation; images only through strom fetch.",
     "- As gently as strom fetch: the site's terms and robots.txt, its pace and hourly cap (strom connector show; else a page at a time, 2 s apart at least), only the pages the task needs, nothing ahead. A site that forbids automated access: never through the browser, never a way round.",
@@ -1261,7 +1264,7 @@ export function browserRules(sites: readonly string[], alone: boolean, task?: st
     ...(alone
       ? [
           `- Nobody answers in a run: no AskUserQuestion, no switch_browser. Several browsers connected, none selected: list_connected_browsers, then select_browser — ${pick}onThisComputer, else isLocal.`,
-          `- Neither: those browsers are another computer's, somebody may be working there — never one of your own choice: strom task wait ${task ?? "T…"} --browser "<name>|<name>" (as listed; the person chooses once, kept for this computer), then close the session. No browser connected: strom task wait ${task ?? "T…"} --browser none (back by itself once one is), then close the session — never images by hand for it.`,
+          `- Neither: those browsers are another computer's, somebody may be working there — never one of your own choice: strom task wait ${task ?? "T…"} --browser "<name>|<name>" (as listed; the person chooses once, kept for this computer), then close the session. No browser connected: strom task wait ${task ?? "T…"} --browser none (tried again by itself, the person not asked), then close the session — never images by hand for it.`,
           `- Another site that allows automation: an archive the task needs without a connector — build one (strom connector new); anything else — strom task wait ${task ?? "T…"} --on "<the question>", then close the session.`,
         ]
       : [
@@ -1429,6 +1432,8 @@ export function buildBrief(
   // 2. a review: what each item of the task is, as the tree has it
   if (task.origin.startsWith("review:") && task.where.length)
     sections.push({ name: "review", required: true, pointer: `strom task show ${task.id}`, text: ["## To review", ...reviewItems(tree, task)].join("\n") });
+  // 2. the addresses of books at their archive instead of a catalogue's entries (strom recordset catalog, B100)
+  if (task.origin.startsWith(BOOK_ADDRESS_ORIGIN)) sections.push({ name: "book-address", required: true, pointer: `strom task show ${task.id}`, text: addressSteps(tree, task) });
   // 2. a verification against the originals: each fact, its originals and their images, and how (spec 065)
   const verifying = verifySection(tree, task);
   if (verifying) sections.push(verifying);
@@ -1778,7 +1783,7 @@ export function buildBrief(
           const access = hand && b.access === "online-free" ? "by hand (online, free to view — only through a person's browser)" : b.access;
           return [
             `  ${b.id} ${b.title}`,
-            `    ${[b.kinds.join(", "), b.places.join(", "), b.years].filter(Boolean).join(" · ")} · access ${access}${b.url ? ` · ${b.url}` : ""}`,
+            `    ${[b.kinds.join(", "), b.places.join(", "), b.years].filter(Boolean).join(" · ")} · access ${access}${b.url ? ` · ${b.url}${saidCatalog(b) ? " (only a catalogue's entry, no images there)" : ""}` : ""}`,
             repo ? `    ${repo.name} · automated download: ${repo.automation}${repo.automation === "manual" && !archiveByHand(tree, b, installed) ? " (not for this book's site: the person took it as any archive whose terms are not known)" : ""}${repo.terms ? ` · terms: ${repo.terms}` : ""}` : "",
             archiveLine(tree, b, repo, opts.shared, installed, asked),
             browserLine(tree, b, repo, opts.shared, tuneAgent, task?.id),

@@ -19,7 +19,7 @@ unterschieden, was **der Code prüft** (der Befehl `strom` oder der Hook des Age
 | App Claude (Tab Code) und Claude Code im Terminal | App Claude, Tab Code (`strom chat`) | Chrome mit Claude in Chrome oder der eingebaute Browser der App ([R12.2](#R12.2)) | Browser in Chrome und eingebauter Browser der App, Webabruf, Befehle in der Kommandozeile des Agenten und im Terminal der App ([R12.3](#R12.3)) | den Ordner bestätigen (Trust workspace) und die vorbereitete Nachricht senden; Erlaubnis für ein Archiv | nichts fehlt: selbstständiges Arbeiten und das Lesen von Scans laufen über Claude Code im Terminal |
 | App Claude ohne Claude Code im Terminal | App Claude, Tab Code (`strom chat`) | wie in der Zeile darüber | wie in der Zeile darüber | wie in der Zeile darüber; eine Installation von Claude Code, die strom anbietet und die sich ablehnen lässt ([R12.4](#R12.4)) | selbstständiges Arbeiten (`strom run`), das Lesen von Scans durch die Leser (`strom read`) und Arbeit aus der Strom-App ([R12.4](#R12.4)) |
 | Codex im Terminal | Terminal: Codex im Ordner der Forschung (`strom chat --where terminal`) | Browser, Chrome und Computersteuerung von Codex, wenn seine Einstellungen sie haben ([R12.5](#R12.5)) | Befehle `strom` nach den Regeln des Stammbaums für Codex; den Browser von Codex nach den Adressen in seinem Code, sobald der Mensch den Hook von strom bestätigt; nicht Computersteuerung und Websuche von Codex ([R12.5](#R12.5)) | dem Ordner der Forschung vertrauen (erst dann gelten die Regeln des Stammbaums) und den Hook von strom bestätigen (**Review hooks**, `/hooks`); Erlaubnis für ein Archiv | – (Codex ist im Terminal) |
-| App ChatGPT (Codex) | App ChatGPT (`strom chat`) | Browser der App ChatGPT: er läuft über die Cloud von ChatGPT ([R12.5.1](#R12.5.1)) | nicht den Browser der App ChatGPT: über Websites entscheidet der Dialog von ChatGPT ([R12.5.1](#R12.5.1)) | laut `strom chat` den Ordner bestätigen und die vorbereitete Nachricht senden (nicht geprüft, [R12.6](#R12.6)); beim Dialog „Cloud-Browser“ von ChatGPT zu einem Archiv mit Einschränkungen: ablehnen ([R12.5.1](#R12.5.1)); Erlaubnis für ein Archiv | selbstständiges Arbeiten, das Lesen von Scans durch die Leser und Arbeit aus der Strom-App ([R12.5](#R12.5)) |
+| App ChatGPT (Codex) | App ChatGPT (`strom chat`) | Browser der App ChatGPT ([R12.5.1](#R12.5.1)) | den Browser nach den Adressen in seinem Code wie bei Codex im Terminal, wenn die App im Ordner der Forschung auf diesem Computer arbeitet und die Hooks von strom bestätigt sind; ein Gespräch in der Cloud von ChatGPT nicht ([R12.5.1](#R12.5.1)) | laut `strom chat` den Ordner bestätigen und die vorbereitete Nachricht senden (nicht geprüft, [R12.6](#R12.6)); die Hooks von strom bestätigen; beim Dialog „Cloud-Browser“ von ChatGPT zu einem Archiv mit Einschränkungen: ablehnen ([R12.5.1](#R12.5.1)); Erlaubnis für ein Archiv | selbstständiges Arbeiten, das Lesen von Scans durch die Leser und Arbeit aus der Strom-App ([R12.5](#R12.5)) |
 | Antigravity im Terminal | Terminal: Antigravity (`agy`) im Ordner der Forschung (`strom chat`); die App Antigravity öffnet strom nicht ([R12.7](#R12.7)) | Browser von Antigravity, wenn der Agent einen hat; strom überwacht ihn nicht ([R12.7](#R12.7)) | nur, was `strom` selbst ablehnt: Befehle, die nur dem Menschen gehören; Antigravity hat keinen Hook und keine Regeln im Ordner der Forschung ([R12.7](#R12.7)) | Erlaubnis für ein Archiv | – (Antigravity ist im Terminal) |
 | Grok Build im Terminal | Terminal: Grok (`grok`) im Ordner der Forschung (`strom chat`); eine App von Grok öffnet strom nicht ([R12.8](#R12.8)) | keiner, den strom überwachen würde ([R12.8](#R12.8)) | Webabruf ([R9.3](R9-archives.md#R9.3)) und Befehle in der Kommandozeile des Agenten: Hooks und Regeln von strom in `.grok/` ([R12.8](#R12.8)) | nichts weiter: `strom chat` startet Grok mit dem Ordner der Forschung als vertrauenswürdig; Erlaubnis für ein Archiv | – (Grok ist im Terminal) |
 | OpenCode im Terminal | Terminal: OpenCode im Ordner der Forschung (`strom chat --where terminal`) | keiner, den strom überwachen würde ([R12.9](#R12.9)) | Befehle und Dateien nach den Regeln des Stammbaums in `opencode.json`; nicht Webabruf oder Browser ([R12.9](#R12.9)) | Befehle außer `strom` genehmigen, nach denen OpenCode fragt (außer auf der Stufe `full`); Erlaubnis für ein Archiv | – (OpenCode ist im Terminal) |
@@ -28,10 +28,10 @@ unterschieden, was **der Code prüft** (der Befehl `strom` oder der Hook des Age
 
 - **Prüft der Code:**
   - die Hooks von strom in `.claude/settings.json` der Forschung führen Claude Code im Terminal und die App Claude
-    (Tab Code) aus; Codex im Terminal liest die Regeln des Stammbaums in `.codex/rules/strom.rules` und den Hook von strom in
-    `.codex/hooks.json`, Grok Build in `.grok/config.toml` (und die Hooks von strom in `.grok/hooks/strom.json`),
-    OpenCode in `opencode.json`;
-    Antigravity liest nur die Anweisungen in `AGENTS.md`;
+    (Tab Code) aus; Codex im Terminal und in der App ChatGPT liest die Regeln des Stammbaums in
+    `.codex/rules/strom.rules` und die Hooks von strom in `.codex/hooks.json`, Grok Build in `.grok/config.toml` (und
+    die Hooks von strom in `.grok/hooks/strom.json`), OpenCode in `opencode.json`; Antigravity liest nur die
+    Anweisungen in `AGENTS.md`;
   - Befehle, die nur dem Menschen gehören (die Anmeldung, das Siegel, die Erlaubnis für ein Archiv und andere), lehnt
     `strom` selbst jedem Agenten ab, den es erkennt, bei allen fünf Agenten;
   - an den Apps der Agenten wird nichts abgeschaltet. Die einzige Ausnahme ist ein selbstständiger Lauf mit Codex ohne
@@ -41,13 +41,13 @@ unterschieden, was **der Code prüft** (der Befehl `strom` oder der Hook des Age
   [R12.10](#R12.10).
 - **Nur Methodik:** in jeder Art zu arbeiten startet der Agent `strom` in seiner Kommandozeile und nutzt einen Browser,
   den strom nicht empfiehlt, nicht von sich aus ([R9.4.2](R9-archives.md#R9.4.2)).
-- **Bedienung:** Terminal: `strom chat` (wo, sagt die Einstellung `agent.where`: `app` die App des Agenten,
-  `terminal` das Terminal; ohne Einstellung die App, wenn sie installiert ist), `strom chat --where app|terminal`
-  einmal anders, `strom agents use claude|codex|antigravity|grok|opencode`, `strom doctor` (Zeilen **Ort des Gesprächs**, **Agent im
-  Terminal**, **Browser (Claude in Chrome)**, **Browser der Desktop-Apps**, **App ChatGPT**, **Hooks von Codex (Browser)**; bei gewählter App ChatGPT heißt die Zeile der Hooks
-  **Hooks von Codex (Codex im Terminal)**).
+- **Bedienung:** Terminal: `strom chat` (wo, sagt die Einstellung `agent.where`: `app` die App des Agenten, `terminal`
+  das Terminal; ohne Einstellung die App, wenn sie installiert ist), `strom chat --where app|terminal` einmal anders,
+  `strom agents use claude|codex|antigravity|grok|opencode`, `strom doctor` (Zeilen **Ort des Gesprächs**, **Agent im
+  Terminal**, **Browser (Claude in Chrome)**, **Browser der Desktop-Apps**, **App ChatGPT**, **Hooks von Codex
+  (Browser)**).
 - **Gilt seit:** Forschung 1.29.0
-- **Ab Forschung 1.30.0:** die Zeile der App ChatGPT: ihren Browser überwacht strom nicht ([R12.5.1](#R12.5.1)).
+- **Ab Forschung 1.49.0:** die Zeile der App ChatGPT: ihren Browser überwacht strom ([R12.5.1](#R12.5.1)).
 - **Ab Forschung 1.43.0:** unter Windows startet der Agent strom aus Git Bash, wo es das gibt, und übergibt einen
   Text über eine Datei (`strom --args-file`). Der Hook von strom bei Claude Code, Grok Build und im Terminal der App
   Claude lehnt strom über cmd.exe mit Zeichen ab, die cmd.exe als eigene liest ([R12.12](#R12.12)).
@@ -140,28 +140,34 @@ Für ein Gespräch genügt die App Claude. Was strom selbst startet, führt Clau
 
 Codex läuft im Terminal oder in der App ChatGPT (die ältere eigene App Codex ging ihr voraus). Browser, Chrome und
 Computersteuerung sind seine Plugins in einer Einstellung von Codex (`~/.codex/config.toml`), die Terminal und App
-teilen. Den Browser steuert Codex mit JavaScript-Code (Werkzeug `js`), nicht mit der Adresse einer Seite. Der Hook
-von strom vor dem Browser gilt für Codex im Terminal; der Browser der App ChatGPT läuft über die Cloud von ChatGPT und
-ruft keinen Hook von strom auf ([R12.5.1](#R12.5.1)).
+teilen. Den Browser steuert Codex mit JavaScript-Code (Werkzeug `js`), nicht mit der Adresse einer Seite. Die Hooks
+von strom gelten für Codex im Terminal und für die App ChatGPT, die im Ordner der Forschung auf diesem Computer
+arbeitet ([R12.5.1](#R12.5.1)).
 
 - **Prüft der Code:**
   - Befehle `strom` nach den Regeln des Stammbaums für Codex (`.codex/rules/strom.rules`): `strom` ist erlaubt; die
     Anmeldung, das Siegel, Installieren und Entfernen eines Konnektors und git sind verboten. Codex liest diese
     Regeln, sobald der Mensch dem Ordner der Forschung vertraut;
-  - vor jedem Aufruf des Browsers von Codex im Terminal läuft der Hook von strom (`.codex/hooks.json`). Codex startet ihn, sobald
-    der Mensch dem Ordner der Forschung vertraut und den Hook **strom** in Codex bestätigt (Trust). strom bestätigt
-    nichts an Stelle des Menschen;
+  - vor jedem Aufruf des Browsers von Codex, ab Forschung 1.49.0 auch danach, läuft der Hook von strom
+    (`.codex/hooks.json`). Codex startet ihn, sobald der Mensch dem Ordner der Forschung vertraut und den Hook
+    **strom** in Codex bestätigt (Trust). strom bestätigt nichts an Stelle des Menschen;
   - eine im Code geschriebene Adresse einer Seite: dieselbe Entscheidung wie beim Browser in Chrome
     ([R9.4](R9-archives.md#R9.4)). Ein Archiv, das nur der Browser eines Menschen betreten darf, wird ohne die
     Erlaubnis **über den Browser** mit demselben Rat abgelehnt; ein erlaubtes wird aufgezeichnet und hält sein Tempo
     zusammen mit dem Webabruf derselben Website. Zwei Seiten von Archiven in einem Aufruf werden abgelehnt: die Seiten
     gehen eine nach der anderen. Die Brücke zur Strom-App wird immer abgelehnt; lokale Adressen (localhost) beurteilt
     der Hook nicht;
-  - Code, der mit einer Seite ohne Adresse arbeitet (Klick, zurück): für ihn gilt die Website, die der Hook in der
-    Sitzung zuletzt durchgelassen hat;
-  - Code ohne eine Adresse, die strom sehen würde, und ohne eine solche Website: wird nie abgelehnt. Er wird als nicht
-    überwacht aufgezeichnet (`strom net web` zählt ihn), und der Agent bekommt einmal pro Sitzung den Rat, die Adresse
-    jeder Seite direkt in den Aufruf zu schreiben;
+  - Code, der mit einer Seite ohne Adresse arbeitet: für ihn gilt die Website, die der Hook in der Sitzung zuletzt
+    durchgelassen hat;
+  - **nach einem Klick** und einem anderen Schritt (Taste, Ausfüllen, zurück, eine im Code zusammengesetzte Adresse)
+    ist die Seite unbekannt. Der nächste Schritt wird abgelehnt, bis ein eigener Aufruf die Seite liest oder sie mit
+    der ganzen Adresse geöffnet wird. Wohin der Schritt führte, sagt strom der Hook nach dem Aufruf (ab Forschung
+    1.49.0);
+  - auf der Seite eines Archivs enthält ein Aufruf eine geöffnete Seite, einen Schritt oder eine Anfrage, nie in einer
+    Schleife (ab Forschung 1.49.0);
+  - Code ohne eine Adresse, die strom sehen würde, wenn in der Sitzung noch keine Website durchgelassen wurde: wird
+    nicht abgelehnt. Er wird als nicht überwacht aufgezeichnet (`strom net web` zählt ihn), und der Agent bekommt
+    einmal pro Sitzung den Rat, die Adresse jeder Seite direkt in den Aufruf zu schreiben;
   - eine Frage an den Menschen nimmt Codex aus einem Hook nicht an: wo strom fragen würde (mehr Anfragen an eine
     Website, als die Sitzung darf), wird der Aufruf abgelehnt;
   - ein selbstständiger Lauf (`strom run`) mit Codex ohne die persönlichen Erweiterungen des Agenten
@@ -205,12 +211,12 @@ ruft keinen Hook von strom auf ([R12.5.1](#R12.5.1)).
   ihm rechnet (Hook nicht bestätigt, Browser-Plugin ohne Skill oder ausgeschaltet, App ChatGPT, selbstständiger Lauf
   ohne persönliche Erweiterungen; [R9.6](R9-archives.md#R9.6)).
 - **Warum:** der Browser von Codex wird mit Code gesteuert, nicht mit der Adresse einer Seite. strom beurteilt nur
-  eine Adresse, die es im Code sieht; Code ohne Adresse lehnt es daher nicht ab, sondern zeichnet ihn nur auf.
+  eine Adresse, die es im Code sieht oder die ihm Codex nach dem Aufruf sagt.
 - **Bedienung:** Codex im Terminal im Ordner der Forschung: **Review hooks** (`/hooks`) → der Hook **strom** →
-  **Trust**. Terminal: `strom doctor` (Zeilen **Browser der Desktop-Apps**, **Hooks von Codex (Browser)** und **Browser von
-  Codex (Terminal)**; bei gewählter
-  App ChatGPT heißt die Zeile der Hooks **Hooks von Codex (Codex im Terminal)**), `strom agents sync` (schreibt die fehlende Hook-Datei), `strom net web` (Zahl der nicht überwachten Aufrufe),
-  `strom config set agent.addons on|off`.
+  **Trust**; App ChatGPT: Einstellungen › Hooks (oder **Review hooks** am Nachrichtenfeld) → der Hook **strom** →
+  **Trust**. Terminal: `strom doctor` (Zeilen **Browser der Desktop-Apps**, **Hooks von Codex (Browser)** und
+  **Browser von Codex (Terminal)**), `strom agents sync` (schreibt die fehlende Hook-Datei), `strom net web` (Zahl der
+  nicht überwachten Aufrufe), `strom config set agent.addons on|off`.
 - **Gilt seit:** Forschung 1.27.0 (Browser und Computersteuerung im selbstständigen Lauf abgeschaltet);
   `agent.addons` seit 1.14.0; der Hook vor dem Browser von Codex, fehlendes Codex im Terminal und der Browser von
   Codex mit bestätigtem Hook als Weg von strom zu einem Archiv nur über den Browser (Zustand des Browsers, Rat an den
@@ -234,29 +240,36 @@ ruft keinen Hook von strom auf ([R12.5.1](#R12.5.1)).
   ([R8.3](R8-reading-scans.md#R8.3)). Außerhalb der Sandbox laufen nur die Befehle der Leser über derselben
   Forschung; die Stufe von Codex ändert sich nicht. In der App ChatGPT gibt es kein Relais: `strom read` gibt den
   Befehl für das Terminal des Menschen aus.
+- **Ab Forschung 1.49.0:** ein Hook nach dem Aufruf des Browsers kam hinzu, und Codex will ihn eigens bestätigt haben:
+  `strom agents sync`, dann `/hooks` → **Trust**. Bis dahin gilt der Hook vor dem Aufruf weiter, die Seite nach einem
+  Klick kennt strom aber nicht, und der Agent arbeitet nur über Adressen weiter. `strom doctor` sagt es in der Zeile
+  **Hooks von Codex (Browser)**.
 
+<!-- zdroj 1.49.0: research:c5cf1664 src/core/codexhook.ts (hlavička: K1.2 stránka po kroku neznámá, K1.3 jeden krok na volání archivu), src/core/codexcode.ts, src/commands/setup.ts codexhooks.after · assets/lang/cs.json ui.doc.codexhooks.after, .how · dirigent:spec/213 -->
 <!-- zdroj: research:8e0271ca src/core/codexhook.ts codexBrowserSkill (CODEX_BROWSER_PLUGINS chrome, browser; [plugins."…"] enabled v config.toml; plugins/cache/<marketplace>/<plugin>/<verze>/skills/*/SKILL.md; skill|no-skill|off; Codex 0.167.0 z aplikace ChatGPT: prázdné skills/), src/core/browserhelp.ts browserKept (trusted && skill), src/commands/setup.ts codexbrowser (jen trusted, ne chatgptApp; codex.browser.no-skill warn s strom doc R12.5, codex.browser.off ok; assets/lang/de.json ui.doc.codexbrowser.*), src/brief/brief.ts browserRules · research:src/core/browserhelp.ts browserKept (KEPT_WHEN_CONFIRMED codex, codexHookState trusted, od v1.29.0 53dba68d; codexInChatgptApp od v1.30.0; STROM_ADDONS off od bfe05b33), browserState, agentBrowserAdvice (Codex: nástroj js, skript media save v kartě = práce přes strom, e3a84892) · src/agents/global.ts bod 8 (e3a84892) · src/agents/files.ts AGENTS.md bod 10 · src/commands/archives.ts net web --check (browserAdviceFor, browserKept) · src/commands/media.ts saveGate browserKept · src/commands/setup.ts doctor browserState · src/commands/session.ts STROM_ADDONS · research:src/agents/files.ts codexRules (allow strom; forbidden login, seal, connector add/remove, git; „read once the folder is trusted“), CODEX_HOOKS v AGENT_FILES · src/core/codexhook.ts (CODEX_BROWSER_TOOL mcp__node_repl__js, CODEX_HOOK_MATCHER, answerCodexEvent: codeUrls → answerChromeEvent navigate, >1 archiv deny, ask → deny, reachesBridge, loopback, page tool = poslední puštěný host, UNWATCHED + UNWATCHED_HINT jednou za sezení, computerUseOnly sky.* → nic; codexHookState trusted|modified|untrusted|disabled|off|folder|missing jen z config.toml) · src/commands/web.ts (unwatched v strom net web) · src/runners/codex.ts CODEX_CLEAN, codexBrowserOff · src/core/browserhelp.ts GUARDED_BROWSER_AGENTS = claude, codex (codex jen s potvrzeným hookem) · src/core/agentcli.ts cliMissing · src/core/apps.ts codex (Codex.app, ChatGPT.app) · assets/lang/cs.json ui.doc.codexhooks.*, ui.doc.codexhooks.missing (bez varování od commitu 9bd14e84), ui.doc.desktop.codex · CHANGELOG.cs.md 1.27.0, 1.29.0 · dirigent:prace/1106-vyzkum-062-codex/karta.md Výsledek · research:v1.30.0 src/core/codexhook.ts CODEX_HOOK_MATCHER ^mcp__[a-z0-9_]+_repl__js$, createBrowserTab; src/core/browserhelp.ts KEPT_WHEN_CONFIRMED, codexInChatgptApp -->
 
 <a id="R12.5.1"></a>
 ### R12.5.1 Der Browser der App ChatGPT
 
-Der Browser der App ChatGPT (Codex) läuft über die Cloud von ChatGPT und ruft keinen Hook von strom auf: strom
-überwacht ihn nicht, und über Websites entscheidet der Dialog von ChatGPT. Beim Dialog „Cloud-Browser“ von ChatGPT zu
-einem Archiv mit Einschränkungen ([R9.2](R9-archives.md#R9.2)) wird abgelehnt; der Zugriff auf alle relevanten
-Websites wird nie erlaubt.
+Den Browser der App ChatGPT (Codex) überwacht strom mit denselben Hooks wie bei Codex im Terminal ([R12.5](#R12.5)),
+auch nach einem Klick, wenn die App im Ordner der Forschung auf diesem Computer arbeitet und die Hooks von strom in
+Codex bestätigt sind. Die Bestätigung ist eine für App und Terminal. Beim Dialog „Cloud-Browser“ von ChatGPT zu einem
+Archiv mit Einschränkungen ([R9.2](R9-archives.md#R9.2)) wird abgelehnt; der Zugriff auf alle relevanten Websites wird
+nie erlaubt.
 
 - **Grenzen:**
-  - den Browser der App ChatGPT überwacht strom nicht und zeichnet ihn nicht auf, ob der Hook von strom in Codex
-    bestätigt ist oder nicht;
-  - Codex im Terminal bleibt überwacht, sobald der Hook von strom in Codex bestätigt ist ([R12.5](#R12.5)).
-- **Warum:** strom beurteilt nur einen Aufruf, den ihm der Agent über einen Hook zeigt; der Browser in der Cloud von
-  ChatGPT ruft keinen Hook auf. Auf einem Mac am 8. 11. 2026 (Forschung 1.29.0) lief der Hook von strom kein
-  einziges Mal, während die App ChatGPT mit ihrem Browser arbeitete.
-- **Bedienung:** Terminal: `strom doctor` (die Zeile **App ChatGPT** als Warnung: „ihren Browser überwacht strom nicht
-  (er läuft über die Cloud von ChatGPT), über Websites entscheidet der Dialog von ChatGPT“, mit einem Rat zum Dialog),
-  `strom setup` (sagt es einmal, wenn die App ChatGPT gewählt wird).
-- **Gilt seit:** Forschung 1.30.0
+  - ein Gespräch in der Cloud von ChatGPT oder in einem anderen Ordner überwacht strom nicht und zeichnet es nicht
+    auf;
+  - die Bilder eines Archivs werden in der App ChatGPT von Hand gespeichert ([R9.6](R9-archives.md#R9.6)); über ihren
+    Browser speichert strom sie nicht.
+- **Warum:** strom beurteilt nur einen Aufruf, den ihm der Agent über einen Hook zeigt. Ein Gespräch in der Cloud von
+  ChatGPT ruft keinen Hook auf.
+- **Bedienung:** Bestätigung der Hooks: [R12.5](#R12.5). Terminal: `strom doctor` (die Zeile **App ChatGPT**, eine
+  Warnung, bis die Hooks bestätigt sind, mit einem Rat zum Dialog), `strom setup` (sagt es, wenn die App ChatGPT
+  gewählt wird).
+- **Gilt seit:** Forschung 1.49.0; Forschung 1.30.0 bis 1.48.0 gab den Browser der App ChatGPT als nicht überwacht an
 
+<!-- zdroj 1.49.0: research:c5cf1664 src/core/codexhook.ts (živě 30. 12. 2026), src/core/browserhelp.ts notKept, codexInChatgptApp, src/commands/setup.ts chatgptapp (ok jen s oběma hooky trusted) · assets/lang/cs.json ui.doc.chatgptapp.browser · dirigent:spec/213 K1.5, P2 -->
 <!-- zdroj: research:v1.30.0 (33ac2e38) src/core/browserhelp.ts codexInChatgptApp, browserKept · assets/lang/cs.json ui.doc.chatgptapp, ui.doc.chatgptapp.browser, ui.doc.chatgptapp.advice, ui.setup.chatgpt, ui.doc.desktop.codex · test/cli/browser-advice.test.ts · CHANGELOG.cs.md 1.30.0 · dirigent:spec/062 P6 · dirigent:test/vysledek-062-u4-codex.md (ChatGPT.app 26.1021 a 26.1103: hook-calls.log prázdný) -->
 
 <a id="R12.6"></a>

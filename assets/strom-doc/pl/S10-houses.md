@@ -283,7 +283,11 @@ miejscowości według liczby domów, potem według nazwy; w miejscowości domy w
   kafelkiem, **Wszystkie miejscowości**); **Dla rodziny › Strony rodu** › **Indeks domów** › **Galeria domów ›**;
   dymek domu na mapie.
 - **Obowiązuje od:** aplikacja 3.40.0
+- **Od aplikacji 3.44.0:** obraz zapisany tylko w badaniu galeria pokazuje w aplikacji, ale go nie drukuje ani nie
+  zapisuje: na wydruku zamiast niego jest domek. Gdy galeria nie ma innego obrazu, plik się nie zapisuje: „Galeria nie
+  ma obrazu, który trafia do pliku. Obrazy zapisane tylko w badaniu są w aplikacji jedynie pokazywane.”
 
+<!-- zdroj 3.44.0: app:2a9c0b0be · strings.ts houses.gallery -->
 <!-- zdroj: app:6b7c7a19 src/houses-gallery.ts galleryModel (pořadí seznamu Domy, pod prahem za, pohled shora O1, restTowns), galleryZoomSource (vlastní 1600 px, náhled výzkumu 512 px, capTwice), galleryOutputModel (jen domy se stránkou ve výstupu, obrázek houseFilePortrait) · 72e6e9b7 src/ui/houses-gallery-ui.ts (Galerie v hlavičce a u obce, Galerie domů › na stránce domu, zvětšení ‹ › šipky přejetí, Stránka domu ›, walk jen editable, Tisk, Uložit HTML s gallery-private), houses-gallery-html.ts · 5f1cd82a src/family-pages*.ts (PageKind housesGallery, galerie-domu, řádek rejstříku, Galerie domů › na stránce domu, zvětšení v souboru, zoomFamilyPagesGallery) · e24983d1 (telefon: ⋯ obce) · e35425c3 galleryFileModel (outputHouses, protectedHouseIds; prázdná galerie bez restTowns) · 551d27a8 mapa: galleryItemOf, pruh v bublině domu · strings.ts houses.gallery.* (action, title, lede, ledeTown, missing, restTowns, empty, openList, houseLink, saveTitle, saveFile, indexLine), houses.street.walk, houses.portrait.privateOut, familyPages.galleryTitle, townAll · CHANGELOG.cs.md 3.40.0 „Galerie domů“, „Portrét domu na mapě“ · dirigent:spec/145 T29 -->
 <!-- zdroj jméno domu: app:cc1a7c21 src/ui/houses-gallery-ui.ts housesGalleryOpenPage (pageScroll, pageFromName), housesGalleryReturn (stejné místo, vybraná dlaždice, fokus na jméno), .hg-page; src/houses-gallery-html.ts (aplikace odkaz, uložený soubor text, rodinné stránky číslo) · strings.ts houses.gallery.pageOf · dirigent:prace/_drobnosti/app.md ř. 528 -->
 
@@ -636,7 +640,16 @@ powiększa; w powiększeniu można przełączyć **Portret · Całe zdjęcie**.
 - **Od aplikacji 3.40.0:** pod portretem stoi **Galeria domów ›**, a dymek domu na mapie pokazuje portret jako pasek
   pod nagłówkiem ([S10.2.3](#S10.2.3)). Nowy portret domu zapisuje się z tyloma pikselami, ile wycinek obejmuje
   w źródle, najwyżej 1200 i najmniej 256 (portret osoby zostaje 256 px), więc powiększenie pokazuje go ostro.
+- **Od aplikacji 3.44.0:**
+  - **Obraz z badania:** dom bez portretu pokazuje obraz domu z badania, także w drzewie śledzonym na żywo. Jest tylko
+    pokazywany: nie zapisuje się w drzewie i nie trafia do druku ani wyników. Po ręcznym usunięciu portretu się nie
+    pokazuje;
+  - **Widok z góry obok zrzutu z ulicy:** gdy zrzut z ulicy zastąpi portret, którym był widok z góry, widok zostaje
+    pod portretem jako mniejszy obraz **Widok z góry** ze źródłem, także w zapisanej stronie domu i po ponownym
+    otwarciu. Kliknięcie go powiększa. Po usunięciu zrzutu znów jest portretem;
+  - **Na wszystkich urządzeniach** portret wybrany ręcznie jest taki sam ([S10.3.12](#S10.3.12)).
 
+<!-- zdroj 3.44.0: app:a24d0a9c4, d85391a6d src/ui/house-portrait-ui.ts housePortraitAfterPick, housePortraitAfterRemove · house-page.ts topViewHtml · dirigent:spec/145 T38 -->
 <!-- zdroj 3.40.0: app:7d76b417 src/photo.ts (HOUSE_PORTRAIT_MAX_SIDE 1200, PHOTO_SIZE 256 nejméně, bez zvětšení), src/ui/portrait-editor.ts, src/houses-gallery.ts (zvětšení: portrét od 512 px sám) · src/__tests__/house-portrait-size.test.ts · CHANGELOG.cs.md 3.40.0 Drobné opravy -->
 <!-- zdroj: app:e6b1954a (verze dat 31, portrét, zdroj, vlastní fotka, automatický portrét, POST /houses/picture) · 267b716d src/ui/portrait-picker-ui.ts, portrait-editor.ts, house-portrait-ui.ts (jeden krok zpět) · a6078140 hlavička, zvětšení, automatické portréty (po jednom, nejvýš 5 za minutu, ne ve stromu, který nejde měnit) · 5eb616d9 seznam Domy · 0ce14a33 výstupy (800 px, náhled 512, Fotky z webu ve výstupech) · d9352eb2 · strings.ts houses.portrait.*, portrait.fromComputer, fromDevice · CHANGELOG.cs.md 3.39.0 „Portrét domu“ · dirigent:spec/145 T14 -->
 
@@ -694,7 +707,12 @@ znanego położenia dostaje najpierw zadanie położenia, jedno dla domów miejs
   z panoramy**; terminal: `strom house picture <dom> --find`, `strom house picture --find --town <miejscowość>`,
   `strom house manual <dom> --panorama` (`--done`: zrzut wstawiony, zadanie się zamyka).
 - **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0
+- **Od aplikacji 3.44.0:** odnośniki do panoramy i mapy są przy domu także w drzewie śledzonym na żywo i w drzewie,
+  którego nie można zmieniać. Przy śledzonym stoi: „Drzewo jest śledzone na żywo i jest tylko do odczytu. Zrzut można
+  wkleić po zakończeniu śledzenia.” Z badaniem 1.49.0 zrzut nie zostaje tylko w drzewie: trafia na własne urządzenia
+  tego samego badania ([S10.3.12](#S10.3.12)).
 
+<!-- zdroj 3.44.0: app:d85391a6d streetFollowed · app:3ffef0473 · research:b3693090 -->
 <!-- zdroj: app:849ade8b src/ui/house-page-ui.ts housePageFindOffered (house.findPicture, upravitelný, bez portrétu, bez hledání), housePageManualOffered (house.manualTask), houseLookFind (stav z lookState.find, actionsHtml paste-panorama, manual-task) · src/house-page.ts portraitFindHtml (pictureSearch.found false a bez portrétu; notFoundWhy; Panorama u domu, data-pano), portraitFindSection (sekce look i bez jiných výsledků), housePanoramaLinks (streetview, mapy u bodu; bez bodu Mapa obce na Mapy.com; nic se nestahuje), houseShownPoint, housePortraitCredit (Pohled z mapy, licence neznámá · soukromé použití) · src/ui/house-portrait-ui.ts askHousePortraitFind (refs + points, findQueuedToast / findTownToast), askHouseManualTask (manualToast, manualNone), pasteHousePanorama (clipboardImage, pasteNone + výběr souboru, treeOnly, private, credit Google Street View / Mapy.com, manual done) · src/ui/houses-ui.ts houseTownMenuItems (most, ne housesReadOnly, ne prohlížení, domy bez portrétu všechny), askTownPortraitFind (findTownBody, odhad estimate.perPicture, findTownStart) · app:5b402529 (id výzkumu A… s body) · strings.ts houses.portrait.find* , notFound*, panorama*, mapyNote, paste*, manual*, mapView, privateUse · research:e859671f src/core/live.ts AGENT_FEATURES house.findPicture (ne house.manualTask) · strom help house picture, house manual · cs.json house.panorama.why · app:20d47d21 src/house-page.ts housePersonPoint · src/ui/house-portrait-ui.ts houseTaskRefs (jen bod člověka, pro askHousePortraitFind i askHouseManualTask) · dirigent:spec/145 T15, T17 -->
 
 <a id="S10.3.7"></a>
@@ -900,6 +918,28 @@ wiemy**: „… – sprzeczność z tym, co przejrzano bez wyniku: „…”. Mo
 
 <!-- zdroj: app:03b0e1dd, f825f1c2 src/strings.ts houses reread, rereadState, settle, unsettle · research:cdc73f52, 2fc51ef3, eb089ff6 src/core/housereread.ts, src/commands/house.ts, assets/method/house.md (house-reread) · dirigent:spec/208 -->
 
+
+<a id="S10.3.12"></a>
+### S10.3.12 Portret domu na wszystkich urządzeniach
+
+Portret domu wybrany ręcznie jest taki sam na wszystkich urządzeniach tego samego badania, wraz z kadrem, źródłem,
+autorem i widokiem z góry. To samo dotyczy jego usunięcia.
+
+- **Dwa wybory:** obowiązuje późniejszy. Wybór, którego czas nie jest znany, nie zastępuje wyboru z innego urządzenia.
+- **Wcześniejsze portrety:** wybór portretu proponuje grupę **Wcześniejsze portrety**, najwyżej 5 na dom. Wybrany
+  z niej znów obowiązuje na wszystkich urządzeniach.
+- **Granice:**
+  - portret, który aplikacja wycięła sama, nie jest wysyłany: każde urządzenie znajduje go samo;
+  - bez połączenia wybór zostaje wysłany, gdy badanie znów odpowie;
+  - na urządzeniu, które otrzymało portret, nie jest to krok wstecz; przywrócić go można z grupy **Wcześniejsze
+    portrety**;
+  - portret prywatny trafia tylko na własne urządzenia tego samego badania i pozostaje oznaczony jako prywatny; do
+    wyników dla innych nie trafia ([S10.7.4](#S10.7.4));
+  - do innego badania portrety same nie trafiają.
+- **Obsługa:** strona domu › **⋯** › **Zmień portret domu…** › **Wcześniejsze portrety**.
+- **Obowiązuje od:** aplikacja 3.44.0, badanie 1.49.0
+
+<!-- zdroj: app:3ffef0473, 89827f6a0 (společný portrét, dřívější portréty, soukromý) · research:b3693090, 24f0bffc house.portrait · strings.ts houses.portrait.groupEarlier · dirigent:spec/145 T38 -->
 
 <a id="S10.4"></a>
 ## S10.4 Zbadać dom
@@ -1739,7 +1779,10 @@ narzędziom automatycznym, zostają pominięte: tylko odnośnik.
 - **Obsługa:** aplikacja: **Badanie → Więcej → Badanie dla tego drzewa… → Źródła**; terminal:
   `strom config set houses.privatePictures on|off [--for-tree]`.
 - **Obowiązuje od:** badanie 1.44.0, aplikacja 3.39.0
+- **Od aplikacji 3.44.0:** portret prywatny nie jest drukowany także w księdze rodu; zamiast niego jest tam widok
+  z góry albo nic. Prywatny widok z góry nie trafia do żadnego wyniku.
 
+<!-- zdroj 3.44.0: app:89827f6a0 -->
 <!-- zdroj: research:e859671f src/core/config.ts houses.privatePictures (choice off|on, tree, env „“: jen soubory), privatePictures() · src/commands/setup.ts privatePicturesDecision (requireHuman, STROM_FOR_APP bez agenta, vypnout kdokoli; ui.consent.pictures(.tree)) · cs.json log.setting.name.houses.privatePictures, ui.consent.pictures.tree · assets/method/house.md (--private, web, který automatické nástroje odmítá: jen odkaz) · app:849ade8b src/ui/research-tree-settings-ui.ts researchPrivatePicturesHtml (settings.privatePictures, ne researchDeviceState, pod Historií domů, !up disabled), setResearchPrivatePictures (privateSettingErr, held, locked) · src/privacy.ts applyPrivatePictures (portrait i photo pryč, portraitSource zůstane) · src/house-page.ts privatePortraitLinkHtml, pictureCredit · src/ui/share-ui.ts (share-private, při každém otevření vypnuto), src/ui/gift-tree-ui.ts, src/ui/book-ui.ts (jen pages, volba souboru, nepamatuje se), houses.ts treeHasPrivatePictures · strings.ts houses.portrait.privateSetting*, privateOut*, privateOnlyLink, privateUse -->
 
 <a id="S10.8"></a>

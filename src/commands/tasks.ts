@@ -48,8 +48,10 @@ import { answeredOf, fileAnswerable, lastWords, sessionStarts, takenSince, type 
 import { stateChanged } from "../core/queuebulk.ts";
 import { phrase } from "../core/phrases.ts";
 import { readJsonLines } from "../core/json.ts";
-import { goesAhead, lacksImages, rankTasks, waitsForArchive, waitsForDecision, type Ranked } from "../core/queue.ts";
+import { effectiveState, goesAhead, heldCauses, lacksImages, rankTasks, waitsForArchive, waitsForDecision, type Aside, type Ranked } from "../core/queue.ts";
 import { clockUp, stamp } from "../core/net.ts";
+import { imagesAside, retryAt } from "../core/putoff.ts";
+import { afterNoBrowser, afterSilence, backAgain, browserOff, causeOf, silentNow, underQuestion, type AfterTry } from "../core/putaside.ts";
 import type { Asleep } from "../core/leftalone.ts";
 import { joiningHypotheses, offTree } from "../core/kin.ts";
 import { aboutPeople } from "../core/directions.ts";
@@ -57,7 +59,8 @@ import { storiesToApprove } from "../core/stories.ts";
 import { permissionsWaiting, permissionWaitingLines } from "../core/archiveasks.ts";
 import { receivedPending } from "../core/sync.ts";
 import { clipNote, inboxFolderFor, parseImageList, transcriptNote } from "../core/media.ts";
-import { handedImages, inboxState, inboxWaitOf, registeredImages } from "../core/inboxwait.ts";
+import { pageToSave } from "../core/imagepages.ts";
+import { awaitedMissing, handedImages, inboxState, inboxWaitOf, registeredImages } from "../core/inboxwait.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { addInstruction, INSTRUCTION_MAX, INSTRUCTION_MOST_FILES, isInstruction } from "../core/instruction.ts";
 import { taskChanges, type TaskChanges } from "../core/taskchanges.ts";
@@ -69,7 +72,7 @@ import { isAgent } from "../core/which.ts";
 import { viaDevice } from "../core/devicevia.ts";
 import { currentSession } from "../core/session.ts";
 import { siteAskedSince, webDomain } from "../core/metrics.ts";
-import { permissionWait } from "../core/archivewait.ts";
+import { askQuietUntil, onHost, permissionQuestions, permissionWait, quietUntil } from "../core/archivewait.ts";
 import { oneLine } from "../core/foreign.ts";
 import type { Repository } from "../core/model.ts";
 import { REGIONS_ORIGIN, WAIT_KINDS } from "../core/model.ts";
@@ -92,10 +95,10 @@ import { houseDoneLacks, houseTaskDone } from "../core/houseauto.ts";
 import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
 import { forReread, refuseInReread, rereadHouseOf, rereadSaid } from "../core/housereread.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
-import { loadSaves, storeSaves } from "../core/browser.ts";
+import { allSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
 import { assertNotHanded, dayOf, handedDays, handedFiles, handedGroups, handedLong, handedTo, isHanded } from "../core/handover.ts";
-import { askTrouble, browserMissing, levelAt, troubleOf } from "../core/archivetrouble.ts";
+import { askTrouble, browserMissing, levelAt, refusalOf, troubleOf } from "../core/archivetrouble.ts";
 
 /** A stored time (ISO, UTC) as the clock on the wall shows it here, as the Strom app shows it ("2026-12-07 14:32"). */
 function localAt(iso: string): string {
@@ -232,9 +235,9 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
     ];
   };
   const shown = w.slice(0, max);
-  // images a person saves into the inbox: any but those the browser held back from the agent's saving (the person allows
+  // images a person saves into the inbox: any but those an archive's question is about (the browser held them back: the person allows
   // the downloads there), or a site looked at for a book
-  const byHand = (t: Task) => (t.awaits ? !agentSaveWait(tree, t)?.held.length : !!inboxWaitOf(tree, t));
+  const byHand = (t: Task) => (t.awaits ? !t.awaitsPermission : !!inboxWaitOf(tree, t));
   return lines(
     ui(lang, "ui.wait.title", { n: w.length + others }),
     sentLine,
@@ -286,16 +289,17 @@ export function taskQueue(tree: Tree, filter: { research?: string; level?: strin
   return rankedQueue(tree, filter).map((r) => r.task);
 }
 
-export function rankedQueue(tree: Tree, filter: { research?: string; level?: string; strategy?: Strategy; storyTurn?: boolean; awake?: boolean; history?: boolean | "only" } = {}): Ranked[] {
+export function rankedQueue(tree: Tree, filter: { research?: string; level?: string; strategy?: Strategy; storyTurn?: boolean; awake?: boolean; history?: boolean | "only"; aside?: Map<string, Aside> } = {}): Ranked[] {
   const all = filter.research ? scopes(tree) : [];
   const scope = all.find((s) => s.research.id === filter.research);
   // one line's work: its own, about its people, or helping it (core/offline.ts) — never work off the lines
+  const mine = scope ? ofResearch(tree, scope.research) : undefined;
   const line = scope ? lineOf(tree, all) : undefined;
   const tasks = tree
     .list<Task>("task")
-    .filter((t) => !filter.research || isTheHanded(tree, t) || (scope ? ofResearch(tree, t, scope) || line!(t) === scope.research.id : t.research === filter.research))
+    .filter((t) => !filter.research || isTheHanded(tree, t) || (scope ? mine!(t) || line!(t) === scope.research.id : t.research === filter.research))
     .filter((t) => !filter.level || t.level === filter.level);
-  return rankTasks(tree, tasks, filter.strategy, { storyTurn: filter.storyTurn, awake: filter.awake, history: filter.history });
+  return rankTasks(tree, tasks, filter.strategy, { storyTurn: filter.storyTurn, awake: filter.awake, history: filter.history, aside: filter.aside });
 }
 
 /** --json of a task in the queue: why for a program, how it is taken off the lines, the line it helps, its branch, the person's turn. */
@@ -377,14 +381,16 @@ export function decisionLines(tree: Tree, filter: (t: Task) => boolean = () => t
   for (const t of tree.list<Task>("task")) {
     if (t.state !== "open" || !filter(t)) continue;
     const q = dec(t);
-    if (!q) continue;
+    // (one the person is not asked yet: asideLines)
+    if (!q || quietUntil(tree.env, q) !== undefined) continue;
     const e = by.get(q.host!) ?? { title: q.title ?? q.host!, at: q.at, ids: [] };
     e.ids.push(t.id);
     by.set(q.host!, e);
   }
   if (!by.size) return undefined;
   return lines(
-    ...[...by].map(([host, e]) => `${e.ids.length} more wait out of the queue (${e.ids.join(", ")}): their images are at ${e.title} (${host}), whose question waits for the person since ${e.at.slice(0, 10)} — another source meanwhile, or strom task wait ${e.ids[0]} --images B…:<from-to> --on "…"; never strom fetch there again before the person decides`),
+    ...[...by].map(([host, e]) =>
+      `${e.ids.length} more wait out of the queue (${e.ids.join(", ")}): their images are at ${e.title} (${host}), whose question waits for the person since ${e.at.slice(0, 10)} — another source meanwhile, or strom task wait ${e.ids[0]} --images B…:<from-to> --on "…"; never strom fetch there again before the person decides`),
   );
 }
 
@@ -409,6 +415,54 @@ export function asleepLines(tree: Tree, filter: (t: Task) => boolean = () => tru
   );
 }
 
+/** Why tasks wait for a next try that comes by itself, as strom task list tells it: one of these for each cause. */
+export interface AsideCause {
+  why: "browser" | "archive" | "images";
+  host?: string;
+  count: number;
+  /** When it is tried again: one task looks for all of the cause (images: the first of them). */
+  until: string;
+  tasks: string[];
+}
+
+/**
+ * The tasks that wait for a next try that comes by itself (core/putaside.ts, core/saveagain.ts) — those put aside and
+ * those only held out of the queue beside them (`aside` of rankTasks) —, by what they wait for. Those the limiter
+ * leaves alone are asleepLines'.
+ */
+export function asideCauses(tree: Tree, aside: ReadonlyMap<string, Aside>, filter: (t: Task) => boolean = () => true): AsideCause[] {
+  const by = new Map<string, AsideCause & { at: number }>();
+  const today = now().slice(0, 10);
+  for (const t of tree.list<Task>("task")) {
+    if (t.retracted || isHanded(t) || !filter(t)) continue;
+    const a = aside.get(t.id);
+    const own = effectiveState(t, today) === "parked" ? retryAt(t) : undefined;
+    const cause = a && a.why !== "asleep" ? (a.why === "archive" ? { why: "archive" as const, host: a.host } : { why: "browser" as const }) : own === undefined ? undefined : t.postponed ? { why: "images" as const } : t.putOff?.why === "archive" ? { why: "archive" as const, host: t.putOff.host } : { why: "browser" as const };
+    if (!cause) continue;
+    const at = a?.until ?? own!;
+    const key = `${cause.why} ${cause.host ? webDomain(cause.host) : ""}`;
+    const e = by.get(key) ?? { ...cause, count: 0, until: "", at, tasks: [] };
+    e.count++;
+    e.tasks.push(t.id);
+    e.at = cause.why === "images" ? Math.min(e.at, at) : Math.max(e.at, at);
+    by.set(key, e);
+  }
+  return [...by.values()].map(({ at, ...e }) => ({ ...e, until: new Date(at).toISOString() }));
+}
+
+/** The same said to the agent, a line for each cause. */
+export function asideLines(causes: readonly AsideCause[]): string | undefined {
+  if (!causes.length) return undefined;
+  const ids = (x: AsideCause) => (x.tasks.length > 8 ? `${x.tasks.slice(0, 8).join(", ")} +${x.tasks.length - 8}` : x.tasks.join(", "));
+  const why = (x: AsideCause) =>
+    x.why === "browser"
+      ? "no browser of the agent's is connected — looked for once then, for all of them, and all back as soon as it opens a page"
+      : x.why === "archive"
+        ? `${x.host} did not answer — one of them tries it then, all of them back once it answers; no strom fetch there before`
+        : "images the browser did not save — tried again by themselves, the first then";
+  return lines(...causes.map((x) => `${x.count} more wait${x.count === 1 ? "s" : ""} for the next try, ${againSaid(Date.parse(x.until))} (${ids(x)}): ${why(x)}; nothing for the user`));
+}
+
 /**
  * The queue empty now: the first time a task out of it only because its archive is left alone comes back (another
  * agent's tasks left out) — what strom run waits for. Undefined: none.
@@ -422,8 +476,39 @@ export function nextAwake(tree: Tree, filter: { research?: string; strategy?: St
     .sort((a, b) => a.until - b.until)[0];
 }
 
+/** The day and the minute, as an agent reads them: 2026-11-18 13:05. */
+export const againSaid = (ms: number): string => {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+
+/**
+ * The queue empty now: when the first task put aside over what did not go just then (images its browser did not save,
+ * no browser connected, an archive that did not answer) is tried again (ms) — what strom run waits for. One look at
+ * the browser, and one at each archive, for all: the time of the last of them (core/putaside.ts browserOff, silentNow).
+ */
+export function nextAgain(tree: Tree, filter: { research?: string }, others: Set<string> = new Set()): number | undefined {
+  const tasks = tree.list<Task>("task");
+  const off = browserOff(tasks);
+  const silent = silentNow(tasks);
+  // those only held out of the queue beside one put aside (a run of one line: the one that looks may be another's)
+  const aside = new Map<string, Aside>();
+  rankedQueue(tree, { ...filter, aside });
+  const clock = (t: Task) => (t.awaitsPermission || !t.putOff ? 0 : t.putOff.why === "browser" ? (off?.until ?? 0) : (silent.find((s) => onHost(s.host, t.putOff!.host ?? ""))?.until ?? 0));
+  const held = [...aside].filter(([id, a]) => (a.why === "browser" || a.why === "archive") && !others.has(id)).map(([, a]) => a.until);
+  const at = tasks
+    .filter((t) => t.state === "parked" && !t.retracted && !isHanded(t) && !others.has(t.id) && (!filter.research || t.research === filter.research))
+    .map((t) => ((x) => (x === undefined ? x : Math.max(x, clock(t))))(retryAt(t)))
+    .filter((x): x is number => x !== undefined)
+    .concat(held)
+    .filter((x) => x > Date.now());
+  return at.length ? Math.min(...at) : undefined;
+}
+
 function taskLine(t: Task): string[] {
-  const state = isHanded(t) ? `[handed to ${handedTo(t)!.to}]` : t.state === "waiting" ? `[waiting ${waitKindOf(t)}${t.sent ? " sent" : ""}]` : `[${t.state}]`;
+  const again = t.state === "parked" ? retryAt(t) : undefined;
+  const state = isHanded(t) ? `[handed to ${handedTo(t)!.to}]` : t.state === "waiting" ? `[waiting ${waitKindOf(t)}${t.sent ? " sent" : ""}]` : again !== undefined ? `[put aside, tried again ${againSaid(again)}]` : `[${t.state}]`;
   return [t.id, `p${t.priority}`, t.level, t.state === "open" ? "" : state, truncate(t.what, 70)];
 }
 
@@ -450,7 +535,21 @@ export function parkedWhy(tree: Tree, t: Task): string | undefined {
 /** A hand-over in a row: to whom, since when, what came of it. */
 const handedSaid = (h: { to: string; since: string; results: number }) => `to ${h.to} · since ${h.since} · ${h.results ? `results ${h.results}` : "no result yet"}`;
 
-function taskDetail(tree: Tree, t: Task): string {
+/** The images of a task put aside over them, saved by hand meanwhile: which, from where, into which folder. */
+function laterByHand(tree: Tree, t: Task, ctx: Context): string | undefined {
+  const w = inboxWaitOf(tree, t);
+  if (!w?.later) return undefined;
+  const shared = ctx.settings.shared()?.value;
+  const missing = inboxState(tree, shared, t)?.missing ?? awaitedMissing(tree, t, w.want ?? []);
+  if (!missing.length) return undefined;
+  const url = pageToSave(tree, imagesAside(t)!, missing[0]!);
+  const dir = `${shared ? ctx.display(path.join(shared, "inbox", w.folder)) : `inbox/${w.folder}`}${path.sep}`;
+  return phrase(tree.lang, url ? "browser.later.hand" : "browser.later.hand.folder", { images: runs(missing), dir, ...(url ? { url } : {}) });
+}
+
+function taskDetail(tree: Tree, t: Task, ctx: Context): string {
+  // put aside until its images are tried again through the browser: to the minute (core/saveagain.ts)
+  const again = t.state === "parked" ? retryAt(t) : undefined;
   // the request's text: the file it was given, else the one its words name (a task that waited before it could say so)
   const request = t.state === "waiting" ? requestNote(tree, t) : undefined;
   // a wait for images of the agent's own browser as it is now, as strom media add --inbox --waiting says it (1130)
@@ -467,9 +566,10 @@ function taskDetail(tree: Tree, t: Task): string {
   const lessons = tree.list<Lesson>("lesson").filter((l) => !l.retracted && l.target && t.where.includes(l.target));
   return lines(
     `${t.id} ${t.what}`,
-    `level ${t.level} · priority ${t.priority} · ${t.state}${t.research ? ` · research ${t.research}` : ""}${t.parkedUntil ? ` · parked until ${t.parkedUntil}` : ""}${waitingOn ? ` · waiting on ${waitingOn}` : ""}`,
+    `level ${t.level} · priority ${t.priority} · ${t.state}${t.research ? ` · research ${t.research}` : ""}${t.parkedUntil ? ` · parked until ${again !== undefined ? againSaid(again) : t.parkedUntil}` : ""}${waitingOn ? ` · waiting on ${waitingOn}` : ""}`,
     // put aside by the archive: its own sentence in the research's language (back when research is switched on, no wake)
-    t.state === "parked" ? (t.heldBy === "archive" && t.parkedReason ? t.parkedReason : `parked ${parkedWhy(tree, t) ?? "(no reason recorded)"} — strom task wake ${t.id} to go on`) : undefined,
+    again !== undefined ? `later  ${t.parkedReason ?? (t.postponed ? `images ${t.postponed.images} tried again` : "tried again")} — comes back by itself then, nothing for the user; at once: strom task wake ${t.id}` : t.state === "parked" ? (t.heldBy === "archive" && t.parkedReason ? t.parkedReason : `parked ${parkedWhy(tree, t) ?? "(no reason recorded)"} — strom task wake ${t.id} to go on`) : undefined,
+    again !== undefined ? ((said) => (said ? `byhand ${said}` : undefined))(laterByHand(tree, t, ctx)) : undefined,
     `where  ${where.join("\n       ")}`,
     // the other tasks of its books: done in one session, their images downloaded once
     ...(needsBooks(t) ? booksOfTask(tree, t).map((b, _, all) => sameBookLine(tree, t, b.id)?.replace(/^/u, all.length > 1 ? `book   ${b.id}: ` : "book   ")) : []),
@@ -607,6 +707,23 @@ function troubleAwaited(ctx: Context, tree: Tree, id: string, b: RecordSet): Pic
   return { awaitsPermission: { hosts: [a.host], since: now(), ...(a.title ? { title: a.title } : {}) } };
 }
 
+/** A task that did not go just now, as core/putaside.ts leaves it: put aside until its next try, or the person's. */
+function putAside(tree: Tree, id: string, next: (t: Task) => Task, why: string): Task {
+  const was = requireRecord<Task>(tree, id, "task");
+  assertNotHanded(was);
+  if (was.state === "done") throw new UsageError(`${id} is already done`);
+  const task = next(was);
+  const verb = task.state === "waiting" ? "wait" : "park";
+  return update<Task>(tree, id, "task", () => task, { op: `task.${verb}`, summary: `${id} ${verb}: ${why}`, reason: task.waitingOn ?? task.parkedReason });
+}
+
+/** Of the images a task is to wait for, those registered already that count as saved. */
+const savedAlreadySaid = (book: string, ns: number[]): string | undefined =>
+  ns.length ? `image${ns.length > 1 ? "s" : ""} ${runs(ns)} of ${book} registered already: counted saved — a sharper copy of ${ns.length > 1 ? "them" : "it"} asked for: the same command with --again` : undefined;
+
+/** The same for the agent: when it goes on, and that nobody is asked. */
+const putAsideSaid = (x: AfterTry, back: string): string => `put aside until ${againSaid(Date.parse(x.until))}, then tried again by itself (tries so far: ${x.tries})${back} — nothing for the user, nobody is asked; other work, else close the session`;
+
 function stateChange(tree: Tree, ref: string, state: Task["state"], fields: Partial<Task>, reason: string | undefined, verb: string, notes: Note[] = []): Task {
   const id = normId(ref, "task");
   return update<Task>(tree, id, "task", (t) => {
@@ -644,7 +761,7 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
   const why = [opts.reason, opts.note].find((v): v is string => typeof v === "string" && !!v.trim())?.trim();
   return tree.withTreeLock(() => {
     const at = now();
-    const saves = loadSaves(tree.root);
+    const saves = allSaves(tree.root);
     const cache: RetryCache = { shared, saves, now: Date.parse(at) };
     const before = ids.map((id) => requireRecord<Task>(tree, id, "task"));
     for (const t of before) {
@@ -663,11 +780,16 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
         throw new UsageError(`${t.id} was returned to the agent ${RETRY_MAX} times within a day — again after ${r.until}`, { hint: `strom task show ${t.id}`, code: "task.retry-limit", params: { task: t.id, until: r.until ?? "" } });
     }
     const lang = tree.lang;
+    // what stopped them is looked at anew, for every task it stopped (core/putaside.ts)
+    for (const t of before) {
+      const c = causeOf(t);
+      if (c) backAgain(tree, c, { why: `the person returned ${t.id}`, person: true });
+    }
     const done = before.map((t) => {
       const on = truncate(waitOnNow(tree, t, saves) || t.what, 300);
       const note: Note = { text: phrase(lang, fromApp ? "retry.note.app" : "retry.note", { on }), at, by: tree.actor };
       const retried: NonNullable<Task["retried"]> = { at, by: tree.actor, ...(fromApp ? { givenIn: "app" as const } : {}), times: [...(t.retried?.times ?? []), at].slice(-RETRY_KEPT) };
-      return stateChange(tree, t.id, "open", { queueAt: { do: "next", at }, retried }, why ?? "returned to the agent from What waits", "wake", [note]);
+      return stateChange(tree, t.id, "open", { queueAt: { do: "next", at }, retried, tried: undefined }, why ?? "returned to the agent from What waits", "wake", [note]);
     });
     // what the agent's browser was to save for them and never did: the next session saves it anew
     if (!tree.dryRun) {
@@ -725,7 +847,7 @@ function refuseSharperWait(ctx: Context, tree: Tree, id: string, b: RecordSet, a
   const session = currentSession(tree, ctx.env, ctx.refs);
   if (!session) return;
   const since = Date.parse(session.started);
-  const saves = loadSaves(tree.root);
+  const saves = allSaves(tree.root);
   const untried = again.filter((n) => !saves.some((r) => r.task === id && r.n === n && r.part && r.at >= since));
   if (!untried.length) return;
   const n = untried[0]!;
@@ -765,6 +887,29 @@ function refuseBrowserNoneWait(ctx: Context, tree: Tree, id: string): void {
     if (a && wayOf(a) === "browser") return refuseWaitInsteadOfNext(ctx, tree, id, a.host, a.title ?? a.host);
   }
   if (agentBrowser(tree, shared).on) refuseWaitInsteadOfNext(ctx, tree, id, "", "the archive");
+}
+
+/** strom task park --down: an archive's page or a catalogue that does not answer now — tried again by itself, the person's once every try is gone. */
+function parkDown(ctx: Context, tree: Tree, id: string, raw: string, text: string, until: boolean): { text: string; data: unknown } {
+  if (until) throw new UsageError("--down says when by itself (browser.again) — not with --until", { hint: `strom task park ${id} --down <URL> --reason "…"` });
+  const url = URL.canParse(raw.trim()) ? new URL(raw.trim()) : undefined;
+  if (!url || !/^https?:$/u.test(url.protocol)) throw new UsageError(`--down takes the http(s) address of the page that does not answer — not "${raw}"`, { hint: `strom task park ${id} --down https://archive.example.org/catalogue --reason "…"` });
+  const host = url.hostname.toLowerCase();
+  // (a question about it, or the archive's own refusal kept beside the limiter: never one that is down)
+  const shared = ctx.settings.shared()?.value;
+  const x = troubleOf(ctx.env, host)?.trouble ?? refusalOf(shared ? path.join(shared, "net") : undefined, host);
+  if (x && x.kind !== "browser") throw new UsageError(`${host} is not down: ${x.kind === "refused" ? "it refused" : `it asks for what a person alone does (${x.kind})`} — never tried again by itself`, { hint: `strom task wait ${id} --on "…" --kind web --url ${url.href}` });
+  const reason = impersonal(tree, "--reason", text);
+  let after: AfterTry | undefined;
+  const t = putAside(tree, id, (was) => {
+    const { task, x: a } = afterSilence(tree, was, { host, url: url.href, reason }, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() });
+    after = a;
+    return task;
+  }, `${host} did not answer: ${truncate(reason, 80)}`);
+  return {
+    text: lines(written(tree), t.state === "waiting" ? `waits  ${t.waitingOn}\n${host} did not answer in ${after!.tries} tries: the user looks there now (strom's menu, What waits; the Strom app), their answer brings the task back — other work, else close the session` : `${id} ${putAsideSaid(after!, "")}`),
+    data: { task: t },
+  };
 }
 
 function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: string; wait?: Task["wait"]; awaits?: Task["awaits"]; awaitsCheck?: Task["awaitsCheck"]; book?: RecordSet }): void {
@@ -1174,22 +1319,26 @@ register(
       const strategy = ctx.settings.strategy(tree.config);
       // never a task another agent works on now (other conversations, runs in this tree)
       const held = othersAtWork(tree, ctx.env).tasks;
-      const queue = rankedQueue(tree, { ...(research ? { research } : {}), ...(opts.level ? { level: String(opts.level) } : {}), strategy, ...(opts.history ? { history: true } : {}) }).filter((r) => !held.has(r.task.id));
+      const aside = new Map<string, Aside>();
+      const queue = rankedQueue(tree, { ...(research ? { research } : {}), ...(opts.level ? { level: String(opts.level) } : {}), strategy, ...(opts.history ? { history: true } : {}), aside }).filter((r) => !held.has(r.task.id));
       const first = queue[0];
       if (!first) {
-        const held = tree.list<Task>("task").filter(offTree(tree)).filter((t) => t.state === "open").length;
+        const again = asideLines(asideCauses(tree, aside, (t) => (!opts.level || t.level === String(opts.level)) && (!research || t.research === research)));
+        const unlinked = tree.list<Task>("task").filter(offTree(tree)).filter((t) => t.state === "open").length;
         // work whose archive is left alone for a while: it comes back by itself, nothing to add for it
         const later = asleepLines(tree);
-        const text = held
-          ? `no open task of the tree — ${held} wait about people nothing links to it yet (strom task list --off-tree): test the hypothesis that would join them, or ask the user`
-          : later
+        const text = unlinked
+          ? `no open task of the tree — ${unlinked} wait about people nothing links to it yet (strom task list --off-tree): test the hypothesis that would join them, or ask the user`
+          : later || again
             ? "no open task to work on now"
             : "no open tasks → strom research show <G…> to see what is missing, then strom task add";
-        return { text: lines(text, decisionLines(tree), later, neverLine(tree, ctx.settings.offLine(tree.config))), data: { task: null, offTree: held } };
+        // nothing of this line: what the common queue has besides (work of other lines, and about nobody of any)
+        const common = research ? rankedQueue(tree, { strategy }).filter((r) => !held.has(r.task.id)).length : 0;
+        return { text: lines(text, common ? `not of ${research}: ${common} open in the common queue → strom task next` : undefined, decisionLines(tree), again, later, neverLine(tree, ctx.settings.offLine(tree.config))), data: { task: null, offTree: unlinked } };
       }
       const t = first.task;
       return {
-        text: lines(taskDetail(tree, t), "", `first because: ${first.why} (queue: ${strategy})`, `start it: strom task start ${t.id}`),
+        text: lines(taskDetail(tree, t, ctx), "", `first because: ${first.why} (queue: ${strategy})`, `start it: strom task start ${t.id}`),
         data: { task: t, why: first.why, ...rankData(first), strategy, queueLength: queue.length },
       };
     },
@@ -1210,9 +1359,9 @@ register(
       { name: "research", type: "string", value: "<G…>", description: "only this research" },
       { name: "level", type: "string", value: "<level>", description: "only this level" },
       { name: "kind", type: "string", value: "<kind>", description: `only this kind of work: ${TASK_KINDS.join(", ")} (verify: every verification against the originals)` },
-      { name: "about", type: "string", value: "<who>", description: "only tasks about this person/record (also X…, H…)" },
+      { name: "about", type: "string", value: "<who>", description: "only tasks about this person/record (also X…, H…)", readAs: ["person"] },
       { name: "off-tree", type: "boolean", description: "the open tasks that wait out of the queue: about people nothing links to the tree yet" },
-      { name: "book", type: "string", value: "<B…>", description: "the tasks that need this book (open, at work, parked, waiting — open first; with --state only those): strom task books" },
+      { name: "book", type: "string", value: "<B…>", description: "the tasks that need this book (open, at work, parked, waiting — open first; with --state only those): strom task books", readAs: ["recordset"] },
       { name: "full", type: "boolean", description: "--json: whole records instead of one row each" },
       { name: "handed", type: "boolean", description: "the tasks handed over: to whom, since when, what came of them (of several sent as one file: how many came back)" },
       { name: "review", type: "boolean", description: "the tasks to look at again after a change of the tree, their changes and proposals (strom task review)" },
@@ -1268,6 +1417,7 @@ register(
       const why = new Map<string, string>();
       const ranks = new Map<string, Ranked>();
       const off = offTree(tree);
+      const aside = new Map<string, Aside>();
       let book: RecordSet | undefined;
       if (opts.book !== undefined) {
         if (opts["off-tree"]) throw new UsageError("--book is the tasks of one book, --off-tree those out of the queue — not both", { hint: `strom task list --book ${String(opts.book)}` });
@@ -1280,12 +1430,11 @@ register(
       }
       if (book) {
         all = tasksOfBook(tree, book.id).filter((t) => !opts.state || opts.state === "all" || t.state === opts.state || (opts.state === "open" && t.state === "doing"));
-        const scope = research ? scopes(tree).find((s) => s.research.id === research) : undefined;
-        if (scope) all = all.filter((t) => ofResearch(tree, t, scope));
+        if (research) all = all.filter(ofResearch(tree, resolveResearch(tree, research)));
         if (opts.level) all = all.filter((t) => t.level === opts.level);
       } else if (opts["off-tree"]) all = tree.list<Task>("task").filter((t) => t.state === "open" && off(t) && (!opts.level || t.level === opts.level));
       else if (!opts.state) {
-        const ranked = rankedQueue(tree, { ...(research ? { research } : {}), ...(opts.level ? { level: String(opts.level) } : {}), strategy: ctx.settings.strategy(tree.config) });
+        const ranked = rankedQueue(tree, { ...(research ? { research } : {}), ...(opts.level ? { level: String(opts.level) } : {}), strategy: ctx.settings.strategy(tree.config), aside });
         for (const r of ranked) {
           why.set(r.task.id, r.why);
           ranks.set(r.task.id, r);
@@ -1293,8 +1442,7 @@ register(
         all = ranked.map((r) => r.task);
       } else {
         all = tree.list<Task>("task").filter((t) => opts.state === "all" || t.state === opts.state);
-        const scope = research ? scopes(tree).find((s) => s.research.id === research) : undefined;
-        if (scope) all = all.filter((t) => ofResearch(tree, t, scope));
+        if (research) all = all.filter(ofResearch(tree, resolveResearch(tree, research)));
         if (opts.level) all = all.filter((t) => t.level === opts.level);
       }
       if (opts.about) {
@@ -1350,6 +1498,7 @@ register(
             tasks: page.items.map((t) => ({ ...(opts.full ? t : { id: t.id, priority: t.priority, level: t.level, state: t.state, what: t.what, subject: t.subject, ...(t.wait ? { wait: t.wait } : {}) }), ...waitState(tree, t) })),
           },
         };
+      const causes = !opts.state && !opts["off-tree"] && !opts.about ? asideCauses(tree, aside, (t) => (!opts.level || t.level === opts.level) && (!research || t.research === research)) : [];
       return {
         text: lines(
           all.length ? lines(table(page.items.map(row)), moreLine(page, "strom task list")) : ui(tree.lang, "ui.task.none"),
@@ -1361,11 +1510,13 @@ register(
             ? `${houseHeldNow.length} task${houseHeldNow.length === 1 ? "" : "s"} of the houses held: the history of the houses is off for this research — back by themselves once the person turns it on (strom task list --kind house)`
             : undefined,
           !opts.state && !opts["off-tree"] && !opts.about ? decisionLines(tree, (t) => (!opts.level || t.level === opts.level) && (!research || t.research === research)) : undefined,
+          asideLines(causes),
           !opts.state && !opts["off-tree"] && !opts.about && !research ? neverLine(tree, ctx.settings.offLine(tree.config)) : undefined,
           !opts.state && !opts["off-tree"] && !opts.about ? asleepLines(tree, (t) => (!opts.level || t.level === opts.level) && (!research || t.research === research)) : undefined,
         ),
         data: {
           total: page.total,
+          ...(causes.length ? { aside: causes } : {}),
           tasks: page.items.map((t) => ({
             ...(opts.full ? t : { id: t.id, priority: t.priority, level: t.level, state: t.state, what: t.what, subject: t.subject, ...(t.wait ? { wait: t.wait } : {}) }),
             ...(why.has(t.id) ? { why: why.get(t.id) } : {}),
@@ -1784,7 +1935,7 @@ register(
       // the person's answer waiting for the agent's next session (spec 185): said, and how to set it right or take it back
       const answered = answeredOf(tree, t);
       return {
-        text: lines(taskDetail(tree, t), answered ? answeredLine(t.id, answered) : undefined, changes ? instructionShown(tree, t, changes) : undefined, auditShown(tree, t, audit)),
+        text: lines(taskDetail(tree, t, ctx), answered ? answeredLine(t.id, answered) : undefined, changes ? instructionShown(tree, t, changes) : undefined, auditShown(tree, t, audit)),
         data: { task: t, ...waitState(tree, t), ...(answered ? { answered } : {}), ...(t.state === "waiting" && t.wait ? { wait: t.wait } : {}), ...(note ? { note } : {}), ...(audit.findings.length || audit.fixed ? { audit: auditData(audit) } : {}), ...(changes ? { changes } : {}) },
       };
     },
@@ -1953,11 +2104,22 @@ register(
     tree: true,
     writes: true,
     args: [{ name: "task", description: "task ID", required: true }],
-    options: [{ name: "until", type: "string", value: "<YYYY-MM-DD>", description: "offer it again from this date on (the day itself included)" }],
-    examples: ['strom task park T0002 --reason "waiting until the register is digitised"', 'strom task park T0002 --until 2027-01-15 --reason "the archive reopens in January"'],
+    description:
+      "--down <URL>: a catalogue or an archive's page that does not answer now (an error of the network or of its server, no\n" +
+      "answer in time) — strom tries again by itself after an hour, six hours and a day (browser.again); only when the last\n" +
+      "try finds it down too is the user asked to look there, with --reason as the text (impersonal, research language). A\n" +
+      "login, a check whether a person is there, a paid access, a refusal: the user's at once (strom task wait --kind web).",
+    options: [
+      { name: "until", type: "string", value: "<YYYY-MM-DD>", description: "offer it again from this date on (the day itself included)" },
+      { name: "down", type: "string", value: "<URL>", description: "the page that does not answer now: tried again by itself, the user asked only after more than a day — not with --until" },
+    ],
+    examples: [
+      'strom task park T0002 --down https://archive.example.org/catalogue --reason "the baptisms of Lhota 1784-1820 in the catalogue of the archive"',
+      'strom task park T0002 --reason "waiting until the register is digitised"', 'strom task park T0002 --until 2027-01-15 --reason "the archive reopens in January"'],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       if (!opts.reason) throw new UsageError("--reason is required", { hint: 'e.g. --reason "waiting until the register is digitised"' });
+      if (opts.down !== undefined) return parkDown(ctx, tree, normId(args[0]!, "task"), String(opts.down), String(opts.reason), opts.until !== undefined);
       const until = opts.until ? String(opts.until) : undefined;
       if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new UsageError("--until must be YYYY-MM-DD");
       const t = stateChange(tree, args[0]!, "parked", { ...(until ? { parkedUntil: until } : {}), ...decisionAwaited(ctx, tree, args[0]!) }, String(opts.reason), "park");
@@ -2118,7 +2280,11 @@ register(
             : undefined;
         // why it comes back (--reason, or --note as agents type it): kept with the change in the history
         const why = [opts.reason, opts.note].find((v): v is string => typeof v === "string" && !!v.trim());
-        const back = stateChange(tree, id, "open", { ...(said ? { answers: [...(before.answers ?? []), said] } : {}), ...(ahead ? { queueAt: { do: "next" as const, at: now() } } : {}) }, why?.trim(), "wake");
+        // the person returned it: what stopped it is looked at anew, for every task it stopped (core/putaside.ts)
+        const person = fromApp || (!isAgent(ctx.env) && !ctx.env.STROM_SESSION);
+        const cause = person ? (causeOf(before) ?? heldCauses(tree)(before)) : undefined;
+        if (cause) backAgain(tree, cause, { why: `the person returned ${id}`, person: true });
+        const back = stateChange(tree, id, "open", { ...(said ? { answers: [...(before.answers ?? []), said] } : {}), ...(ahead ? { queueAt: { do: "next" as const, at: now() } } : {}), ...(person ? { tried: undefined } : {}) }, why?.trim(), "wake");
         if (browser && before.awaitsBrowser?.names?.length) {
           // kept for this computer: the briefs name it for select_browser — and the other tasks that waited for it come back
           saveUserConfig(ctx.env, { ...loadUserConfig(ctx.env), browserName: browser });
@@ -2274,8 +2440,8 @@ register(
       "them), --request the request's text saved in the tree's notes/ first, --url the site. The menu groups what waits by\n" +
       "them. Once the user says the request went out: strom task sent <task> (the task still waits for the reply).\n" +
       "--browser: the agent's browser (Claude in Chrome) for an archive only a person's browser goes to — none connected\n" +
-      "(none: the task comes back by itself once the agent's browser opens a page in this research, or the person returns\n" +
-      "it from What waits), or several connected and none of this computer (their names as list_connected_browsers gives\n" +
+      "(none: put aside and tried again by itself after an hour, six hours and a day (browser.again), at once when the\n" +
+      "agent's browser opens a page in this research; only after the last try is the person asked to connect one), or several connected and none of this computer (their names as list_connected_browsers gives\n" +
       "them, \"A|B\": the person answers which in What waits or the Strom app, kept for this computer as browser.name — the\n" +
       "briefs then name it for select_browser — and every task here that waited for it comes back). Never picked by you.\n" +
       "--take-back <ID…>: a task of the person's instruction (it only adds: task.add-only) asks to take back these facts or\n" +
@@ -2292,7 +2458,7 @@ register(
       { name: "again", type: "boolean", description: "with --images: those registered already are waited for as a sharper copy (counted missing until it comes) — so by itself when every image asked for is registered" },
       { name: "check", type: "string", value: "<URL>", description: "a site for the user to check (one strom may not read): only after another way was tried and the blocked way recorded (strom search add)" },
       { name: "take-back", type: "string", value: "<E…|P…|F…>", multiple: true, description: "a task of the person's instruction: the facts or records it asks the person's yes to take back (comma-separated or repeated)" },
-      { name: "browser", type: "string", value: "none|\"<name>|<name>\"", description: "the agent's browser: none connected (back by itself once it opens a page here), or the browsers connected, none of this computer, by their names — the person chooses one (kept for this computer); strom writes --on itself" },
+      { name: "browser", type: "string", value: "none|\"<name>|<name>\"", description: "the agent's browser: none connected (put aside, tried again by itself, at once when it opens a page here), or the browsers connected, none of this computer, by their names — the person chooses one (kept for this computer); strom writes --on itself" },
       // --images and --check say the kind themselves: --kind is for a wait of neither
       ...WAIT_OPTIONS.map((o) => (o.name === "kind" ? { ...o, description: `${o.description} — not with --images or --check: they say the kind themselves` } : o)),
     ],
@@ -2387,6 +2553,35 @@ register(
         if (!awaitsBrowser) refuseOwnBrowserWait(ctx, tree, id, { on, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...(b ? { book: b } : {}) });
         if (awaits?.again && b) refuseSharperWait(ctx, tree, id, b, parseImageList(awaits.again) ?? []);
       }
+      // none connected: tried again by itself, the person's only once every try is gone (core/putaside.ts)
+      if (awaitsBrowser && !awaitsBrowser.names) {
+        let x: AfterTry | undefined;
+        const t = putAside(tree, id, (was) => {
+          const after = afterNoBrowser(tree, was, { steps: ctx.settings.saveAgainMinutes(), now: Date.now() });
+          x = after.x;
+          return after.task;
+        }, "no browser of the agent's connected");
+        const back = "; back at once when your browser opens a page in this research";
+        return {
+          text: lines(
+            written(tree),
+            t.state === "waiting"
+              ? `waits  ${t.waitingOn}\nno browser in ${x!.tries} tries: the user is asked to connect one now — the task comes back by itself once your browser opens a page in this research; other work, else close the session`
+              : `${id} ${putAsideSaid(x!, back)}`,
+          ),
+          data: { task: t },
+        };
+      }
+      // an archive's images only through the browser, the agent has none (strom's own finding): under the archive's
+      // question, which the person sees only once the tries of more than a day are gone
+      const quiet = b && task && decision.awaitsPermission && !awaits?.again && task.state !== "done" ? askQuietUntil(ctx.env, decision.awaitsPermission.hosts, permissionQuestions(ctx.env)) : undefined;
+      if (quiet !== undefined) {
+        const t = putAside(tree, id, (was) => ({ ...underQuestion(tree, { ...was, ...(awaits ? { awaits, waitingOn: on } : {}) } as Task, decision.awaitsPermission!), ...where }), `no browser for the agent at ${decision.awaitsPermission!.hosts.join(", ")}`);
+        // (its folder is there: the person may save them by hand meanwhile)
+        const home = ctx.settings.shared()?.value;
+        if (awaits && home && !tree.dryRun) fs.mkdirSync(path.join(home, "inbox", awaits.folder), { recursive: true });
+        return { text: lines(written(tree), savedAlreadySaid(b!.id, registeredAsked), `${id} put aside: its images come only through the agent's browser, and it has none now — back by itself once it has one; the user is asked only after ${againSaid(quiet)}. Other work, else close the session`), data: { task: t } };
+      }
       // the agent was let work there and leaves it to the person: theirs until they sign anew (core/signedwait.ts)
       const tried = task ? triedAt(tree, { ...task, state: "waiting", waitingOn: on, wait, awaits, awaitsCheck } as Task, ctx.settings.shared()?.value) : undefined;
       const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, taken: tried, ...(awaitsBrowser ? { awaitsBrowser, wait: { ...wait, kind: "other" as const } } : wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
@@ -2400,16 +2595,14 @@ register(
             written(tree),
             ...placed.lines,
             `waits  ${on}`,
-            awaitsBrowser.names
-              ? `the person answers which browser (strom's menu, What waits; the Strom app): kept for this computer, the task back with every other that waited for it — meanwhile other work, else close the session`
-              : `comes back by itself once your browser opens a page in this research (or the person returns it from What waits) — meanwhile other work, else close the session; nothing of the person's is needed`,
+            `the person answers which browser (strom's menu, What waits; the Strom app): kept for this computer, the task back with every other that waited for it — meanwhile other work, else close the session`,
           ),
           data: { task: t, ...placedData },
         };
       // images the agent's browser was to save for it (strom media save) and never did: the agent's own wait replaces them —
       // the person's now, said in the agent's words, never hidden as the agent's work going on (R4)
       if (awaits && !tree.dryRun) {
-        const saves = loadSaves(tree.root);
+        const saves = allSaves(tree.root);
         const rest = saves.filter((r) => r.task !== t.id || r.taken !== undefined);
         if (rest.length < saves.length) storeSaves(tree.root, rest);
       }
@@ -2459,7 +2652,7 @@ register(
           again.length
             ? `image${again.length > 1 ? "s" : ""} ${awaits.again} of ${b!.id} registered already: waited for as a sharper copy — counted missing until one comes (the person's file under its number: the whole scan sharper, or a part of it zoomed in — taken as such, nothing to set aside or answer)`
             : undefined,
-          savedAlready.length ? `image${savedAlready.length > 1 ? "s" : ""} ${runs(savedAlready)} of ${b!.id} registered already: counted saved — a sharper copy of ${savedAlready.length > 1 ? "them" : "it"} asked for: the same command with --again` : undefined,
+          savedAlreadySaid(b!.id, savedAlready),
           `the user saves images ${awaits.images} of ${b!.id} into ${shown}, each named by its number (${parseImageList(awaits.images)![0]}.jpg; the number in the name is enough, __${String(parseImageList(awaits.images)![0]).padStart(4, "0")}.jpg; named otherwise, they are taken by their order when as many as asked for; named by their entries, 001-004.jpg, or as many otherwise: in the folder's order once nothing was saved for ${quietMinutes(tree.env)} minutes, and the task comes back to tell which is which by the content)`,
           `once all of them are saved the task comes back by itself — as they are saved while the bridge runs, else at the next session's start (strom media add --inbox --waiting takes them now); a part of them, it waits on and says which are missing, and once nothing was saved for ${quietMinutes(tree.env)} minutes it comes back with what came and what is missing (a scan on the boundary of two years is one scan); the user sees it in strom's menu (What waits) and the Strom app`,
           // an archive only a person's browser goes to: what the agent's own browser would do there (spec 048 K5.2)

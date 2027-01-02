@@ -254,6 +254,8 @@ done();
   const text = (await w.run(["fetch", "zkusebni", "--find", "Týnec"])).out;
   assert.match(text, /browser plan: 1 page of 127\.0\.0\.1 for strom fetch zkusebni \(find\) — the portal answers a real browser only/);
   assert.match(text, /check whether a person is there \(a box to tick, a puzzle\)[\s\S]*stop and ask the user — that is theirs to do, never yours/);
+  // no browser connected is nobody's to solve at once: put aside, tried again by itself (core/putaside.ts)
+  assert.match(text, /No browser connected: ask nobody — strom task wait T… --browser none/);
   const again = (await w.ok(["fetch", "zkusebni", "--find", "Týnec", "--json"])).json;
   // the check, not the page: not taken, the user passes it
   const blocked = await runInTab(again.script, a.base, downloads);

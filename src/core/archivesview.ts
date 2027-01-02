@@ -23,7 +23,7 @@ import { listConnectors, unwritten } from "./connector.ts";
 import { floorNotes, holdsOf, type FloorHold, type FloorNote } from "./floor.ts";
 import { Settings, type ArchiveWaySetting } from "./config.ts";
 import { browserState } from "./browserhelp.ts";
-import { archiveOfPage, bare, refusalQuote, strictestEntry, within, type KnownTerms, type SaidMore } from "./knownterms.ts";
+import { archiveName, archiveOfPage, bare, refusalQuote, strictestEntry, within, type KnownTerms, type SaidMore } from "./knownterms.ts";
 import { coversOf, coversWork, signable, type Lapsed, type Paused, type SignCovers, type Signed } from "./signed.ts";
 import { archiveLevel, archivesMode, knownTerms, loadArchives, treeSites, type ArchiveLevel, rank, type ArchiveRecord, type Level, type LevelInput, type Way } from "./terms.ts";
 import { setHosts, waitsOnHost } from "./archivewait.ts";
@@ -277,7 +277,7 @@ function groupsOf(env: Env, tree: Tree, connectors: Connector[], treeHosts: Set<
     if (targets.has(host)) continue;
     if (k.archive && !keyed.has(k.archive)) keyed.set(k.archive, same(k));
     const key = k.archive && keyed.get(k.archive) === same(k) ? k.archive : (moved.get(host) ?? host);
-    const g = put(key, { key, name: k.name ?? host });
+    const g = put(key, { key, name: archiveName(k, known) ?? host });
     g.entries.push(k);
     g.hosts.add(host);
     at.set(host, g);
@@ -437,9 +437,13 @@ export interface AddressRoute {
   archive?: string;
   /** The agent goes there itself: not by hand, not closed, nor where only the images of its books are let in. */
   agent: boolean;
-  /** Since when, where the person opened what was by hand before. */
+  /** Since when, where the person opened what was by hand, or waited for their decision, before. */
   since?: string;
 }
+
+/** When the person opened an archive last: at any of its hosts (one it moved from has a decision of its own from before). */
+const openedAt = (archives: Record<string, ArchiveRecord | undefined>, hosts: string[]): string | undefined =>
+  hosts.flatMap((h) => (archives[h]?.way && archives[h]!.way !== "manual" ? (archives[h]!.at ?? []) : [])).sort().at(-1);
 
 /** The way to each address, each archive looked at once; undefined: no address of a site. */
 export function addressRoutes(o: { env: Env; tree: Tree; shared?: string }): (url: string) => AddressRoute | undefined {
@@ -459,7 +463,7 @@ export function addressRoutes(o: { env: Env; tree: Tree; shared?: string }): (ur
     const auto = s.level.auto?.why;
     const why = closed ? (s.level.refused || s.level.paused || s.by === "person" || s.own || s.account ? handWhy(s) : auto === "no-browser" ? "browser" : auto === "setting" ? "setting" : handWhy(s)) : undefined;
     const sign = s.route !== "manual" ? undefined : s.level.paused ? "paused" : s.level.lapsed && !s.level.refused ? "lapsed" : undefined;
-    const since = closed ? undefined : s.route === "signed" ? s.level.signed?.at : s.by === "person" && s.defaultRoute === "manual" ? b.store.archives[s.host]?.at : undefined;
+    const since = closed ? undefined : s.route === "signed" ? s.level.signed?.at : s.by === "person" && (s.defaultRoute === "manual" || s.defaultRoute === "ask") ? openedAt(b.store.archives, g ? [...g.hosts] : [s.host]) : undefined;
     return {
       route: s.route,
       ...(sign ? { sign } : {}),
@@ -557,7 +561,7 @@ export function archivesView(o: ViewInput): ArchivesView {
       browser !== "agent-cannot" && !timed && !s.level.refused?.unreadable && signable(g.entries);
     const item: ViewItem = {
       key: g.key,
-      name: cut(g.entries.find((e) => e.host === s.host)?.name ?? g.name, NAME_MAX) || g.key,
+      name: cut(archiveName(g.entries.find((e) => e.host === s.host), known) ?? g.name, NAME_MAX) || g.key,
       hosts: hosts.slice(0, HOSTS_MAX),
       route: s.route,
       by: s.by,

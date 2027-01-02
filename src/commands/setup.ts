@@ -11,7 +11,7 @@ import { APP_URL_INVALID_SETTING, register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, secondsIn, shellArg, table } from "../cli/format.ts";
 import { decidesOf, decideSource, keepDecide, letsAgent, type Decides } from "../core/handoverdecide.ts";
-import { appWebPages, ARCHIVE_WAYS, GATE_OFF, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
+import { appWebPages, ARCHIVE_WAYS, GATE_OFF, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, DEFAULT_SAVE_AGAIN, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import type { Input, Media, Task, TreeConfig } from "../core/model.ts";
 import type { UserConfig } from "../core/config.ts";
@@ -89,13 +89,16 @@ import { loadRollup, manyWeb, type Unit } from "../core/readstats.ts";
 import { WEB_PER_HOST, WEB_SOFT } from "../core/metrics.ts";
 import { isArchive } from "../core/mode.ts";
 import { fixEnv, fixesDoctorLine } from "./fixchecks.ts";
+import { unreadableImages } from "../core/excerpt.ts";
+import { unreadableLine } from "./output.ts";
 import { followArchiveWay } from "./archives.ts";
 import { placeOf, sampleFiles } from "../core/clouddrive.ts";
 import { check } from "../core/check.ts";
+import { underWay } from "../cli/takenback.ts";
 import { assertIntact, OTHER_KEY, verifyFull } from "../core/integrity.ts";
 import { ensurePluginsDir } from "../core/connector.ts";
 import { checkGate, ensureGatesDir } from "../core/gate.ts";
-import { ensureHooksDir } from "../core/hooks.ts";
+import { ensureHooksDir, hookState, listHooks } from "../core/hooks.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL, downloadsDir } from "../core/browser.ts";
 import { browserState, NO_BROWSER_ADVICE, treeBrowserArchives } from "../core/browserhelp.ts";
 import { browserFix, browserFixWords } from "../core/browserfix.ts";
@@ -254,9 +257,9 @@ register({
       // its app here without its CLI: said in one line, nothing installed (--yes; the wizard and strom doctor --fix offer it)
       ...(cliGone ? ["", t("ui.setup.cli.apponly", { app: DESKTOP_APPS[agent]!.name, cli: PROFILES[agent]!.name })] : []),
       // Codex in the terminal: strom's rules before its browser wait for the person's confirmation in Codex (spec 062 K3.3);
-      // the ChatGPT app's browser calls no hook (the line below), so there only that is said (spec 062 K6.3)
-      ...(agent === "codex" && where !== "app" && installed.includes("codex") ? ["", t("ui.setup.codex.hooks", { how: t("ui.doc.codexhooks.how.terminal") })] : []),
-      // the ChatGPT app chosen: its browser strom does not watch, and what to do in ChatGPT's dialog (spec 062 K6.2)
+      // the ChatGPT app working in the tree's folder calls the same hooks, confirmed in either (spec 213 K1.5)
+      ...(agent === "codex" && installed.includes("codex") ? ["", t("ui.setup.codex.hooks", { how: t(where === "app" ? "ui.doc.codexhooks.how" : "ui.doc.codexhooks.how.terminal") })] : []),
+      // the ChatGPT app chosen: when strom watches its browser, and what to do in ChatGPT's dialog (spec 062 K6.2, 213 K1.5)
       ...(agent === "codex" && where === "app" ? ["", t("ui.setup.chatgpt", { browser: t("ui.doc.chatgptapp.browser"), advice: t("ui.doc.chatgptapp.advice") })] : []),
       "",
       ...(existing ? [...usedSaid(ctx, lang, existing), ""] : []),
@@ -530,11 +533,14 @@ function diagnoseInto(
       let history = 0;
       const much: string[] = [];
       const wrong: string[] = [];
+      const cuts: { text: string; ended: boolean; hint?: string | undefined }[] = [];
       for (const k of trees) {
         // the history: how much it takes; a check of it that found something wrong (packing it: core/history.ts)
         progress("disk", k.name);
         const size = timed("doctor.history", () => gitSize(k.root));
         history += size ? size.loose + size.packed : 0;
+        const cut = underWay(k.root, () => Tree.open(k.root, ctx.env).key, lang);
+        if (cut) cuts.push({ text: `${said(k.name)}: ${cut.text}`, ended: cut.state === "ended", hint: cut.hint });
         const last = lastCompacted(k.root);
         if (last && !last.ok) wrong.push(t("ui.doc.history.wrong", { name: said(k.name), error: last.error ?? "" }));
         try {
@@ -554,6 +560,7 @@ function diagnoseInto(
       }
       // a warning, never a repair: tidying takes the person's yes (strom tidy, the menu's settings → maintenance → disk space)
       if (trees.length) add("disk", much.length ? "warn" : "ok", much.length ? much.join(" · ") : t("ui.doc.disk.ok", { size: mb(beside, lang) }), much.length ? t("ui.doc.disk.fix") : undefined);
+      if (cuts.length) add("unfinished", cuts.some((c) => c.ended) ? "warn" : "ok", cuts.map((c) => c.text).join(" · "), cuts.find((c) => c.hint)?.hint ?? (cuts.some((c) => c.ended) ? "strom check" : undefined));
       if (trees.length) add("history", wrong.length ? "warn" : "ok", wrong.length ? wrong.join(" · ") : t("ui.doc.history.ok", { size: mb(history, lang) }));
       return trees.length > 0;
     });
@@ -735,13 +742,14 @@ function diagnoseInto(
   });
   // Codex's hooks: strom's rules before its browser run once the person confirms them in Codex (/hooks) — strom never
   // confirms them for the person (spec 062 K3.3); said with what to do (strom doc R12.5)
-  // The ChatGPT app chosen for the conversation: its browser runs through ChatGPT's cloud, no hook of the tree runs there —
-  // said as a warning (nothing of strom's mends it, nothing fails), with what the person can do in ChatGPT's own dialog;
-  // Codex's hooks then are Codex's in the terminal (strom run, codex in the folder) — named so, never as the app's
-  // watching (spec 062 K6.2, K6.3)
+  // The ChatGPT app chosen for the conversation: working in the tree's folder on this computer it calls strom's hooks as Codex
+  // in the terminal does, once confirmed (found live 30 December 2026, spec 213 K1.5); a conversation in ChatGPT's cloud
+  // calls none — said, with what the person can do in ChatGPT's own dialog; a warning until the hooks are confirmed
   const chatgptApp = step("chatgptapp", () => chosen === "codex" && found.includes("codex") && !ctx.archiveHere() && codexInChatgptApp(ctx.env));
   if (chatgptApp) {
-    add("chatgptapp", "warn", t("ui.doc.chatgptapp.browser"), t("ui.doc.chatgptapp.advice"));
+    const root = tree ? rootHere(ctx) : undefined;
+    const kept = !!root && (["pre_tool_use", "post_tool_use"] as const).every((e) => codexHookState(root, ctx.env, process.platform, e) === "trusted");
+    add("chatgptapp", kept ? "ok" : "warn", t("ui.doc.chatgptapp.browser"), t("ui.doc.chatgptapp.advice"));
     checks.at(-1)!.code = "chatgpt.app.browser";
   }
   step("codexhooks", () => {
@@ -752,12 +760,16 @@ function diagnoseInto(
       // chat, strom run, strom session start: agents/files.ts syncAgentFiles) — said so, not a warning; the command only
       // an option. Turned off in Codex or an untrusted folder stays a warning (nothing of strom's mends it).
       const fine = state === "trusted" || state === "disabled" || state === "missing";
-      // (the ChatGPT app chosen: its browser never calls the hook — the way to confirm it is Codex's in the terminal alone)
-      const how = chatgptApp ? "ui.doc.codexhooks.how.terminal" : "ui.doc.codexhooks.how";
-      const fix = state === "missing" ? "strom agents sync" : state === "untrusted" || state === "modified" ? `${t(how)}  (strom doc R12.5)` : "strom doc R12.5";
-      add("codexhooks", fine ? "ok" : "warn", t(`ui.doc.codexhooks.${state}` as UIKey), fine && state !== "missing" ? undefined : fix);
-      checks.at(-1)!.code = `codex.hooks.${state}`;
-      if (chatgptApp) checks.at(-1)!.label = t("ui.doc.codexhooks.terminal");
+      const fix = state === "missing" ? "strom agents sync" : state === "untrusted" || state === "modified" ? `${t("ui.doc.codexhooks.how")}  (strom doc R12.5)` : "strom doc R12.5";
+      // the hook after the call (since 213): Codex asks for it apart, the one before it holds meanwhile
+      const after = state === "trusted" ? codexHookState(codexRoot, ctx.env, process.platform, "post_tool_use") : undefined;
+      if (after === "untrusted" || after === "modified") {
+        add("codexhooks", "warn", t("ui.doc.codexhooks.after"), `${t("ui.doc.codexhooks.how")}  (strom doc R12.5)`);
+        checks.at(-1)!.code = "codex.hooks.after";
+      } else {
+        add("codexhooks", fine ? "ok" : "warn", t(`ui.doc.codexhooks.${state}` as UIKey), fine && state !== "missing" ? undefined : fix);
+        checks.at(-1)!.code = `codex.hooks.${state}`;
+      }
       // its hooks confirmed, yet Codex in the terminal drives its browser only with its browser plugin's skill (installed
       // by the ChatGPT app, the plugin may come without one): said, the images then saved by the person (strom doc R12.5)
       const skill = state === "trusted" && !chatgptApp ? codexBrowserSkill(ctx.env) : "skill";
@@ -769,6 +781,13 @@ function diagnoseInto(
   });
 
   // For a person: the shortcut on the desktop, the Strom app.
+  // a hook changed since the person turned it on: not started until they turn it on again (core/hooks.ts)
+  step("hooks", () => {
+    const shared = ctx.settings.config.hooks?.length ? ctx.settings.shared()?.value : undefined;
+    if (!shared) return;
+    for (const h of listHooks(shared).filter((h) => hookState(ctx.settings.config, h, shared) === "changed"))
+      add("hooks", "warn", t("ui.hooks.changed", { name: h.manifest.title ?? h.name }), `strom hook on ${h.name}`);
+  });
   step("shortcut", () => {
     const desktop = desktopDir(ctx.env);
     const shortcut = [`${shortcutName(lang)}.command`, `${shortcutName(lang)}.lnk`, `${shortcutName(lang)}.cmd`, "strom-research.desktop"].some((f) => fs.existsSync(path.join(desktop, f)));
@@ -895,6 +914,12 @@ function diagnoseInto(
       step("web", () => {
         const many = isArchive(tr) ? [] : manyWeb(tuned?.rollup?.units ?? [], Date.now(), Math.min(WEB_SOFT, ctx.settings.webPerHost(tr.config)));
         if (many.length) add("web", "warn", t("ui.doc.web.many", { list: many.slice(0, 3).map((h) => `${h.host} (${h.most})`).join(", ") }), "strom connector new");
+      });
+      // images here that no excerpt can be cut out of: the file for the app is without them (K086)
+      step("images", () => {
+        progress("images", tr.config.name);
+        const bad = timed("doctor.images", () => unreadableImages(tr, ctx.settings.shared()?.value));
+        if (bad.length) add("images", "warn", `${said(tr.config.name)}: ${unreadableLine(bad, lang)}`, t("ui.doc.images.fix"));
       });
       // what a fix of strom's left behind here, waiting for the person's decision (strom fixes); nothing in an archive
       step("fixes", () => {
@@ -1452,6 +1477,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "archive.pace": () => "auto",
   "archive.way": () => "auto",
   "browser.pace": () => "auto",
+  "browser.again": () => DEFAULT_SAVE_AGAIN,
   "read.app": () => "auto",
   "live.idleMinutes": () => DEFAULT_LIVE_IDLE_MINUTES,
   "task.hold": (s) => s.holdMinutes("task.hold"),

@@ -55,7 +55,16 @@ program nadał ludziom i rodzinom. Czego nie przejmie, policzy i pokaże w podsu
   - daty ze znakiem zapytania („1850?”) import GEDCOM nadal nie czyta jako daty: zostaje zapisany tekst w notatce
     „Data w zapisie: 1850?” ([A2.4.1](A2-loading-a-family-tree.md#A2.4.1)). Tylko pole daty w aplikacji czyta
     „1850?” jako „ok. 1850”.
+- **Od aplikacji 3.44.0 (badanie 1.49.0):** z cytowań innego programu przejmuje się także notatki i skany:
+  - w aplikacji notatka przy cytowaniu stoi na końcu notatki źródła, a skan jest proponowany do podłączenia
+    ([A2.1.1](A2-loading-a-family-tree.md#A2.1.1)). To samo źródło cytowane z inną notatką, transkrypcją albo skanem
+    jest osobnym źródłem;
+  - transkrypcje przy cytowaniach aplikacja tylko liczy i zwraca je w eksporcie **Z powrotem do {program}**; do
+    badania z niej nie trafiają;
+  - badanie, które samo przejmuje drzewo, bierze notatki, transkrypcje i skany
+    ([R11.3](R11-material-from-the-user.md#R11.3)).
 
+<!-- zdroj 3.44.0: app:fc9a1655 docs/GEDCOM-IMPORT.md, src/ged-parser.ts · research:3dcfabf6 · app:docs/ZADANI_VYZKUM_214-ged-citace.md · dirigent:spec/214 -->
 <!-- zdroj 3.38.0: app:b199ef10, 7acdf0a5 src/ged-parser.ts (KNOWN_INDI_TAGS NICK, 1 NICK a 2 NICK → indi.nicks, TYPE nickname|nick → variantNameKinds, NAME_KIND_TAG → nameKindFromGedcom, convertToStromSteps: setNameForms, přezdívka z NICK i NAME jeden tvar), src/gedcom-names.ts NAME_KIND_TAG, nameKindFromGedcom, src/name-forms.ts nicknamesOfNick · app:edc722e4 src/dates.ts questionMarkDate (jen normalizeDateInput), src/__tests__/dates-written-forms.test.ts (parseGedcomDate('1850?') '' , gedcomDatePhrase '1850?') · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1211-app-178-p3, 1211-app-178-p3-opravy, 1210-app-178-p2 -->
 <!-- zdroj: app:1c9b2392 src/ged-parser.ts (původní ID, OBJE přes odkazy, _XXX úrovně 1, výřezy MyHeritage evidenční), docs/GEDCOM-IMPORT.md (kódování) · strings.ts gedcom.keptTags, encodingLabel, encodingSample, attachMedia · dirigent:prace/1108-app-066-u8/karta.md Výsledek (f9735c6a, d2551dbc, 281e19e1; FAM se podle ID nepárují; fotka rodiny přes OBJE jen spočítaná) · prace/1108-app-066-u1u2 · research:v1.30.0 src/core/import.ts candidates, notTaken · 3.30.0: app:68c232ad ged-parser.ts první obrázek rodiny → Partnership.photo, ExternalMediaRef.partnershipId -->
 

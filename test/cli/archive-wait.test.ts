@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit, fakeConnector, readJsonFile } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { Tree } from "../../src/core/tree.ts";
 
 const opts = { skip: !hasGit };
@@ -178,6 +179,8 @@ test("the person's answer in the window of a fetch wakes the tasks that waited f
 });
 
 test("above the menu: a question that waits long, or holds up much, is said with since when and how many tasks stand on it", opts, async () => {
+  // (a day is written without its year only in that year: four days ago is never the year before)
+  const clock = fixedClock(new Date(2026, 10, 27, 12).getTime());
   const w = await world();
   try {
     assert.equal((await fetchOne(w)).code, 4);
@@ -201,6 +204,7 @@ test("above the menu: a question that waits long, or holds up much, is said with
     const en = await w.run([], { tty: true, answers: ["0"], env: { STROM_LANG: "en", LANG: "en_US.UTF-8" } });
     assert.match(en.out, /A decision on downloading from the archive Testovací archiv has waited since [^\n]+ – tasks held up by it: 3/);
   } finally {
+    clock.stop();
     w.cleanup();
   }
 });

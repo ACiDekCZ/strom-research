@@ -44,7 +44,10 @@ What `strom verify` finds decides which way to go on. A person runs each of them
     A research whose git settings would start a program or read another file is refused by strom before git starts,
     with the path to the file and the command that removes the setting (the research's `.git` can be written by the
     agent's sandbox).
+- **From research 1.49.0:** a research can be moved repeatedly. Taken over on a second, third or further computer, it passes
+  the full check and the earlier takeovers are not reported as an error; a change outside strom is reported as before.
 
+<!-- zdroj 1.49.0: research:8d1fd88f, 76f51541 -->
 <!-- zdroj: research:efd3e123 src/core/git.ts (zámek indexu: 10 min, nikdo nepracuje; zápis znovu, zapečetěná práce commitnuta), src/commands/checks.ts repair (nejdřív jen zámek) · research:02097734 src/core/git.ts unsafeGitSettings, refuseUnsafeGit (git.unsafe-settings, hint git config --file … --unset-all), bez hooků, fsmonitor a podpisu -->
 
 <!-- zdroj: research:39c56a89 src/core/accept.ts ACCEPT_HINT, acceptWay (jen bez .git nebo s git.damaged; čitelná historie → nic, strom repair vrátí logy), GIT_DAMAGED, guardOrDamaged · src/commands/checks.ts check a verify (acceptWay nad verifyFull) · src/core/integrity.ts assertIntact, gitDamagedError (tree.git-damaged) · src/cli/ui.ts ui.check.accept.hint, ui.error.tree.git-damaged(.hint) · strom help repair, strom help seal adopt · CHANGELOG.md 1.30.1 -->
@@ -208,3 +211,35 @@ What `strom repair` removed or wrote over, `strom repair undo` puts back from it
 - **Since:** research 1.31.0; it also puts back copies from `strom repair` of research 1.30
 
 <!-- zdroj: research:0c6f2205 src/core/repair.ts REPAIR_ASKS_ABOVE = 3, repairAsks, historyLost, applyRepair (MANIFEST repair.json vedle kopií), sameRepair · src/commands/checks.ts repair (planRepair → repairAsks → requireHuman window false → confirm(ui.repair.ask, false); pod zámkem planRepair znovu, repair.changed; ui.repair.undo.how), repairSaid, repairQuestion · src/cli/context.ts requireHuman (NeedsConsentError) · src/core/errors.ts EXIT.needsConsent 4 · src/cli/ui.ts ui.repair.ask.*, ui.repair.ask, ui.repair.person, ui.error.repair.changed · strom help repair · CHANGELOG.cs.md 1.31.0 -->1
+
+<a id="R14.4"></a>
+## R14.4 An interrupted write of a large family tree
+
+When the write of a large family tree into the research ends on the way (the computer switched off, the program ended), no
+half of it stays in the research. The next command that writes into the research first takes all of it back.
+
+- **Which writes it concerns:** `strom sync <file> --apply`, taking over the tree from the app, and data sent by the app.
+- **Enforced by the code:**
+  - after taking it back strom says "The write of … that ended on the way was taken back: nothing of it stays, everything
+    else is as it was." and for a file adds the command that repeats the write. So nobody is created twice;
+  - `strom status` and `strom doctor` show that a write is under way, or that it ended on the way and the next command takes
+    it back;
+  - when later work already stands on a part of the write, nothing is taken back and strom says so. Before the same file is
+    written again, `strom check` and `strom recent` help.
+- **When it cannot be taken back:** the command ends with "a large write before this one ended on the way and could not be
+  taken back: nothing written" and advises by the cause:
+
+  | Cause | What helps |
+  |---|---|
+  | the research's history (git) cannot be read now | `strom doctor`; once it can be read, the next command takes the write back |
+  | the history does not give what some records held before | put the folder `.git` back from a backup; the next command then takes the write back |
+  | the note of the write is damaged | `strom repair`, then `strom check` |
+  | the note was written by a newer version of strom | `strom update` |
+
+  Where the first way does not lead to the end, `strom repair` leaves the records as they are and the research can be
+  written into again.
+- **Controls:** terminal: `strom status`, `strom doctor`, `strom repair`. For such a research the Strom app says that the
+  new write did not start, and points to `strom status`.
+- **Since:** research 1.49.0
+
+<!-- zdroj: research:3dad273e, b5262537 src/core/unfinished.ts (takeBack, heldError sync.unfinished), src/cli/takenback.ts · cs.json ui.cut.*, ui.error.sync.unfinished* · app:c44d241ac -->

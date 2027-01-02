@@ -254,7 +254,7 @@ test("K2.1, K2.2, K3.1, K3.2: the readers to choose, with in POST /read and agai
     const s1 = src(w, "S0001");
     assert.ok(confirmedOn(s1));
     const ask = (body: unknown) => post(`${url}/sources/read`, body);
-    for (const bad of [{}, { source: "P0001" }, { source: "S0001", clip: "x" }, { source: "S0001", readers: 3 }]) {
+    for (const bad of [{}, { source: "P0001" }, { source: "S0001", clip: "x" }, { source: "S0001", readers: 3 }, { source: "S0001", note: "Lho\0ta" }]) {
       const r = await ask(bad);
       assert.deepEqual([r.status, json(r).code], [400, "read.bad-body"], JSON.stringify(bad));
     }

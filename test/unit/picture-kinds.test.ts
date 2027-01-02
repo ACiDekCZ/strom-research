@@ -16,7 +16,7 @@ import { decodeImage, decodePicture, pictureKind } from "../../src/image/index.t
 import { upright, type RawImage } from "../../src/image/image.ts";
 import { makeThumb } from "../../src/core/thumbs.ts";
 import { StromError } from "../../src/core/errors.ts";
-import { colours, faxRuns, halves, makeTiff, posterized } from "../image-samples.ts";
+import { colours, faxRuns, halves, makeBmp, makeTiff, posterized } from "../image-samples.ts";
 
 const fixtures = path.join(import.meta.dirname, "..", "fixtures", "images");
 const read = (f: string) => new Uint8Array(fs.readFileSync(path.join(fixtures, f)));
@@ -62,63 +62,6 @@ test("GIF: the first picture of the file, interlaced or not, its transparent pix
   const cut = read("pic.gif").subarray(0, 600);
   assert.equal(decodeGif(cut).width, W);
 });
-
-/** A BMP written as Windows writes them. */
-function makeBmp(img: RawImage, o: { bpp: 1 | 4 | 8 | 24 | 32; topDown?: boolean; rle8?: boolean }): Uint8Array {
-  const { width: w, height: h } = img;
-  const palette: number[][] = [];
-  const index = (x: number, y: number) => {
-    const c = [...img.data.subarray((y * w + x) * 3, (y * w + x) * 3 + 3)];
-    let i = palette.findIndex((p) => p.join() === c.join());
-    if (i < 0) i = palette.push(c) - 1;
-    return i;
-  };
-  const rows: number[][] = [];
-  for (let r = 0; r < h; r++) {
-    const y = o.topDown ? r : h - 1 - r;
-    const row: number[] = [];
-    if (o.bpp === 24) for (let x = 0; x < w; x++) row.push(img.data[(y * w + x) * 3 + 2]!, img.data[(y * w + x) * 3 + 1]!, img.data[(y * w + x) * 3]!);
-    else if (o.bpp === 32) for (let x = 0; x < w; x++) row.push(img.data[(y * w + x) * 3 + 2]!, img.data[(y * w + x) * 3 + 1]!, img.data[(y * w + x) * 3]!, 0);
-    else if (o.rle8) {
-      for (let x = 0; x < w; ) {
-        const i = index(x, y);
-        let n = 1;
-        while (x + n < w && n < 255 && index(x + n, y) === i) n++;
-        row.push(n, i);
-        x += n;
-      }
-      row.push(0, 0);
-    } else {
-      const bits: number[] = [];
-      for (let x = 0; x < w; x++) bits.push(index(x, y));
-      for (let x = 0; x < w; x += 8 / o.bpp) {
-        let b = 0;
-        for (let k = 0; k < 8 / o.bpp; k++) b = (b << o.bpp) | (bits[x + k] ?? 0);
-        row.push(b);
-      }
-    }
-    if (!o.rle8) while (row.length % 4) row.push(0);
-    rows.push(row);
-  }
-  if (o.rle8) rows.at(-1)!.push(0, 1);
-  const pixels = Uint8Array.from(rows.flat());
-  const pal = o.bpp <= 8 ? Uint8Array.from(palette.flatMap((c) => [c[2]!, c[1]!, c[0]!, 0])) : new Uint8Array(0);
-  const masks = o.bpp === 32 ? Buffer.alloc(12) : Buffer.alloc(0);
-  if (o.bpp === 32) [0xff0000, 0xff00, 0xff].forEach((m, i) => masks.writeUInt32LE(m, i * 4));
-  const head = Buffer.alloc(54);
-  const at = 54 + masks.length + pal.length;
-  head.write("BM", 0, "latin1");
-  head.writeUInt32LE(at + pixels.length, 2);
-  head.writeUInt32LE(at, 10);
-  head.writeUInt32LE(40, 14);
-  head.writeInt32LE(w, 18);
-  head.writeInt32LE(o.topDown ? -h : h, 22);
-  head.writeUInt16LE(1, 26);
-  head.writeUInt16LE(o.bpp, 28);
-  head.writeUInt32LE(o.rle8 ? 1 : o.bpp === 32 ? 3 : 0, 30);
-  head.writeUInt32LE(o.bpp <= 8 ? palette.length : 0, 46);
-  return new Uint8Array(Buffer.concat([head, masks, pal, pixels]));
-}
 
 test("BMP: 1, 4, 8, 24 and 32 bits a pixel, bit fields, RLE8, rows from the bottom or the top", () => {
   const want = colours(W, H);

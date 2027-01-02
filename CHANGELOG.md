@@ -5,6 +5,68 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.49.0
+
+*2027-01-02 · goes with the Strom app 3.44.0.*
+
+- **A phone, a tablet or another computer does more:** a paired device on the home network can now do nearly all that
+  the Strom app does with a research on this computer: answer the questions of a send, add a file to a waiting task or
+  an original to a person, have pages of a document read, approve a story, open a hypothesis again or argue with it,
+  start a new line, give the agent a task and take back what it changed. A request sent again after a lost connection is
+  not written twice. A research founded later on this computer appears on the device by itself, with no new
+  pairing. Consents, the settings of archives and pairing stay on the computer. The Strom app offers it from 3.44.0. A
+  picture of a house chosen by hand in the app, with its cut, source and author, also reaches the other devices of the
+  same research; a private one goes nowhere else.
+- **A line of research takes only what belongs to it:** a line of descendants or of one question took tasks about
+  anybody in the family tree; now it takes only those of its own people, and so do its tree check and its verification
+  in bulk. Tasks about houses, books, sources and places go to the line whose people they serve; the others stay in the
+  common queue, and a line that has run out of tasks says how many are there. A line of descendants now also looks by
+  itself for marriages, further children and deaths that are missing, at most ten tasks at a time; never of anybody who
+  may be alive, nor in the years archives usually still keep closed. Tasks an older version put into such a line by
+  mistake leave it, and nothing is deleted.
+- **What does not go just now is tried again by itself:** an image the agent's browser did not save, no browser
+  connected, and an archive or a catalogue that does not answer no longer go to a person at once. strom goes on with
+  other tasks and tries again after an hour, six hours and a day (`browser.again` in the settings). One task looks for
+  the browser or tries a silent archive on behalf of all the others, and all come back once it works; a single
+  question comes only after four tries and more than a day. The list of tasks shows what waits and when the next try
+  comes. A login, a check whether a person is there, paid access and a refusal are still asked at once. Images can
+  meanwhile be saved by hand: `strom task show` says from which page and into which folder.
+- **A family tree of another program brings what stands at its citations:** the note and the transcript at a citation
+  become a source at the same fact, marked as from another family tree and unverified. The images and PDFs the file
+  names are taken in only once a person agrees to the folders shown; what is missing or not certain is listed. A family
+  tree imported earlier: `strom input files I0001 --notes`, its images `strom input files I0001 --take`, with `--folder`
+  when they are elsewhere on the computer.
+- **Images in WebP, TIFF, GIF and BMP:** the agent and the readers now read them too, a TIFF of more pages page by page;
+  the original stays as it is. An image cut off or damaged is not read, and strom says why. Excerpts of sources are cut
+  out of these formats, of HEIC and of PDF as well, and one image that cannot be read no longer stops the family tree
+  for the Strom app: only its excerpt is left out, and strom names the source and the image.
+- **Books under the site they are really on:** a question about a site now stands under that site, not under the archive
+  one of its books belongs to. Where a site only lists the books and has no images, *What waits* offers a task for the
+  agent instead: to find each book's address at its own archive (`strom recordset catalog <site>`). Nothing is allowed
+  by it.
+- **The browser of Codex and own hooks are watched more closely:** after a click in Codex the agent goes on by whole
+  addresses only, until strom reads the address of the page the click led to; on an archive's page it makes one step at
+  a time. Codex asks once to confirm the new hook of strom (`/hooks` in Codex); until then the agent goes on by
+  addresses only after each click, and `strom doctor` says whether the hook waits. An own hook whose files changed is
+  not started until a person turns it on again with `strom hook on <name>`; hooks already on go on as they are, and one
+  that is not on can be tried only by a person.
+- **Smaller changes and fixes:** photos of the family tree that a connected phone has not loaded yet go on loading after
+  an update of strom instead of being said to be missing. A source's note edited in the Strom app comes to the research,
+  and `strom sync undo` takes it back. A family tree of tens of thousands of people is taken in: the import used to end
+  with an error before anything was saved for good; the same file sent again is compared in seconds. When the Strom app
+  hands such a tree over, it can tell how far the taking in is and how it ended; one that failed leaves nothing half
+  done and can be handed over again to the same research. A very long note no longer holds up a send from the app, an
+  event with a dot between its words ("tall · blue eyes") adds no extra note to the person, and text added after the
+  line with the cause of a birth is not lost. A line of research can have a note for oneself (`strom research edit <G…>
+  --own-note "<text>"`): no agent reads it and it is never passed on. A source read again from a photo lying on its side
+  shows the right place of the page. `strom source add` names a source the research already has of the same book, kind,
+  date and page. `strom house request` takes the new sources and the unfinished ones at once. Error messages on a paired
+  device show no folders of the computer. A folder inside a research replaced by a link leading out of it is refused
+  with an explanation. `strom doctor` is faster on a large research. A large tree sent to a research that has people
+  already, or read by `strom sync --apply`, and ended on the way (the computer turned off, the program killed) is taken
+  back whole at the next start, and sent again it makes nobody twice; until then `strom status` and `strom doctor` say
+  so. A research moved from computer to computer more than once no longer fails its check for good after the second
+  taking over, and its package can also be unpacked again on a computer where the research once was.
 ## 1.48.0
 
 *2026-12-30 · goes with the Strom app 3.43.0.*

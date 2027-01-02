@@ -20,7 +20,8 @@ belongs to some line, and the agent works on the tasks of the lines. The app cal
 ### R2.1.1 Kinds of lines and their limits
 
 - **Ancestors of a person**, at most a given number of generations, or only ancestors born before a given year.
-- **Descendants of a person.**
+- **Descendants of a person**, at most a given number of generations. What the line looks for by itself:
+  [R2.1.6](#R2.1.6).
 - **One question** (a made-up example: “Who was the father of Marie Vlková?”).
 - **A person review** comes from reviewing a person, not from the offer of a new line.
 - **Controls:** terminal: `strom research new --direction ancestors|descendants --generations <n> --before <year>
@@ -46,11 +47,27 @@ belongs to some line, and the agent works on the tasks of the lines. The app cal
 ### R2.1.3 Who belongs to a line
 
 - An ancestors line: the person, their ancestors within the line's limits, and the spouse of an ancestor.
+- A descendants line: the person and their descendants within the line's limits.
 - A line with a question: the person the question concerns.
 - A task with no line set belongs to the narrowest line its people fall into.
 - **Since:** research 1.0.0. Spouses and the person of a question from 1.26.0.
+- **From research 1.49.0** a line takes only what belongs to it:
+  - a descendants line and a line with a question take only the tasks of their own people (before, tasks about anybody
+    in the tree). The tree check and the bulk verification of the line go by its people too
+    ([S7.5](S7-reliability-and-verification.md#S7.5));
+  - a task about nobody (a house, a book, a source, a place, history) goes to the line whose people it serves: a house
+    they lived in or held, with what has to be found out before it; a source or a book their facts cite or an open
+    task of the line is to search; the place of their events and the history of its region; a task that names a person
+    or a house of the line. It may serve more lines;
+  - a task about nobody that serves no line stays in the common queue. The run of a line that has run out of tasks says
+    at its end how many are there: “no open tasks in G0002 — 12 tasks in the common queue”;
+  - a tree with only one line that has not ended (active or paused): the line takes all tasks about nobody, as before;
+  - an open task about an event after the death of somebody else, which an older version put into a descendants or
+    question line by mistake, leaves the line and stays in the common queue. Tasks in progress, waiting, parked and
+    done do not change, and nothing is deleted.
 
 <!-- zdroj: research:src/core/frontier.ts:159-194 researchPeople/linePeople · src/core/directions.ts:75-82 directionOf · CHANGELOG.cs.md 1.26.0 -->
+<!-- zdroj 1.49.0: research:9d9ca9f3 src/core/frontier.ts linePeople, src/core/people.ts descendantGenerations · src/core/directions.ts ofResearch · src/core/linework.ts (hlavička, onlyLine, LineWork.serves: hasRecord, ofHouse, placeOfTask, historyRegionOf, saysName, saysHouse, isBefore) · src/core/health.ts scopePeople, src/core/verify.ts verifyBulk (linePeople) · src/commands/session.ts stopValues.common, cs.json ui.run.stop.empty.line · CHANGELOG.cs.md 1.49.0 · dirigent:prace/1230-research-linie-potomku -->
 
 <a id="R2.1.4"></a>
 ### R2.1.4 The order of the lines is the order of work
@@ -103,6 +120,57 @@ into the narrower line. The move is a person's decision and can be undone.
 - **Since:** research 1.36.0
 
 <!-- zdroj: research:src/core/gather.ts widerLines (bez pozastavených a vzatých zpět), gatherable (MOVABLE open, waiting; ne doing, držené sezením, odložené, hotové, bez lidí, s někým mimo), gatherPreview, gather, lastGather, ungather; operace research.gather / research.ungather · src/commands/research.ts research new --move-tasks|--keep-tasks (dotaz u terminálu, jinak movable {count, from}), research gather [--undo] · src/core/live.ts directions/preview, POST directions moveTasks, gather/undo (409 gather.none) · help research gather, research new · dirigent:spec/126 U11 -->
+
+<a id="R2.1.6"></a>
+### R2.1.6 What a descendants line looks for by itself
+
+An active descendants line proposes by itself what its people lack: a marriage, further children and a death. The nearer
+generation comes first.
+
+| Looked for | For whom | In which years |
+|---|---|---|
+| marriage | an adult with no known partner; a couple with no marriage recorded | from the age of 18 to 45, at the latest until the death; for a couple with children from 8 years before the first known child to its birth |
+| further children | a known couple, once per family | from the marriage (else from the first child) to the mother's age of 50, or 25 years when her birth is not known; at the latest until the mother's death and a year after the father's death or a divorce |
+| death | a person with no death or burial recorded | from the last known fact to the age of 100; when only the baptism is known, first to the age of 18 |
+
+- **Limits:**
+  - a line has at most 10 open proposals of its own at once, and one per person. The next comes when one is finished;
+  - never for anybody who may be alive (no death recorded and born less than 110 years ago, or no years known); when
+    one of a couple may be alive, nothing is looked for about the couple;
+  - never in the years archives usually do not open yet: the last 80 years for marriages, 110 for baptisms and 80 for
+    deaths. The same holds for every country; the years searched are cut to them;
+  - without a place and a year nothing is proposed; nor what an open task of any line already covers or what was
+    already searched for in the same book;
+  - the limits of the line ([R2.1.1](#R2.1.1)) and the choice **never** of a branch ([R2.3.1](#R2.3.1)) hold.
+- **Where it looks:** in a book the research knows for that place and those years. When it knows none, the task first
+  finds out where the records are; for one place and its years it asks once.
+- **End of the search:** a finished search of a book for further children closes the family, whether it found something
+  or not. When no death in childhood is found, the person is taken for an adult, and their marriage and a later death
+  are looked for.
+- **Example:** Jan Horák (born 1789) has a marriage recorded in 1814 and two children. The line proposes to go through
+  the baptisms of the same place for as long as his wife Marie could have children, and then to look for Jan's death.
+- **Controls:** none, the run of the line creates the proposals by itself. Terminal: `strom frontier --research G…`
+  lists them, with `--apply` it creates them.
+- **Since:** research 1.49.0
+
+<!-- zdroj: research:9d9ca9f3 src/core/descend.ts (DESCEND_OPEN_MAX 10, CLOSED_YEARS marriage 80, children 110, death 80, ADULT_AGE 18, MARRIAGE_AGE_MAX 45, MOTHER_AGE_MAX 50, AGE_MAX 100, CHILDREN_YEARS 25; look: living, partner, covered, fresh → link, jinak locate jednou na místo a roky; grown po hledání úmrtí; never neverPeople; limits.before, limits.generations; descendProposals jen state active, busy) · src/core/taskcut.ts livingOfTree · src/commands/session.ts researchProposals, frontier · CHANGELOG.cs.md 1.49.0 · uzavření rodiny po hledání dětí: research:1ddcc518 src/core/descend.ts sought, dirigent:prace/1230-research-linie-nalezy N1 -->
+
+<a id="R2.1.7"></a>
+### R2.1.7 Own note of a line
+
+A line can have a note for people only. The agent does not get it, and it stays in the research.
+
+- **Limits:**
+  - it is not in the agent's brief or in what commands print, in a GEDCOM export or in a handed-over task, and the
+    search of the research does not find it;
+  - only a person writes it; strom refuses it from an agent;
+  - at most 2,000 characters; an empty text removes the note.
+- **Controls:** app: the field **Own note** in the window of a new or edited direction and in its detail
+  ([S4.3](S4-research-from-the-app.md#S4.3)); terminal: `strom research new|edit <G…> --own-note "<text>"`, in the
+  menu for editing a line **Note for oneself, no agent reads it**.
+- **Since:** research 1.49.0, app 3.44.0
+
+<!-- zdroj: research:3820c7df src/core/ownnote.ts (--own-note, 2 000 znaků, jen člověk) · app:a1fc646c7 (Vlastní poznámka ve formuláři a detailu linie) -->
 
 <a id="R2.2"></a>
 ## R2.2 The queue sets which task comes next
@@ -201,7 +269,11 @@ Material (a task of the kind material) and a task in progress never wait.
 
 - **Controls:** terminal: `strom task list --off-tree` (tasks off the tree).
 - **Since:** research 1.9.0 (off the tree); the other reasons by the versions in the rules referred to.
+- **From research 1.49.0:** a task whose images were not saved, whose agent had no browser connected, or whose archive did
+  not answer stands outside the queue too. Strom parks it and brings it back by itself at a set time
+  ([R6.7.5](R6-awaiting-action.md#R6.7.5)).
 
+<!-- zdroj 1.49.0: research:c1e80a1b, b3ee2b79, d45b142a src/core/putoff.ts, src/core/putaside.ts -->
 <!-- zdroj: research:src/core/queue.ts:205-210 waits · src/core/kin.ts:98 offTree · assets/method/core.md „The tree first, then above it“ -->
 
 <a id="R2.2.4"></a>

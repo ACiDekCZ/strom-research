@@ -20,6 +20,7 @@ import { TASK_PACK_LIMITS, TASK_PACK_MANIFEST, TASK_PACK_ZIP, TASK_RESULT_KIND }
 import { handedOver, openResult } from "./taskresultin.ts";
 import { oneLineName } from "./text.ts";
 import type { KnownTree, Tree } from "./tree.ts";
+import { streamInto, writeInto } from "./inside.ts";
 
 export const HAND_IN = "handover-in";
 export const FILE_SHA = /^[0-9a-f]{64}$/;
@@ -129,7 +130,7 @@ export function putFile(req: http.IncomingMessage, shared: string, sha: string, 
   const need = (Number.isFinite(length) ? length : 0) + ORIGINAL_RESERVE;
   if (free !== undefined && free < need) return refuse({ status: 507, code: "disk.full", why: `no room on the disk: ${need} bytes needed, ${free} free`, params: { need, free } });
   const part = path.join(dir, `${sha}-${crypto.randomBytes(4).toString("hex")}.part`);
-  const out = fs.createWriteStream(part, { mode: 0o600 });
+  const out = streamInto(part, { mode: 0o600 });
   const hash = crypto.createHash("sha256");
   let size = 0;
   let ended = false;
@@ -170,7 +171,7 @@ export function putFile(req: http.IncomingMessage, shared: string, sha: string, 
           fs.rmSync(part, { force: true });
           return say({ status: 400, code: "handover.broken", why: "the file did not come whole: its SHA-256 is not the one of its address", params: { sha } });
         }
-        fs.writeFileSync(nameFile(shared, sha), JSON.stringify({ name }), { mode: 0o600 });
+        writeInto(nameFile(shared, sha), JSON.stringify({ name }), { mode: 0o600 });
         renameRetrying(part, handInFile(shared, sha));
         say({ status: 201, bytes: size });
       } catch (e) {
