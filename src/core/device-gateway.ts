@@ -540,10 +540,30 @@ function appOrigin(env: Env): string {
   }
 }
 
-/** The trees a device may open: their ids, names, whether nobody researches there — never where they are. */
-export function deviceTrees(env: Env): { known: KnownTree[]; said: { id: string; name: string; archive: boolean }[] } {
+/**
+ * The researches of this computer, as a request of a device looks for its own: one whose strom.json cannot be read now
+ * is left out, never the others with it (`unread`: why).
+ */
+function treesHere(env: Env): { known: KnownTree[]; unread: unknown[] } {
   const settings = new Settings(env, {});
-  const known = knownTreesIn(settings.trees()?.value, settings.config.extraTrees ?? []);
+  const unread: unknown[] = [];
+  return { known: knownTreesIn(settings.trees()?.value, settings.config.extraTrees ?? [], (_root, e) => unread.push(e)), unread };
+}
+
+/** The research a device asks for, or undefined: not here. Not found while a strom.json cannot be read: that error — it may be the one asked for, and "no such research" would not be true. */
+function treeAsked(env: Env, id: string): KnownTree | undefined {
+  const { known, unread } = treesHere(env);
+  const tree = known.find((t) => t.id === id);
+  if (!tree && unread.length) throw unread[0];
+  return tree;
+}
+
+/** A research as a device is told it in a list: never where it is. */
+type TreeSaid = { id: string; name: string; archive: boolean };
+
+/** The trees a device may open: their ids, names, whether nobody researches there — never where they are. */
+export function deviceTrees(env: Env): { known: KnownTree[]; said: TreeSaid[] } {
+  const { known } = treesHere(env);
   const said = known.flatMap((t) => {
     try {
       return [{ id: t.id, name: t.name, archive: actsAsArchive(Tree.open(t.root, env)) }];
@@ -619,7 +639,7 @@ const SENTENCES: ReadonlySet<string> = new Set(["error", "text", "message", "rea
 /** The research a refusal is of; none where it cannot be told now (a strom.json nobody can read): the refusal stays what it is, its paths as …. */
 function treeSaid(env: Env, id: string | undefined): KnownTree | undefined {
   try {
-    return deviceTrees(env).known.find((t) => t.id === id);
+    return id === undefined ? undefined : treeAsked(env, id);
   } catch {
     return undefined;
   }
@@ -1121,7 +1141,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     if (a.bytes && a.body === undefined) return [400, refusal("the body: JSON", "device.body")];
     const body = a.body === undefined ? {} : a.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) return [400, refusal("the body: a JSON object", "device.body")];
-    const tree = deviceTrees(env).known.find((t) => t.id === a.tree);
+    const tree = treeAsked(env, a.tree);
     if (!tree) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
     const via = clientOfDevice(env, a.device.id) ?? { id: a.device.id, name: a.device.name };
     // the reason of a decision the device gave none, in the research's language: as the app on the computer says it, the device named (N4)
@@ -1147,7 +1167,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
    * of an agent. The path's record and the body checked by who asks.
    */
   const asDevice = (a: ActionAsk): { lang: string; open: () => Tree; run: DecideRun } | Answer => {
-    const tree = deviceTrees(env).known.find((t) => t.id === a.tree);
+    const tree = treeAsked(env, a.tree);
     if (!tree) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
     const via = clientOfDevice(env, a.device.id) ?? { id: a.device.id, name: a.device.name };
     const run = spawnRun(tree.root, { ...forApp(env, tree.root), STROM_VIA_DEVICE: via.id, ...(via.name ? { STROM_VIA_DEVICE_NAME: via.name } : {}) }, () => {});
@@ -1227,7 +1247,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     if (a.bytes && a.body === undefined) return [400, refusal("the body: JSON", "device.body")];
     const body = a.body === undefined ? {} : a.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) return [400, refusal("the body: a JSON object", "device.body")];
-    const tree = deviceTrees(env).known.find((t) => t.id === a.tree);
+    const tree = treeAsked(env, a.tree);
     if (!tree) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
     const via = clientOfDevice(env, a.device.id) ?? { id: a.device.id, name: a.device.name };
     const run = spawnRun(tree.root, { ...forApp(env, tree.root), STROM_VIA_DEVICE: via.id, ...(via.name ? { STROM_VIA_DEVICE_NAME: via.name } : {}) }, () => {});
@@ -1268,7 +1288,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       const action = `${kind === "X" ? "conflict" : kind === "H" ? "hypothesis" : "sync.undo"}.${other.slice(0, 40)}`;
       return [403, { ...refusal(`only on the computer: ${action}`, "device.computer-only", { action }), action }];
     }
-    const tree = deviceTrees(env).known.find((t) => t.id === a.tree);
+    const tree = treeAsked(env, a.tree);
     if (!tree) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
     // (an icon of a home screen as its device: the row)
     const via = clientOfDevice(env, a.device.id) ?? { id: a.device.id, name: a.device.name };
@@ -1305,7 +1325,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     const { link, yes, ...other } = body as Record<string, unknown>;
     if (Object.keys(other).length || typeof link !== "string" || (yes !== undefined && typeof yes !== "string")) return [400, refusal(shape, "device.body")];
     if (!link || link.length > 2048) return [400, refusal("the link: at most 2048 characters", "device.link")];
-    const tree = deviceTrees(env).known.find((t) => t.id === a.tree);
+    const tree = treeAsked(env, a.tree);
     if (!tree) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
     const via = clientOfDevice(env, a.device.id) ?? { id: a.device.id, name: a.device.name };
     const not = new Set(["STROM_SESSION", "STROM_WORKER", "STROM_VIA_DEVICE", "STROM_VIA_DEVICE_NAME", "STROM_FOR_APP", "STROM_NONINTERACTIVE", "STROM_DEVICE_YES", "STROM_FROM_DEVICE", "STROM_FROM_DEVICE_NAME"]);
@@ -1349,7 +1369,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     if (!body || typeof body !== "object" || Array.isArray(body)) return [400, refusal("the body: a JSON object", "device.body")];
     // (the agent decides it: its work, as its look at a result)
     if ((body as { auto?: unknown }).auto && !agentByBridge(env)) return onlyHere("handover.review");
-    const known = deviceTrees(env).known.find((t) => t.id === a.tree);
+    const known = treeAsked(env, a.tree);
     if (!known) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
     const tree = Tree.open(known.root, env);
     if (!tree.key) return [409, refusal("the research has no seal key on this computer: nothing of it is handed over from here", "handover.no-key")];
@@ -1452,7 +1472,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       /** Carried to the bridge of its tree, if a device may ask it. */
       async function carryOn(r: DeviceRequest, body: Buffer | undefined, judged: unknown): Promise<AskedAnswer> {
         const allowed = deviceAllows(r.m, r.p, judged);
-        const tree = deviceTrees(env).known.find((t) => t.id === r.tree);
+        const tree = treeAsked(env, r.tree);
         // (that the agent decides the results: said as a sentence, no link — nothing opens on the device)
         if (!allowed.ok) return json(...onlyHere(allowed.action, allowed.action === "handover.decide" && tree ? ui(langOf(tree.root, env), "ui.handover.decide.device") : undefined));
         // the agent's look at a result begins only where the device may have the bridge's agent work (agent.bridge)
@@ -1637,7 +1657,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
         const { status, headers: said, body } = before.again;
         return reply(200, sealResponse(key, device.id, n, responseOf(status, { ...said, [REPEATED_HEADER]: "1" }, body === null ? null : Buffer.from(body, "base64"), { identity: false })) as unknown as Record<string, unknown>);
       }
-      const tree = deviceTrees(env).known.find((x) => x.id === treeId);
+      const tree = treeAsked(env, treeId);
       if (!tree) return done(404, refusal("no such research on this computer", "tree.unknown", { tree: treeId.slice(0, 80) }));
       if (handed && size > handInMax()) return done(400, { ...refusal(`the file is larger than a package may be (${handInMax()} bytes)`, "handover.over"), params: { max: handInMax() } });
       const max = handed ? handInMax() : headers["X-Strom-Zip"] === "1" ? ZIP_MAX : originalMax(env);
@@ -1862,7 +1882,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     }
     const fresh = nonces.check(device.id, t, n, Date.now());
     if (!fresh.ok) return answer(res, 409, { code: "device.clock", now: fresh.now, replay: fresh.replay });
-    const tree = deviceTrees(env).known.find((x) => x.id === treeId);
+    const tree = treeAsked(env, treeId);
     if (!tree) return answer(res, 404, { code: "tree.unknown" });
     const row = device.of ?? device.id;
     if ([...streams].filter((s) => s.row === row).length >= EVENT_STREAMS_MAX) return answer(res, 429, { code: "device.streams", max: EVENT_STREAMS_MAX });

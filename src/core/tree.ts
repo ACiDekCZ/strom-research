@@ -122,7 +122,7 @@ export interface KnownTree {
 }
 
 /** All trees Strom knows about: folders in the trees dir plus remembered ones. */
-export function knownTreesIn(treesDir: string | undefined, extra: readonly string[] = []): KnownTree[] {
+export function knownTreesIn(treesDir: string | undefined, extra: readonly string[] = [], unread?: (root: string, error: unknown) => void): KnownTree[] {
   const roots = new Set<string>();
   if (treesDir && fs.existsSync(treesDir))
     for (const name of fs.readdirSync(treesDir)) {
@@ -132,7 +132,13 @@ export function knownTreesIn(treesDir: string | undefined, extra: readonly strin
   for (const e of extra) if (isTreeDir(e)) roots.add(e);
   const out: KnownTree[] = [];
   for (const root of [...roots].sort()) {
-    const cfg = readJsonIfExists<TreeConfig>(path.join(root, TREE_FILE));
+    let cfg: TreeConfig | undefined;
+    try {
+      cfg = readJsonIfExists<TreeConfig>(path.join(root, TREE_FILE));
+    } catch (e) {
+      if (!unread) throw e;
+      unread(root, e);
+    }
     if (cfg) out.push({ name: cfg.name, root, lang: cfg.lang, id: cfg.id, ...(cfg.mode === "archive" ? { mode: "archive" as const } : {}) });
   }
   return out;
